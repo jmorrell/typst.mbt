@@ -158,14 +158,14 @@ fn pinned_hex(digits : String) -> Bytes? {
 
 ///|
 /// The fixtures, by name.
-fn pinned_sequences() -> Array[Pinned] {
-  let entries = (@fs.read_dir(pinned_dir) catch { _ => [][:] }).to_owned()
+async fn pinned_sequences() -> Array[Pinned] {
+  let entries = @fs.readdir(pinned_dir) catch { _ => [] }
   entries.sort_by(@library.compare_str)
   let out = []
   for entry in entries {
     guard entry.has_suffix(".json") else { continue }
     let name = entry.unsafe_substring(start=0, end=entry.length() - 5)
-    let text = @fs.read_file_to_string("\{pinned_dir}/\{entry}") catch {
+    let text = @utf8.decode_lossy(@fs.read_binary("\{pinned_dir}/\{entry}")) catch {
       _ => abort("recompile: cannot read \{pinned_dir}/\{entry}")
     }
     out.push(pinned_parse(name, text))

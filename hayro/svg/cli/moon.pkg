@@ -3,7 +3,7 @@ import {
   "moonbitlang/typst/hayro/interpret",
   "moonbitlang/typst/hayro/svg" @hayro_svg,
   "moonbitlang/typst/typst_assets/pdf" @pdf_fonts,
-  "moonbitlang/x/fs",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
 }

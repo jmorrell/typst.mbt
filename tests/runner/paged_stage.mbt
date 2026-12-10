@@ -19,14 +19,11 @@ fn is_paged(attrs : String) -> Bool {
 
 ///|
 /// The pinned upstream revision (`UPSTREAM_REV`).
-let upstream_revision : String = read("UPSTREAM_REV").trim().to_owned()
+let upstream_revision : Ref[String] = Ref("")
 
 ///|
 /// The SHA-256 of the font manifest (`tests/golden/fonts.json`).
-let font_manifest_sha : String = {
-  let text = read("tests/golden/fonts.json")
-  sha256_hex(@utf8.encode(text)[:])
-}
+let font_manifest_sha : Ref[String] = Ref("")
 
 ///|
 /// Compile a single test case to a paged document and encode it.
@@ -40,7 +37,7 @@ fn paged_report(rel : String, tc : TestCase) -> String {
   }
   let world : TestWorld = { main: source, library, }
   let enc = FrameEncoder::new(span => encode_span(world, span))
-  enc.header(upstream_revision, font_manifest_sha, tc.name)
+  enc.header(upstream_revision.val, font_manifest_sha.val, tc.name)
   let warned : @library.Warned[
     Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
   ] = @typst.compile(world)

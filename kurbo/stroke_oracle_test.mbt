@@ -5,9 +5,9 @@
 // (see there for the format and the regeneration command).
 
 ///|
-fn module_root() -> String? {
+async fn module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -333,11 +333,11 @@ fn run_case(parts : Array[String], ctx : @kurbo.StrokeCtx) -> String {
 }
 
 ///|
-test "kurbo stroke oracle" {
+async test "kurbo stroke oracle" {
   guard module_root() is Some(root) else { return }
   let path = root + "kurbo/testdata/stroke_oracle.tsv"
-  guard @fs.path_exists(path) else { return }
-  let data = @fs.read_file_to_string(path)
+  guard @fs.exists(path) else { return }
+  let data = @utf8.decode_lossy(@fs.read_binary(path))
   let ctx = @kurbo.StrokeCtx::new()
   let mut total = 0
   let mut passed = 0

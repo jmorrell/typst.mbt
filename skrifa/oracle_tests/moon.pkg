@@ -7,7 +7,9 @@ import {
 
 import {
   "moonbitlang/typst/hayro/syntax",
-  "moonbitlang/x/fs",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/utf8",
 } for "wbtest"
 
 supported_targets = "native"

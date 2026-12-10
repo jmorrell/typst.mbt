@@ -6,7 +6,8 @@ import {
 }
 
 import {
-  "moonbitlang/x/fs",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/cmp",
 } for "test"

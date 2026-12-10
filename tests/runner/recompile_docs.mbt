@@ -194,7 +194,7 @@ let recompile_suite : ReadOnlyArray[(String, ReadOnlyArray[String])] = [
 /// The documents of the suite. A test that is not found becomes a document
 /// without a main file (which fails to compile: the fresh compilations
 /// agree, so the caller checks `missing`).
-fn suite_documents(missing : Array[String]) -> Array[Document] {
+async fn suite_documents(missing : Array[String]) -> Array[Document] {
   let out = []
   for entry in recompile_suite[:] {
     let (rel, names) = entry
@@ -240,7 +240,10 @@ let recompile_repository_all : ReadOnlyArray[(String, String)] = [
 ]
 
 ///|
-fn repository_documents(missing : Array[String], all : Bool) -> Array[Document] {
+async fn repository_documents(
+  missing : Array[String],
+  all : Bool,
+) -> Array[Document] {
   let out = []
   let entries = recompile_repository[:].to_owned()
   if all {
@@ -248,7 +251,7 @@ fn repository_documents(missing : Array[String], all : Bool) -> Array[Document] 
   }
   for entry in entries {
     let (name, path) = entry
-    if !@fs.path_exists(path) {
+    if !@fs.exists(path) {
       missing.push(name)
       continue
     }
@@ -274,7 +277,10 @@ let recompile_packages : ReadOnlyArray[String] = [
 ///|
 /// The documents with real packages: those of [recompile_packages], or
 /// with `all` every document of the `packages` stage.
-fn package_documents(missing : Array[String], all : Bool) -> Array[Document] {
+async fn package_documents(
+  missing : Array[String],
+  all : Bool,
+) -> Array[Document] {
   let names = if all {
     packages_cases().map(c => "\{c.0}/\{c.1}")
   } else {
@@ -283,7 +289,7 @@ fn package_documents(missing : Array[String], all : Bool) -> Array[Document] {
   let out = []
   for name in names {
     let path = name + ".typ"
-    if !@fs.path_exists(packages_docs_dir + "/" + path) {
+    if !@fs.exists(packages_docs_dir + "/" + path) {
       missing.push("packages/" + name)
       continue
     }

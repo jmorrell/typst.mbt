@@ -4,9 +4,9 @@
 // `testdata/oracle.tsv` (`gen_hayro_codec_tests jbig2`).
 
 ///|
-fn module_root() -> String? {
+async fn module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -56,11 +56,11 @@ impl @jbig2.Decoder for Recorder with fn next_line(self) {
 }
 
 ///|
-test "hayro-jbig2 matches the oracle" {
+async test "hayro-jbig2 matches the oracle" {
   guard module_root() is Some(root) else { return }
   let dir = root + "hayro/jbig2/testdata/"
-  let cases = @fs.read_file_to_string(dir + "cases.tsv")
-  let expected = @fs.read_file_to_string(dir + "oracle.tsv")
+  let cases = @utf8.decode_lossy(@fs.read_binary(dir + "cases.tsv"))
+  let expected = @utf8.decode_lossy(@fs.read_binary(dir + "oracle.tsv"))
     .split("\n")
     .filter(l => !l.is_empty() && !l.has_prefix("#"))
     .map(l => l.to_owned())
@@ -72,11 +72,11 @@ test "hayro-jbig2 matches the oracle" {
       continue
     }
     let f = line.split("\t").map(p => p.to_owned()).to_array()
-    let data = @fs.read_file_to_bytes(dir + "files/" + f[0])
+    let data = @fs.read_binary(dir + "files/" + f[0])
     let globals = if f[1] == "-" {
       None
     } else {
-      Some(@fs.read_file_to_bytes(dir + "files/" + f[1]))
+      Some(@fs.read_binary(dir + "files/" + f[1]))
     }
     let recorder = { out: Buffer(), rows: 0, }
     let result = try {

@@ -383,7 +383,7 @@ test "recompile: the one difference from a fresh compilation that passes is upst
 }
 
 ///|
-test "recompile: the fixtures of upstream's watch" {
+async test "recompile: the fixtures of upstream's watch" {
   let fixture = pinned_parse(
     "example",
     (

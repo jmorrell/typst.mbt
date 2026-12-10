@@ -10,9 +10,9 @@
 
 ///|
 /// The module root, relative to the test's working directory.
-fn module_root() -> String? {
+async fn module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -201,10 +201,10 @@ fn cmap_streams(pdf : @hayro_syntax.Pdf) -> Array[BytesView] {
 }
 
 ///|
-test "cmaps of test pdfs match hayro-cmap" {
+async test "cmaps of test pdfs match hayro-cmap" {
   guard module_root() is Some(root) else { return }
-  let expected = @fs.read_file_to_string(
-    root + "hayro/cmap/testdata/cmap_summary.txt",
+  let expected = @utf8.decode_lossy(
+    @fs.read_binary(root + "hayro/cmap/testdata/cmap_summary.txt"),
   )
   // Group the expected lines by file, in order.
   let files : Array[String] = []
@@ -225,10 +225,10 @@ test "cmaps of test pdfs match hayro-cmap" {
   let mismatches = []
   for path in files {
     let full = root + path
-    if !@fs.path_exists(full) {
+    if !@fs.exists(full) {
       continue
     }
-    let data = @fs.read_file_to_bytes(full)
+    let data = @fs.read_binary(full)
     guard @hayro_syntax.Pdf::new(data) is Ok(pdf) else {
       mismatches.push("\{path}: failed to load")
       continue
@@ -247,16 +247,16 @@ test "cmaps of test pdfs match hayro-cmap" {
   if mismatches.length() > 0 {
     fail(mismatches.join("\n"))
   }
-  if @fs.path_exists(root + "target/hayro") {
+  if @fs.exists(root + "target/hayro") {
     assert_eq(checked, files.length())
   }
 }
 
 ///|
-test "synthetic cmaps match hayro-cmap" {
+async test "synthetic cmaps match hayro-cmap" {
   guard module_root() is Some(root) else { return }
-  let expected = @fs.read_file_to_string(
-    root + "hayro/cmap/testdata/synth_summary.txt",
+  let expected = @utf8.decode_lossy(
+    @fs.read_binary(root + "hayro/cmap/testdata/synth_summary.txt"),
   )
   let mismatches = []
   for line in expected.split("\n") {
@@ -265,7 +265,7 @@ test "synthetic cmaps match hayro-cmap" {
     }
     let line = line.to_owned()
     let path = line.split(" ").next().unwrap().to_owned()
-    let data = @fs.read_file_to_bytes(root + path)
+    let data = @fs.read_binary(root + path)
     let actual = summary_line(path, 0, dump_cmap(data))
     if actual != line {
       mismatches.push("expected \{line}\nactual   \{actual}")

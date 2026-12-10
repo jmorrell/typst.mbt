@@ -8,5 +8,7 @@ import {
 } for "test"
 
 import {
-  "moonbitlang/x/fs",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/utf8",
 } for "wbtest"

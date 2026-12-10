@@ -3,7 +3,7 @@
 // oracle_support_test.mbt.
 
 ///|
-test "oracle assets/base14-fonts.pdf" {
+async test "oracle assets/base14-fonts.pdf" {
   check_pdf(
     "assets/base14-fonts.pdf",
     (
@@ -21,7 +21,7 @@ test "oracle assets/base14-fonts.pdf" {
 }
 
 ///|
-test "oracle assets/diagrams.pdf" {
+async test "oracle assets/diagrams.pdf" {
   check_pdf(
     "assets/diagrams.pdf",
     (
@@ -49,7 +49,7 @@ test "oracle assets/diagrams.pdf" {
 }
 
 ///|
-test "oracle assets/matplotlib.pdf" {
+async test "oracle assets/matplotlib.pdf" {
   check_pdf(
     "assets/matplotlib.pdf",
     (
@@ -67,7 +67,7 @@ test "oracle assets/matplotlib.pdf" {
 }
 
 ///|
-test "oracle assets/star.pdf" {
+async test "oracle assets/star.pdf" {
   check_pdf(
     "assets/star.pdf",
     (
@@ -85,7 +85,7 @@ test "oracle assets/star.pdf" {
 }
 
 ///|
-test "oracle custom/InlineAbbreviations.pdf" {
+async test "oracle custom/InlineAbbreviations.pdf" {
   check_pdf(
     "custom/InlineAbbreviations.pdf",
     (
@@ -103,7 +103,7 @@ test "oracle custom/InlineAbbreviations.pdf" {
 }
 
 ///|
-test "oracle custom/OverlappingGlyphClipping.pdf" {
+async test "oracle custom/OverlappingGlyphClipping.pdf" {
   check_pdf(
     "custom/OverlappingGlyphClipping.pdf",
     (
@@ -121,7 +121,7 @@ test "oracle custom/OverlappingGlyphClipping.pdf" {
 }
 
 ///|
-test "oracle custom/TextClippingModeChanges.pdf" {
+async test "oracle custom/TextClippingModeChanges.pdf" {
   check_pdf(
     "custom/TextClippingModeChanges.pdf",
     (
@@ -139,7 +139,7 @@ test "oracle custom/TextClippingModeChanges.pdf" {
 }
 
 ///|
-test "oracle custom/andler-optimal-lot-size.pdf" {
+async test "oracle custom/andler-optimal-lot-size.pdf" {
   check_pdf(
     "custom/andler-optimal-lot-size.pdf",
     (
@@ -167,7 +167,7 @@ test "oracle custom/andler-optimal-lot-size.pdf" {
 }
 
 ///|
-test "oracle custom/animated-distributions.pdf" {
+async test "oracle custom/animated-distributions.pdf" {
   check_pdf(
     "custom/animated-distributions.pdf",
     (
@@ -190,7 +190,7 @@ test "oracle custom/animated-distributions.pdf" {
 }
 
 ///|
-test "oracle custom/annotation_checkbox.pdf" {
+async test "oracle custom/annotation_checkbox.pdf" {
   check_pdf(
     "custom/annotation_checkbox.pdf",
     (
@@ -208,7 +208,7 @@ test "oracle custom/annotation_checkbox.pdf" {
 }
 
 ///|
-test "oracle custom/arabiccidtruetype-pdf.pdf" {
+async test "oracle custom/arabiccidtruetype-pdf.pdf" {
   check_pdf(
     "custom/arabiccidtruetype-pdf.pdf",
     (
@@ -226,7 +226,7 @@ test "oracle custom/arabiccidtruetype-pdf.pdf" {
 }
 
 ///|
-test "oracle custom/blank_page_without_contents.pdf" {
+async test "oracle custom/blank_page_without_contents.pdf" {
   check_pdf(
     "custom/blank_page_without_contents.pdf",
     (
@@ -254,7 +254,7 @@ test "oracle custom/blank_page_without_contents.pdf" {
 }
 
 ///|
-test "oracle custom/catalog-in-objstm-aes.pdf" {
+async test "oracle custom/catalog-in-objstm-aes.pdf" {
   check_pdf(
     "custom/catalog-in-objstm-aes.pdf",
     (
@@ -272,7 +272,7 @@ test "oracle custom/catalog-in-objstm-aes.pdf" {
 }
 
 ///|
-test "oracle custom/clip_path_evenodd.pdf" {
+async test "oracle custom/clip_path_evenodd.pdf" {
   check_pdf(
     "custom/clip_path_evenodd.pdf",
     (
@@ -290,7 +290,7 @@ test "oracle custom/clip_path_evenodd.pdf" {
 }
 
 ///|
-test "oracle custom/clip_path_nested.pdf" {
+async test "oracle custom/clip_path_nested.pdf" {
   check_pdf(
     "custom/clip_path_nested.pdf",
     (
@@ -308,7 +308,7 @@ test "oracle custom/clip_path_nested.pdf" {
 }
 
 ///|
-test "oracle custom/color_separation_3.pdf" {
+async test "oracle custom/color_separation_3.pdf" {
   check_pdf(
     "custom/color_separation_3.pdf",
     (
@@ -326,7 +326,7 @@ test "oracle custom/color_separation_3.pdf" {
 }
 
 ///|
-test "oracle custom/color_space_icc_gray.pdf" {
+async test "oracle custom/color_space_icc_gray.pdf" {
   check_pdf(
     "custom/color_space_icc_gray.pdf",
     (
@@ -344,7 +344,7 @@ test "oracle custom/color_space_icc_gray.pdf" {
 }
 
 ///|
-test "oracle custom/color_space_icc_invalid_profile.pdf" {
+async test "oracle custom/color_space_icc_invalid_profile.pdf" {
   check_pdf(
     "custom/color_space_icc_invalid_profile.pdf",
     (
@@ -362,7 +362,7 @@ test "oracle custom/color_space_icc_invalid_profile.pdf" {
 }
 
 ///|
-test "oracle custom/color_space_icc_srgb.pdf" {
+async test "oracle custom/color_space_icc_srgb.pdf" {
   check_pdf(
     "custom/color_space_icc_srgb.pdf",
     (
@@ -380,7 +380,7 @@ test "oracle custom/color_space_icc_srgb.pdf" {
 }
 
 ///|
-test "oracle custom/color_space_indexed.pdf" {
+async test "oracle custom/color_space_indexed.pdf" {
   check_pdf(
     "custom/color_space_indexed.pdf",
     (
@@ -398,7 +398,7 @@ test "oracle custom/color_space_indexed.pdf" {
 }
 
 ///|
-test "oracle custom/color_space_lab.pdf" {
+async test "oracle custom/color_space_lab.pdf" {
   check_pdf(
     "custom/color_space_lab.pdf",
     (
@@ -431,7 +431,7 @@ test "oracle custom/color_space_lab.pdf" {
 }
 
 ///|
-test "oracle custom/color_space_separation_1.pdf" {
+async test "oracle custom/color_space_separation_1.pdf" {
   check_pdf(
     "custom/color_space_separation_1.pdf",
     (
@@ -464,7 +464,7 @@ test "oracle custom/color_space_separation_1.pdf" {
 }
 
 ///|
-test "oracle custom/color_space_separation_2.pdf" {
+async test "oracle custom/color_space_separation_2.pdf" {
   check_pdf(
     "custom/color_space_separation_2.pdf",
     (
@@ -482,7 +482,7 @@ test "oracle custom/color_space_separation_2.pdf" {
 }
 
 ///|
-test "oracle custom/devicen_none.pdf" {
+async test "oracle custom/devicen_none.pdf" {
   check_pdf(
     "custom/devicen_none.pdf",
     (
@@ -500,7 +500,7 @@ test "oracle custom/devicen_none.pdf" {
 }
 
 ///|
-test "oracle custom/encrypted_aes_128.pdf" {
+async test "oracle custom/encrypted_aes_128.pdf" {
   check_pdf(
     "custom/encrypted_aes_128.pdf",
     (
@@ -518,7 +518,7 @@ test "oracle custom/encrypted_aes_128.pdf" {
 }
 
 ///|
-test "oracle custom/encrypted_aes_256.pdf" {
+async test "oracle custom/encrypted_aes_256.pdf" {
   check_pdf(
     "custom/encrypted_aes_256.pdf",
     (
@@ -536,7 +536,7 @@ test "oracle custom/encrypted_aes_256.pdf" {
 }
 
 ///|
-test "oracle custom/encrypted_aes_256_hardened.pdf" {
+async test "oracle custom/encrypted_aes_256_hardened.pdf" {
   check_pdf(
     "custom/encrypted_aes_256_hardened.pdf",
     (
@@ -554,7 +554,7 @@ test "oracle custom/encrypted_aes_256_hardened.pdf" {
 }
 
 ///|
-test "oracle custom/encrypted_rc4_rev2.pdf" {
+async test "oracle custom/encrypted_rc4_rev2.pdf" {
   check_pdf(
     "custom/encrypted_rc4_rev2.pdf",
     (
@@ -572,7 +572,7 @@ test "oracle custom/encrypted_rc4_rev2.pdf" {
 }
 
 ///|
-test "oracle custom/encrypted_rc4_rev3.pdf" {
+async test "oracle custom/encrypted_rc4_rev3.pdf" {
   check_pdf(
     "custom/encrypted_rc4_rev3.pdf",
     (
@@ -590,7 +590,7 @@ test "oracle custom/encrypted_rc4_rev3.pdf" {
 }
 
 ///|
-test "oracle custom/fillrule_evenodd.pdf" {
+async test "oracle custom/fillrule_evenodd.pdf" {
   check_pdf(
     "custom/fillrule_evenodd.pdf",
     (
@@ -608,7 +608,7 @@ test "oracle custom/fillrule_evenodd.pdf" {
 }
 
 ///|
-test "oracle custom/filter_tiff_predictor_gray.pdf" {
+async test "oracle custom/filter_tiff_predictor_gray.pdf" {
   check_pdf(
     "custom/filter_tiff_predictor_gray.pdf",
     (
@@ -626,7 +626,7 @@ test "oracle custom/filter_tiff_predictor_gray.pdf" {
 }
 
 ///|
-test "oracle custom/fireworks.pdf" {
+async test "oracle custom/fireworks.pdf" {
   check_pdf(
     "custom/fireworks.pdf",
     (
@@ -644,7 +644,7 @@ test "oracle custom/fireworks.pdf" {
 }
 
 ///|
-test "oracle custom/flate_predictor_bpc_1.pdf" {
+async test "oracle custom/flate_predictor_bpc_1.pdf" {
   check_pdf(
     "custom/flate_predictor_bpc_1.pdf",
     (
@@ -662,7 +662,7 @@ test "oracle custom/flate_predictor_bpc_1.pdf" {
 }
 
 ///|
-test "oracle custom/flate_predictor_invalid.pdf" {
+async test "oracle custom/flate_predictor_invalid.pdf" {
   check_pdf(
     "custom/flate_predictor_invalid.pdf",
     (
@@ -680,7 +680,7 @@ test "oracle custom/flate_predictor_invalid.pdf" {
 }
 
 ///|
-test "oracle custom/font_cid_1.pdf" {
+async test "oracle custom/font_cid_1.pdf" {
   check_pdf(
     "custom/font_cid_1.pdf",
     (
@@ -698,7 +698,7 @@ test "oracle custom/font_cid_1.pdf" {
 }
 
 ///|
-test "oracle custom/font_cid_2.pdf" {
+async test "oracle custom/font_cid_2.pdf" {
   check_pdf(
     "custom/font_cid_2.pdf",
     (
@@ -731,7 +731,7 @@ test "oracle custom/font_cid_2.pdf" {
 }
 
 ///|
-test "oracle custom/font_cid_3.pdf" {
+async test "oracle custom/font_cid_3.pdf" {
   check_pdf(
     "custom/font_cid_3.pdf",
     (
@@ -749,7 +749,7 @@ test "oracle custom/font_cid_3.pdf" {
 }
 
 ///|
-test "oracle custom/font_cid_4.pdf" {
+async test "oracle custom/font_cid_4.pdf" {
   check_pdf(
     "custom/font_cid_4.pdf",
     (
@@ -767,7 +767,7 @@ test "oracle custom/font_cid_4.pdf" {
 }
 
 ///|
-test "oracle custom/font_cid_5.pdf" {
+async test "oracle custom/font_cid_5.pdf" {
   check_pdf(
     "custom/font_cid_5.pdf",
     (
@@ -785,7 +785,7 @@ test "oracle custom/font_cid_5.pdf" {
 }
 
 ///|
-test "oracle custom/font_cid_6.pdf" {
+async test "oracle custom/font_cid_6.pdf" {
   check_pdf(
     "custom/font_cid_6.pdf",
     (
@@ -803,7 +803,7 @@ test "oracle custom/font_cid_6.pdf" {
 }
 
 ///|
-test "oracle custom/font_cid_7.pdf" {
+async test "oracle custom/font_cid_7.pdf" {
   check_pdf(
     "custom/font_cid_7.pdf",
     (
@@ -821,7 +821,7 @@ test "oracle custom/font_cid_7.pdf" {
 }
 
 ///|
-test "oracle custom/font_standard_1.pdf" {
+async test "oracle custom/font_standard_1.pdf" {
   check_pdf(
     "custom/font_standard_1.pdf",
     (
@@ -844,7 +844,7 @@ test "oracle custom/font_standard_1.pdf" {
 }
 
 ///|
-test "oracle custom/font_standard_2.pdf" {
+async test "oracle custom/font_standard_2.pdf" {
   check_pdf(
     "custom/font_standard_2.pdf",
     (
@@ -902,7 +902,7 @@ test "oracle custom/font_standard_2.pdf" {
 }
 
 ///|
-test "oracle custom/font_standard_widths_array.pdf" {
+async test "oracle custom/font_standard_widths_array.pdf" {
   check_pdf(
     "custom/font_standard_widths_array.pdf",
     (
@@ -920,7 +920,7 @@ test "oracle custom/font_standard_widths_array.pdf" {
 }
 
 ///|
-test "oracle custom/font_truetype_1.pdf" {
+async test "oracle custom/font_truetype_1.pdf" {
   check_pdf(
     "custom/font_truetype_1.pdf",
     (
@@ -938,7 +938,7 @@ test "oracle custom/font_truetype_1.pdf" {
 }
 
 ///|
-test "oracle custom/font_truetype_2.pdf" {
+async test "oracle custom/font_truetype_2.pdf" {
   check_pdf(
     "custom/font_truetype_2.pdf",
     (
@@ -956,7 +956,7 @@ test "oracle custom/font_truetype_2.pdf" {
 }
 
 ///|
-test "oracle custom/font_truetype_3.pdf" {
+async test "oracle custom/font_truetype_3.pdf" {
   check_pdf(
     "custom/font_truetype_3.pdf",
     (
@@ -974,7 +974,7 @@ test "oracle custom/font_truetype_3.pdf" {
 }
 
 ///|
-test "oracle custom/font_truetype_4.pdf" {
+async test "oracle custom/font_truetype_4.pdf" {
   check_pdf(
     "custom/font_truetype_4.pdf",
     (
@@ -992,7 +992,7 @@ test "oracle custom/font_truetype_4.pdf" {
 }
 
 ///|
-test "oracle custom/font_truetype_5.pdf" {
+async test "oracle custom/font_truetype_5.pdf" {
   check_pdf(
     "custom/font_truetype_5.pdf",
     (
@@ -1010,7 +1010,7 @@ test "oracle custom/font_truetype_5.pdf" {
 }
 
 ///|
-test "oracle custom/font_truetype_6.pdf" {
+async test "oracle custom/font_truetype_6.pdf" {
   check_pdf(
     "custom/font_truetype_6.pdf",
     (
@@ -1028,7 +1028,7 @@ test "oracle custom/font_truetype_6.pdf" {
 }
 
 ///|
-test "oracle custom/font_truetype_7.pdf" {
+async test "oracle custom/font_truetype_7.pdf" {
   check_pdf(
     "custom/font_truetype_7.pdf",
     (
@@ -1076,7 +1076,7 @@ test "oracle custom/font_truetype_7.pdf" {
 }
 
 ///|
-test "oracle custom/font_truetype_8.pdf" {
+async test "oracle custom/font_truetype_8.pdf" {
   check_pdf(
     "custom/font_truetype_8.pdf",
     (
@@ -1129,7 +1129,7 @@ test "oracle custom/font_truetype_8.pdf" {
 }
 
 ///|
-test "oracle custom/font_truetype_slow_post_lookup.pdf" {
+async test "oracle custom/font_truetype_slow_post_lookup.pdf" {
   check_pdf(
     "custom/font_truetype_slow_post_lookup.pdf",
     (
@@ -1177,7 +1177,7 @@ test "oracle custom/font_truetype_slow_post_lookup.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_1.pdf" {
+async test "oracle custom/font_type1_1.pdf" {
   check_pdf(
     "custom/font_type1_1.pdf",
     (
@@ -1195,7 +1195,7 @@ test "oracle custom/font_type1_1.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_10.pdf" {
+async test "oracle custom/font_type1_10.pdf" {
   check_pdf(
     "custom/font_type1_10.pdf",
     (
@@ -1258,7 +1258,7 @@ test "oracle custom/font_type1_10.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_11.pdf" {
+async test "oracle custom/font_type1_11.pdf" {
   check_pdf(
     "custom/font_type1_11.pdf",
     (
@@ -1276,7 +1276,7 @@ test "oracle custom/font_type1_11.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_12.pdf" {
+async test "oracle custom/font_type1_12.pdf" {
   check_pdf(
     "custom/font_type1_12.pdf",
     (
@@ -1299,7 +1299,7 @@ test "oracle custom/font_type1_12.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_2.pdf" {
+async test "oracle custom/font_type1_2.pdf" {
   check_pdf(
     "custom/font_type1_2.pdf",
     (
@@ -1317,7 +1317,7 @@ test "oracle custom/font_type1_2.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_3.pdf" {
+async test "oracle custom/font_type1_3.pdf" {
   check_pdf(
     "custom/font_type1_3.pdf",
     (
@@ -1335,7 +1335,7 @@ test "oracle custom/font_type1_3.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_4.pdf" {
+async test "oracle custom/font_type1_4.pdf" {
   check_pdf(
     "custom/font_type1_4.pdf",
     (
@@ -1353,7 +1353,7 @@ test "oracle custom/font_type1_4.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_5.pdf" {
+async test "oracle custom/font_type1_5.pdf" {
   check_pdf(
     "custom/font_type1_5.pdf",
     (
@@ -1371,7 +1371,7 @@ test "oracle custom/font_type1_5.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_6.pdf" {
+async test "oracle custom/font_type1_6.pdf" {
   check_pdf(
     "custom/font_type1_6.pdf",
     (
@@ -1394,7 +1394,7 @@ test "oracle custom/font_type1_6.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_7.pdf" {
+async test "oracle custom/font_type1_7.pdf" {
   check_pdf(
     "custom/font_type1_7.pdf",
     (
@@ -1412,7 +1412,7 @@ test "oracle custom/font_type1_7.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_8.pdf" {
+async test "oracle custom/font_type1_8.pdf" {
   check_pdf(
     "custom/font_type1_8.pdf",
     (
@@ -1435,7 +1435,7 @@ test "oracle custom/font_type1_8.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_9.pdf" {
+async test "oracle custom/font_type1_9.pdf" {
   check_pdf(
     "custom/font_type1_9.pdf",
     (
@@ -1453,7 +1453,7 @@ test "oracle custom/font_type1_9.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_cff_1.pdf" {
+async test "oracle custom/font_type1_cff_1.pdf" {
   check_pdf(
     "custom/font_type1_cff_1.pdf",
     (
@@ -1471,7 +1471,7 @@ test "oracle custom/font_type1_cff_1.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_cff_2.pdf" {
+async test "oracle custom/font_type1_cff_2.pdf" {
   check_pdf(
     "custom/font_type1_cff_2.pdf",
     (
@@ -1489,7 +1489,7 @@ test "oracle custom/font_type1_cff_2.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_cff_3.pdf" {
+async test "oracle custom/font_type1_cff_3.pdf" {
   check_pdf(
     "custom/font_type1_cff_3.pdf",
     (
@@ -1507,7 +1507,7 @@ test "oracle custom/font_type1_cff_3.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_cff_4.pdf" {
+async test "oracle custom/font_type1_cff_4.pdf" {
   check_pdf(
     "custom/font_type1_cff_4.pdf",
     (
@@ -1525,7 +1525,7 @@ test "oracle custom/font_type1_cff_4.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_cff_5.pdf" {
+async test "oracle custom/font_type1_cff_5.pdf" {
   check_pdf(
     "custom/font_type1_cff_5.pdf",
     (
@@ -1548,7 +1548,7 @@ test "oracle custom/font_type1_cff_5.pdf" {
 }
 
 ///|
-test "oracle custom/font_type1_cff_6.pdf" {
+async test "oracle custom/font_type1_cff_6.pdf" {
   check_pdf(
     "custom/font_type1_cff_6.pdf",
     (
@@ -1566,7 +1566,7 @@ test "oracle custom/font_type1_cff_6.pdf" {
 }
 
 ///|
-test "oracle custom/font_type3_filled_glyphs.pdf" {
+async test "oracle custom/font_type3_filled_glyphs.pdf" {
   check_pdf(
     "custom/font_type3_filled_glyphs.pdf",
     (
@@ -1584,7 +1584,7 @@ test "oracle custom/font_type3_filled_glyphs.pdf" {
 }
 
 ///|
-test "oracle custom/font_type3_shape_glyphs.pdf" {
+async test "oracle custom/font_type3_shape_glyphs.pdf" {
   check_pdf(
     "custom/font_type3_shape_glyphs.pdf",
     (
@@ -1602,7 +1602,7 @@ test "oracle custom/font_type3_shape_glyphs.pdf" {
 }
 
 ///|
-test "oracle custom/font_type3_stroked_glyphs.pdf" {
+async test "oracle custom/font_type3_stroked_glyphs.pdf" {
   check_pdf(
     "custom/font_type3_stroked_glyphs.pdf",
     (
@@ -1620,7 +1620,7 @@ test "oracle custom/font_type3_stroked_glyphs.pdf" {
 }
 
 ///|
-test "oracle custom/font_type3_widths_with_matrix.pdf" {
+async test "oracle custom/font_type3_widths_with_matrix.pdf" {
   check_pdf(
     "custom/font_type3_widths_with_matrix.pdf",
     (
@@ -1638,7 +1638,7 @@ test "oracle custom/font_type3_widths_with_matrix.pdf" {
 }
 
 ///|
-test "oracle custom/font_vertical.pdf" {
+async test "oracle custom/font_vertical.pdf" {
   check_pdf(
     "custom/font_vertical.pdf",
     (
@@ -1656,7 +1656,7 @@ test "oracle custom/font_vertical.pdf" {
 }
 
 ///|
-test "oracle custom/fonts_type1_latex.pdf" {
+async test "oracle custom/fonts_type1_latex.pdf" {
   check_pdf(
     "custom/fonts_type1_latex.pdf",
     (
@@ -1674,7 +1674,7 @@ test "oracle custom/fonts_type1_latex.pdf" {
 }
 
 ///|
-test "oracle custom/function_type0_1.pdf" {
+async test "oracle custom/function_type0_1.pdf" {
   check_pdf(
     "custom/function_type0_1.pdf",
     (
@@ -1692,7 +1692,7 @@ test "oracle custom/function_type0_1.pdf" {
 }
 
 ///|
-test "oracle custom/function_type0_2.pdf" {
+async test "oracle custom/function_type0_2.pdf" {
   check_pdf(
     "custom/function_type0_2.pdf",
     (
@@ -1710,7 +1710,7 @@ test "oracle custom/function_type0_2.pdf" {
 }
 
 ///|
-test "oracle custom/gradient_on_rect.pdf" {
+async test "oracle custom/gradient_on_rect.pdf" {
   check_pdf(
     "custom/gradient_on_rect.pdf",
     (
@@ -1728,7 +1728,7 @@ test "oracle custom/gradient_on_rect.pdf" {
 }
 
 ///|
-test "oracle custom/gradient_on_rotated_rect.pdf" {
+async test "oracle custom/gradient_on_rotated_rect.pdf" {
   check_pdf(
     "custom/gradient_on_rotated_rect.pdf",
     (
@@ -1746,7 +1746,7 @@ test "oracle custom/gradient_on_rotated_rect.pdf" {
 }
 
 ///|
-test "oracle custom/image_1_bit_per_component.pdf" {
+async test "oracle custom/image_1_bit_per_component.pdf" {
   check_pdf(
     "custom/image_1_bit_per_component.pdf",
     (
@@ -1764,7 +1764,7 @@ test "oracle custom/image_1_bit_per_component.pdf" {
 }
 
 ///|
-test "oracle custom/image_ccit_1.pdf" {
+async test "oracle custom/image_ccit_1.pdf" {
   check_pdf(
     "custom/image_ccit_1.pdf",
     (
@@ -1782,7 +1782,7 @@ test "oracle custom/image_ccit_1.pdf" {
 }
 
 ///|
-test "oracle custom/image_ccit_3.pdf" {
+async test "oracle custom/image_ccit_3.pdf" {
   check_pdf(
     "custom/image_ccit_3.pdf",
     (
@@ -1800,7 +1800,7 @@ test "oracle custom/image_ccit_3.pdf" {
 }
 
 ///|
-test "oracle custom/image_ccit_4.pdf" {
+async test "oracle custom/image_ccit_4.pdf" {
   check_pdf(
     "custom/image_ccit_4.pdf",
     (
@@ -1818,7 +1818,7 @@ test "oracle custom/image_ccit_4.pdf" {
 }
 
 ///|
-test "oracle custom/image_cmyk_icc_jpg.pdf" {
+async test "oracle custom/image_cmyk_icc_jpg.pdf" {
   check_pdf(
     "custom/image_cmyk_icc_jpg.pdf",
     (
@@ -1836,7 +1836,7 @@ test "oracle custom/image_cmyk_icc_jpg.pdf" {
 }
 
 ///|
-test "oracle custom/image_cmyk_jpg.pdf" {
+async test "oracle custom/image_cmyk_jpg.pdf" {
   check_pdf(
     "custom/image_cmyk_jpg.pdf",
     (
@@ -1854,7 +1854,7 @@ test "oracle custom/image_cmyk_jpg.pdf" {
 }
 
 ///|
-test "oracle custom/image_inline_2.pdf" {
+async test "oracle custom/image_inline_2.pdf" {
   check_pdf(
     "custom/image_inline_2.pdf",
     (
@@ -1872,7 +1872,7 @@ test "oracle custom/image_inline_2.pdf" {
 }
 
 ///|
-test "oracle custom/image_inline_3.pdf" {
+async test "oracle custom/image_inline_3.pdf" {
   check_pdf(
     "custom/image_inline_3.pdf",
     (
@@ -1890,7 +1890,7 @@ test "oracle custom/image_inline_3.pdf" {
 }
 
 ///|
-test "oracle custom/image_inline_4.pdf" {
+async test "oracle custom/image_inline_4.pdf" {
   check_pdf(
     "custom/image_inline_4.pdf",
     (
@@ -1908,7 +1908,7 @@ test "oracle custom/image_inline_4.pdf" {
 }
 
 ///|
-test "oracle custom/image_inline_5.pdf" {
+async test "oracle custom/image_inline_5.pdf" {
   check_pdf(
     "custom/image_inline_5.pdf",
     (
@@ -1926,7 +1926,7 @@ test "oracle custom/image_inline_5.pdf" {
 }
 
 ///|
-test "oracle custom/image_inline_6.pdf" {
+async test "oracle custom/image_inline_6.pdf" {
   check_pdf(
     "custom/image_inline_6.pdf",
     (
@@ -1944,7 +1944,7 @@ test "oracle custom/image_inline_6.pdf" {
 }
 
 ///|
-test "oracle custom/image_inline_7.pdf" {
+async test "oracle custom/image_inline_7.pdf" {
   check_pdf(
     "custom/image_inline_7.pdf",
     (
@@ -1962,7 +1962,7 @@ test "oracle custom/image_inline_7.pdf" {
 }
 
 ///|
-test "oracle custom/image_inline_8.pdf" {
+async test "oracle custom/image_inline_8.pdf" {
   check_pdf(
     "custom/image_inline_8.pdf",
     (
@@ -2000,7 +2000,7 @@ test "oracle custom/image_inline_8.pdf" {
 }
 
 ///|
-test "oracle custom/image_interpolate.pdf" {
+async test "oracle custom/image_interpolate.pdf" {
   check_pdf(
     "custom/image_interpolate.pdf",
     (
@@ -2018,7 +2018,7 @@ test "oracle custom/image_interpolate.pdf" {
 }
 
 ///|
-test "oracle custom/image_jbig2_crash.pdf" {
+async test "oracle custom/image_jbig2_crash.pdf" {
   check_pdf(
     "custom/image_jbig2_crash.pdf",
     (
@@ -2036,7 +2036,7 @@ test "oracle custom/image_jbig2_crash.pdf" {
 }
 
 ///|
-test "oracle custom/image_lab.pdf" {
+async test "oracle custom/image_lab.pdf" {
   check_pdf(
     "custom/image_lab.pdf",
     (
@@ -2054,7 +2054,7 @@ test "oracle custom/image_lab.pdf" {
 }
 
 ///|
-test "oracle custom/image_lab_2.pdf" {
+async test "oracle custom/image_lab_2.pdf" {
   check_pdf(
     "custom/image_lab_2.pdf",
     (
@@ -2072,7 +2072,7 @@ test "oracle custom/image_lab_2.pdf" {
 }
 
 ///|
-test "oracle custom/image_luma16.pdf" {
+async test "oracle custom/image_luma16.pdf" {
   check_pdf(
     "custom/image_luma16.pdf",
     (
@@ -2090,7 +2090,7 @@ test "oracle custom/image_luma16.pdf" {
 }
 
 ///|
-test "oracle custom/image_luma8.pdf" {
+async test "oracle custom/image_luma8.pdf" {
   check_pdf(
     "custom/image_luma8.pdf",
     (
@@ -2108,7 +2108,7 @@ test "oracle custom/image_luma8.pdf" {
 }
 
 ///|
-test "oracle custom/image_luma8_icc.pdf" {
+async test "oracle custom/image_luma8_icc.pdf" {
   check_pdf(
     "custom/image_luma8_icc.pdf",
     (
@@ -2126,7 +2126,7 @@ test "oracle custom/image_luma8_icc.pdf" {
 }
 
 ///|
-test "oracle custom/image_luma8_jpg.pdf" {
+async test "oracle custom/image_luma8_jpg.pdf" {
   check_pdf(
     "custom/image_luma8_jpg.pdf",
     (
@@ -2144,7 +2144,7 @@ test "oracle custom/image_luma8_jpg.pdf" {
 }
 
 ///|
-test "oracle custom/image_mask.pdf" {
+async test "oracle custom/image_mask.pdf" {
   check_pdf(
     "custom/image_mask.pdf",
     (
@@ -2162,7 +2162,7 @@ test "oracle custom/image_mask.pdf" {
 }
 
 ///|
-test "oracle custom/image_mask_4.pdf" {
+async test "oracle custom/image_mask_4.pdf" {
   check_pdf(
     "custom/image_mask_4.pdf",
     (
@@ -2180,7 +2180,7 @@ test "oracle custom/image_mask_4.pdf" {
 }
 
 ///|
-test "oracle custom/image_mask_hairline.pdf" {
+async test "oracle custom/image_mask_hairline.pdf" {
   check_pdf(
     "custom/image_mask_hairline.pdf",
     (
@@ -2198,7 +2198,7 @@ test "oracle custom/image_mask_hairline.pdf" {
 }
 
 ///|
-test "oracle custom/image_mask_missing_bpc.pdf" {
+async test "oracle custom/image_mask_missing_bpc.pdf" {
   check_pdf(
     "custom/image_mask_missing_bpc.pdf",
     (
@@ -2221,7 +2221,7 @@ test "oracle custom/image_mask_missing_bpc.pdf" {
 }
 
 ///|
-test "oracle custom/image_rgb16.pdf" {
+async test "oracle custom/image_rgb16.pdf" {
   check_pdf(
     "custom/image_rgb16.pdf",
     (
@@ -2239,7 +2239,7 @@ test "oracle custom/image_rgb16.pdf" {
 }
 
 ///|
-test "oracle custom/image_rgb8.pdf" {
+async test "oracle custom/image_rgb8.pdf" {
   check_pdf(
     "custom/image_rgb8.pdf",
     (
@@ -2257,7 +2257,7 @@ test "oracle custom/image_rgb8.pdf" {
 }
 
 ///|
-test "oracle custom/image_rgb8_decode.pdf" {
+async test "oracle custom/image_rgb8_decode.pdf" {
   check_pdf(
     "custom/image_rgb8_decode.pdf",
     (
@@ -2275,7 +2275,7 @@ test "oracle custom/image_rgb8_decode.pdf" {
 }
 
 ///|
-test "oracle custom/image_rgb8_icc.pdf" {
+async test "oracle custom/image_rgb8_icc.pdf" {
   check_pdf(
     "custom/image_rgb8_icc.pdf",
     (
@@ -2293,7 +2293,7 @@ test "oracle custom/image_rgb8_icc.pdf" {
 }
 
 ///|
-test "oracle custom/image_rgb8_icc_jpg.pdf" {
+async test "oracle custom/image_rgb8_icc_jpg.pdf" {
   check_pdf(
     "custom/image_rgb8_icc_jpg.pdf",
     (
@@ -2311,7 +2311,7 @@ test "oracle custom/image_rgb8_icc_jpg.pdf" {
 }
 
 ///|
-test "oracle custom/image_rgb8_jpg.pdf" {
+async test "oracle custom/image_rgb8_jpg.pdf" {
   check_pdf(
     "custom/image_rgb8_jpg.pdf",
     (
@@ -2329,7 +2329,7 @@ test "oracle custom/image_rgb8_jpg.pdf" {
 }
 
 ///|
-test "oracle custom/image_rgba16.pdf" {
+async test "oracle custom/image_rgba16.pdf" {
   check_pdf(
     "custom/image_rgba16.pdf",
     (
@@ -2347,7 +2347,7 @@ test "oracle custom/image_rgba16.pdf" {
 }
 
 ///|
-test "oracle custom/image_rgba8.pdf" {
+async test "oracle custom/image_rgba8.pdf" {
   check_pdf(
     "custom/image_rgba8.pdf",
     (
@@ -2365,7 +2365,7 @@ test "oracle custom/image_rgba8.pdf" {
 }
 
 ///|
-test "oracle custom/image_rgba8_icc.pdf" {
+async test "oracle custom/image_rgba8_icc.pdf" {
   check_pdf(
     "custom/image_rgba8_icc.pdf",
     (
@@ -2383,7 +2383,7 @@ test "oracle custom/image_rgba8_icc.pdf" {
 }
 
 ///|
-test "oracle custom/integration_coat_of_arms.pdf" {
+async test "oracle custom/integration_coat_of_arms.pdf" {
   check_pdf(
     "custom/integration_coat_of_arms.pdf",
     (
@@ -2401,7 +2401,7 @@ test "oracle custom/integration_coat_of_arms.pdf" {
 }
 
 ///|
-test "oracle custom/integration_diagram.pdf" {
+async test "oracle custom/integration_diagram.pdf" {
   check_pdf(
     "custom/integration_diagram.pdf",
     (
@@ -2419,7 +2419,7 @@ test "oracle custom/integration_diagram.pdf" {
 }
 
 ///|
-test "oracle custom/integration_matplotlib.pdf" {
+async test "oracle custom/integration_matplotlib.pdf" {
   check_pdf(
     "custom/integration_matplotlib.pdf",
     (
@@ -2437,7 +2437,7 @@ test "oracle custom/integration_matplotlib.pdf" {
 }
 
 ///|
-test "oracle custom/integration_matplotlib_2.pdf" {
+async test "oracle custom/integration_matplotlib_2.pdf" {
   check_pdf(
     "custom/integration_matplotlib_2.pdf",
     (
@@ -2455,7 +2455,7 @@ test "oracle custom/integration_matplotlib_2.pdf" {
 }
 
 ///|
-test "oracle custom/issue1023.pdf" {
+async test "oracle custom/issue1023.pdf" {
   check_pdf(
     "custom/issue1023.pdf",
     (
@@ -2473,7 +2473,7 @@ test "oracle custom/issue1023.pdf" {
 }
 
 ///|
-test "oracle custom/issue11.pdf" {
+async test "oracle custom/issue11.pdf" {
   check_pdf(
     "custom/issue11.pdf",
     (
@@ -2491,7 +2491,7 @@ test "oracle custom/issue11.pdf" {
 }
 
 ///|
-test "oracle custom/issue175.pdf" {
+async test "oracle custom/issue175.pdf" {
   check_pdf(
     "custom/issue175.pdf",
     (
@@ -2509,7 +2509,7 @@ test "oracle custom/issue175.pdf" {
 }
 
 ///|
-test "oracle custom/issue41.pdf" {
+async test "oracle custom/issue41.pdf" {
   check_pdf(
     "custom/issue41.pdf",
     (
@@ -2527,7 +2527,7 @@ test "oracle custom/issue41.pdf" {
 }
 
 ///|
-test "oracle custom/issue44.pdf" {
+async test "oracle custom/issue44.pdf" {
   check_pdf(
     "custom/issue44.pdf",
     (
@@ -2545,7 +2545,7 @@ test "oracle custom/issue44.pdf" {
 }
 
 ///|
-test "oracle custom/issue53.pdf" {
+async test "oracle custom/issue53.pdf" {
   check_pdf(
     "custom/issue53.pdf",
     (
@@ -2563,7 +2563,7 @@ test "oracle custom/issue53.pdf" {
 }
 
 ///|
-test "oracle custom/issue629.pdf" {
+async test "oracle custom/issue629.pdf" {
   check_pdf(
     "custom/issue629.pdf",
     (
@@ -2581,7 +2581,7 @@ test "oracle custom/issue629.pdf" {
 }
 
 ///|
-test "oracle custom/issue968.pdf" {
+async test "oracle custom/issue968.pdf" {
   check_pdf(
     "custom/issue968.pdf",
     (
@@ -2599,7 +2599,7 @@ test "oracle custom/issue968.pdf" {
 }
 
 ///|
-test "oracle custom/issue994.pdf" {
+async test "oracle custom/issue994.pdf" {
   check_pdf(
     "custom/issue994.pdf",
     (
@@ -2617,7 +2617,7 @@ test "oracle custom/issue994.pdf" {
 }
 
 ///|
-test "oracle custom/issue_clipping_panic.pdf" {
+async test "oracle custom/issue_clipping_panic.pdf" {
   check_pdf(
     "custom/issue_clipping_panic.pdf",
     (
@@ -2635,7 +2635,7 @@ test "oracle custom/issue_clipping_panic.pdf" {
 }
 
 ///|
-test "oracle custom/issue_cmap_lookup.pdf" {
+async test "oracle custom/issue_cmap_lookup.pdf" {
   check_pdf(
     "custom/issue_cmap_lookup.pdf",
     (
@@ -2663,7 +2663,7 @@ test "oracle custom/issue_cmap_lookup.pdf" {
 }
 
 ///|
-test "oracle custom/issue_cubic_start_end.pdf" {
+async test "oracle custom/issue_cubic_start_end.pdf" {
   check_pdf(
     "custom/issue_cubic_start_end.pdf",
     (
@@ -2681,7 +2681,7 @@ test "oracle custom/issue_cubic_start_end.pdf" {
 }
 
 ///|
-test "oracle custom/issue_isolate_shading_transform.pdf" {
+async test "oracle custom/issue_isolate_shading_transform.pdf" {
   check_pdf(
     "custom/issue_isolate_shading_transform.pdf",
     (
@@ -2699,7 +2699,7 @@ test "oracle custom/issue_isolate_shading_transform.pdf" {
 }
 
 ///|
-test "oracle custom/issue_missing_jpeg_image.pdf" {
+async test "oracle custom/issue_missing_jpeg_image.pdf" {
   check_pdf(
     "custom/issue_missing_jpeg_image.pdf",
     (
@@ -2717,7 +2717,7 @@ test "oracle custom/issue_missing_jpeg_image.pdf" {
 }
 
 ///|
-test "oracle custom/issue_panic_with_clip.pdf" {
+async test "oracle custom/issue_panic_with_clip.pdf" {
   check_pdf(
     "custom/issue_panic_with_clip.pdf",
     (
@@ -2750,7 +2750,7 @@ test "oracle custom/issue_panic_with_clip.pdf" {
 }
 
 ///|
-test "oracle custom/issue_panic_with_nested_clip.pdf" {
+async test "oracle custom/issue_panic_with_nested_clip.pdf" {
   check_pdf(
     "custom/issue_panic_with_nested_clip.pdf",
     (
@@ -2773,7 +2773,7 @@ test "oracle custom/issue_panic_with_nested_clip.pdf" {
 }
 
 ///|
-test "oracle custom/issue_predictor_with_null.pdf" {
+async test "oracle custom/issue_predictor_with_null.pdf" {
   check_pdf(
     "custom/issue_predictor_with_null.pdf",
     (
@@ -2791,7 +2791,7 @@ test "oracle custom/issue_predictor_with_null.pdf" {
 }
 
 ///|
-test "oracle custom/issue_scaled_glyph.pdf" {
+async test "oracle custom/issue_scaled_glyph.pdf" {
   check_pdf(
     "custom/issue_scaled_glyph.pdf",
     (
@@ -2809,7 +2809,7 @@ test "oracle custom/issue_scaled_glyph.pdf" {
 }
 
 ///|
-test "oracle custom/issue_stream_abbreviations.pdf" {
+async test "oracle custom/issue_stream_abbreviations.pdf" {
   check_pdf(
     "custom/issue_stream_abbreviations.pdf",
     (
@@ -2837,7 +2837,7 @@ test "oracle custom/issue_stream_abbreviations.pdf" {
 }
 
 ///|
-test "oracle custom/lopdf_issue_449_1.pdf" {
+async test "oracle custom/lopdf_issue_449_1.pdf" {
   check_pdf(
     "custom/lopdf_issue_449_1.pdf",
     (
@@ -2855,7 +2855,7 @@ test "oracle custom/lopdf_issue_449_1.pdf" {
 }
 
 ///|
-test "oracle custom/lopdf_issue_449_2.pdf" {
+async test "oracle custom/lopdf_issue_449_2.pdf" {
   check_pdf(
     "custom/lopdf_issue_449_2.pdf",
     (
@@ -2873,7 +2873,7 @@ test "oracle custom/lopdf_issue_449_2.pdf" {
 }
 
 ///|
-test "oracle custom/mask_alpha.pdf" {
+async test "oracle custom/mask_alpha.pdf" {
   check_pdf(
     "custom/mask_alpha.pdf",
     (
@@ -2891,7 +2891,7 @@ test "oracle custom/mask_alpha.pdf" {
 }
 
 ///|
-test "oracle custom/mask_bc.pdf" {
+async test "oracle custom/mask_bc.pdf" {
   check_pdf(
     "custom/mask_bc.pdf",
     (
@@ -2909,7 +2909,7 @@ test "oracle custom/mask_bc.pdf" {
 }
 
 ///|
-test "oracle custom/mask_in_type3_glyph.pdf" {
+async test "oracle custom/mask_in_type3_glyph.pdf" {
   check_pdf(
     "custom/mask_in_type3_glyph.pdf",
     (
@@ -2927,7 +2927,7 @@ test "oracle custom/mask_in_type3_glyph.pdf" {
 }
 
 ///|
-test "oracle custom/mask_luminosity.pdf" {
+async test "oracle custom/mask_luminosity.pdf" {
   check_pdf(
     "custom/mask_luminosity.pdf",
     (
@@ -2945,7 +2945,7 @@ test "oracle custom/mask_luminosity.pdf" {
 }
 
 ///|
-test "oracle custom/metadata_in_object_stream_encrypted.pdf" {
+async test "oracle custom/metadata_in_object_stream_encrypted.pdf" {
   check_pdf(
     "custom/metadata_in_object_stream_encrypted.pdf",
     (
@@ -2963,7 +2963,7 @@ test "oracle custom/metadata_in_object_stream_encrypted.pdf" {
 }
 
 ///|
-test "oracle custom/page_media_box_bottom_left.pdf" {
+async test "oracle custom/page_media_box_bottom_left.pdf" {
   check_pdf(
     "custom/page_media_box_bottom_left.pdf",
     (
@@ -2981,7 +2981,7 @@ test "oracle custom/page_media_box_bottom_left.pdf" {
 }
 
 ///|
-test "oracle custom/page_media_box_bottom_right.pdf" {
+async test "oracle custom/page_media_box_bottom_right.pdf" {
   check_pdf(
     "custom/page_media_box_bottom_right.pdf",
     (
@@ -2999,7 +2999,7 @@ test "oracle custom/page_media_box_bottom_right.pdf" {
 }
 
 ///|
-test "oracle custom/page_media_box_top_left.pdf" {
+async test "oracle custom/page_media_box_top_left.pdf" {
   check_pdf(
     "custom/page_media_box_top_left.pdf",
     (
@@ -3017,7 +3017,7 @@ test "oracle custom/page_media_box_top_left.pdf" {
 }
 
 ///|
-test "oracle custom/page_media_box_top_right.pdf" {
+async test "oracle custom/page_media_box_top_right.pdf" {
   check_pdf(
     "custom/page_media_box_top_right.pdf",
     (
@@ -3035,7 +3035,7 @@ test "oracle custom/page_media_box_top_right.pdf" {
 }
 
 ///|
-test "oracle custom/page_media_box_zoomed_out.pdf" {
+async test "oracle custom/page_media_box_zoomed_out.pdf" {
   check_pdf(
     "custom/page_media_box_zoomed_out.pdf",
     (
@@ -3053,7 +3053,7 @@ test "oracle custom/page_media_box_zoomed_out.pdf" {
 }
 
 ///|
-test "oracle custom/page_rotation_180.pdf" {
+async test "oracle custom/page_rotation_180.pdf" {
   check_pdf(
     "custom/page_rotation_180.pdf",
     (
@@ -3071,7 +3071,7 @@ test "oracle custom/page_rotation_180.pdf" {
 }
 
 ///|
-test "oracle custom/page_rotation_270.pdf" {
+async test "oracle custom/page_rotation_270.pdf" {
   check_pdf(
     "custom/page_rotation_270.pdf",
     (
@@ -3089,7 +3089,7 @@ test "oracle custom/page_rotation_270.pdf" {
 }
 
 ///|
-test "oracle custom/page_rotation_90.pdf" {
+async test "oracle custom/page_rotation_90.pdf" {
   check_pdf(
     "custom/page_rotation_90.pdf",
     (
@@ -3107,7 +3107,7 @@ test "oracle custom/page_rotation_90.pdf" {
 }
 
 ///|
-test "oracle custom/page_rotation_none.pdf" {
+async test "oracle custom/page_rotation_none.pdf" {
   check_pdf(
     "custom/page_rotation_none.pdf",
     (
@@ -3125,7 +3125,7 @@ test "oracle custom/page_rotation_none.pdf" {
 }
 
 ///|
-test "oracle custom/password_1.pdf" {
+async test "oracle custom/password_1.pdf" {
   check_pdf(
     "custom/password_1.pdf",
     (
@@ -3135,7 +3135,7 @@ test "oracle custom/password_1.pdf" {
 }
 
 ///|
-test "oracle custom/password_2.pdf" {
+async test "oracle custom/password_2.pdf" {
   check_pdf(
     "custom/password_2.pdf",
     (
@@ -3145,7 +3145,7 @@ test "oracle custom/password_2.pdf" {
 }
 
 ///|
-test "oracle custom/password_encrypted_aes_128.pdf" {
+async test "oracle custom/password_encrypted_aes_128.pdf" {
   check_pdf(
     "custom/password_encrypted_aes_128.pdf",
     (
@@ -3155,7 +3155,7 @@ test "oracle custom/password_encrypted_aes_128.pdf" {
 }
 
 ///|
-test "oracle custom/password_encrypted_aes_256.pdf" {
+async test "oracle custom/password_encrypted_aes_256.pdf" {
   check_pdf(
     "custom/password_encrypted_aes_256.pdf",
     (
@@ -3165,7 +3165,7 @@ test "oracle custom/password_encrypted_aes_256.pdf" {
 }
 
 ///|
-test "oracle custom/password_encrypted_rc4_128.pdf" {
+async test "oracle custom/password_encrypted_rc4_128.pdf" {
   check_pdf(
     "custom/password_encrypted_rc4_128.pdf",
     (
@@ -3175,7 +3175,7 @@ test "oracle custom/password_encrypted_rc4_128.pdf" {
 }
 
 ///|
-test "oracle custom/password_encrypted_rc4_40.pdf" {
+async test "oracle custom/password_encrypted_rc4_40.pdf" {
   check_pdf(
     "custom/password_encrypted_rc4_40.pdf",
     (
@@ -3185,7 +3185,7 @@ test "oracle custom/password_encrypted_rc4_40.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_1.pdf" {
+async test "oracle custom/path_rendering_1.pdf" {
   check_pdf(
     "custom/path_rendering_1.pdf",
     (
@@ -3203,7 +3203,7 @@ test "oracle custom/path_rendering_1.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_10.pdf" {
+async test "oracle custom/path_rendering_10.pdf" {
   check_pdf(
     "custom/path_rendering_10.pdf",
     (
@@ -3221,7 +3221,7 @@ test "oracle custom/path_rendering_10.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_11.pdf" {
+async test "oracle custom/path_rendering_11.pdf" {
   check_pdf(
     "custom/path_rendering_11.pdf",
     (
@@ -3239,7 +3239,7 @@ test "oracle custom/path_rendering_11.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_12.pdf" {
+async test "oracle custom/path_rendering_12.pdf" {
   check_pdf(
     "custom/path_rendering_12.pdf",
     (
@@ -3257,7 +3257,7 @@ test "oracle custom/path_rendering_12.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_13.pdf" {
+async test "oracle custom/path_rendering_13.pdf" {
   check_pdf(
     "custom/path_rendering_13.pdf",
     (
@@ -3275,7 +3275,7 @@ test "oracle custom/path_rendering_13.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_14.pdf" {
+async test "oracle custom/path_rendering_14.pdf" {
   check_pdf(
     "custom/path_rendering_14.pdf",
     (
@@ -3293,7 +3293,7 @@ test "oracle custom/path_rendering_14.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_15.pdf" {
+async test "oracle custom/path_rendering_15.pdf" {
   check_pdf(
     "custom/path_rendering_15.pdf",
     (
@@ -3311,7 +3311,7 @@ test "oracle custom/path_rendering_15.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_16.pdf" {
+async test "oracle custom/path_rendering_16.pdf" {
   check_pdf(
     "custom/path_rendering_16.pdf",
     (
@@ -3329,7 +3329,7 @@ test "oracle custom/path_rendering_16.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_17.pdf" {
+async test "oracle custom/path_rendering_17.pdf" {
   check_pdf(
     "custom/path_rendering_17.pdf",
     (
@@ -3347,7 +3347,7 @@ test "oracle custom/path_rendering_17.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_2.pdf" {
+async test "oracle custom/path_rendering_2.pdf" {
   check_pdf(
     "custom/path_rendering_2.pdf",
     (
@@ -3365,7 +3365,7 @@ test "oracle custom/path_rendering_2.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_3.pdf" {
+async test "oracle custom/path_rendering_3.pdf" {
   check_pdf(
     "custom/path_rendering_3.pdf",
     (
@@ -3383,7 +3383,7 @@ test "oracle custom/path_rendering_3.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_4.pdf" {
+async test "oracle custom/path_rendering_4.pdf" {
   check_pdf(
     "custom/path_rendering_4.pdf",
     (
@@ -3401,7 +3401,7 @@ test "oracle custom/path_rendering_4.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_5.pdf" {
+async test "oracle custom/path_rendering_5.pdf" {
   check_pdf(
     "custom/path_rendering_5.pdf",
     (
@@ -3419,7 +3419,7 @@ test "oracle custom/path_rendering_5.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_6.pdf" {
+async test "oracle custom/path_rendering_6.pdf" {
   check_pdf(
     "custom/path_rendering_6.pdf",
     (
@@ -3437,7 +3437,7 @@ test "oracle custom/path_rendering_6.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_7.pdf" {
+async test "oracle custom/path_rendering_7.pdf" {
   check_pdf(
     "custom/path_rendering_7.pdf",
     (
@@ -3455,7 +3455,7 @@ test "oracle custom/path_rendering_7.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_8.pdf" {
+async test "oracle custom/path_rendering_8.pdf" {
   check_pdf(
     "custom/path_rendering_8.pdf",
     (
@@ -3473,7 +3473,7 @@ test "oracle custom/path_rendering_8.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_9.pdf" {
+async test "oracle custom/path_rendering_9.pdf" {
   check_pdf(
     "custom/path_rendering_9.pdf",
     (
@@ -3491,7 +3491,7 @@ test "oracle custom/path_rendering_9.pdf" {
 }
 
 ///|
-test "oracle custom/path_rendering_dash_array_0_phase.pdf" {
+async test "oracle custom/path_rendering_dash_array_0_phase.pdf" {
   check_pdf(
     "custom/path_rendering_dash_array_0_phase.pdf",
     (
@@ -3509,7 +3509,7 @@ test "oracle custom/path_rendering_dash_array_0_phase.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_background.pdf" {
+async test "oracle custom/pattern_shading_background.pdf" {
   check_pdf(
     "custom/pattern_shading_background.pdf",
     (
@@ -3527,7 +3527,7 @@ test "oracle custom/pattern_shading_background.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_bbox.pdf" {
+async test "oracle custom/pattern_shading_bbox.pdf" {
   check_pdf(
     "custom/pattern_shading_bbox.pdf",
     (
@@ -3545,7 +3545,7 @@ test "oracle custom/pattern_shading_bbox.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_on_text.pdf" {
+async test "oracle custom/pattern_shading_on_text.pdf" {
   check_pdf(
     "custom/pattern_shading_on_text.pdf",
     (
@@ -3563,7 +3563,7 @@ test "oracle custom/pattern_shading_on_text.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type0_7.pdf" {
+async test "oracle custom/pattern_shading_type0_7.pdf" {
   check_pdf(
     "custom/pattern_shading_type0_7.pdf",
     (
@@ -3581,7 +3581,7 @@ test "oracle custom/pattern_shading_type0_7.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type0_transform.pdf" {
+async test "oracle custom/pattern_shading_type0_transform.pdf" {
   check_pdf(
     "custom/pattern_shading_type0_transform.pdf",
     (
@@ -3599,7 +3599,7 @@ test "oracle custom/pattern_shading_type0_transform.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type1_1.pdf" {
+async test "oracle custom/pattern_shading_type1_1.pdf" {
   check_pdf(
     "custom/pattern_shading_type1_1.pdf",
     (
@@ -3617,7 +3617,7 @@ test "oracle custom/pattern_shading_type1_1.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type1_2.pdf" {
+async test "oracle custom/pattern_shading_type1_2.pdf" {
   check_pdf(
     "custom/pattern_shading_type1_2.pdf",
     (
@@ -3635,7 +3635,7 @@ test "oracle custom/pattern_shading_type1_2.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type1_3.pdf" {
+async test "oracle custom/pattern_shading_type1_3.pdf" {
   check_pdf(
     "custom/pattern_shading_type1_3.pdf",
     (
@@ -3653,7 +3653,7 @@ test "oracle custom/pattern_shading_type1_3.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type1_4.pdf" {
+async test "oracle custom/pattern_shading_type1_4.pdf" {
   check_pdf(
     "custom/pattern_shading_type1_4.pdf",
     (
@@ -3671,7 +3671,7 @@ test "oracle custom/pattern_shading_type1_4.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type1_5.pdf" {
+async test "oracle custom/pattern_shading_type1_5.pdf" {
   check_pdf(
     "custom/pattern_shading_type1_5.pdf",
     (
@@ -3689,7 +3689,7 @@ test "oracle custom/pattern_shading_type1_5.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type1_6.pdf" {
+async test "oracle custom/pattern_shading_type1_6.pdf" {
   check_pdf(
     "custom/pattern_shading_type1_6.pdf",
     (
@@ -3707,7 +3707,7 @@ test "oracle custom/pattern_shading_type1_6.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type1_transform.pdf" {
+async test "oracle custom/pattern_shading_type1_transform.pdf" {
   check_pdf(
     "custom/pattern_shading_type1_transform.pdf",
     (
@@ -3725,7 +3725,7 @@ test "oracle custom/pattern_shading_type1_transform.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type2_1.pdf" {
+async test "oracle custom/pattern_shading_type2_1.pdf" {
   check_pdf(
     "custom/pattern_shading_type2_1.pdf",
     (
@@ -3743,7 +3743,7 @@ test "oracle custom/pattern_shading_type2_1.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type2_2.pdf" {
+async test "oracle custom/pattern_shading_type2_2.pdf" {
   check_pdf(
     "custom/pattern_shading_type2_2.pdf",
     (
@@ -3761,7 +3761,7 @@ test "oracle custom/pattern_shading_type2_2.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type2_3_stops.pdf" {
+async test "oracle custom/pattern_shading_type2_3_stops.pdf" {
   check_pdf(
     "custom/pattern_shading_type2_3_stops.pdf",
     (
@@ -3779,7 +3779,7 @@ test "oracle custom/pattern_shading_type2_3_stops.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type2_many.pdf" {
+async test "oracle custom/pattern_shading_type2_many.pdf" {
   check_pdf(
     "custom/pattern_shading_type2_many.pdf",
     (
@@ -3797,7 +3797,7 @@ test "oracle custom/pattern_shading_type2_many.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type2_no_extend.pdf" {
+async test "oracle custom/pattern_shading_type2_no_extend.pdf" {
   check_pdf(
     "custom/pattern_shading_type2_no_extend.pdf",
     (
@@ -3815,7 +3815,7 @@ test "oracle custom/pattern_shading_type2_no_extend.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type2_no_extend_with_background.pdf" {
+async test "oracle custom/pattern_shading_type2_no_extend_with_background.pdf" {
   check_pdf(
     "custom/pattern_shading_type2_no_extend_with_background.pdf",
     (
@@ -3833,7 +3833,7 @@ test "oracle custom/pattern_shading_type2_no_extend_with_background.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type2_out_of_viewport.pdf" {
+async test "oracle custom/pattern_shading_type2_out_of_viewport.pdf" {
   check_pdf(
     "custom/pattern_shading_type2_out_of_viewport.pdf",
     (
@@ -3851,7 +3851,7 @@ test "oracle custom/pattern_shading_type2_out_of_viewport.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type2_slanted.pdf" {
+async test "oracle custom/pattern_shading_type2_slanted.pdf" {
   check_pdf(
     "custom/pattern_shading_type2_slanted.pdf",
     (
@@ -3869,7 +3869,7 @@ test "oracle custom/pattern_shading_type2_slanted.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type3_1.pdf" {
+async test "oracle custom/pattern_shading_type3_1.pdf" {
   check_pdf(
     "custom/pattern_shading_type3_1.pdf",
     (
@@ -3887,7 +3887,7 @@ test "oracle custom/pattern_shading_type3_1.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type3_2.pdf" {
+async test "oracle custom/pattern_shading_type3_2.pdf" {
   check_pdf(
     "custom/pattern_shading_type3_2.pdf",
     (
@@ -3905,7 +3905,7 @@ test "oracle custom/pattern_shading_type3_2.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type3_3.pdf" {
+async test "oracle custom/pattern_shading_type3_3.pdf" {
   check_pdf(
     "custom/pattern_shading_type3_3.pdf",
     (
@@ -3923,7 +3923,7 @@ test "oracle custom/pattern_shading_type3_3.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type4_2.pdf" {
+async test "oracle custom/pattern_shading_type4_2.pdf" {
   check_pdf(
     "custom/pattern_shading_type4_2.pdf",
     (
@@ -3941,7 +3941,7 @@ test "oracle custom/pattern_shading_type4_2.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type6_2.pdf" {
+async test "oracle custom/pattern_shading_type6_2.pdf" {
   check_pdf(
     "custom/pattern_shading_type6_2.pdf",
     (
@@ -3959,7 +3959,7 @@ test "oracle custom/pattern_shading_type6_2.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_shading_type7_background.pdf" {
+async test "oracle custom/pattern_shading_type7_background.pdf" {
   check_pdf(
     "custom/pattern_shading_type7_background.pdf",
     (
@@ -3977,7 +3977,7 @@ test "oracle custom/pattern_shading_type7_background.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_inner_transform.pdf" {
+async test "oracle custom/pattern_tiling_inner_transform.pdf" {
   check_pdf(
     "custom/pattern_tiling_inner_transform.pdf",
     (
@@ -3995,7 +3995,7 @@ test "oracle custom/pattern_tiling_inner_transform.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_large_x_step.pdf" {
+async test "oracle custom/pattern_tiling_large_x_step.pdf" {
   check_pdf(
     "custom/pattern_tiling_large_x_step.pdf",
     (
@@ -4013,7 +4013,7 @@ test "oracle custom/pattern_tiling_large_x_step.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_lines.pdf" {
+async test "oracle custom/pattern_tiling_lines.pdf" {
   check_pdf(
     "custom/pattern_tiling_lines.pdf",
     (
@@ -4031,7 +4031,7 @@ test "oracle custom/pattern_tiling_lines.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_nested.pdf" {
+async test "oracle custom/pattern_tiling_nested.pdf" {
   check_pdf(
     "custom/pattern_tiling_nested.pdf",
     (
@@ -4049,7 +4049,7 @@ test "oracle custom/pattern_tiling_nested.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_rotated.pdf" {
+async test "oracle custom/pattern_tiling_rotated.pdf" {
   check_pdf(
     "custom/pattern_tiling_rotated.pdf",
     (
@@ -4067,7 +4067,7 @@ test "oracle custom/pattern_tiling_rotated.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_rotated_shape.pdf" {
+async test "oracle custom/pattern_tiling_rotated_shape.pdf" {
   check_pdf(
     "custom/pattern_tiling_rotated_shape.pdf",
     (
@@ -4085,7 +4085,7 @@ test "oracle custom/pattern_tiling_rotated_shape.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_simple.pdf" {
+async test "oracle custom/pattern_tiling_simple.pdf" {
   check_pdf(
     "custom/pattern_tiling_simple.pdf",
     (
@@ -4103,7 +4103,7 @@ test "oracle custom/pattern_tiling_simple.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_small.pdf" {
+async test "oracle custom/pattern_tiling_small.pdf" {
   check_pdf(
     "custom/pattern_tiling_small.pdf",
     (
@@ -4121,7 +4121,7 @@ test "oracle custom/pattern_tiling_small.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_small_cell.pdf" {
+async test "oracle custom/pattern_tiling_small_cell.pdf" {
   check_pdf(
     "custom/pattern_tiling_small_cell.pdf",
     (
@@ -4139,7 +4139,7 @@ test "oracle custom/pattern_tiling_small_cell.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_small_x_and_y_step.pdf" {
+async test "oracle custom/pattern_tiling_small_x_and_y_step.pdf" {
   check_pdf(
     "custom/pattern_tiling_small_x_and_y_step.pdf",
     (
@@ -4157,7 +4157,7 @@ test "oracle custom/pattern_tiling_small_x_and_y_step.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_small_x_step.pdf" {
+async test "oracle custom/pattern_tiling_small_x_step.pdf" {
   check_pdf(
     "custom/pattern_tiling_small_x_step.pdf",
     (
@@ -4175,7 +4175,7 @@ test "oracle custom/pattern_tiling_small_x_step.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_stencil.pdf" {
+async test "oracle custom/pattern_tiling_stencil.pdf" {
   check_pdf(
     "custom/pattern_tiling_stencil.pdf",
     (
@@ -4193,7 +4193,7 @@ test "oracle custom/pattern_tiling_stencil.pdf" {
 }
 
 ///|
-test "oracle custom/pattern_tiling_with_text.pdf" {
+async test "oracle custom/pattern_tiling_with_text.pdf" {
   check_pdf(
     "custom/pattern_tiling_with_text.pdf",
     (
@@ -4211,7 +4211,7 @@ test "oracle custom/pattern_tiling_with_text.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_100k_0138.pdf" {
+async test "oracle custom/pdftc_100k_0138.pdf" {
   check_pdf(
     "custom/pdftc_100k_0138.pdf",
     (
@@ -4229,7 +4229,7 @@ test "oracle custom/pdftc_100k_0138.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_100k_1071.pdf" {
+async test "oracle custom/pdftc_100k_1071.pdf" {
   check_pdf(
     "custom/pdftc_100k_1071.pdf",
     (
@@ -4247,7 +4247,7 @@ test "oracle custom/pdftc_100k_1071.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_100k_1731.pdf" {
+async test "oracle custom/pdftc_100k_1731.pdf" {
   check_pdf(
     "custom/pdftc_100k_1731.pdf",
     (
@@ -4270,7 +4270,7 @@ test "oracle custom/pdftc_100k_1731.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_100k_1894.pdf" {
+async test "oracle custom/pdftc_100k_1894.pdf" {
   check_pdf(
     "custom/pdftc_100k_1894.pdf",
     (
@@ -4463,7 +4463,7 @@ test "oracle custom/pdftc_100k_1894.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0007_page_4.pdf" {
+async test "oracle custom/pdftc_900k_0007_page_4.pdf" {
   check_pdf(
     "custom/pdftc_900k_0007_page_4.pdf",
     (
@@ -4481,7 +4481,7 @@ test "oracle custom/pdftc_900k_0007_page_4.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0012_page_1.pdf" {
+async test "oracle custom/pdftc_900k_0012_page_1.pdf" {
   check_pdf(
     "custom/pdftc_900k_0012_page_1.pdf",
     (
@@ -4499,7 +4499,7 @@ test "oracle custom/pdftc_900k_0012_page_1.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0140_page_3.pdf" {
+async test "oracle custom/pdftc_900k_0140_page_3.pdf" {
   check_pdf(
     "custom/pdftc_900k_0140_page_3.pdf",
     (
@@ -4517,7 +4517,7 @@ test "oracle custom/pdftc_900k_0140_page_3.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0156_page_2.pdf" {
+async test "oracle custom/pdftc_900k_0156_page_2.pdf" {
   check_pdf(
     "custom/pdftc_900k_0156_page_2.pdf",
     (
@@ -4535,7 +4535,7 @@ test "oracle custom/pdftc_900k_0156_page_2.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0240_page_2.pdf" {
+async test "oracle custom/pdftc_900k_0240_page_2.pdf" {
   check_pdf(
     "custom/pdftc_900k_0240_page_2.pdf",
     (
@@ -4553,7 +4553,7 @@ test "oracle custom/pdftc_900k_0240_page_2.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0319_page_1.pdf" {
+async test "oracle custom/pdftc_900k_0319_page_1.pdf" {
   check_pdf(
     "custom/pdftc_900k_0319_page_1.pdf",
     (
@@ -4571,7 +4571,7 @@ test "oracle custom/pdftc_900k_0319_page_1.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0584_page_1.pdf" {
+async test "oracle custom/pdftc_900k_0584_page_1.pdf" {
   check_pdf(
     "custom/pdftc_900k_0584_page_1.pdf",
     (
@@ -4589,7 +4589,7 @@ test "oracle custom/pdftc_900k_0584_page_1.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0907.pdf" {
+async test "oracle custom/pdftc_900k_0907.pdf" {
   check_pdf(
     "custom/pdftc_900k_0907.pdf",
     (
@@ -4612,7 +4612,7 @@ test "oracle custom/pdftc_900k_0907.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0917_page_1_reduced.pdf" {
+async test "oracle custom/pdftc_900k_0917_page_1_reduced.pdf" {
   check_pdf(
     "custom/pdftc_900k_0917_page_1_reduced.pdf",
     (
@@ -4630,7 +4630,7 @@ test "oracle custom/pdftc_900k_0917_page_1_reduced.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0930_reduced.pdf" {
+async test "oracle custom/pdftc_900k_0930_reduced.pdf" {
   check_pdf(
     "custom/pdftc_900k_0930_reduced.pdf",
     (
@@ -4648,7 +4648,7 @@ test "oracle custom/pdftc_900k_0930_reduced.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_0974_page_1.pdf" {
+async test "oracle custom/pdftc_900k_0974_page_1.pdf" {
   check_pdf(
     "custom/pdftc_900k_0974_page_1.pdf",
     (
@@ -4666,7 +4666,7 @@ test "oracle custom/pdftc_900k_0974_page_1.pdf" {
 }
 
 ///|
-test "oracle custom/pdftc_900k_1016_page_3.pdf" {
+async test "oracle custom/pdftc_900k_1016_page_3.pdf" {
   check_pdf(
     "custom/pdftc_900k_1016_page_3.pdf",
     (
@@ -4684,7 +4684,7 @@ test "oracle custom/pdftc_900k_1016_page_3.pdf" {
 }
 
 ///|
-test "oracle custom/rendering_conflation_artifacts.pdf" {
+async test "oracle custom/rendering_conflation_artifacts.pdf" {
   check_pdf(
     "custom/rendering_conflation_artifacts.pdf",
     (
@@ -4732,7 +4732,7 @@ test "oracle custom/rendering_conflation_artifacts.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_clipPath_mixed_clip_rule.pdf" {
+async test "oracle custom/resvg_masking_clipPath_mixed_clip_rule.pdf" {
   check_pdf(
     "custom/resvg_masking_clipPath_mixed_clip_rule.pdf",
     (
@@ -4750,7 +4750,7 @@ test "oracle custom/resvg_masking_clipPath_mixed_clip_rule.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_clipPath_nested_clip_path.pdf" {
+async test "oracle custom/resvg_masking_clipPath_nested_clip_path.pdf" {
   check_pdf(
     "custom/resvg_masking_clipPath_nested_clip_path.pdf",
     (
@@ -4768,7 +4768,7 @@ test "oracle custom/resvg_masking_clipPath_nested_clip_path.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_clipPath_overlapped_shapes_with_evenodd.pdf" {
+async test "oracle custom/resvg_masking_clipPath_overlapped_shapes_with_evenodd.pdf" {
   check_pdf(
     "custom/resvg_masking_clipPath_overlapped_shapes_with_evenodd.pdf",
     (
@@ -4786,7 +4786,7 @@ test "oracle custom/resvg_masking_clipPath_overlapped_shapes_with_evenodd.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_clipPath_self_recursive.pdf" {
+async test "oracle custom/resvg_masking_clipPath_self_recursive.pdf" {
   check_pdf(
     "custom/resvg_masking_clipPath_self_recursive.pdf",
     (
@@ -4804,7 +4804,7 @@ test "oracle custom/resvg_masking_clipPath_self_recursive.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_mask_on_self.pdf" {
+async test "oracle custom/resvg_masking_mask_mask_on_self.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_mask_on_self.pdf",
     (
@@ -4822,7 +4822,7 @@ test "oracle custom/resvg_masking_mask_mask_on_self.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_mask_on_self_with_mask_type_alpha.pdf" {
+async test "oracle custom/resvg_masking_mask_mask_on_self_with_mask_type_alpha.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_mask_on_self_with_mask_type_alpha.pdf",
     (
@@ -4840,7 +4840,7 @@ test "oracle custom/resvg_masking_mask_mask_on_self_with_mask_type_alpha.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_mask_type_alpha.pdf" {
+async test "oracle custom/resvg_masking_mask_mask_type_alpha.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_mask_type_alpha.pdf",
     (
@@ -4858,7 +4858,7 @@ test "oracle custom/resvg_masking_mask_mask_type_alpha.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_mask_type_luminance.pdf" {
+async test "oracle custom/resvg_masking_mask_mask_type_luminance.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_mask_type_luminance.pdf",
     (
@@ -4876,7 +4876,7 @@ test "oracle custom/resvg_masking_mask_mask_type_luminance.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_recursive.pdf" {
+async test "oracle custom/resvg_masking_mask_recursive.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_recursive.pdf",
     (
@@ -4894,7 +4894,7 @@ test "oracle custom/resvg_masking_mask_recursive.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_recursive_on_child.pdf" {
+async test "oracle custom/resvg_masking_mask_recursive_on_child.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_recursive_on_child.pdf",
     (
@@ -4912,7 +4912,7 @@ test "oracle custom/resvg_masking_mask_recursive_on_child.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_recursive_on_self.pdf" {
+async test "oracle custom/resvg_masking_mask_recursive_on_self.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_recursive_on_self.pdf",
     (
@@ -4930,7 +4930,7 @@ test "oracle custom/resvg_masking_mask_recursive_on_self.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_self_recursive.pdf" {
+async test "oracle custom/resvg_masking_mask_self_recursive.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_self_recursive.pdf",
     (
@@ -4948,7 +4948,7 @@ test "oracle custom/resvg_masking_mask_self_recursive.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_transform_on_shape.pdf" {
+async test "oracle custom/resvg_masking_mask_transform_on_shape.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_transform_on_shape.pdf",
     (
@@ -4966,7 +4966,7 @@ test "oracle custom/resvg_masking_mask_transform_on_shape.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_with_clip_path.pdf" {
+async test "oracle custom/resvg_masking_mask_with_clip_path.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_with_clip_path.pdf",
     (
@@ -4984,7 +4984,7 @@ test "oracle custom/resvg_masking_mask_with_clip_path.pdf" {
 }
 
 ///|
-test "oracle custom/resvg_masking_mask_with_image.pdf" {
+async test "oracle custom/resvg_masking_mask_with_image.pdf" {
   check_pdf(
     "custom/resvg_masking_mask_with_image.pdf",
     (
@@ -5002,7 +5002,7 @@ test "oracle custom/resvg_masking_mask_with_image.pdf" {
 }
 
 ///|
-test "oracle custom/separation_none.pdf" {
+async test "oracle custom/separation_none.pdf" {
   check_pdf(
     "custom/separation_none.pdf",
     (
@@ -5020,7 +5020,7 @@ test "oracle custom/separation_none.pdf" {
 }
 
 ///|
-test "oracle custom/shading_operator_1.pdf" {
+async test "oracle custom/shading_operator_1.pdf" {
   check_pdf(
     "custom/shading_operator_1.pdf",
     (
@@ -5043,7 +5043,7 @@ test "oracle custom/shading_operator_1.pdf" {
 }
 
 ///|
-test "oracle custom/shading_operator_2.pdf" {
+async test "oracle custom/shading_operator_2.pdf" {
   check_pdf(
     "custom/shading_operator_2.pdf",
     (
@@ -5061,7 +5061,7 @@ test "oracle custom/shading_operator_2.pdf" {
 }
 
 ///|
-test "oracle custom/stream_ccit_not_enough_data.pdf" {
+async test "oracle custom/stream_ccit_not_enough_data.pdf" {
   check_pdf(
     "custom/stream_ccit_not_enough_data.pdf",
     (
@@ -5084,7 +5084,7 @@ test "oracle custom/stream_ccit_not_enough_data.pdf" {
 }
 
 ///|
-test "oracle custom/stream_flate_bpc_1.pdf" {
+async test "oracle custom/stream_flate_bpc_1.pdf" {
   check_pdf(
     "custom/stream_flate_bpc_1.pdf",
     (
@@ -5127,7 +5127,7 @@ test "oracle custom/stream_flate_bpc_1.pdf" {
 }
 
 ///|
-test "oracle custom/stream_jpx_1.pdf" {
+async test "oracle custom/stream_jpx_1.pdf" {
   check_pdf(
     "custom/stream_jpx_1.pdf",
     (
@@ -5175,7 +5175,7 @@ test "oracle custom/stream_jpx_1.pdf" {
 }
 
 ///|
-test "oracle custom/stream_jpx_3.pdf" {
+async test "oracle custom/stream_jpx_3.pdf" {
   check_pdf(
     "custom/stream_jpx_3.pdf",
     (
@@ -5208,7 +5208,7 @@ test "oracle custom/stream_jpx_3.pdf" {
 }
 
 ///|
-test "oracle custom/stream_jpx_5.pdf" {
+async test "oracle custom/stream_jpx_5.pdf" {
   check_pdf(
     "custom/stream_jpx_5.pdf",
     (
@@ -5226,7 +5226,7 @@ test "oracle custom/stream_jpx_5.pdf" {
 }
 
 ///|
-test "oracle custom/stream_jpx_6.pdf" {
+async test "oracle custom/stream_jpx_6.pdf" {
   check_pdf(
     "custom/stream_jpx_6.pdf",
     (
@@ -5244,7 +5244,7 @@ test "oracle custom/stream_jpx_6.pdf" {
 }
 
 ///|
-test "oracle custom/stroke_properties.pdf" {
+async test "oracle custom/stroke_properties.pdf" {
   check_pdf(
     "custom/stroke_properties.pdf",
     (
@@ -5262,7 +5262,7 @@ test "oracle custom/stroke_properties.pdf" {
 }
 
 ///|
-test "oracle custom/text-fading.pdf" {
+async test "oracle custom/text-fading.pdf" {
   check_pdf(
     "custom/text-fading.pdf",
     (
@@ -5280,7 +5280,7 @@ test "oracle custom/text-fading.pdf" {
 }
 
 ///|
-test "oracle custom/text_filled_complex_paint.pdf" {
+async test "oracle custom/text_filled_complex_paint.pdf" {
   check_pdf(
     "custom/text_filled_complex_paint.pdf",
     (
@@ -5298,7 +5298,7 @@ test "oracle custom/text_filled_complex_paint.pdf" {
 }
 
 ///|
-test "oracle custom/text_no_explicit_font.pdf" {
+async test "oracle custom/text_no_explicit_font.pdf" {
   check_pdf(
     "custom/text_no_explicit_font.pdf",
     (
@@ -5316,7 +5316,7 @@ test "oracle custom/text_no_explicit_font.pdf" {
 }
 
 ///|
-test "oracle custom/text_rendering_1.pdf" {
+async test "oracle custom/text_rendering_1.pdf" {
   check_pdf(
     "custom/text_rendering_1.pdf",
     (
@@ -5334,7 +5334,7 @@ test "oracle custom/text_rendering_1.pdf" {
 }
 
 ///|
-test "oracle custom/text_rendering_2.pdf" {
+async test "oracle custom/text_rendering_2.pdf" {
   check_pdf(
     "custom/text_rendering_2.pdf",
     (
@@ -5357,7 +5357,7 @@ test "oracle custom/text_rendering_2.pdf" {
 }
 
 ///|
-test "oracle custom/text_rendering_3.pdf" {
+async test "oracle custom/text_rendering_3.pdf" {
   check_pdf(
     "custom/text_rendering_3.pdf",
     (
@@ -5375,7 +5375,7 @@ test "oracle custom/text_rendering_3.pdf" {
 }
 
 ///|
-test "oracle custom/text_rendering_4.pdf" {
+async test "oracle custom/text_rendering_4.pdf" {
   check_pdf(
     "custom/text_rendering_4.pdf",
     (
@@ -5393,7 +5393,7 @@ test "oracle custom/text_rendering_4.pdf" {
 }
 
 ///|
-test "oracle custom/text_rendering_5.pdf" {
+async test "oracle custom/text_rendering_5.pdf" {
   check_pdf(
     "custom/text_rendering_5.pdf",
     (
@@ -5411,7 +5411,7 @@ test "oracle custom/text_rendering_5.pdf" {
 }
 
 ///|
-test "oracle custom/text_rendering_clipping.pdf" {
+async test "oracle custom/text_rendering_clipping.pdf" {
   check_pdf(
     "custom/text_rendering_clipping.pdf",
     (
@@ -5429,7 +5429,7 @@ test "oracle custom/text_rendering_clipping.pdf" {
 }
 
 ///|
-test "oracle custom/text_rendering_stroking_clipping.pdf" {
+async test "oracle custom/text_rendering_stroking_clipping.pdf" {
   check_pdf(
     "custom/text_rendering_stroking_clipping.pdf",
     (
@@ -5447,7 +5447,7 @@ test "oracle custom/text_rendering_stroking_clipping.pdf" {
 }
 
 ///|
-test "oracle custom/text_stroked_complex_paint.pdf" {
+async test "oracle custom/text_stroked_complex_paint.pdf" {
   check_pdf(
     "custom/text_stroked_complex_paint.pdf",
     (
@@ -5465,7 +5465,7 @@ test "oracle custom/text_stroked_complex_paint.pdf" {
 }
 
 ///|
-test "oracle custom/text_with_rise.pdf" {
+async test "oracle custom/text_with_rise.pdf" {
   check_pdf(
     "custom/text_with_rise.pdf",
     (
@@ -5483,7 +5483,7 @@ test "oracle custom/text_with_rise.pdf" {
 }
 
 ///|
-test "oracle custom/tile_clamp_bug.pdf" {
+async test "oracle custom/tile_clamp_bug.pdf" {
   check_pdf(
     "custom/tile_clamp_bug.pdf",
     (
@@ -5501,7 +5501,7 @@ test "oracle custom/tile_clamp_bug.pdf" {
 }
 
 ///|
-test "oracle custom/type0_function_too_many_entries.pdf" {
+async test "oracle custom/type0_function_too_many_entries.pdf" {
   check_pdf(
     "custom/type0_function_too_many_entries.pdf",
     (
@@ -5519,7 +5519,7 @@ test "oracle custom/type0_function_too_many_entries.pdf" {
 }
 
 ///|
-test "oracle custom/xobject_1.pdf" {
+async test "oracle custom/xobject_1.pdf" {
   check_pdf(
     "custom/xobject_1.pdf",
     (
@@ -5537,7 +5537,7 @@ test "oracle custom/xobject_1.pdf" {
 }
 
 ///|
-test "oracle custom/xobject_matrix.pdf" {
+async test "oracle custom/xobject_matrix.pdf" {
   check_pdf(
     "custom/xobject_matrix.pdf",
     (
@@ -5555,7 +5555,7 @@ test "oracle custom/xobject_matrix.pdf" {
 }
 
 ///|
-test "oracle custom/xobject_with_fill_opacity.pdf" {
+async test "oracle custom/xobject_with_fill_opacity.pdf" {
   check_pdf(
     "custom/xobject_with_fill_opacity.pdf",
     (
@@ -5573,7 +5573,7 @@ test "oracle custom/xobject_with_fill_opacity.pdf" {
 }
 
 ///|
-test "oracle custom/xref_f2_len_8.pdf" {
+async test "oracle custom/xref_f2_len_8.pdf" {
   check_pdf(
     "custom/xref_f2_len_8.pdf",
     (
@@ -5666,7 +5666,7 @@ test "oracle custom/xref_f2_len_8.pdf" {
 }
 
 ///|
-test "oracle custom/xref_invalid_offsets.pdf" {
+async test "oracle custom/xref_invalid_offsets.pdf" {
   check_pdf(
     "custom/xref_invalid_offsets.pdf",
     (
@@ -5684,7 +5684,7 @@ test "oracle custom/xref_invalid_offsets.pdf" {
 }
 
 ///|
-test "oracle load/encrypted_oob_length.pdf" {
+async test "oracle load/encrypted_oob_length.pdf" {
   check_pdf(
     "load/encrypted_oob_length.pdf",
     (
@@ -5694,7 +5694,7 @@ test "oracle load/encrypted_oob_length.pdf" {
 }
 
 ///|
-test "oracle load/issue1051.pdf" {
+async test "oracle load/issue1051.pdf" {
   check_pdf(
     "load/issue1051.pdf",
     (
@@ -5704,7 +5704,7 @@ test "oracle load/issue1051.pdf" {
 }
 
 ///|
-test "oracle load/issue1321.pdf" {
+async test "oracle load/issue1321.pdf" {
   check_pdf(
     "load/issue1321.pdf",
     (
@@ -5722,7 +5722,7 @@ test "oracle load/issue1321.pdf" {
 }
 
 ///|
-test "oracle load/issue152.pdf" {
+async test "oracle load/issue152.pdf" {
   check_pdf(
     "load/issue152.pdf",
     (
@@ -5732,7 +5732,7 @@ test "oracle load/issue152.pdf" {
 }
 
 ///|
-test "oracle load/issue153.pdf" {
+async test "oracle load/issue153.pdf" {
   check_pdf(
     "load/issue153.pdf",
     (
@@ -5750,7 +5750,7 @@ test "oracle load/issue153.pdf" {
 }
 
 ///|
-test "oracle load/issue154.pdf" {
+async test "oracle load/issue154.pdf" {
   check_pdf(
     "load/issue154.pdf",
     (
@@ -5760,7 +5760,7 @@ test "oracle load/issue154.pdf" {
 }
 
 ///|
-test "oracle load/issue156.pdf" {
+async test "oracle load/issue156.pdf" {
   check_pdf(
     "load/issue156.pdf",
     (
@@ -5770,7 +5770,7 @@ test "oracle load/issue156.pdf" {
 }
 
 ///|
-test "oracle load/issue157.pdf" {
+async test "oracle load/issue157.pdf" {
   check_pdf(
     "load/issue157.pdf",
     (
@@ -5788,7 +5788,7 @@ test "oracle load/issue157.pdf" {
 }
 
 ///|
-test "oracle load/issue178.pdf" {
+async test "oracle load/issue178.pdf" {
   check_pdf(
     "load/issue178.pdf",
     (
@@ -5798,7 +5798,7 @@ test "oracle load/issue178.pdf" {
 }
 
 ///|
-test "oracle load/issue180.pdf" {
+async test "oracle load/issue180.pdf" {
   check_pdf(
     "load/issue180.pdf",
     (
@@ -5808,7 +5808,7 @@ test "oracle load/issue180.pdf" {
 }
 
 ///|
-test "oracle load/issue182.pdf" {
+async test "oracle load/issue182.pdf" {
   check_pdf(
     "load/issue182.pdf",
     (
@@ -5818,7 +5818,7 @@ test "oracle load/issue182.pdf" {
 }
 
 ///|
-test "oracle load/issue202.pdf" {
+async test "oracle load/issue202.pdf" {
   check_pdf(
     "load/issue202.pdf",
     (
@@ -5828,7 +5828,7 @@ test "oracle load/issue202.pdf" {
 }
 
 ///|
-test "oracle load/issue203.pdf" {
+async test "oracle load/issue203.pdf" {
   check_pdf(
     "load/issue203.pdf",
     (
@@ -5838,7 +5838,7 @@ test "oracle load/issue203.pdf" {
 }
 
 ///|
-test "oracle load/issue204.pdf" {
+async test "oracle load/issue204.pdf" {
   check_pdf(
     "load/issue204.pdf",
     (
@@ -5856,7 +5856,7 @@ test "oracle load/issue204.pdf" {
 }
 
 ///|
-test "oracle load/issue205.pdf" {
+async test "oracle load/issue205.pdf" {
   check_pdf(
     "load/issue205.pdf",
     (
@@ -5866,7 +5866,7 @@ test "oracle load/issue205.pdf" {
 }
 
 ///|
-test "oracle load/issue206.pdf" {
+async test "oracle load/issue206.pdf" {
   check_pdf(
     "load/issue206.pdf",
     (
@@ -5876,7 +5876,7 @@ test "oracle load/issue206.pdf" {
 }
 
 ///|
-test "oracle load/issue207.pdf" {
+async test "oracle load/issue207.pdf" {
   check_pdf(
     "load/issue207.pdf",
     (
@@ -5886,7 +5886,7 @@ test "oracle load/issue207.pdf" {
 }
 
 ///|
-test "oracle load/issue208.pdf" {
+async test "oracle load/issue208.pdf" {
   check_pdf(
     "load/issue208.pdf",
     (
@@ -5896,7 +5896,7 @@ test "oracle load/issue208.pdf" {
 }
 
 ///|
-test "oracle load/issue222.pdf" {
+async test "oracle load/issue222.pdf" {
   check_pdf(
     "load/issue222.pdf",
     (
@@ -5906,7 +5906,7 @@ test "oracle load/issue222.pdf" {
 }
 
 ///|
-test "oracle load/issue223.pdf" {
+async test "oracle load/issue223.pdf" {
   check_pdf(
     "load/issue223.pdf",
     (
@@ -5919,7 +5919,7 @@ test "oracle load/issue223.pdf" {
 }
 
 ///|
-test "oracle load/issue224.pdf" {
+async test "oracle load/issue224.pdf" {
   check_pdf(
     "load/issue224.pdf",
     (
@@ -5929,7 +5929,7 @@ test "oracle load/issue224.pdf" {
 }
 
 ///|
-test "oracle load/issue234.pdf" {
+async test "oracle load/issue234.pdf" {
   check_pdf(
     "load/issue234.pdf",
     (
@@ -5939,7 +5939,7 @@ test "oracle load/issue234.pdf" {
 }
 
 ///|
-test "oracle load/issue235.pdf" {
+async test "oracle load/issue235.pdf" {
   check_pdf(
     "load/issue235.pdf",
     (
@@ -5957,7 +5957,7 @@ test "oracle load/issue235.pdf" {
 }
 
 ///|
-test "oracle load/issue236.pdf" {
+async test "oracle load/issue236.pdf" {
   check_pdf(
     "load/issue236.pdf",
     (
@@ -5975,7 +5975,7 @@ test "oracle load/issue236.pdf" {
 }
 
 ///|
-test "oracle load/issue256.pdf" {
+async test "oracle load/issue256.pdf" {
   check_pdf(
     "load/issue256.pdf",
     (
@@ -5985,7 +5985,7 @@ test "oracle load/issue256.pdf" {
 }
 
 ///|
-test "oracle load/issue273_180b.pdf" {
+async test "oracle load/issue273_180b.pdf" {
   check_pdf(
     "load/issue273_180b.pdf",
     (
@@ -5995,7 +5995,7 @@ test "oracle load/issue273_180b.pdf" {
 }
 
 ///|
-test "oracle load/issue323.pdf" {
+async test "oracle load/issue323.pdf" {
   check_pdf(
     "load/issue323.pdf",
     (
@@ -6005,7 +6005,7 @@ test "oracle load/issue323.pdf" {
 }
 
 ///|
-test "oracle load/issue324.pdf" {
+async test "oracle load/issue324.pdf" {
   check_pdf(
     "load/issue324.pdf",
     (
@@ -6015,7 +6015,7 @@ test "oracle load/issue324.pdf" {
 }
 
 ///|
-test "oracle load/issue325.pdf" {
+async test "oracle load/issue325.pdf" {
   check_pdf(
     "load/issue325.pdf",
     (
@@ -6025,7 +6025,7 @@ test "oracle load/issue325.pdf" {
 }
 
 ///|
-test "oracle load/issue351.pdf" {
+async test "oracle load/issue351.pdf" {
   check_pdf(
     "load/issue351.pdf",
     (
@@ -6035,7 +6035,7 @@ test "oracle load/issue351.pdf" {
 }
 
 ///|
-test "oracle load/issue352.pdf" {
+async test "oracle load/issue352.pdf" {
   check_pdf(
     "load/issue352.pdf",
     (
@@ -6045,7 +6045,7 @@ test "oracle load/issue352.pdf" {
 }
 
 ///|
-test "oracle load/issue355.pdf" {
+async test "oracle load/issue355.pdf" {
   check_pdf(
     "load/issue355.pdf",
     (
@@ -6058,7 +6058,7 @@ test "oracle load/issue355.pdf" {
 }
 
 ///|
-test "oracle load/issue356.pdf" {
+async test "oracle load/issue356.pdf" {
   check_pdf(
     "load/issue356.pdf",
     (
@@ -6091,7 +6091,7 @@ test "oracle load/issue356.pdf" {
 }
 
 ///|
-test "oracle load/issue357.pdf" {
+async test "oracle load/issue357.pdf" {
   check_pdf(
     "load/issue357.pdf",
     (
@@ -6109,7 +6109,7 @@ test "oracle load/issue357.pdf" {
 }
 
 ///|
-test "oracle load/issue372.pdf" {
+async test "oracle load/issue372.pdf" {
   check_pdf(
     "load/issue372.pdf",
     (
@@ -6119,7 +6119,7 @@ test "oracle load/issue372.pdf" {
 }
 
 ///|
-test "oracle load/issue388.pdf" {
+async test "oracle load/issue388.pdf" {
   check_pdf(
     "load/issue388.pdf",
     (
@@ -6129,7 +6129,7 @@ test "oracle load/issue388.pdf" {
 }
 
 ///|
-test "oracle load/issue389.pdf" {
+async test "oracle load/issue389.pdf" {
   check_pdf(
     "load/issue389.pdf",
     (
@@ -6139,7 +6139,7 @@ test "oracle load/issue389.pdf" {
 }
 
 ///|
-test "oracle load/issue390.pdf" {
+async test "oracle load/issue390.pdf" {
   check_pdf(
     "load/issue390.pdf",
     (
@@ -6149,7 +6149,7 @@ test "oracle load/issue390.pdf" {
 }
 
 ///|
-test "oracle load/issue391.pdf" {
+async test "oracle load/issue391.pdf" {
   check_pdf(
     "load/issue391.pdf",
     (
@@ -6167,7 +6167,7 @@ test "oracle load/issue391.pdf" {
 }
 
 ///|
-test "oracle load/issue409.pdf" {
+async test "oracle load/issue409.pdf" {
   check_pdf(
     "load/issue409.pdf",
     (
@@ -6177,7 +6177,7 @@ test "oracle load/issue409.pdf" {
 }
 
 ///|
-test "oracle load/issue472.pdf" {
+async test "oracle load/issue472.pdf" {
   check_pdf(
     "load/issue472.pdf",
     (
@@ -6187,7 +6187,7 @@ test "oracle load/issue472.pdf" {
 }
 
 ///|
-test "oracle load/issue50.pdf" {
+async test "oracle load/issue50.pdf" {
   check_pdf(
     "load/issue50.pdf",
     (
@@ -6245,7 +6245,7 @@ test "oracle load/issue50.pdf" {
 }
 
 ///|
-test "oracle load/issue506.pdf" {
+async test "oracle load/issue506.pdf" {
   check_pdf(
     "load/issue506.pdf",
     (
@@ -6255,7 +6255,7 @@ test "oracle load/issue506.pdf" {
 }
 
 ///|
-test "oracle load/issue507.pdf" {
+async test "oracle load/issue507.pdf" {
   check_pdf(
     "load/issue507.pdf",
     (
@@ -6283,7 +6283,7 @@ test "oracle load/issue507.pdf" {
 }
 
 ///|
-test "oracle load/issue513.pdf" {
+async test "oracle load/issue513.pdf" {
   check_pdf(
     "load/issue513.pdf",
     (
@@ -6293,7 +6293,7 @@ test "oracle load/issue513.pdf" {
 }
 
 ///|
-test "oracle load/issue514.pdf" {
+async test "oracle load/issue514.pdf" {
   check_pdf(
     "load/issue514.pdf",
     (
@@ -6311,7 +6311,7 @@ test "oracle load/issue514.pdf" {
 }
 
 ///|
-test "oracle load/issue515.pdf" {
+async test "oracle load/issue515.pdf" {
   check_pdf(
     "load/issue515.pdf",
     (
@@ -6321,7 +6321,7 @@ test "oracle load/issue515.pdf" {
 }
 
 ///|
-test "oracle load/issue52.pdf" {
+async test "oracle load/issue52.pdf" {
   check_pdf(
     "load/issue52.pdf",
     (
@@ -6389,7 +6389,7 @@ test "oracle load/issue52.pdf" {
 }
 
 ///|
-test "oracle load/issue520.pdf" {
+async test "oracle load/issue520.pdf" {
   check_pdf(
     "load/issue520.pdf",
     (
@@ -6399,7 +6399,7 @@ test "oracle load/issue520.pdf" {
 }
 
 ///|
-test "oracle load/issue538.pdf" {
+async test "oracle load/issue538.pdf" {
   check_pdf(
     "load/issue538.pdf",
     (
@@ -6409,7 +6409,7 @@ test "oracle load/issue538.pdf" {
 }
 
 ///|
-test "oracle load/issue54.pdf" {
+async test "oracle load/issue54.pdf" {
   check_pdf(
     "load/issue54.pdf",
     (
@@ -6419,7 +6419,7 @@ test "oracle load/issue54.pdf" {
 }
 
 ///|
-test "oracle load/issue55.pdf" {
+async test "oracle load/issue55.pdf" {
   check_pdf(
     "load/issue55.pdf",
     (
@@ -6429,7 +6429,7 @@ test "oracle load/issue55.pdf" {
 }
 
 ///|
-test "oracle load/issue56.pdf" {
+async test "oracle load/issue56.pdf" {
   check_pdf(
     "load/issue56.pdf",
     (
@@ -6439,7 +6439,7 @@ test "oracle load/issue56.pdf" {
 }
 
 ///|
-test "oracle load/issue563.pdf" {
+async test "oracle load/issue563.pdf" {
   check_pdf(
     "load/issue563.pdf",
     (
@@ -6449,7 +6449,7 @@ test "oracle load/issue563.pdf" {
 }
 
 ///|
-test "oracle load/issue564.pdf" {
+async test "oracle load/issue564.pdf" {
   check_pdf(
     "load/issue564.pdf",
     (
@@ -6459,7 +6459,7 @@ test "oracle load/issue564.pdf" {
 }
 
 ///|
-test "oracle load/issue577.pdf" {
+async test "oracle load/issue577.pdf" {
   check_pdf(
     "load/issue577.pdf",
     (
@@ -6469,7 +6469,7 @@ test "oracle load/issue577.pdf" {
 }
 
 ///|
-test "oracle load/issue578.pdf" {
+async test "oracle load/issue578.pdf" {
   check_pdf(
     "load/issue578.pdf",
     (
@@ -6497,7 +6497,7 @@ test "oracle load/issue578.pdf" {
 }
 
 ///|
-test "oracle load/issue579.pdf" {
+async test "oracle load/issue579.pdf" {
   check_pdf(
     "load/issue579.pdf",
     (
@@ -6515,7 +6515,7 @@ test "oracle load/issue579.pdf" {
 }
 
 ///|
-test "oracle load/issue585.pdf" {
+async test "oracle load/issue585.pdf" {
   check_pdf(
     "load/issue585.pdf",
     (
@@ -6533,7 +6533,7 @@ test "oracle load/issue585.pdf" {
 }
 
 ///|
-test "oracle load/issue61.pdf" {
+async test "oracle load/issue61.pdf" {
   check_pdf(
     "load/issue61.pdf",
     (
@@ -6543,7 +6543,7 @@ test "oracle load/issue61.pdf" {
 }
 
 ///|
-test "oracle load/issue62.pdf" {
+async test "oracle load/issue62.pdf" {
   check_pdf(
     "load/issue62.pdf",
     (
@@ -6561,7 +6561,7 @@ test "oracle load/issue62.pdf" {
 }
 
 ///|
-test "oracle load/issue63.pdf" {
+async test "oracle load/issue63.pdf" {
   check_pdf(
     "load/issue63.pdf",
     (
@@ -6571,7 +6571,7 @@ test "oracle load/issue63.pdf" {
 }
 
 ///|
-test "oracle load/issue645.pdf" {
+async test "oracle load/issue645.pdf" {
   check_pdf(
     "load/issue645.pdf",
     (
@@ -6581,7 +6581,7 @@ test "oracle load/issue645.pdf" {
 }
 
 ///|
-test "oracle load/issue67.pdf" {
+async test "oracle load/issue67.pdf" {
   check_pdf(
     "load/issue67.pdf",
     (
@@ -6599,7 +6599,7 @@ test "oracle load/issue67.pdf" {
 }
 
 ///|
-test "oracle load/issue675.pdf" {
+async test "oracle load/issue675.pdf" {
   check_pdf(
     "load/issue675.pdf",
     (
@@ -6609,7 +6609,7 @@ test "oracle load/issue675.pdf" {
 }
 
 ///|
-test "oracle load/issue676.pdf" {
+async test "oracle load/issue676.pdf" {
   check_pdf(
     "load/issue676.pdf",
     (
@@ -6619,7 +6619,7 @@ test "oracle load/issue676.pdf" {
 }
 
 ///|
-test "oracle load/issue677.pdf" {
+async test "oracle load/issue677.pdf" {
   check_pdf(
     "load/issue677.pdf",
     (
@@ -6629,7 +6629,7 @@ test "oracle load/issue677.pdf" {
 }
 
 ///|
-test "oracle load/issue678.pdf" {
+async test "oracle load/issue678.pdf" {
   check_pdf(
     "load/issue678.pdf",
     (
@@ -6639,7 +6639,7 @@ test "oracle load/issue678.pdf" {
 }
 
 ///|
-test "oracle load/issue679.pdf" {
+async test "oracle load/issue679.pdf" {
   check_pdf(
     "load/issue679.pdf",
     (
@@ -6649,7 +6649,7 @@ test "oracle load/issue679.pdf" {
 }
 
 ///|
-test "oracle load/issue68.pdf" {
+async test "oracle load/issue68.pdf" {
   check_pdf(
     "load/issue68.pdf",
     (
@@ -6659,7 +6659,7 @@ test "oracle load/issue68.pdf" {
 }
 
 ///|
-test "oracle load/issue680.pdf" {
+async test "oracle load/issue680.pdf" {
   check_pdf(
     "load/issue680.pdf",
     (
@@ -6669,7 +6669,7 @@ test "oracle load/issue680.pdf" {
 }
 
 ///|
-test "oracle load/issue681.pdf" {
+async test "oracle load/issue681.pdf" {
   check_pdf(
     "load/issue681.pdf",
     (
@@ -6679,7 +6679,7 @@ test "oracle load/issue681.pdf" {
 }
 
 ///|
-test "oracle load/issue682.pdf" {
+async test "oracle load/issue682.pdf" {
   check_pdf(
     "load/issue682.pdf",
     (
@@ -6689,7 +6689,7 @@ test "oracle load/issue682.pdf" {
 }
 
 ///|
-test "oracle load/issue683.pdf" {
+async test "oracle load/issue683.pdf" {
   check_pdf(
     "load/issue683.pdf",
     (
@@ -6699,7 +6699,7 @@ test "oracle load/issue683.pdf" {
 }
 
 ///|
-test "oracle load/issue684.pdf" {
+async test "oracle load/issue684.pdf" {
   check_pdf(
     "load/issue684.pdf",
     (
@@ -6709,7 +6709,7 @@ test "oracle load/issue684.pdf" {
 }
 
 ///|
-test "oracle load/issue705.pdf" {
+async test "oracle load/issue705.pdf" {
   check_pdf(
     "load/issue705.pdf",
     (
@@ -6719,7 +6719,7 @@ test "oracle load/issue705.pdf" {
 }
 
 ///|
-test "oracle load/issue716.pdf" {
+async test "oracle load/issue716.pdf" {
   check_pdf(
     "load/issue716.pdf",
     (
@@ -6729,7 +6729,7 @@ test "oracle load/issue716.pdf" {
 }
 
 ///|
-test "oracle load/issue83.pdf" {
+async test "oracle load/issue83.pdf" {
   check_pdf(
     "load/issue83.pdf",
     (
@@ -6742,7 +6742,7 @@ test "oracle load/issue83.pdf" {
 }
 
 ///|
-test "oracle load/page_tree_cycle.pdf" {
+async test "oracle load/page_tree_cycle.pdf" {
   check_pdf(
     "load/page_tree_cycle.pdf",
     (
@@ -6760,7 +6760,7 @@ test "oracle load/page_tree_cycle.pdf" {
 }
 
 ///|
-test "oracle load/xobject_cycle_two_forms.pdf" {
+async test "oracle load/xobject_cycle_two_forms.pdf" {
   check_pdf(
     "load/xobject_cycle_two_forms.pdf",
     (

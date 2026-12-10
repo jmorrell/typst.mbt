@@ -9,9 +9,9 @@
 // missing.
 
 ///|
-fn module_root() -> String? {
+async fn module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -60,11 +60,11 @@ fn test_select_standard_font(font : @interpret.StandardFont) -> (Bytes, Int32)? 
 }
 
 ///|
-test "hayro-svg matches the oracle" {
+async test "hayro-svg matches the oracle" {
   guard module_root() is Some(root) else { return }
-  guard @fs.path_exists(root + "target/hayro") else { return }
-  let expected = @fs.read_file_to_string(
-    root + "hayro/svg/testdata/expected.tsv",
+  guard @fs.exists(root + "target/hayro") else { return }
+  let expected = @utf8.decode_lossy(
+    @fs.read_binary(root + "hayro/svg/testdata/expected.tsv"),
   )
   let mismatches = []
   let mut checked = 0
@@ -78,7 +78,7 @@ test "hayro-svg matches the oracle" {
     let page = @string.parse_int(parts[1])
     let len = @string.parse_int(parts[2])
     let hash = parts[3]
-    let data = @fs.read_file_to_bytes(path) catch { _ => continue }
+    let data = @fs.read_binary(path) catch { _ => continue }
     guard @hayro_syntax.Pdf::new(data) is Ok(pdf) else {
       mismatches.push("\{parts[0]}: failed to load")
       continue

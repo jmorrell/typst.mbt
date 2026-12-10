@@ -28,10 +28,10 @@ fn resvg_str_lt(a : String, b : String) -> Int32 {
 ///|
 /// The fonts of `tests/fonts`, loaded in sorted file name order, with the
 /// generic families of resvg's test harness.
-fn resvg_fontdb() -> @usvg.FontDatabase {
+async fn resvg_fontdb() -> @usvg.FontDatabase {
   let db = @usvg.FontDatabase::new()
   let dir = resvg_tests_dir + "/fonts"
-  let files = (@fs.read_dir(dir) catch { _ => [] }).filter(f => {
+  let files = (@fs.readdir(dir) catch { _ => [] }).filter(f => {
     f.has_suffix(".ttf") ||
     f.has_suffix(".otf") ||
     f.has_suffix(".ttc") ||
@@ -39,7 +39,7 @@ fn resvg_fontdb() -> @usvg.FontDatabase {
   })
   files.sort_by(resvg_str_lt)
   for f in files {
-    let bytes = @fs.read_file_to_bytes(dir + "/" + f) catch { _ => continue }
+    let bytes = @fs.read_binary(dir + "/" + f) catch { _ => continue }
     db.load_font_data(bytes)
   }
   db.set_serif_family("Noto Serif")
@@ -65,7 +65,7 @@ fn resvg_string_resolver(
       None => href
     }
   }
-  let data = @fs.read_file_to_bytes(path) catch { _ => return None }
+  let data = @platform.read_file(path) catch { _ => return None }
   let name = match path.rev_find("/") {
     Some(i) => path.unsafe_substring(start=i + 1, end=path.length())
     None => path
@@ -174,7 +174,7 @@ fn resvg_render_case(
 }
 
 ///|
-fn run_resvg_stage(filter : String?, verbose : Bool) -> Unit {
+async fn run_resvg_stage(filter : String?, verbose : Bool) -> Unit {
   let mut passed = 0
   let mut failed = 0
   let db = resvg_fontdb()
@@ -220,7 +220,7 @@ fn run_resvg_stage(filter : String?, verbose : Bool) -> Unit {
         resolve_string: resvg_string_resolver,
       },
     }
-    let data = @fs.read_file_to_bytes(svg_path) catch { _ => b"" }
+    let data = @fs.read_binary(svg_path) catch { _ => b"" }
     let actual = try @usvg.Tree::from_data(data, opts) catch {
       e => "error: \{e}"
     } noraise {
@@ -229,7 +229,7 @@ fn run_resvg_stage(filter : String?, verbose : Bool) -> Unit {
           None => "none"
           Some(pixmap) => {
             if resvg_raw_dir.val is Some(raw) {
-              @fs.write_bytes_to_file(
+              @fs.write_binary(
                 raw + "/" + name.replace_all(old="/", new="_") + ".rgba",
                 pixmap.data(),
               ) catch {

@@ -57,6 +57,10 @@ fn read_check_drain(name : String) -> Int32 {
 
 ///|
 async fn main {
+  upstream_revision.val = read("UPSTREAM_REV").trim().to_owned()
+  font_manifest_sha.val = sha256_hex(
+    @utf8.encode(read("tests/golden/fonts.json"))[:],
+  )
   let args = @env.args()
   let stage = args.get(1).unwrap_or("syntax")
   let verbose = args.contains("--verbose") || args.contains("-v")
@@ -84,14 +88,21 @@ async fn main {
     "ast" => run_stage("ast", (_, tc) => ast_report(tc.body), filter, verbose)
     "reparse" =>
       run_stage("reparse", (_, tc) => reparse_report(tc.body), filter, verbose)
-    "eval" => run_stage("eval", eval_report, filter, verbose)
-    "realize" => run_stage("realize", realize_report, filter, verbose)
+    "eval" =>
+      run_stage("eval", (rel, tc) => eval_report(rel, tc), filter, verbose)
+    "realize" =>
+      run_stage(
+        "realize",
+        (rel, tc) => realize_report(rel, tc),
+        filter,
+        verbose,
+      )
     // Like the oracle, only the tests that upstream compiles to a paged
     // document.
     "paged" =>
       run_stage(
         "paged",
-        paged_report,
+        (rel, tc) => paged_report(rel, tc),
         filter,
         verbose,
         select=tc => is_paged(tc.attrs),
@@ -100,7 +111,7 @@ async fn main {
     "font" => run_font_stage(filter, verbose)
     // Like the oracle, only tests that target HTML.
     "html" =>
-      run_stage("html", html_report, filter, verbose, select=tc => {
+      run_stage("html", (rel, tc) => html_report(rel, tc), filter, verbose, select=tc => {
         tc.attrs.split(" ").any(a => a == "html")
       })
     // Like the oracle, only tests that target bundles. `--stub-binary`
@@ -108,7 +119,7 @@ async fn main {
     "bundle" =>
       run_stage(
         "bundle",
-        bundle_report,
+        (rel, tc) => bundle_report(rel, tc),
         filter,
         verbose,
         select=tc => tc.attrs.split(" ").any(a => a == "bundle"),
@@ -141,7 +152,7 @@ async fn main {
     "svg" =>
       run_stage(
         "svg",
-        svg_report,
+        (rel, tc) => svg_report(rel, tc),
         filter,
         verbose,
         select=tc => is_paged(tc.attrs),
@@ -206,7 +217,7 @@ async fn main {
     "pdftags" =>
       run_stage(
         "pdftags",
-        pdftags_report,
+        (rel, tc) => pdftags_report(rel, tc),
         filter,
         verbose,
         select=tc => is_pdftags(tc.attrs),
@@ -240,7 +251,7 @@ async fn main {
     "usvg-images" =>
       run_stage(
         "usvg-images",
-        usvg_images_report,
+        (rel, tc) => usvg_images_report(rel, tc),
         filter,
         verbose,
         select=tc => is_paged(tc.attrs),
@@ -264,7 +275,7 @@ async fn main {
     "pptx" =>
       run_stage(
         "pptx",
-        pptx_report,
+        (rel, tc) => pptx_report(rel, tc),
         filter,
         verbose,
         select=tc => is_paged(tc.attrs),
@@ -333,9 +344,9 @@ fn runner_slate() -> Unit {
 }
 
 ///|
-fn run_stage(
+async fn run_stage(
   stage : String,
-  report : (String, TestCase) -> String,
+  report : async (String, TestCase) -> String,
   filter : String?,
   verbose : Bool,
   select~ : (TestCase) -> Bool = _ => true,
@@ -401,7 +412,7 @@ fn run_stage(
         rel.unsafe_substring(start=0, end=rel.length() - 4) +
         ".txt"
       ensure_parent_dir(out)
-      @fs.write_string_to_file(out, dump.to_string()) catch {
+      @fs.write_text(out, dump.to_string()) catch {
         _ => ()
       }
     }
@@ -516,22 +527,22 @@ fn first_diff(expected : String, actual : String) -> String {
 }
 
 ///|
-fn read(path : String) -> String {
-  @fs.read_file_to_string(path) catch {
+async fn read(path : String) -> String {
+  @utf8.decode_lossy(@fs.read_binary(path)) catch {
     _ => ""
   }
 }
 
 ///|
 /// All `.typ` files below `dir`, sorted.
-fn typ_files(dir : String) -> Array[String] {
+async fn typ_files(dir : String) -> Array[String] {
   let out = []
-  fn walk(dir : String) {
-    let entries = (@fs.read_dir(dir) catch { _ => [][:] }).to_owned()
+  async fn walk(dir : String) {
+    let entries = @fs.readdir(dir) catch { _ => [] }
     entries.sort()
     for entry in entries {
       let path = dir + "/" + entry
-      let is_dir = @fs.is_dir(path) catch { _ => false }
+      let is_dir = (@fs.kind(path) == @fs.Directory) catch { _ => false }
       if is_dir {
         walk(path)
       } else if path.has_suffix(".typ") {
@@ -549,13 +560,13 @@ fn typ_files(dir : String) -> Array[String] {
 let dump_actual : Ref[Bool] = Ref(false)
 
 ///|
-fn ensure_parent_dir(path : String) -> Unit {
+async fn ensure_parent_dir(path : String) -> Unit {
   let parts = path.split("/").map(p => p.to_owned()).collect()
   let mut dir = ""
   for i in 0..<(parts.length() - 1) {
     dir = if dir.is_empty() { parts[i] } else { dir + "/" + parts[i] }
-    if !@fs.path_exists(dir) {
-      @fs.create_dir(dir) catch {
+    if !@fs.exists(dir) {
+      @fs.mkdir(dir) catch {
         _ => ()
       }
     }

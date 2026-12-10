@@ -7,5 +7,6 @@ import {
 }
 
 import {
-  "moonbitlang/x/fs",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
 } for "wbtest"

@@ -93,7 +93,7 @@ fn usvg_check(
 }
 
 ///|
-fn run_usvg_stage(filter : String?, verbose : Bool) -> Unit {
+async fn run_usvg_stage(filter : String?, verbose : Bool) -> Unit {
   let mut passed = 0
   let mut failed = 0
   let assets = dev_assets_root()
@@ -116,7 +116,7 @@ fn run_usvg_stage(filter : String?, verbose : Bool) -> Unit {
       Some(Object(src)) =>
         match (json_string_field(src, "file"), json_string_field(src, "text")) {
           (Some(file), _) =>
-            @fs.read_file_to_bytes(assets + "/" + file) catch {
+            @fs.read_binary(assets + "/" + file) catch {
               _ => b""
             }
           (_, Some(text)) => @utf8.encode(text)
@@ -197,9 +197,7 @@ fn run_usvg_stage(filter : String?, verbose : Bool) -> Unit {
   // Text (with fonts loaded into the font database, like the oracle).
   let db = @usvg.FontDatabase::new()
   for name in usvg_text_fonts {
-    let bytes = @fs.read_file_to_bytes(assets + "/fonts/" + name) catch {
-      _ => b""
-    }
+    let bytes = @fs.read_binary(assets + "/fonts/" + name) catch { _ => b"" }
     db.load_font_data(bytes)
   }
   for line in read(golden_dir + "/usvg/text.jsonl").split("\n") {
@@ -324,7 +322,7 @@ fn run_usvg_stage(filter : String?, verbose : Bool) -> Unit {
     let face = match fonts.get(font) {
       Some(face) => face
       None => {
-        let bytes = @fs.read_file_to_bytes(assets + "/fonts/" + font) catch {
+        let bytes = @fs.read_binary(assets + "/fonts/" + font) catch {
           _ => b""
         }
         let face = @otf.Face::parse(bytes[:], 0) catch { _ => continue }
@@ -366,7 +364,7 @@ fn run_usvg_stage(filter : String?, verbose : Bool) -> Unit {
   if dump_actual.val {
     let out = "_build/actual/usvg/trees.txt"
     ensure_parent_dir(out)
-    @fs.write_string_to_file(out, actual_dump.to_string()) catch {
+    @fs.write_text(out, actual_dump.to_string()) catch {
       _ => ()
     }
   }

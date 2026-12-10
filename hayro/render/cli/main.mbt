@@ -27,7 +27,7 @@ fn select_standard_font(font : @interpret.StandardFont) -> (Bytes, Int32)? {
 }
 
 ///|
-fn main {
+async fn main {
   let args = @env.args()
   guard args.length() >= 5 else {
     println("usage: hayro-render-cli <out.rgba> <file.pdf> <page> <scale>")
@@ -41,7 +41,7 @@ fn main {
       _ => 1.0
     },
   )
-  let data = @fs.read_file_to_bytes(path) catch {
+  let data = @fs.read_binary(path) catch {
     _ => {
       println("\{path}: read error")
       return
@@ -78,7 +78,7 @@ fn main {
       bg_color: @vello_cpu.transparent,
     },
   )
-  @fs.write_bytes_to_file(out, Bytes::from_array(pix.data())) catch {
+  @fs.write_binary(out, Bytes::from_array(pix.data())) catch {
     _ => println("\{out}: write error")
   }
   println("\{pix.width()}x\{pix.height()}")

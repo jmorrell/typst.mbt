@@ -28,7 +28,7 @@ fn select_standard_font(font : @interpret.StandardFont) -> (Bytes, Int32)? {
 }
 
 ///|
-fn main {
+async fn main {
   let args = @env.args()
   guard args.length() >= 3 else {
     println("usage: hayro-svg-cli <out-dir> <file.pdf>[@page] ...")
@@ -44,9 +44,9 @@ fn main {
         )
       None => (arg, None)
     }
-    let data = @fs.read_file_to_bytes(path) catch {
-      e => {
-        println("\{path}: read error \{e is @fs.IOError(_)}")
+    let data = @fs.read_binary(path) catch {
+      _ => {
+        println("\{path}: read error true")
         continue
       }
     }
@@ -89,7 +89,7 @@ fn main {
         bg_color: [0, 0, 0, 0],
       })
       let out = "\{out_dir}/\{base}-\{idx}.svg"
-      @fs.write_string_to_file(out, svg) catch {
+      @fs.write_text(out, svg) catch {
         _ => println("\{out}: write error")
       }
     }

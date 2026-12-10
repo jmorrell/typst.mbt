@@ -3,13 +3,13 @@
 // file, computed like the generator does with the real crate.
 
 ///|
-fn checkout_dir(prefix : String) -> String? {
+async fn checkout_dir(prefix : String) -> String? {
   let home = @env.get_env_vars().get("HOME").unwrap_or("")
   let base = home + "/.cargo/git/checkouts"
-  let dirs = (@fs.read_dir(base) catch { _ => [][:] }).to_owned()
+  let dirs = @fs.readdir(base) catch { _ => [] }
   for d in dirs {
     if d.has_prefix(prefix) {
-      let revs = (@fs.read_dir(base + "/" + d) catch { _ => [][:] }).to_owned()
+      let revs = @fs.readdir(base + "/" + d) catch { _ => [] }
       for r in revs {
         return Some(base + "/" + d + "/" + r)
       }
@@ -19,7 +19,7 @@ fn checkout_dir(prefix : String) -> String? {
 }
 
 ///|
-fn oracle_file(name : String) -> Bytes? {
+async fn oracle_file(name : String) -> Bytes? {
   let path = if name.has_prefix("assets/") {
     guard checkout_dir("typst-dev-assets-") is Some(dir) else { return None }
     dir + "/files/images/" + name.unsafe_substring(start=7, end=name.length())
@@ -27,7 +27,7 @@ fn oracle_file(name : String) -> Bytes? {
     guard checkout_dir("hayro-") is Some(dir) else { return None }
     dir + "/hayro-tests/pdfs/" + name
   }
-  Some(@fs.read_file_to_bytes(path)) catch {
+  Some(@fs.read_binary(path)) catch {
     _ => None
   }
 }
@@ -203,7 +203,7 @@ fn summary(data : Bytes) -> String {
 ///|
 /// Debugging: with `HAYRO_ORACLE_DUMP=<name>:<out path>`, write the object
 /// dump of that file (compare with `gen_hayro_syntax_tests <file>`).
-test "oracle dump" {
+async test "oracle dump" {
   guard @env.get_env_vars().get("HAYRO_ORACLE_DUMP") is Some(spec) else {
     return
   }
@@ -215,11 +215,11 @@ test "oracle dump" {
     dump_object(o, dump)
     dump.write_char('\n')
   }
-  @fs.write_string_to_file(out.to_owned(), dump.to_string())
+  @fs.write_text(out.to_owned(), dump.to_string())
 }
 
 ///|
-fn check_pdf(name : String, expected : String) -> Unit raise {
+async fn check_pdf(name : String, expected : String) -> Unit {
   guard oracle_file(name) is Some(data) else { return }
   let actual = summary(data)
   if actual.trim_end(chars="\n") != expected.trim_end(chars="\n") {

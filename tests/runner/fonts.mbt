@@ -11,11 +11,11 @@
 fn cargo_checkout_files(prefix : String) -> String {
   let home = @env.get_env_vars().get("HOME").unwrap_or("")
   let base = home + "/.cargo/git/checkouts"
-  let dirs = (@fs.read_dir(base) catch { _ => [][:] }).to_owned()
+  let dirs = @platform.read_dir(base) catch { _ => [] }
   dirs.sort()
   for d in dirs {
     if d.has_prefix(prefix) {
-      let revs = (@fs.read_dir(base + "/" + d) catch { _ => [][:] }).to_owned()
+      let revs = @platform.read_dir(base + "/" + d) catch { _ => [] }
       revs.sort()
       for r in revs {
         return base + "/" + d + "/" + r + "/files"
@@ -33,7 +33,13 @@ fn test_font_files() -> Array[(String, Bytes)] {
     Some(files) => files
     None => {
       let files = []
-      let manifest = @json.parse(read(golden_dir + "/fonts.json")) catch {
+      let manifest = @json.parse(
+        @utf8.decode_lossy(
+          @platform.read_file(golden_dir + "/fonts.json") catch {
+            _ => abort("cannot read font manifest")
+          },
+        ),
+      ) catch {
         _ => abort("cannot parse \{golden_dir}/fonts.json")
       }
       guard manifest is Object(obj) && obj.get("fonts") is Some(Array(fonts)) else {
@@ -104,7 +110,7 @@ let test_font_book_cell : Ref[@library.FontBook?] = Ref(None)
 
 ///|
 fn read_bytes(path : String) -> Bytes {
-  @fs.read_file_to_bytes(path) catch {
+  @platform.read_file(path) catch {
     _ => abort("cannot read font \{path}")
   }
 }

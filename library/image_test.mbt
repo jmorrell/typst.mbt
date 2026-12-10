@@ -1,12 +1,12 @@
 ///|
 /// The `images` directory of the `typst-dev-assets` checkout, if present.
-fn dev_assets_images() -> String? {
+async fn dev_assets_images() -> String? {
   let home = @env.get_env_vars().get("HOME").unwrap_or("")
   let base = home + "/.cargo/git/checkouts"
-  let dirs = @fs.read_dir(base) catch { _ => return None }
+  let dirs = @fs.readdir(base) catch { _ => return None }
   for d in dirs {
     if d.has_prefix("typst-dev-assets-") {
-      let revs = @fs.read_dir(base + "/" + d) catch { _ => continue }
+      let revs = @fs.readdir(base + "/" + d) catch { _ => continue }
       for r in revs {
         return Some(base + "/" + d + "/" + r + "/files/images")
       }
@@ -107,12 +107,12 @@ fn svg_summary(data : Bytes) -> String {
 }
 
 ///|
-test "decode the images of the test suite like upstream" {
+async test "decode the images of the test suite like upstream" {
   guard dev_assets_images() is Some(dir) else { return }
   let failures = []
   for vector in image_vectors {
     let (name, format, expected) = vector
-    let data = @fs.read_file_to_bytes(dir + "/" + name)
+    let data = @fs.read_binary(dir + "/" + name)
     let actual = if format == "svg" {
       svg_summary(data)
     } else {

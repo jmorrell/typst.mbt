@@ -8,9 +8,9 @@
 
 ///|
 /// The path of the repository's root from the directory the tests run in.
-fn repository_root() -> String? {
+async fn repository_root() -> String? {
   for prefix in ["", "../", "../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -19,13 +19,13 @@ fn repository_root() -> String? {
 
 ///|
 /// The `.typ` files below a directory, in the order of their paths.
-fn typ_files(dir : String, out : Array[String]) -> Unit {
-  let entries = (@fs.read_dir(dir) catch { _ => [][:] }).to_owned()
+async fn typ_files(dir : String, out : Array[String]) -> Unit {
+  let entries = @fs.readdir(dir) catch { _ => [] }
   // By length first: an order too, and the same on every platform.
   entries.sort()
   for entry in entries {
     let path = "\{dir}/\{entry}"
-    let is_dir = @fs.is_dir(path) catch { _ => false }
+    let is_dir = (@fs.kind(path) == @fs.Directory) catch { _ => false }
     if is_dir {
       typ_files(path, out)
     } else if entry.has_suffix(".typ") {
@@ -237,7 +237,7 @@ fn check_document(
 }
 
 ///|
-test "random edits leave every earlier source and its nodes as they were" {
+async test "random edits leave every earlier source and its nodes as they were" {
   // The documents of this repository are required: a test that finds none
   // must not pass. (The tests run in the module's root.)
   guard repository_root() is Some(root) else {
@@ -259,7 +259,7 @@ test "random edits leave every earlier source and its nodes as they were" {
   let mut incremental = 0
   let mut checked = 0
   for i, path in documents {
-    let text = @fs.read_file_to_string(path) catch { _ => continue }
+    let text = @utf8.decode_lossy(@fs.read_binary(path)) catch { _ => continue }
     if text.length() > 60000 {
       continue
     }

@@ -218,11 +218,11 @@ fn SpecCtx::get(self : SpecCtx, module_ : String, field : String) -> String {
 }
 
 ///|
-fn SpecCtx::load(
+async fn SpecCtx::load(
   self : SpecCtx,
   path : String,
 ) -> Result[@wasmi.Module, String] {
-  let bytes = @fs.read_file_to_bytes(path) catch {
+  let bytes = @fs.read_binary(path) catch {
     _ => return Err("load-err:missing file")
   }
   let module_ = @wasmi.Module::new(self.engine, bytes) catch {
@@ -246,7 +246,7 @@ fn SpecCtx::instantiate(
 /// Replays one expected-outcome file, returning (passed, failed, skipped).
 /// `skip` lines (text-format modules, which wasmi does not parse) are
 /// counted as skipped; unknown commands fail.
-fn run_wasm_spec_file(
+async fn run_wasm_spec_file(
   json_dir : String,
   tsv : String,
   verbose : Bool,
@@ -379,10 +379,10 @@ fn run_wasm_spec_file(
 }
 
 ///|
-fn run_wasm_spec_stage(filter : String?, verbose : Bool) -> Unit {
+async fn run_wasm_spec_stage(filter : String?, verbose : Bool) -> Unit {
   let corpus = golden_dir + "/wasm-spec/corpus"
   let expected = golden_dir + "/wasm-spec/expected"
-  let dirs = (@fs.read_dir(expected) catch { _ => [][:] }).to_owned()
+  let dirs = @fs.readdir(expected) catch { _ => [] }
   dirs.sort_by(spec_compare)
   let mut passed = 0
   let mut failed = 0
@@ -390,7 +390,7 @@ fn run_wasm_spec_stage(filter : String?, verbose : Bool) -> Unit {
   let mut files_ok = 0
   let mut files = 0
   for dir in dirs {
-    let tsvs = (@fs.read_dir(expected + "/" + dir) catch { _ => [][:] }).to_owned()
+    let tsvs = @fs.readdir(expected + "/" + dir) catch { _ => [] }
     tsvs.sort_by(spec_compare)
     for tsv in tsvs {
       guard tsv.has_suffix(".tsv") else { continue }
