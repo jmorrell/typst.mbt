@@ -4,10 +4,10 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -110,35 +110,57 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write("stages: could not locate repository root (moon.mod)\n")
+  @stdio.stderr.text.write(
+    "stages: could not locate repository root (moon.mod)\n",
+  )
   @env.exit(1)
   "."
 }
 
 ///|
 async fn detect_platform() -> (String, String) {
-  let (_, sys_out) = @process.collect_stdout("uname", ["-s"])
-  let (_, mach_out) = @process.collect_stdout("uname", ["-m"])
-  let sys = to_ascii_lower(sys_out.text().trim().to_owned())
-  let mach = to_ascii_lower(mach_out.text().trim().to_owned())
+  let (_, sys_out) = {
+    let result = @process.run("uname", ["-s"], stdout=Collect, accepted_exit_code=_ => {
+      true
+    })
+    (result.exit_code, result.stdout_binary())
+  }
+  let (_, mach_out) = {
+    let result = @process.run("uname", ["-m"], stdout=Collect, accepted_exit_code=_ => {
+      true
+    })
+    (result.exit_code, result.stdout_binary())
+  }
+  let sys = to_ascii_lower(@utf8.decode(sys_out).trim().to_owned())
+  let mach = to_ascii_lower(@utf8.decode(mach_out).trim().to_owned())
   (sys, mach)
 }
 
 ///|
 async fn detect_cpu_count(system : String) -> Int32 {
   if system == "darwin" {
-    let (code, out) = @process.collect_stdout("sysctl", ["-n", "hw.ncpu"]) catch {
+    let (code, out) = try {
+      let result = @process.run("sysctl", ["-n", "hw.ncpu"], stdout=Collect, accepted_exit_code=_ => {
+        true
+      })
+      (result.exit_code, result.stdout_binary())
+    } catch {
       _ => return 2
     }
     if code == 0 {
-      return @string.parse_int(out.text().trim()) catch { _ => 2 }
+      return @string.parse_int(@utf8.decode(out).trim()) catch { _ => 2 }
     }
   } else {
-    let (code, out) = @process.collect_stdout("nproc", []) catch {
+    let (code, out) = try {
+      let result = @process.run("nproc", [], stdout=Collect, accepted_exit_code=_ => {
+        true
+      })
+      (result.exit_code, result.stdout_binary())
+    } catch {
       _ => return 2
     }
     if code == 0 {
-      return @string.parse_int(out.text().trim()) catch { _ => 2 }
+      return @string.parse_int(@utf8.decode(out).trim()) catch { _ => 2 }
     }
   }
   2
@@ -190,7 +212,7 @@ async fn read_table(
   let order : Array[String] = []
   let table : Map[String, Array[StageExpect]] = Map([])
   let text = @utf8.decode_lossy(
-    @fs.read_file(join_path(root, "scripts/ci/stages.tsv")).binary(),
+    @fs.read_binary(join_path(root, "scripts/ci/stages.tsv")),
   )
   for raw in text.split("\n") {
     let line = strip_trailing_cr(raw.to_owned())
@@ -247,7 +269,7 @@ async fn load_known_failures(
   for name in names {
     let path = join_path(root, "scripts/ci/known_failures/\{name}")
     if @fs.exists(path) {
-      let text = @utf8.decode_lossy(@fs.read_file(path).binary())
+      let text = @utf8.decode_lossy(@fs.read_binary(path))
       for raw in text.split("\n") {
         let line = strip_trailing_cr(raw.to_owned())
         if !line.trim().is_empty() && !line.has_prefix("#") {
@@ -411,21 +433,18 @@ async fn run_stage(
   }
   let log = join_path(out_dir, "\{stage}.log")
   let start = @async.now()
-  let out = @process.redirect_to_file(
-    log,
-    create_mode=CreateOrTruncate,
-    shared=true,
-  )
+  let out = @process.redirect_to_file(log, create_mode=CreateOrTruncate)
+  defer out.close()
   let code = @process.run(
-    runner,
-    [stage, "--verbose"],
-    stdout=out,
-    stderr=out,
-    cwd=root,
-  )
-  out.close()
+      runner,
+      [stage, "--verbose"],
+      stdout=Shared(out),
+      stderr=Shared(out),
+      cwd=root,
+      accepted_exit_code=_ => true,
+    ).exit_code
   res.seconds = (@async.now() - start).to_double() / 1000.0
-  let text = @utf8.decode_lossy(@fs.read_file(log).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(log))
   if code != 0 {
     res.problems.push("the runner exited with \{code}")
   }
@@ -572,8 +591,8 @@ async fn read_sections(path : String) -> Map[String, Array[String]] {
   if !@fs.exists(path) {
     return out
   }
-  let data = @fs.read_file(path) catch { _ => return out }
-  let text = @utf8.decode_lossy(data.binary())
+  let data = @fs.read_binary(path) catch { _ => return out }
+  let text = @utf8.decode_lossy(data)
   let mut name : String? = None
   let mut buf : Array[String] = []
   for raw in text.split("\n") {
@@ -601,8 +620,8 @@ async fn read_whole_lines(path : String) -> Array[String]? {
   if !@fs.exists(path) {
     return None
   }
-  let data = @fs.read_file(path) catch { _ => return None }
-  let text = @utf8.decode_lossy(data.binary())
+  let data = @fs.read_binary(path) catch { _ => return None }
+  let text = @utf8.decode_lossy(data)
   let out : Array[String] = []
   for raw in text.split("\n") {
     out.push(strip_trailing_cr(raw.to_owned()))
@@ -705,7 +724,19 @@ async fn write_diffs(
   out_dir : String,
 ) -> Int32 {
   let stage = res.stage
-  ignore(@process.collect_output_merged(runner, [stage, "--dump"], cwd=root))
+  ignore(
+    {
+      let result = @process.run(
+        runner,
+        [stage, "--dump"],
+        cwd=root,
+        stdout=Collect,
+        stderr=DuplicateStdout,
+        accepted_exit_code=_ => true,
+      )
+      (result.exit_code, result.stdout_binary())
+    },
+  )
   let golden = join_path(root, "tests/golden/\{golden_dir_name(stage)}")
   let actual = join_path(root, "_build/actual/\{stage}")
   let mut written = 0
@@ -763,8 +794,8 @@ async fn write_diffs(
     }
     let safe = sanitize_filename(name)
     let path = join_path(out_dir, "diffs/\{stage}/\{base}/\{safe}.diff")
-    @fs.mkdir(dirname(path), recursive=true, allow_exist=true)
-    @fs.write_file(
+    @fs.mkdir(dirname(path), recursive=true, allow_existing=true)
+    @fs.write_text(
       path,
       diff_lines.join("\n") + "\n",
       create_mode=CreateOrTruncate,
@@ -777,11 +808,21 @@ async fn write_diffs(
 ///|
 async fn check_goldens(root : String) -> String? {
   let script = join_path(root, "scripts/ci/goldens_verify.sh")
-  let (code, out) = @process.collect_output_merged(script, [], cwd=root)
+  let (code, out) = {
+    let result = @process.run(
+      script,
+      [],
+      cwd=root,
+      stdout=Collect,
+      stderr=DuplicateStdout,
+      accepted_exit_code=_ => true,
+    )
+    (result.exit_code, result.stdout_binary())
+  }
   if code == 0 {
     return None
   }
-  let trimmed = @utf8.decode_lossy(out.binary()).trim().to_owned()
+  let trimmed = @utf8.decode_lossy(out).trim().to_owned()
   if trimmed.is_empty() {
     return Some("goldens_verify.sh failed")
   }
@@ -913,7 +954,7 @@ async fn main {
     @env.exit(1)
   }
   let out_dir = join_path(root, args.out)
-  @fs.mkdir(out_dir, recursive=true, allow_exist=true)
+  @fs.mkdir(out_dir, recursive=true, allow_existing=true)
 
   let key_problem = if args.check_key { check_goldens(root) } else { None }
   let max_c = if args.jobs > 1 { args.jobs } else { 1 }
@@ -924,7 +965,7 @@ async fn main {
       run_stage(root, runner, host, stage, expect, out_dir)
     })
   }
-  let results = @async.all(tasks[:], max_concurrent=max_c)
+  let results = @async.all(tasks[:], max_concurrency=max_c)
 
   let md : Array[String] = ["### \{args.title}", ""]
   match key_problem {
@@ -1012,13 +1053,13 @@ async fn main {
   }
   md.push("")
   let text = md.join("\n")
-  @fs.write_file(
+  @fs.write_text(
     join_path(out_dir, "summary.md"),
     text,
     create_mode=CreateOrTruncate,
   )
   match args.summary {
-    Some(sp) => @fs.write_file(sp, text, append=true, create_mode=OpenOrCreate)
+    Some(sp) => @fs.write_text(sp, text, append=true, create_mode=OpenOrCreate)
     None => ()
   }
   match key_problem {

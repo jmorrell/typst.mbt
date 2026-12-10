@@ -3,7 +3,7 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/core/async/fs",
 }
 ---
 
@@ -19,7 +19,7 @@ fn strip_trailing_cr(s : String) -> String {
 ///|
 async fn read_tsv(path : String) -> Array[Map[String, String]] {
   let rows : Array[Map[String, String]] = []
-  let text = @utf8.decode_lossy(@fs.read_file(path).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(path))
   let header : Array[String] = []
   let mut first = true
   for raw in text.split("\n") {

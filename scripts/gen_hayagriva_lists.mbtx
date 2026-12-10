@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -61,7 +61,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_hayagriva_lists: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -102,12 +102,12 @@ fn mbt_lit(s : String) -> String {
 ///|
 async fn crate_dir(root : String) -> (String, String) {
   let lock = @utf8.decode_lossy(
-    @fs.read_file(join_path(root, ".repos/typst/Cargo.lock")).binary(),
+    @fs.read_binary(join_path(root, ".repos/typst/Cargo.lock")),
   )
   let re = @regexp.compile("name = \"hayagriva\"\\nversion = \"([^\"]+)\"")
   let m = re.execute(lock)
   if !m.matched() {
-    @stdio.stderr.write("hayagriva version not found in Cargo.lock" + "\n")
+    @stdio.stderr.text.write("hayagriva version not found in Cargo.lock" + "\n")
     @env.exit(1)
   }
   let version = m.get(1).unwrap().to_owned()
@@ -126,7 +126,7 @@ async fn crate_dir(root : String) -> (String, String) {
       }
     }
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "hayagriva \{version} not found in the cargo registry" + "\n",
   )
   @env.exit(1)
@@ -134,7 +134,7 @@ async fn crate_dir(root : String) -> (String, String) {
 
 ///|
 async fn extract_lists(path : String) -> Array[(String, Array[String])] {
-  let src = @utf8.decode_lossy(@fs.read_file(path).binary())
+  let src = @utf8.decode_lossy(@fs.read_binary(path))
   let head_re = @regexp.compile("pub const (\\w+): \\[&str; (\\d+)\\] = \\[")
   let item_re = @regexp.compile("\"((?:[^\"\\\\]|\\\\.)*)\"")
   let out : Array[(String, Array[String])] = []
@@ -150,7 +150,7 @@ async fn extract_lists(path : String) -> Array[(String, Array[String])] {
     let end_idx = match after.find("];") {
       Some(i) => i
       None => {
-        @stdio.stderr.write("unterminated array for \{name}" + "\n")
+        @stdio.stderr.text.write("unterminated array for \{name}" + "\n")
         @env.exit(1)
       }
     }
@@ -165,7 +165,7 @@ async fn extract_lists(path : String) -> Array[(String, Array[String])] {
       body = im.after()
     }
     if items.length() != n {
-      @stdio.stderr.write(
+      @stdio.stderr.text.write(
         "\{name}: expected \{n} items, got \{items.length()}" + "\n",
       )
       @env.exit(1)
@@ -207,6 +207,6 @@ async fn main {
     }
   }
   let path = join_path(root, "bib/hayagriva/lang_lists_gen.mbt")
-  @fs.write_file(path, out.join("\n"), create_mode=CreateOrTruncate)
+  @fs.write_text(path, out.join("\n"), create_mode=CreateOrTruncate)
   println("wrote \{path}")
 }

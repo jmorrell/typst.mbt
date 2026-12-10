@@ -1,9 +1,9 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
@@ -23,7 +23,7 @@ import {
 
 ///|
 async fn die(msg : String) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   @env.exit(1)
   abort(msg)
 }
@@ -364,8 +364,8 @@ async fn wait_compiled(st : WatchState, start : Int32) -> Unit {
 ///|
 async fn write_content(path : String, c : FileContent) -> Unit {
   match c {
-    Text(s) => @fs.write_file(path, s, create_mode=CreateOrTruncate)
-    Bin(b) => @fs.write_file(path, b, create_mode=CreateOrTruncate)
+    Text(s) => @fs.write_text(path, s, create_mode=CreateOrTruncate)
+    Bin(b) => @fs.write_binary(path, b, create_mode=CreateOrTruncate)
   }
 }
 
@@ -380,18 +380,19 @@ async fn record_scenario(
     write_content(work + "/" + pair.0, pair.1)
   }
   @async.with_task_group(async fn(group) {
-    let (reader, writer) = @process.read_from_process(shared=true)
-    let devnull = @process.redirect_from_file("/dev/null")
     let proc = @process.spawn(
       group,
       binary,
       ["watch", "main.typ", "out.svg", "--ignore-system-fonts"],
       cwd=work[:],
-      stdin=devnull,
-      stdout=writer,
-      stderr=writer,
+      stdin=Empty,
+      stdout=Collect,
+      stderr=DuplicateStdout,
+      accepted_exit_code=_ => true,
       no_wait=true,
     )
+    let reader = proc.stdout
+    defer reader.close()
     let st : WatchState = {
       out: Buffer(capacity=4096),
       changed: @async.now(),
@@ -399,7 +400,7 @@ async fn record_scenario(
     }
     group.spawn_bg(no_wait=true, async fn() {
       while true {
-        match (reader.read_some() catch { _ => None }) {
+        match (reader.read() catch { _ => None }) {
           Some(chunk) => {
             st.out.write_bytesview(chunk[:])
             st.changed = @async.now()
@@ -431,19 +432,25 @@ async fn record_scenario(
           die("step \{i}: no successful recompilation: [\{ss}]")
         }
       }
-      let watched = @fs.read_file(work + "/out.svg").text()
+      let watched = @fs.read_text(work + "/out.svg")
       let fresh_path = work + "/fresh.svg"
-      let devnull2 = @process.redirect_from_file("/dev/null")
-      let (code, _, serr) = @process.collect_output(
-        binary,
-        ["compile", "main.typ", fresh_path, "--ignore-system-fonts"],
-        cwd=work[:],
-        stdin=devnull2,
-      )
-      if code != 0 {
-        die("step \{i}: " + serr.text())
+
+      let (code, _, serr) = {
+        let result = @process.run(
+          binary,
+          ["compile", "main.typ", fresh_path, "--ignore-system-fonts"],
+          cwd=work[:],
+          stdin=Empty,
+          stdout=Collect,
+          stderr=Collect,
+          accepted_exit_code=_ => true,
+        )
+        (result.exit_code, result.stdout_binary(), result.stderr_binary())
       }
-      let fresh = @fs.read_file(fresh_path).text()
+      if code != 0 {
+        die("step \{i}: " + @utf8.decode(serr))
+      }
+      let fresh = @fs.read_text(fresh_path)
       @fs.remove(fresh_path, allow_missing=true)
       if fresh.contains("<use") || fresh.contains("<text") {
         die("step \{i}: the document sets text, its SVG depends on the fonts")
@@ -451,9 +458,8 @@ async fn record_scenario(
       recorded.push((fresh, watched))
     }
     proc.cancel()
-    reader.close()
   })
-  @fs.rmdir(work, recursive=true, allow_missing=true)
+  @fs.remove(work, recursive=true, allow_missing=true)
   recorded
 }
 
@@ -516,9 +522,14 @@ async fn main {
   }
   let cwd = @env.current_dir().unwrap_or(root)
   let binary = if pos[0].has_prefix("/") { pos[0] } else { cwd + "/" + pos[0] }
-  let (_, vout) = @process.collect_stdout(binary, ["--version"])
-  let version = vout.text().trim().to_owned()
-  @fs.mkdir(out_dir, permission=0o755, recursive=true, allow_exist=true)
+  let (_, vout) = {
+    let result = @process.run(binary, ["--version"], stdout=Collect, accepted_exit_code=_ => {
+      true
+    })
+    (result.exit_code, result.stdout_binary())
+  }
+  let version = @utf8.decode(vout).trim().to_owned()
+  @fs.mkdir(out_dir, permission=0o755, recursive=true, allow_existing=true)
   let stale : Array[String] = []
   for sc in all_scenarios() {
     let recorded = record_scenario(binary, sc.steps)
@@ -558,12 +569,12 @@ async fn main {
     let text = fixture.stringify(indent=1) + "\n"
     let path = out_dir + "/" + sc.name + ".json"
     if check {
-      let existing = @fs.read_file(path).text() catch { _ => "" }
+      let existing = @fs.read_text(path) catch { _ => "" }
       if existing != text {
         stale.push(sc.name)
       }
     } else {
-      @fs.write_file(path, text, create_mode=CreateOrTruncate)
+      @fs.write_text(path, text, create_mode=CreateOrTruncate)
     }
     let diff_s = differing.map(fn(x) { x.to_string() }).join(", ")
     println(

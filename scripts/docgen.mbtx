@@ -1,8 +1,8 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/regexp@0.3.7",
@@ -28,7 +28,7 @@ import {
 
 ///|
 async fn die(msg : String) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   abort(msg)
 }
 
@@ -1322,7 +1322,7 @@ async fn emit_api(
   @fs.mkdir(dir, permission=0o755, recursive=true) catch {
     _ => ()
   }
-  @fs.write_file(dir + "/api_gen.mbt", out.join("\n") + "\n")
+  @fs.write_text(dir + "/api_gen.mbt", out.join("\n") + "\n")
 }
 
 ///|
@@ -1886,7 +1886,7 @@ async fn audit(root : String) -> Unit {
       name.has_suffix("_wbtest.mbt") {
       continue
     }
-    let text = @fs.read_file(doc_dir + "/" + name).text()
+    let text = @fs.read_text(doc_dir + "/" + name)
     for pat in patterns {
       let found = count_matches(text, pat.1)
       let allowed = pat.2.get(name).unwrap_or(0)
@@ -1909,7 +1909,7 @@ async fn audit(root : String) -> Unit {
 ///|
 async fn main {
   let root = find_root()
-  let mtext = @fs.read_file(root + "/gen/manifest.json").text()
+  let mtext = @fs.read_text(root + "/gen/manifest.json")
   let parsed = @json.parse(mtext) catch {
     e => {
       die("docgen: failed to parse manifest.json: \{e}")
@@ -1963,7 +1963,7 @@ async fn main {
   }
   out.push("  ]")
   out.push("}")
-  @fs.write_file(root + "/doc/elements_gen.mbt", out.join("\n") + "\n")
+  @fs.write_text(root + "/doc/elements_gen.mbt", out.join("\n") + "\n")
   emit_api(root, api_elems, api_funcs)
   let missing : Array[String] = []
   for e in elems {
@@ -1996,7 +1996,7 @@ async fn main {
   for line in missing {
     cov.write_string(line + "\n")
   }
-  @fs.write_file(root + "/doc/elements_coverage.txt", cov.to_string())
+  @fs.write_text(root + "/doc/elements_coverage.txt", cov.to_string())
   println(
     "generated \{elements_spec.length()} elements and \{funcs_spec.length()} function facades; \{coverage.length()} fields and \{missing.length()} element structs not covered",
   )

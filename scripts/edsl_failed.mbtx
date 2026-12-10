@@ -3,7 +3,7 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/core/async/fs",
 }
 ---
 
@@ -100,7 +100,7 @@ async fn main {
   let failed_path = argv[3]
 
   let ranges : Array[(Int32, Int32, Int32, Int32)] = []
-  let manifest_text = @utf8.decode_lossy(@fs.read_file(manifest_path).binary())
+  let manifest_text = @utf8.decode_lossy(@fs.read_binary(manifest_path))
   let mut col : Map[String, Int32] = Map([])
   let mut first_line = true
   for raw in manifest_text.split("\n") {
@@ -131,7 +131,7 @@ async fn main {
 
   let known : Map[Int32, Unit] = Map([])
   if @fs.exists(failed_path) {
-    let text = @utf8.decode_lossy(@fs.read_file(failed_path).binary())
+    let text = @utf8.decode_lossy(@fs.read_binary(failed_path))
     for raw in text.split("\n") {
       let line = strip_trailing_cr(raw.to_owned())
       match line.find("\t") {
@@ -147,7 +147,7 @@ async fn main {
   let found : Map[Int32, String] = Map([])
   let mut in_error = false
   let mut place : (Int32, Int32)? = None
-  let log_text = @utf8.decode_lossy(@fs.read_file(log_path).binary())
+  let log_text = @utf8.decode_lossy(@fs.read_binary(log_path))
   for raw in log_text.split("\n") {
     let line = strip_trailing_cr(raw.to_owned())
     if line.has_prefix("Error:") {
@@ -202,7 +202,7 @@ async fn main {
     buf.write_string("\{number}\t\{msg}\n")
   }
   if !new_nums.is_empty() || !@fs.exists(failed_path) {
-    @fs.write_file(
+    @fs.write_text(
       failed_path,
       buf.to_string(),
       append=true,

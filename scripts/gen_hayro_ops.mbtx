@@ -2,8 +2,8 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -31,7 +31,7 @@ async fn map_type(f : String) -> String {
   if f.contains("Object") {
     return "Object"
   }
-  @stdio.stderr.write("gen_hayro_ops: unknown type \{f}\n")
+  @stdio.stderr.text.write("gen_hayro_ops: unknown type \{f}\n")
   @env.exit(1)
 }
 
@@ -45,7 +45,7 @@ async fn getter_name(t : String) -> String {
     "PdfString" => "operand_string"
     "Object" => "operand_object"
     _ => {
-      @stdio.stderr.write("gen_hayro_ops: unknown getter for \{t}\n")
+      @stdio.stderr.text.write("gen_hayro_ops: unknown getter for \{t}\n")
       @env.exit(1)
     }
   }
@@ -62,12 +62,12 @@ struct OpSpec {
 async fn main {
   let argv = @env.args()
   if argv.length() < 2 {
-    @stdio.stderr.write(
+    @stdio.stderr.text.write(
       "Usage: moonx scripts/gen_hayro_ops.mbtx <hayro-syntax/src/content/ops_generated.rs>\n",
     )
     @env.exit(2)
   }
-  let src = @utf8.decode_lossy(@fs.read_file(argv[1]).binary())
+  let src = @utf8.decode_lossy(@fs.read_binary(argv[1]))
   let structs : Map[String, OpSpec] = Map([])
   let struct_re = @regexp.compile(
     "pub struct (\\w+)(?:<[^>]*>)?(?:\\(((?:[^;]|; OPERANDS_THRESHOLD)*?)\\))?;\\s*\\n\\s*(op\\w+)!\\(\\w+(?:<[^>]*>)?,\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\);",
@@ -103,7 +103,7 @@ async fn main {
   let enum_start = match src.find(enum_marker) {
     Some(i) => i + enum_marker.length()
     None => {
-      @stdio.stderr.write("gen_hayro_ops: TypedInstruction not found\n")
+      @stdio.stderr.text.write("gen_hayro_ops: TypedInstruction not found\n")
       @env.exit(1)
     }
   }

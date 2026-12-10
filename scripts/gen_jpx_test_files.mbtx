@@ -2,9 +2,9 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
-  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/async/process",
 }
 ---
 
@@ -45,7 +45,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_jpx_test_files: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -344,7 +344,7 @@ async fn encode(
     let src = join_path(tmp, "in.pgm")
     let maxval = (1 << prec) - 1
     let hdr = @utf8.encode("P5\n\{w} \{h}\n\{maxval}\n")
-    @fs.write_file(
+    @fs.write_binary(
       src,
       cat([hdr, raw_bytes(comps, prec)]),
       create_mode=CreateOrTruncate,
@@ -355,7 +355,7 @@ async fn encode(
     args.push(out_file)
   } else {
     let src = join_path(tmp, "in.raw")
-    @fs.write_file(src, raw_bytes(comps, prec), create_mode=CreateOrTruncate)
+    @fs.write_binary(src, raw_bytes(comps, prec), create_mode=CreateOrTruncate)
     let sub_parts : Array[String] = []
     for s in subs {
       sub_parts.push("\{s.0}x\{s.1}")
@@ -372,16 +372,23 @@ async fn encode(
   for o in opts {
     args.push(o)
   }
-  let (code, merged) = @process.collect_output_merged(opj, args)
-  if code != 0 || !@fs.exists(out_file) {
-    println(
-      "opj_compress failed for \{name}: \{@utf8.decode_lossy(merged.binary())}",
+  let (code, merged) = {
+    let result = @process.run(
+      opj,
+      args,
+      stdout=Collect,
+      stderr=DuplicateStdout,
+      accepted_exit_code=_ => true,
     )
-    @fs.rmdir(tmp, recursive=true, allow_missing=true)
+    (result.exit_code, result.stdout_binary())
+  }
+  if code != 0 || !@fs.exists(out_file) {
+    println("opj_compress failed for \{name}: \{@utf8.decode_lossy(merged)}")
+    @fs.remove(tmp, recursive=true, allow_missing=true)
     @env.exit(1)
   }
-  let data = @fs.read_file(out_file).binary()
-  @fs.rmdir(tmp, recursive=true, allow_missing=true)
+  let data = @fs.read_binary(out_file)
+  @fs.remove(tmp, recursive=true, allow_missing=true)
   data
 }
 
@@ -397,21 +404,30 @@ fn find_bytes2(data : Bytes, b0 : Byte, b1 : Byte) -> Int32 {
 
 ///|
 async fn main {
-  let (wcode, wout) = @process.collect_stdout("which", ["opj_compress"])
-  let opj = @utf8.decode_lossy(wout.binary()).trim().to_owned()
+  let (wcode, wout) = {
+    let result = @process.run("which", ["opj_compress"], stdout=Collect, accepted_exit_code=_ => {
+      true
+    })
+    (result.exit_code, result.stdout_binary())
+  }
+  let opj = @utf8.decode_lossy(wout).trim().to_owned()
   if wcode != 0 || opj.is_empty() {
     println("opj_compress not found")
     @env.exit(1)
   }
   let root = find_root()
   let out_dir = join_path(root, "hayro/jpeg2000/testdata/files")
-  @fs.mkdir(out_dir, recursive=true, allow_exist=true)
+  @fs.mkdir(out_dir, recursive=true, allow_existing=true)
   for f in @fs.readdir(out_dir, include_hidden=false, sort=false) {
     @fs.remove(join_path(out_dir, f), allow_missing=true)
   }
 
   async fn write_out(name : String, data : Bytes) -> Unit {
-    @fs.write_file(join_path(out_dir, name), data, create_mode=CreateOrTruncate)
+    @fs.write_binary(
+      join_path(out_dir, name),
+      data,
+      create_mode=CreateOrTruncate,
+    )
   }
 
   write_out("gray8_53.j2k", encode(opj, "x.j2k", 33, 29, opts=["-n", "3"]))

@@ -1,9 +1,10 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
 }
@@ -19,7 +20,7 @@ import {
 
 ///|
 async fn die(msg : String) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   @env.exit(1)
   abort(msg)
 }
@@ -1443,22 +1444,28 @@ async fn run_query(
 ) -> (Array[String]?, String) {
   let tmp = @fs.tmpdir(prefix="sharing-probe-")
   for pair in files {
-    @fs.write_file(tmp + "/" + pair.0, pair.1, create_mode=CreateOrTruncate)
+    @fs.write_text(tmp + "/" + pair.0, pair.1, create_mode=CreateOrTruncate)
   }
   let main_path = tmp + "/main.typ"
-  @fs.write_file(main_path, source, create_mode=CreateOrTruncate)
-  let devnull = @process.redirect_from_file("/dev/null")
-  let (code, stdout, stderr) = @process.collect_output(
-    binary,
-    [
-      "query", "--root", tmp, "--ignore-system-fonts", main_path, "metadata", "--field",
-      "value",
-    ],
-    stdin=devnull,
-  )
-  @fs.rmdir(tmp, recursive=true, allow_missing=true)
+  @fs.write_text(main_path, source, create_mode=CreateOrTruncate)
+
+  let (code, stdout, stderr) = {
+    let result = @process.run(
+      binary,
+      [
+        "query", "--root", tmp, "--ignore-system-fonts", main_path, "metadata", "--field",
+        "value",
+      ],
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    (result.exit_code, result.stdout_binary(), result.stderr_binary())
+  }
+  @fs.remove(tmp, recursive=true, allow_missing=true)
   if code != 0 {
-    let err_txt = stderr.text()
+    let err_txt = @utf8.decode(stderr)
     let errs : Array[String] = []
     for l_v in err_txt.split("\n") {
       let l = l_v.to_owned()
@@ -1478,7 +1485,7 @@ async fn run_query(
     }
     return (None, msg)
   }
-  let parsed = @json.parse(stdout.text()) catch {
+  let parsed = @json.parse(@utf8.decode(stdout)) catch {
     e => return (None, "invalid JSON: \{e}")
   }
   let out : Array[String] = []

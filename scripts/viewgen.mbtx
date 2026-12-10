@@ -1,8 +1,8 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/regexp@0.3.7",
@@ -29,7 +29,7 @@ import {
 
 ///|
 async fn die(msg : String) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   abort(msg)
 }
 
@@ -69,7 +69,7 @@ struct TypeMapData {
 
 ///|
 async fn load_typemap(root : String) -> TypeMapData {
-  let text = @fs.read_file(root + "/scripts/typemap.json").text()
+  let text = @fs.read_text(root + "/scripts/typemap.json")
   let parsed = @json.parse(text) catch {
     e => {
       die("viewgen: failed to parse typemap.json: \{e}")
@@ -362,7 +362,7 @@ async fn scan_handwritten(
     if !fname.has_suffix(".mbt") || fname.has_suffix("_gen.mbt") {
       continue
     }
-    let src = @fs.read_file(lib + "/" + fname).text()
+    let src = @fs.read_text(lib + "/" + fname)
     for line_v in src.split("\n") {
       let m1 = re_struct.execute(line_v)
       if m1.matched() {
@@ -400,7 +400,7 @@ async fn main {
   let root = find_root()
   let lib = root + "/library"
   let tm = load_typemap(root)
-  let mtext = @fs.read_file(root + "/gen/manifest.json").text()
+  let mtext = @fs.read_text(root + "/gen/manifest.json")
   let parsed = @json.parse(mtext) catch {
     e => {
       die("viewgen: failed to parse manifest.json: \{e}")
@@ -426,7 +426,7 @@ async fn main {
     let ename = j_str(e, "name")
     let name = view_name(ident, file)
     if types.contains(name) && !structs.contains(name) {
-      @stdio.stderr.write(
+      @stdio.stderr.text.write(
         "skipping view \{name}: name taken by a non-view type\n",
       )
       continue
@@ -527,6 +527,6 @@ async fn main {
       out.push(d)
     }
   }
-  @fs.write_file(lib + "/elem_views_gen.mbt", out.join("\n"))
-  @stdio.stderr.write("\{count} element views\n")
+  @fs.write_text(lib + "/elem_views_gen.mbt", out.join("\n"))
+  @stdio.stderr.text.write("\{count} element views\n")
 }

@@ -1,8 +1,8 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
@@ -21,7 +21,7 @@ import {
 
 ///|
 async fn die(msg : String) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   abort(msg)
 }
 
@@ -149,7 +149,7 @@ fn j_str_array(obj : Map[String, Json], key : String) -> Array[String] {
 ///|
 async fn main {
   let root = find_root()
-  let text = @fs.read_file(root + "/gen/manifest.json").text()
+  let text = @fs.read_text(root + "/gen/manifest.json")
   let parsed = @json.parse(text) catch {
     e => {
       die("typegen: failed to parse manifest.json: \{e}")
@@ -213,6 +213,6 @@ async fn main {
   }
   all_lines.write_string("  ]\n}\n")
   out.push(all_lines.to_string())
-  @fs.write_file(root + "/library/types_gen.mbt", out.join("\n"))
+  @fs.write_text(root + "/library/types_gen.mbt", out.join("\n"))
   println("\{types.length()} types")
 }

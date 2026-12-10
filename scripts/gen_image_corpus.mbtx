@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -60,7 +60,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_image_corpus: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -104,9 +104,7 @@ fn read_u32_le(data : Bytes, off : Int32) -> Int32 {
 
 ///|
 async fn load_corpus(bin_dir : String, name : String) -> Map[String, Bytes] {
-  let text = @utf8.decode_lossy(
-    @fs.read_file(join_path(bin_dir, name)).binary(),
-  )
+  let text = @utf8.decode_lossy(@fs.read_binary(join_path(bin_dir, name)))
   let raw_cases : Map[String, StringBuilder] = Map([])
   let mut cur : String? = None
   for raw in text.split("\n") {
@@ -170,7 +168,7 @@ async fn gif_with_frame(data : Bytes, left : Int32, top : Int32) -> Bytes {
     }
   }
   if idx < 0 {
-    @stdio.stderr.write(
+    @stdio.stderr.text.write(
       "gen_image_corpus: GIF image descriptor (0x2c) not found\n",
     )
     @env.exit(1)
@@ -246,7 +244,9 @@ async fn dev_assets_images() -> String {
       }
     }
   }
-  @stdio.stderr.write("gen_image_corpus: typst-dev-assets checkout not found\n")
+  @stdio.stderr.text.write(
+    "gen_image_corpus: typst-dev-assets checkout not found\n",
+  )
   @env.exit(1)
 }
 
@@ -328,7 +328,7 @@ async fn main {
   let vp8l = match vp8l {
     Some(b) => b
     None => {
-      @stdio.stderr.write("gen_image_corpus: VP8L chunk not found\n")
+      @stdio.stderr.text.write("gen_image_corpus: VP8L chunk not found\n")
       @env.exit(1)
     }
   }
@@ -342,7 +342,7 @@ async fn main {
   let vp8 = match vp8 {
     Some(b) => b
     None => {
-      @stdio.stderr.write("gen_image_corpus: VP8 chunk not found\n")
+      @stdio.stderr.text.write("gen_image_corpus: VP8 chunk not found\n")
       @env.exit(1)
     }
   }
@@ -402,7 +402,7 @@ async fn main {
   ]
   for spec in asset_specs {
     let (name, fmt) = spec
-    let data = @fs.read_file(join_path(images, name)).binary()
+    let data = @fs.read_binary(join_path(images, name))
     cases.push(
       ("\{fmt}/dev-assets-\{name.replace_all(old=".", new="-")}", data),
     )
@@ -420,7 +420,7 @@ async fn main {
       i = end
     }
   }
-  @fs.write_file(
+  @fs.write_text(
     join_path(bin_dir, "image_corpus.txt"),
     out.to_string(),
     create_mode=CreateOrTruncate,

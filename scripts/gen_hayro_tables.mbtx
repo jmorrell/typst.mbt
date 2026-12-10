@@ -4,8 +4,8 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -68,7 +68,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_hayro_tables: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -142,7 +142,7 @@ async fn parse_maps(
   let maps : Map[String, Array[(String, String)]] = Map([])
   let head_re = @regexp.compile("^(?:pub\\(crate\\) )?static (\\w+): phf::Map<")
   let entry_re = @regexp.compile("^\\s*(.+?)\\s*=>\\s*(.+?),\\s*$")
-  let text = @utf8.decode_lossy(@fs.read_file(path).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(path))
   let mut cur : String? = None
   for raw in text.split("\n") {
     let line = raw.to_owned()
@@ -440,7 +440,7 @@ async fn gen_tables(root : String, hayro : String) -> Unit {
     "    Err(_) => None\n  }\n}\n\n",
   )
 
-  @fs.write_file(
+  @fs.write_text(
     join_path(root, "hayro/interpret/font_generated_gen.mbt"),
     out.to_string(),
     create_mode=CreateOrTruncate,
@@ -460,7 +460,9 @@ async fn gen_assets(root : String, hayro : String) -> Unit {
   ]
   for spec in specs {
     let (name, file) = spec
-    let data = @fs.read_file(join_path(hayro, "hayro-interpret/assets/\{file}")).binary()
+    let data = @fs.read_binary(
+      join_path(hayro, "hayro-interpret/assets/\{file}"),
+    )
     let b64 = @base64.encode(data[:])
     out.write_string(
       "///|\n/// `assets/\{file}` (base64).\nlet \{name}_base64 : String =\n",
@@ -473,7 +475,7 @@ async fn gen_assets(root : String, hayro : String) -> Unit {
     }
     out.write_string("\n")
   }
-  @fs.write_file(
+  @fs.write_text(
     join_path(root, "hayro/interpret/assets_gen.mbt"),
     out.to_string(),
     create_mode=CreateOrTruncate,
@@ -518,7 +520,7 @@ async fn gen_pdf_fonts(root : String) -> Unit {
   )
   for spec in pdf_fonts {
     let (name, file, doc) = spec
-    let data = @fs.read_file(join_path(files, "fonts/\{file}")).binary()
+    let data = @fs.read_binary(join_path(files, "fonts/\{file}"))
     let b64 = @base64.encode(data[:])
     out.write_string("///|\nlet \{name}_base64 : String =\n")
     let mut i = 0
@@ -534,8 +536,8 @@ async fn gen_pdf_fonts(root : String) -> Unit {
     )
   }
   let path = join_path(root, "typst_assets/pdf/fonts_gen.mbt")
-  @fs.mkdir(dirname(path), recursive=true, allow_exist=true)
-  @fs.write_file(path, out.to_string(), create_mode=CreateOrTruncate)
+  @fs.mkdir(dirname(path), recursive=true, allow_existing=true)
+  @fs.write_text(path, out.to_string(), create_mode=CreateOrTruncate)
 }
 
 ///|

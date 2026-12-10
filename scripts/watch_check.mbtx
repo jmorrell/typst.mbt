@@ -1,9 +1,9 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/compress/zlib",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
@@ -25,7 +25,7 @@ import {
 
 ///|
 async fn die(msg : String, code~ : Int32 = 1) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   @env.exit(code)
   abort(msg)
 }
@@ -224,7 +224,7 @@ fn WatchState::stop(self : WatchState) -> Unit {
 
 ///|
 async fn start_watch(
-  group : @async.TaskGroup[Unit],
+  group : @async.TaskGroup,
   command : Array[String],
   args : Array[String],
   cwd : String,
@@ -241,18 +241,19 @@ async fn start_watch(
   for a in args {
     full_args.push(a)
   }
-  let (reader, writer) = @process.read_from_process(shared=true)
-  let devnull = @process.redirect_from_file("/dev/null")
+
   let proc = @process.spawn(
     group,
     command[0],
     full_args,
     cwd=cwd[:],
-    stdin=devnull,
-    stdout=writer,
-    stderr=writer,
+    stdin=Empty,
+    stdout=Collect,
+    stderr=DuplicateStdout,
+    accepted_exit_code=_ => true,
     no_wait=true,
   )
+  let reader = proc.stdout
   let st : WatchState = {
     out: Buffer(capacity=4096),
     changed: @async.now(),
@@ -263,7 +264,7 @@ async fn start_watch(
   }
   group.spawn_bg(no_wait=true, async fn() {
     while true {
-      match (reader.read_some() catch { _ => None }) {
+      match (reader.read() catch { _ => None }) {
         Some(chunk) => {
           st.out.write_bytesview(chunk[:])
           st.changed = @async.now()
@@ -346,12 +347,12 @@ async fn normalize(text : String, directory : String) -> String {
 
 ///|
 async fn write_text(path : String, data : String) -> Unit {
-  @fs.write_file(path, data, create_mode=CreateOrTruncate)
+  @fs.write_text(path, data, create_mode=CreateOrTruncate)
 }
 
 ///|
 async fn write_bytes(path : String, data : Bytes) -> Unit {
-  @fs.write_file(path, data, create_mode=CreateOrTruncate)
+  @fs.write_binary(path, data, create_mode=CreateOrTruncate)
 }
 
 ///|
@@ -527,7 +528,7 @@ async fn Project::new(dir : String) -> Project {
       dir + "/" + sub,
       permission=0o755,
       recursive=true,
-      allow_exist=true,
+      allow_existing=true,
     )
   }
   write_text(p.path("main.typ"), p.render_main())
@@ -585,14 +586,20 @@ async fn compile_fresh(
   for a in args {
     full.push(a)
   }
-  let devnull = @process.redirect_from_file("/dev/null")
-  let (code, _, stderr) = @process.collect_output(
-    command[0],
-    full,
-    cwd=cwd[:],
-    stdin=devnull,
-  )
-  (code, stderr.text())
+
+  let (code, _, stderr) = {
+    let result = @process.run(
+      command[0],
+      full,
+      cwd=cwd[:],
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    (result.exit_code, result.stdout_binary(), result.stderr_binary())
+  }
+  (code, @utf8.decode(stderr))
 }
 
 ///|
@@ -632,7 +639,7 @@ struct Runner {
   keep : Bool
   verbose : Bool
   dir : String
-  group : @async.TaskGroup[Unit]
+  group : @async.TaskGroup
   records : Array[(String, String, Bytes?)]
   problems : Array[String]
   mut session : WatchState?
@@ -647,7 +654,7 @@ struct Runner {
 ///|
 async fn Runner::log(self : Runner, msg : String) -> Unit {
   if self.verbose {
-    @stdio.stderr.write(msg + "\n")
+    @stdio.stderr.text.write(msg + "\n")
   }
 }
 
@@ -718,13 +725,13 @@ async fn Runner::compare_with_fresh(
       let entries = @fs.readdir(fresh_dir, include_hidden=false, sort=true)
       let out_parent = dirname(self.dir + "/" + self.output)
       for entry in entries {
-        let expected = @fs.read_file(fresh_dir + "/" + entry).binary()
+        let expected = @fs.read_binary(fresh_dir + "/" + entry)
         let watched_path = out_parent + "/" + entry
         if !@fs.exists(watched_path) {
           self.problems.push("\{name}: `\{entry}` was not written")
           continue
         }
-        let watched = @fs.read_file(watched_path).binary()
+        let watched = @fs.read_binary(watched_path)
         produced.write_bytesview(watched[:])
         if watched != expected {
           self.problems.push(
@@ -739,7 +746,7 @@ async fn Runner::compare_with_fresh(
       result = Some(produced.to_bytes())
     }
   }
-  @fs.rmdir(fresh_dir, recursive=true, allow_missing=true)
+  @fs.remove(fresh_dir, recursive=true, allow_missing=true)
   result
 }
 
@@ -832,7 +839,7 @@ async fn made_pdf(
   }
   write_text(dir + "/doc.typ", text) catch {
     e => {
-      @fs.rmdir(dir, recursive=true, allow_missing=true) catch {
+      @fs.remove(dir, recursive=true, allow_missing=true) catch {
         _ => ()
       }
       raise Fail("could not write doc.typ: \{e}")
@@ -846,27 +853,27 @@ async fn made_pdf(
     "doc.pdf",
   ) catch {
     e => {
-      @fs.rmdir(dir, recursive=true, allow_missing=true) catch {
+      @fs.remove(dir, recursive=true, allow_missing=true) catch {
         _ => ()
       }
       raise Fail("compile_fresh failed: \{e}")
     }
   }
   if code != 0 {
-    @fs.rmdir(dir, recursive=true, allow_missing=true) catch {
+    @fs.remove(dir, recursive=true, allow_missing=true) catch {
       _ => ()
     }
     raise Fail("could not make a PDF:\n" + stderr)
   }
-  let data = @fs.read_file(dir + "/doc.pdf").binary() catch {
+  let data = @fs.read_binary(dir + "/doc.pdf") catch {
     e => {
-      @fs.rmdir(dir, recursive=true, allow_missing=true) catch {
+      @fs.remove(dir, recursive=true, allow_missing=true) catch {
         _ => ()
       }
       raise Fail("could not read doc.pdf: \{e}")
     }
   }
-  @fs.rmdir(dir, recursive=true, allow_missing=true) catch {
+  @fs.remove(dir, recursive=true, allow_missing=true) catch {
     _ => ()
   }
   cache[text] = data
@@ -1078,12 +1085,12 @@ async fn scenario_main(r : Runner) -> Unit {
   r.step(
     "a directory is removed and created again",
     action=Some(async fn() {
-      @fs.rmdir(p.path("figs"), recursive=true, allow_missing=true)
+      @fs.remove(p.path("figs"), recursive=true, allow_missing=true)
       @fs.mkdir(
         p.path("figs"),
         permission=0o755,
         recursive=true,
-        allow_exist=true,
+        allow_existing=true,
       )
       write_bytes(p.path("figs/dot.png"), make_png(4, 4, 10, 10, 200))
       write_text(p.path("figs/shape.svg"), make_svg("#101010"))
@@ -1124,7 +1131,7 @@ async fn scenario_data(
   let pdf2 = made_pdf(
     pdf_cache, port_cmd, "#set page(width: 3cm, height: 2cm, fill: yellow)\nTwo\n",
   )
-  let photo = @fs.read_file(root + "/bench/glacier.jpg").binary() catch {
+  let photo = @fs.read_binary(root + "/bench/glacier.jpg") catch {
     e => raise Fail("could not read bench/glacier.jpg: \{e}")
   }
   let cut_photo = {
@@ -1197,7 +1204,7 @@ async fn scenario_links(r : Runner) -> Unit raise WatchErr {
   }
   let p = fn(n : String) { r.dir + "/" + n }
   try {
-    @fs.mkdir(p("store"), permission=0o755, recursive=true, allow_exist=true)
+    @fs.mkdir(p("store"), permission=0o755, recursive=true, allow_existing=true)
     write_text(p("store/data.txt"), "one")
     write_text(p("store/other.txt"), "other")
     @fs.symlink(target="store/data.txt", p("data.txt"), force_symlink=true)
@@ -1307,7 +1314,7 @@ async fn scenario_missing(r : Runner) -> Unit {
     r.dir + "/project",
     permission=0o755,
     recursive=true,
-    allow_exist=true,
+    allow_existing=true,
   )
   r.start(["--ignore-system-fonts"], "out.svg", source="project/main.typ")
   r.step("no input file", expect="compiled with errors")
@@ -1335,7 +1342,7 @@ async fn scenario_pages(r : Runner) -> Unit {
   write_text(main_p, mk("a"))
   r.start(["--ignore-system-fonts"], "page-{p}.svg")
   r.step("initial compilation")
-  let times : Map[Int32, (Int64, Int32)] = Map([])
+  let times : Map[Int32, @fs.Timestamp] = Map([])
   r.step(
     "the second page changes",
     action=Some(async fn() {
@@ -1403,7 +1410,7 @@ async fn scenario_pinned(
   name : String,
 ) -> Unit {
   let fixture_path = "\{pinned_dir}/\{name}.json"
-  let text = @fs.read_file(fixture_path).text()
+  let text = @fs.read_text(fixture_path)
   let parsed = @json.parse(text) catch {
     e => {
       r.problems.push("failed to parse \{fixture_path}: \{e}")
@@ -1465,7 +1472,7 @@ async fn scenario_pinned(
         compare=false,
       )
     }
-    let produced = @fs.read_file(r.dir + "/out.svg").text()
+    let produced = @fs.read_text(r.dir + "/out.svg")
     let fresh = match step.get("fresh") {
       Some(String(s)) => s
       _ => ""
@@ -1582,7 +1589,7 @@ async fn run_scenario(
     })
     match skipped_msg {
       Some(msg) => {
-        @fs.rmdir(dir, recursive=true, allow_missing=true)
+        @fs.remove(dir, recursive=true, allow_missing=true)
         return (None, [msg])
       }
       None => ()
@@ -1629,7 +1636,7 @@ async fn run_scenario(
     if keep || !problems.is_empty() {
       println("  kept " + r.1)
     } else {
-      @fs.rmdir(r.1, recursive=true, allow_missing=true)
+      @fs.remove(r.1, recursive=true, allow_missing=true)
     }
   }
   let steps = if runners.is_empty() { 0 } else { runners[0].2.length() }
@@ -1858,7 +1865,7 @@ fn bench_documents(root : String) -> Array[BenchDoc] {
 
 ///|
 async fn copy_tree(src : String, dst : String) -> Unit {
-  @fs.mkdir(dst, permission=0o755, recursive=true, allow_exist=true)
+  @fs.mkdir(dst, permission=0o755, recursive=true, allow_existing=true)
   let entries = @fs.readdir(src, include_hidden=true, sort=true)
   for e in entries {
     let sp = src + "/" + e
@@ -1867,7 +1874,7 @@ async fn copy_tree(src : String, dst : String) -> Unit {
     if k is Directory {
       copy_tree(sp, dp)
     } else if k is Regular {
-      write_bytes(dp, @fs.read_file(sp).binary())
+      write_bytes(dp, @fs.read_binary(sp))
     }
   }
 }
@@ -1886,13 +1893,19 @@ async fn prepare_bench_doc(
         Some(d) => d
         None => {
           let d = @fs.tmpdir(prefix="watch-bench-deck-")
-          let (code, _, serr) = @process.collect_output(
-            "moonx",
-            [root + "/bench/mkdeck.mbtx", d],
-            cwd=root[:],
-          )
+          let (code, _, serr) = {
+            let result = @process.run(
+              "moonx",
+              [root + "/bench/mkdeck.mbtx", d],
+              cwd=root[:],
+              stdout=Collect,
+              stderr=Collect,
+              accepted_exit_code=_ => true,
+            )
+            (result.exit_code, result.stdout_binary(), result.stderr_binary())
+          }
           if code != 0 {
-            raise Fail("mkdeck failed: " + serr.text())
+            raise Fail("mkdeck failed: " + @utf8.decode(serr))
           }
           deck_cache.val = Some(d)
           d
@@ -1910,7 +1923,7 @@ async fn prepare_bench_doc(
           let p = parent + "/" + entry
           let ek = @fs.kind(p, follow_symlink=true) catch { _ => continue }
           if ek is Regular && (!entry.has_suffix(".typ") || p == doc.source) {
-            write_bytes(directory + "/" + entry, @fs.read_file(p).binary())
+            write_bytes(directory + "/" + entry, @fs.read_binary(p))
           }
         }
       }
@@ -1936,15 +1949,18 @@ async fn prepare_bench_doc(
 
 ///|
 async fn rss_kb(pid : Int32) -> Int32 {
-  let (_, out) = @process.collect_stdout("ps", [
-    "-o",
-    "rss=",
-    "-p",
-    pid.to_string(),
-  ]) catch {
+  let (_, out) = try {
+    let result = @process.run(
+      "ps",
+      ["-o", "rss=", "-p", pid.to_string()],
+      stdout=Collect,
+      accepted_exit_code=_ => true,
+    )
+    (result.exit_code, result.stdout_binary())
+  } catch {
     _ => return 0
   }
-  @string.parse_int(out.text().trim().to_owned()) catch {
+  @string.parse_int(@utf8.decode(out).trim().to_owned()) catch {
     _ => 0
   }
 }
@@ -2025,7 +2041,7 @@ async fn run_bench(
                   None => continue
                 }
                 let epath = dir + "/" + ename
-                let orig = @fs.read_file(epath).text() catch {
+                let orig = @fs.read_text(epath) catch {
                   e => raise Fail("read \{epath}: \{e}")
                 }
                 let times : Array[Double] = []
@@ -2069,10 +2085,10 @@ async fn run_bench(
           WatchErr::Skip(m) => Err(Skip(m))
           e => Err(Fail("\{e}"))
         }
-        @fs.rmdir(dir, recursive=true, allow_missing=true)
+        @fs.remove(dir, recursive=true, allow_missing=true)
         match run_res {
           Err(Skip(msg)) => {
-            @stdio.stderr.write("skip \{doc.name}: \{msg}\n")
+            @stdio.stderr.text.write("skip \{doc.name}: \{msg}\n")
             skipped_doc = true
             break
           }
@@ -2097,7 +2113,7 @@ async fn run_bench(
             match raw_path {
               Some(rp) => {
                 let line = "\{doc.name}\t\{label}\t\{round_idx}\t\{res_first}\n"
-                @fs.write_file(rp, line, append=true, create_mode=OpenOrCreate)
+                @fs.write_text(rp, line, append=true, create_mode=OpenOrCreate)
               }
               None => ()
             }
@@ -2128,7 +2144,7 @@ async fn run_bench(
     }
   }
   match deck_cache.val {
-    Some(d) => @fs.rmdir(d, recursive=true, allow_missing=true)
+    Some(d) => @fs.remove(d, recursive=true, allow_missing=true)
     None => ()
   }
 }
@@ -2194,7 +2210,7 @@ async fn run_bench_memory(
               sizes.push(sz0)
               peak = sz0
               let epath = dir + "/" + ename
-              let orig = @fs.read_file(epath).text() catch {
+              let orig = @fs.read_text(epath) catch {
                 e => raise Fail("read \{epath}: \{e}")
               }
               for i in 0..<200 {
@@ -2232,10 +2248,10 @@ async fn run_bench_memory(
           WatchErr::Skip(m) => err = Some(Skip(m))
           e => err = Some(Fail("\{e}"))
         }
-        @fs.rmdir(dir, recursive=true, allow_missing=true)
+        @fs.remove(dir, recursive=true, allow_missing=true)
         match err {
           Some(Fail(m)) => die(m)
-          Some(Skip(m)) => @stdio.stderr.write("skip \{doc.name}: \{m}\n")
+          Some(Skip(m)) => @stdio.stderr.text.write("skip \{doc.name}: \{m}\n")
           None => {
             let mb = fn(kb : Int32) {
               let v = (kb.to_double() / 1024.0 + 0.5).to_int()
@@ -2251,7 +2267,7 @@ async fn run_bench_memory(
     }
   }
   match deck_cache.val {
-    Some(d) => @fs.rmdir(d, recursive=true, allow_missing=true)
+    Some(d) => @fs.remove(d, recursive=true, allow_missing=true)
     None => ()
   }
 }
@@ -2290,11 +2306,16 @@ async fn which_cmd(name : String) -> String {
   if name.contains("/") {
     return name
   }
-  let (code, out) = @process.collect_stdout("which", [name]) catch {
+  let (code, out) = try {
+    let result = @process.run("which", [name], stdout=Collect, accepted_exit_code=_ => {
+      true
+    })
+    (result.exit_code, result.stdout_binary())
+  } catch {
     _ => return name
   }
   if code == 0 {
-    let found = out.text().trim().to_owned()
+    let found = @utf8.decode(out).trim().to_owned()
     if !found.is_empty() {
       return found
     }

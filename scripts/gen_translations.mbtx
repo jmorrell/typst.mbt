@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -46,7 +46,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_translations: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -74,20 +74,24 @@ async fn parse_bundle(text : String) -> Array[(String, String)] {
     let eq = match clean.find("=") {
       Some(i) => i
       None => {
-        @stdio.stderr.write("malformed translation file: line without \"=\"\n")
+        @stdio.stderr.text.write(
+          "malformed translation file: line without \"=\"\n",
+        )
         @env.exit(1)
       }
     }
     let key = clean[:eq].trim().to_owned()
     let val = clean[eq + 1:].trim().to_owned()
     if val.is_empty() {
-      @stdio.stderr.write(
+      @stdio.stderr.text.write(
         "malformed translation file: empty translation value" + "\n",
       )
       @env.exit(1)
     }
     if keys.contains(key) {
-      @stdio.stderr.write("malformed translation file: duplicate key" + "\n")
+      @stdio.stderr.text.write(
+        "malformed translation file: duplicate key" + "\n",
+      )
       @env.exit(1)
     }
     keys[key] = ()
@@ -101,7 +105,7 @@ async fn main {
   let root = find_root()
   let lib = join_path(root, ".repos/typst/crates/typst-library")
   let src = @utf8.decode_lossy(
-    @fs.read_file(join_path(lib, "src/text/lang.rs")).binary(),
+    @fs.read_binary(join_path(lib, "src/text/lang.rs")),
   )
   let re = @regexp.compile("translation!\\(\"([^\"]+)\"\\)")
   let names : Array[String] = []
@@ -128,7 +132,7 @@ async fn main {
   )
   for name in names {
     let text = @utf8.decode_lossy(
-      @fs.read_file(join_path(lib, "translations/\{name}.txt")).binary(),
+      @fs.read_binary(join_path(lib, "translations/\{name}.txt")),
     )
     let pairs : Array[String] = []
     for item in parse_bundle(text) {
@@ -141,7 +145,7 @@ async fn main {
     buf.write_string("  (\{ns}, [\{pairs.join(", ")}]),\n")
   }
   buf.write_string("]\n")
-  @fs.write_file(
+  @fs.write_text(
     join_path(root, "library/translations_gen.mbt"),
     buf.to_string(),
     create_mode=CreateOrTruncate,

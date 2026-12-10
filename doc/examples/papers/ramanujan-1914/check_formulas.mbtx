@@ -1,8 +1,8 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/bigint",
   "moonbitlang/core/env",
   "moonbitlang/core/math",
@@ -1112,7 +1112,9 @@ fn fmt_sci2(x : Double) -> String {
 async fn main {
   let args = @env.args()
   if args.length() < 2 {
-    @stdio.stderr.write("usage: check_formulas.mbtx <math-dump.txt> [-v]\n")
+    @stdio.stderr.text.write(
+      "usage: check_formulas.mbtx <math-dump.txt> [-v]\n",
+    )
     @env.exit(1)
   }
   let path = args[1]
@@ -1122,7 +1124,7 @@ async fn main {
       verbose = true
     }
   }
-  let text = @fs.read_file(path).text()
+  let text = @fs.read_text(path)
   let mut exact_cnt = 0
   let mut approx_cnt = 0
   let mut skip_cnt = 0

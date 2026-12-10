@@ -1,8 +1,8 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/compress/zlib",
   "moonbitlang/core/env",
 }
@@ -37,7 +37,7 @@ async fn find_root() -> String {
     }
     dir = dir[:slash].to_owned()
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_hayro_render_pdfs: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -167,7 +167,7 @@ async fn Pdf::write(
       "trailer\n<< /Size \{self.objects.length() + 1} /Root \{catalog} >>\nstartxref\n\{xref}\n%%EOF\n",
     )[:],
   )
-  @fs.write_file(path, out.to_bytes(), create_mode=CreateOrTruncate)
+  @fs.write_binary(path, out.to_bytes(), create_mode=CreateOrTruncate)
 }
 
 ///|
@@ -550,7 +550,7 @@ async fn strokes(out_dir : String) -> Unit {
 async fn main {
   let root = find_root()
   let out_dir = root + "/hayro/render/testdata/pdfs"
-  @fs.mkdir(out_dir, permission=0o755, recursive=true, allow_exist=true)
+  @fs.mkdir(out_dir, permission=0o755, recursive=true, allow_existing=true)
   blend_modes(out_dir)
   masks_and_groups(out_dir)
   images(out_dir)

@@ -1,9 +1,9 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/compress/zlib",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
@@ -22,7 +22,7 @@ import {
 
 ///|
 async fn die(msg : String, code~ : Int32 = 1) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   @env.exit(code)
   abort(msg)
 }
@@ -135,9 +135,7 @@ suberror BadPng {
 
 ///|
 async fn decode_png(path : String) -> (Int32, Int32, Bytes) raise BadPng {
-  let d = @fs.read_file(path).binary() catch {
-    e => raise BadPng("\{path}: \{e}")
-  }
+  let d = @fs.read_binary(path) catch { e => raise BadPng("\{path}: \{e}") }
   let sig = b"\x89PNG\r\n\x1a\n"
   if d.length() < 8 || d[:8].to_owned() != sig {
     raise BadPng("\{path}: not a PNG")
@@ -293,8 +291,8 @@ async fn decode_png(path : String) -> (Int32, Int32, Bytes) raise BadPng {
 
 ///|
 async fn same_pixels(a : String, b : String) -> Bool raise BadPng {
-  let ba = @fs.read_file(a).binary() catch { e => raise BadPng("\{a}: \{e}") }
-  let bb = @fs.read_file(b).binary() catch { e => raise BadPng("\{b}: \{e}") }
+  let ba = @fs.read_binary(a) catch { e => raise BadPng("\{a}: \{e}") }
+  let bb = @fs.read_binary(b) catch { e => raise BadPng("\{b}: \{e}") }
   if ba == bb {
     return true
   }
@@ -389,29 +387,35 @@ async fn run_compile(
   let mut first : (Int32, Bytes, Map[String, Bytes])? = None
   for _ in 0..<repeat {
     if @fs.exists(out_dir) {
-      @fs.rmdir(out_dir, recursive=true) catch {
+      @fs.remove(out_dir, recursive=true) catch {
         _ => ()
       }
     }
-    @fs.mkdir(out_dir, permission=0o755, recursive=true, allow_exist=true)
+    @fs.mkdir(out_dir, permission=0o755, recursive=true, allow_existing=true)
     let t0 = @async.now()
-    let (code, _, stderr_data) = @process.collect_output(
-      binary,
-      cmd,
-      cwd=cfg.docs[:],
-      extra_env=env,
-      inherit_env=false,
-    )
+    let (code, _, stderr_data) = {
+      let result = @process.run(
+        binary,
+        cmd,
+        cwd=cfg.docs[:],
+        extra_env=env,
+        inherit_env=false,
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      (result.exit_code, result.stdout_binary(), result.stderr_binary())
+    }
     let elapsed = (@async.now() - t0).to_double() / 1000.0
     best = match best {
       None => Some(elapsed)
       Some(b) => Some(if elapsed < b { elapsed } else { b })
     }
-    let stderr = stderr_data.binary()
+    let stderr = stderr_data
     let pages : Map[String, Bytes] = Map([])
     let entries = @fs.readdir(out_dir, include_hidden=false, sort=true)
     for name in entries {
-      pages[name] = @fs.read_file(out_dir + "/" + name).binary()
+      pages[name] = @fs.read_binary(out_dir + "/" + name)
     }
     match first {
       None => first = Some((code, stderr, pages))
@@ -456,11 +460,11 @@ async fn compare_case(
 ) -> CaseResult {
   let out = "\{cfg.out_dir}/\{pkg}/\{name}"
   if @fs.exists(out) {
-    @fs.rmdir(out, recursive=true) catch {
+    @fs.remove(out, recursive=true) catch {
       _ => ()
     }
   }
-  @fs.mkdir(out, permission=0o755, recursive=true, allow_exist=true)
+  @fs.mkdir(out, permission=0o755, recursive=true, allow_existing=true)
   let problems : Array[String] = []
   let expected = if name.has_prefix("error-") { 1 } else { 0 }
   let formats = if cfg.no_png { ["svg"] } else { ["svg", "png"] }
@@ -479,7 +483,7 @@ async fn compare_case(
         }
       }
       runs["\{fmt}:\{side}"] = r
-      @fs.write_file(
+      @fs.write_binary(
         "\{out}/\{side}.\{fmt}.stderr",
         r.stderr,
         create_mode=CreateOrTruncate,
@@ -730,12 +734,18 @@ async fn main {
   let rp_pkg = @fs.realpath(packages) catch { _ => packages }
   let rp_def = @fs.realpath(default_packages) catch { _ => default_packages }
   if rp_pkg == rp_def {
-    let (ccode, _, cerr) = @process.collect_output(
-      root + "/scripts/packages.sh",
-      ["--check"],
-    )
+    let (ccode, _, cerr) = {
+      let result = @process.run(
+        root + "/scripts/packages.sh",
+        ["--check"],
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      (result.exit_code, result.stdout_binary(), result.stderr_binary())
+    }
     if ccode != 0 {
-      die("packages_cli.mbtx: " + cerr.text().trim().to_owned())
+      die("packages_cli.mbtx: " + @utf8.decode(cerr).trim().to_owned())
     }
   }
   let cases : Array[(String, String, String)] = []
@@ -775,7 +785,7 @@ async fn main {
   let tasks : Array[async () -> CaseResult] = cases.map(fn(c) {
     async fn() { compare_case(cfg, c.0, c.1, c.2) }
   })
-  let results = @async.all(tasks, max_concurrent=conc)
+  let results = @async.all(tasks, max_concurrency=conc)
   let rows : Array[String] = [
     "case\tpages\tstatus\twarnings\terrors\tupstream_s\tport_s\tratio\tresult",
   ]
@@ -805,7 +815,7 @@ async fn main {
   let table = rows.join("\n")
   println(table)
   match tsv_path {
-    Some(p) => @fs.write_file(p, table + "\n", create_mode=CreateOrTruncate)
+    Some(p) => @fs.write_text(p, table + "\n", create_mode=CreateOrTruncate)
     None => ()
   }
   let total_ratio = if total_rs > 0.0 { total_mbt / total_rs } else { 0.0 }

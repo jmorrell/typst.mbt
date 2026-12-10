@@ -2,8 +2,8 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -89,7 +89,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "tracked_world_check: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -298,7 +298,7 @@ async fn main {
   let problems : Array[(String, Int32, String, String)] = []
   for item in files {
     let (rel, path) = item
-    let text = @utf8.decode_lossy(@fs.read_file(path).binary())
+    let text = @utf8.decode_lossy(@fs.read_binary(path))
     let mut number = 0
     for raw in text.split("\n") {
       number += 1
@@ -332,7 +332,7 @@ async fn main {
     println("\{rel}:\{number}: \{what}: \{line.trim()}")
   }
   if !problems.is_empty() {
-    @stdio.stderr.write(
+    @stdio.stderr.text.write(
       "tracked_world_check.mbtx: \{problems.length()} problems\n",
     )
     @env.exit(1)

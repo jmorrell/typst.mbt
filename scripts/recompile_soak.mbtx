@@ -1,9 +1,10 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
-  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/async/process",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
   "moonbitlang/regexp@0.3.7",
@@ -39,7 +40,7 @@ async fn find_root() -> String {
     }
     dir = dir[:slash].to_owned()
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "recompile_soak: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -81,8 +82,18 @@ async fn call_cmd(
 ) -> (Int32?, String) {
   let timeout_ms = (timeout_sec * 1000.0).to_int()
   let res = @async.with_timeout_opt(timeout_ms, async fn() {
-    let (code, output) = @process.collect_output_merged(cmd, args, cwd=root[:])
-    (code, output.text())
+    let (code, output) = {
+      let result = @process.run(
+        cmd,
+        args,
+        cwd=root[:],
+        stdout=Collect,
+        stderr=DuplicateStdout,
+        accepted_exit_code=_ => true,
+      )
+      (result.exit_code, result.stdout_binary())
+    }
+    (code, @utf8.decode(output))
   })
   match res {
     Some((code, text)) => (Some(code), text)
@@ -117,7 +128,12 @@ async fn walk_meta(dir : String, out : Array[(String, Int64, Int32)]) -> Unit {
   for name in entries {
     let path = dir + "/" + name
     if name == "meta.txt" {
-      let (sec, nsec) = @fs.mtime(path) catch { _ => (0L, 0) }
+      let (sec, nsec) = try {
+        let timestamp = @fs.mtime(path)
+        (timestamp.sec(), timestamp.subsec_nanos())
+      } catch {
+        _ => (0L, 0)
+      }
       out.push((dir, sec, nsec))
     } else {
       let kind = @fs.kind(path) catch { _ => continue }
@@ -203,7 +219,7 @@ async fn run_task(cfg : Config, document : String, seed : Int32) -> TaskResult {
   let tag = "seed\{seed}-\{doc_tag}"
   let snap = cfg.out_dir + "/snapshots/" + tag
   if @fs.exists(snap) {
-    @fs.rmdir(snap, recursive=true) catch {
+    @fs.remove(snap, recursive=true) catch {
       _ => ()
     }
   }
@@ -323,10 +339,7 @@ async fn run_task(cfg : Config, document : String, seed : Int32) -> TaskResult {
         }
       }
       for step_dir in sample_steps(eligible, cfg.cold, "\{seed}/\{document}") {
-        let want = @fs.read_file(step_dir + "/digest.txt")
-          .text()
-          .trim()
-          .to_owned()
+        let want = @fs.read_text(step_dir + "/digest.txt").trim().to_owned()
         let (got, replay_out) = replay(cfg, step_dir)
         cold_count += 1
         if got != Some(want) {
@@ -346,12 +359,12 @@ async fn run_task(cfg : Config, document : String, seed : Int32) -> TaskResult {
   }
   if kind == "pass" {
     if @fs.exists(snap) {
-      @fs.rmdir(snap, recursive=true) catch {
+      @fs.remove(snap, recursive=true) catch {
         _ => ()
       }
     }
   } else {
-    @fs.write_file(
+    @fs.write_text(
       cfg.out_dir + "/" + tag + ".log",
       out,
       create_mode=CreateOrTruncate,
@@ -368,7 +381,7 @@ fn fmt1(x : Double) -> String {
 
 ///|
 async fn die_soak(msg : String, code~ : Int32 = 1) -> Unit {
-  @stdio.stderr.write("recompile_soak: \{msg}\n")
+  @stdio.stderr.text.write("recompile_soak: \{msg}\n")
   @env.exit(code)
 }
 
@@ -476,12 +489,17 @@ async fn main {
   if all {
     name_args.push("--all")
   }
-  let (ncode, nout) = @process.collect_stdout(runner, name_args, cwd=root[:])
+  let (ncode, nout) = {
+    let result = @process.run(runner, name_args, cwd=root[:], stdout=Collect, accepted_exit_code=_ => {
+      true
+    })
+    (result.exit_code, result.stdout_binary())
+  }
   if ncode != 0 {
     die_soak("runner --names failed with exit code \{ncode}")
   }
   let documents : Array[String] = []
-  for line_v in nout.text().split("\n") {
+  for line_v in @utf8.decode(nout).split("\n") {
     let n = line_v.to_owned()
     if n.is_empty() || n.has_prefix("recompile:") {
       continue
@@ -498,7 +516,7 @@ async fn main {
     die_soak("no documents")
   }
   let out_dir = root + "/_build/recompile/soak"
-  @fs.mkdir(out_dir, permission=0o755, recursive=true, allow_exist=true)
+  @fs.mkdir(out_dir, permission=0o755, recursive=true, allow_existing=true)
   let cfg : Config = {
     sequences,
     steps,
@@ -522,7 +540,7 @@ async fn main {
     let tasks : Array[async () -> TaskResult] = documents.map(fn(doc) {
       async fn() { run_task(cfg, doc, cur_seed) }
     })
-    let results = @async.all(tasks, max_concurrent=jobs)
+    let results = @async.all(tasks, max_concurrency=jobs)
     for r in results {
       runs += 1
       for idx in 0..<4 {

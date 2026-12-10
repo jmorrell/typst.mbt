@@ -1,8 +1,8 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/regexp@0.3.7",
 }
@@ -25,7 +25,7 @@ import {
 
 ///|
 async fn die(msg : String) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   abort(msg)
 }
 
@@ -199,7 +199,7 @@ struct OpSpec {
 
 ///|
 async fn parse_ops(lib_rs : String) -> Array[OpSpec] {
-  let text = @fs.read_file(lib_rs).text()
+  let text = @fs.read_text(lib_rs)
   let start = find_substr(text, "macro_rules! _for_each_operator_group")
   let end = find_substr(text, "macro_rules! define_for_each_non_simd_operator")
   let body = strip_line_comments(text[start:end].to_owned())
@@ -413,7 +413,7 @@ async fn gen_todo(out_dir : String, ops : Array[OpSpec]) -> String {
     if !fname.has_suffix(".mbt") || fname.has_suffix("_gen.mbt") {
       continue
     }
-    let src = @fs.read_file(out_dir + "/" + fname).text()
+    let src = @fs.read_text(out_dir + "/" + fname)
     let mut rest = src[:]
     while true {
       let m = re.execute(rest)
@@ -460,10 +460,10 @@ async fn main {
     }
     seen[op.visit] = true
   }
-  @fs.write_file(out_dir + "/readers_core_operators_gen.mbt", gen_operator(ops))
-  @fs.write_file(out_dir + "/validator_operators_gen.mbt", gen_validator(ops))
-  @fs.write_file(out_dir + "/validator_core_gen.mbt", gen_const(ops))
-  @fs.write_file(
+  @fs.write_text(out_dir + "/readers_core_operators_gen.mbt", gen_operator(ops))
+  @fs.write_text(out_dir + "/validator_operators_gen.mbt", gen_validator(ops))
+  @fs.write_text(out_dir + "/validator_core_gen.mbt", gen_const(ops))
+  @fs.write_text(
     out_dir + "/validator_operators_todo_gen.mbt",
     gen_todo(out_dir, ops),
   )

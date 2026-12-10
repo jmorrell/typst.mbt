@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -61,7 +61,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_webp_tables: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -95,7 +95,7 @@ async fn find_vp8_rs() -> String {
       }
     }
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "image-webp-0.2.4/src/vp8.rs not found; pass path as argument" + "\n",
   )
   @env.exit(1)
@@ -119,7 +119,7 @@ async fn main {
   let root = find_root()
   let argv = @env.args()
   let src_path = if argv.length() > 1 { argv[1] } else { find_vp8_rs() }
-  let text = @utf8.decode_lossy(@fs.read_file(src_path).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(src_path))
   let tables = [
     "KEYFRAME_BPRED_MODE_PROBS", "COEFF_UPDATE_PROBS", "COEFF_PROBS", "DC_QUANT",
     "AC_QUANT", "PROB_DCT_CAT",
@@ -133,7 +133,7 @@ async fn main {
     let re = @regexp.compile("const \{name}\\s*:[^=]*=\\s*\\[")
     let m = re.execute(text)
     if !m.matched() {
-      @stdio.stderr.write("table not found: \{name}" + "\n")
+      @stdio.stderr.text.write("table not found: \{name}" + "\n")
       @env.exit(1)
     }
     let after = m.after()
@@ -182,7 +182,7 @@ async fn main {
     }
     out.push("]")
   }
-  @fs.write_file(
+  @fs.write_text(
     join_path(root, "codecs/webp_vp8_tables_gen.mbt"),
     out.join("\n") + "\n",
     create_mode=CreateOrTruncate,

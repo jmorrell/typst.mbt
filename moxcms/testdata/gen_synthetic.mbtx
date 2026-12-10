@@ -2,8 +2,8 @@
 import {
   "moonbitlang/core/env",
   "moonbitlang/core/math",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -376,7 +376,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_synthetic: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -391,7 +391,7 @@ async fn main {
   } else {
     join_path(find_root(), "moxcms/testdata")
   }
-  @fs.mkdir(out_dir, recursive=true, allow_exist=true)
+  @fs.mkdir(out_dir, recursive=true, allow_existing=true)
   let files : Array[(String, Bytes)] = []
   let srgb_para = para(3, [
     2.4,
@@ -538,7 +538,11 @@ async fn main {
   }
   for item in files {
     let (name, data) = item
-    @fs.write_file(join_path(out_dir, name), data, create_mode=CreateOrTruncate)
+    @fs.write_binary(
+      join_path(out_dir, name),
+      data,
+      create_mode=CreateOrTruncate,
+    )
   }
   println("\{files.length()} profiles")
 }

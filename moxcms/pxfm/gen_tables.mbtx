@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -46,7 +46,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_tables: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -135,13 +135,13 @@ async fn extract_hex_values(src : String, name : String) -> Array[UInt64] {
   let hex_re = @regexp.compile("0x([0-9a-fA-F_]+)")
   let m = start_re.execute(src)
   if !m.matched() {
-    @stdio.stderr.write("table \{name} not found" + "\n")
+    @stdio.stderr.text.write("table \{name} not found" + "\n")
     @env.exit(1)
   }
   let after = m.after()
   let em = end_re.execute(after)
   if !em.matched() {
-    @stdio.stderr.write("table \{name} end not found" + "\n")
+    @stdio.stderr.text.write("table \{name} end not found" + "\n")
     @env.exit(1)
   }
   let body = strip_line_comments(em.before().to_owned())
@@ -165,13 +165,13 @@ async fn extract_signed_hex(src : String, name : String) -> Array[Int32] {
   let hex_re = @regexp.compile("(-?)0x([0-9a-fA-F]+)")
   let m = start_re.execute(src)
   if !m.matched() {
-    @stdio.stderr.write("table \{name} not found" + "\n")
+    @stdio.stderr.text.write("table \{name} not found" + "\n")
     @env.exit(1)
   }
   let after = m.after()
   let em = end_re.execute(after)
   if !em.matched() {
-    @stdio.stderr.write("table \{name} end not found" + "\n")
+    @stdio.stderr.text.write("table \{name} end not found" + "\n")
     @env.exit(1)
   }
   let body = strip_line_comments(em.before().to_owned())
@@ -202,13 +202,13 @@ async fn extract_dyadic(
   )
   let m = start_re.execute(src)
   if !m.matched() {
-    @stdio.stderr.write("table \{name} not found" + "\n")
+    @stdio.stderr.text.write("table \{name} not found" + "\n")
     @env.exit(1)
   }
   let after = m.after()
   let em = end_re.execute(after)
   if !em.matched() {
-    @stdio.stderr.write("table \{name} end not found" + "\n")
+    @stdio.stderr.text.write("table \{name} end not found" + "\n")
     @env.exit(1)
   }
   let body = strip_line_comments(em.before().to_owned())
@@ -290,9 +290,7 @@ async fn main {
   ]
   for t in tables {
     let (file, name, mbt, ty, shape) = t
-    let src = @utf8.decode_lossy(
-      @fs.read_file(join_path(src_dir, file)).binary(),
-    )
+    let src = @utf8.decode_lossy(@fs.read_binary(join_path(src_dir, file)))
     let values = extract_hex_values(src, name)
     let suffix = if ty == "UInt64" { "UL" } else { "U" }
     let width = if ty == "UInt64" { 3 } else { 6 }
@@ -318,12 +316,10 @@ async fn main {
   }
   for t in signed_tables {
     let (file, name, mbt, n) = t
-    let src = @utf8.decode_lossy(
-      @fs.read_file(join_path(src_dir, file)).binary(),
-    )
+    let src = @utf8.decode_lossy(@fs.read_binary(join_path(src_dir, file)))
     let values = extract_signed_hex(src, name)
     if values.length() != n {
-      @stdio.stderr.write(
+      @stdio.stderr.text.write(
         "\{name}: expected \{n} entries, got \{values.length()}" + "\n",
       )
       @env.exit(1)
@@ -346,12 +342,10 @@ async fn main {
   }
   for t in dyadic_tables {
     let (file, name, mbt, n) = t
-    let src = @utf8.decode_lossy(
-      @fs.read_file(join_path(src_dir, file)).binary(),
-    )
+    let src = @utf8.decode_lossy(@fs.read_binary(join_path(src_dir, file)))
     let values = extract_dyadic(src, name)
     if values.length() != n {
-      @stdio.stderr.write(
+      @stdio.stderr.text.write(
         "\{name}: expected \{n} entries, got \{values.length()}" + "\n",
       )
       @env.exit(1)
@@ -369,7 +363,7 @@ async fn main {
     out.push("]")
     out.push("")
   }
-  @fs.write_file(
+  @fs.write_text(
     join_path(root, "moxcms/pxfm/tables_gen.mbt"),
     out.join("\n"),
     create_mode=CreateOrTruncate,

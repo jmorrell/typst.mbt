@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/compress/zlib",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -447,7 +447,7 @@ fn join_path(a : String, b : String) -> String {
 async fn parse_flag_int(flag : String, raw : String) -> Int32 {
   @string.parse_int(raw) catch {
     _ => {
-      @stdio.stderr.write("mkdeck: invalid integer for \{flag}: \{raw}\n")
+      @stdio.stderr.text.write("mkdeck: invalid integer for \{flag}: \{raw}\n")
       @env.exit(2)
       0
     }
@@ -466,7 +466,7 @@ async fn main {
     let a = argv[i]
     if a == "--images" || a == "--width" || a == "--height" {
       if i + 1 >= argv.length() {
-        @stdio.stderr.write("mkdeck: \{a} requires a value\n")
+        @stdio.stderr.text.write("mkdeck: \{a} requires a value\n")
         @env.exit(2)
       }
       i += 1
@@ -490,12 +490,12 @@ async fn main {
       )
       @env.exit(0)
     } else if a.has_prefix("-") {
-      @stdio.stderr.write("mkdeck: unrecognized argument: \{a}\n")
+      @stdio.stderr.text.write("mkdeck: unrecognized argument: \{a}\n")
       @env.exit(2)
     } else if dir is None {
       dir = Some(a)
     } else {
-      @stdio.stderr.write("mkdeck: unexpected extra argument: \{a}\n")
+      @stdio.stderr.text.write("mkdeck: unexpected extra argument: \{a}\n")
       @env.exit(2)
     }
     i += 1
@@ -503,26 +503,30 @@ async fn main {
   let out_dir = match dir {
     Some(d) => d
     None => {
-      @stdio.stderr.write("mkdeck: DIR is required\n")
+      @stdio.stderr.text.write("mkdeck: DIR is required\n")
       @env.exit(2)
     }
   }
   if images < 2 || images % 2 != 0 {
-    @stdio.stderr.write("mkdeck: --images must be even and at least 2\n")
+    @stdio.stderr.text.write("mkdeck: --images must be even and at least 2\n")
     @env.exit(2)
   }
-  @fs.mkdir(out_dir, recursive=true, allow_exist=true)
+  @fs.mkdir(out_dir, recursive=true, allow_existing=true)
   let names : Array[String] = []
   let mut total = 0
   for idx in 0..<images {
     let name = "shot-\{pad2(idx)}.png"
     let data = screenshot(idx, width, height, idx % 2 == 1)
-    @fs.write_file(join_path(out_dir, name), data, create_mode=CreateOrTruncate)
+    @fs.write_binary(
+      join_path(out_dir, name),
+      data,
+      create_mode=CreateOrTruncate,
+    )
     names.push(name)
     total += data.length()
   }
   let deck_path = join_path(out_dir, "deck.typ")
-  @fs.write_file(deck_path, build_deck(names), create_mode=CreateOrTruncate)
+  @fs.write_text(deck_path, build_deck(names), create_mode=CreateOrTruncate)
   let pages = 1 + 3 * (images / 2)
   println(
     "\{deck_path}: \{pages} pages, \{images} images (\{format_mb(total)} MB of PNG files)",

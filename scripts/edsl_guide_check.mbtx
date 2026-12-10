@@ -2,8 +2,8 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -63,7 +63,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "edsl_guide_check: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -95,7 +95,7 @@ fn lstrip_ws(s : String) -> String {
 
 ///|
 async fn lines_of(root : String, path : String) -> Array[String] {
-  let text = @utf8.decode_lossy(@fs.read_file(join_path(root, path)).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(join_path(root, path)))
   let out : Array[String] = []
   for raw in text.split("\n") {
     out.push(rstrip_ws(raw.to_owned()))
