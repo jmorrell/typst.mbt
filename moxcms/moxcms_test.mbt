@@ -285,9 +285,9 @@ fn run_case(
 }
 
 ///|
-fn read_fixture(name : String) -> Bytes? {
+async fn read_fixture(name : String) -> Bytes? {
   for dir in ["moxcms/testdata/", "testdata/", "../moxcms/testdata/"] {
-    let data = @fs.read_file_to_bytes(dir + name) catch { _ => continue }
+    let data = @fs.read_binary(dir + name) catch { _ => continue }
     return Some(data)
   }
   None
@@ -482,7 +482,7 @@ let expected : Array[(String, Int32, String, String)] = [
 ]
 
 ///|
-test "transforms match moxcms" {
+async test "transforms match moxcms" {
   let failures = []
   for case in expected {
     let (name, n, mode, want) = case

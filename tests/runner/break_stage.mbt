@@ -3,14 +3,14 @@
 // carries its input, so sections are recomputed from the golden alone.
 
 ///|
-fn run_break_stage(filter : String?, verbose : Bool) -> Unit {
+async fn run_break_stage(filter : String?, verbose : Bool) -> Unit {
   let dir = golden_dir + "/break"
   let files = []
-  fn walk(dir : String) {
-    let entries = (@fs.read_dir(dir) catch { _ => [][:] }).to_owned()
+  async fn walk(dir : String) {
+    let entries = @fs.readdir(dir) catch { _ => [] }
     for entry in entries {
       let path = dir + "/" + entry
-      let is_dir = @fs.is_dir(path) catch { _ => false }
+      let is_dir = (@fs.kind(path) == @fs.Directory) catch { _ => false }
       if is_dir {
         walk(path)
       } else if path.has_suffix(".txt") {
@@ -44,7 +44,7 @@ fn run_break_stage(filter : String?, verbose : Bool) -> Unit {
     if dump_actual.val && dump.to_string() != "" {
       let out = "_build/actual/break/" + rel
       ensure_parent_dir(out)
-      @fs.write_string_to_file(out, dump.to_string()) catch {
+      @fs.write_text(out, dump.to_string()) catch {
         _ => ()
       }
     }

@@ -6,9 +6,9 @@
 // check the port of `sort_unstable_by` (hence a white-box test).
 
 ///|
-fn module_root() -> String? {
+async fn module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -167,9 +167,11 @@ fn sort_case(len : Int32, key_mod : UInt64, seed : UInt64) -> Bytes {
 }
 
 ///|
-test "pic-scale matches the oracle" {
+async test "pic-scale matches the oracle" {
   guard module_root() is Some(root) else { return }
-  let tsv = @fs.read_file_to_string(root + "pic_scale/testdata/oracle.tsv")
+  let tsv = @utf8.decode_lossy(
+    @fs.read_binary(root + "pic_scale/testdata/oracle.tsv"),
+  )
   let mut total = 0
   let failures = []
   for line in tsv.split("\n") {

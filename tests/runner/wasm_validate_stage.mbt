@@ -198,16 +198,16 @@ fn wasm_validate_line(name : String, bytes : Bytes) -> String {
 }
 
 ///|
-fn wasm_files(
+async fn wasm_files(
   dir : String,
   rel : String,
   out : Array[(String, String)],
 ) -> Unit {
-  let entries = (@fs.read_dir(dir) catch { _ => [][:] }).to_owned()
+  let entries = @fs.readdir(dir) catch { _ => [] }
   for e in entries {
     let path = dir + "/" + e
     let r = if rel == "" { e } else { rel + "/" + e }
-    let is_dir = @fs.is_dir(path) catch { _ => false }
+    let is_dir = (@fs.kind(path) == @fs.Directory) catch { _ => false }
     if is_dir {
       wasm_files(path, r, out)
     } else if e.has_suffix(".wasm") {
@@ -248,7 +248,7 @@ fn apply_wasm_mutation(bytes : Bytes, m : String) -> Bytes {
 ///|
 /// `--wasm-corpus=<dir>` and `--wasm-golden=<file>` replace the corpus and
 /// the golden (for ad-hoc corpora run through `gen_wasmparser_tests`).
-fn run_wasm_validate_stage(filter : String?, verbose : Bool) -> Unit {
+async fn run_wasm_validate_stage(filter : String?, verbose : Bool) -> Unit {
   let mut corpus_dir = wasm_spec_corpus
   let mut golden_path = golden_dir + "/wasm-spec/validate.tsv"
   for a in @env.args() {

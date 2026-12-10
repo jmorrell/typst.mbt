@@ -4,9 +4,9 @@
 // regeneration command).
 
 ///|
-fn oracle_module_root() -> String? {
+async fn oracle_module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -1550,11 +1550,11 @@ fn oracle_display_ops(ops : Map[String, OracleFn]) -> Unit {
 }
 
 ///|
-test "wasmi_core oracle" {
+async test "wasmi_core oracle" {
   guard oracle_module_root() is Some(root) else { return }
   let path = root + "wasmi/core/testdata/oracle.tsv"
-  guard @fs.path_exists(path) else { return }
-  let data = @fs.read_file_to_string(path)
+  guard @fs.exists(path) else { return }
+  let data = @utf8.decode_lossy(@fs.read_binary(path))
   let ops : Map[String, OracleFn] = Map([])
   oracle_scalar_ops(ops)
   oracle_float_ops(ops)

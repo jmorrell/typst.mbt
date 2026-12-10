@@ -7,9 +7,9 @@
 // `data_u8()`, or the error.
 
 ///|
-fn jpx_module_root() -> String? {
+async fn jpx_module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -100,10 +100,10 @@ fn jpx_oracle_line(data : Bytes, settings_name : String) -> String {
 }
 
 ///|
-test "jpx oracle" {
+async test "jpx oracle" {
   guard jpx_module_root() is Some(root) else { return }
-  let expected = @fs.read_file_to_string(
-    root + "hayro/jpeg2000/testdata/oracle.tsv",
+  let expected = @utf8.decode_lossy(
+    @fs.read_binary(root + "hayro/jpeg2000/testdata/oracle.tsv"),
   )
   let mismatches = []
   let mut checked = 0
@@ -117,7 +117,7 @@ test "jpx oracle" {
     let parts = line.split("\t").map(p => p.to_owned()).collect()
     if parts[0] != cur_path {
       cur_path = parts[0]
-      cur_data = @fs.read_file_to_bytes(root + cur_path)
+      cur_data = @fs.read_binary(root + cur_path)
     }
     let actual = jpx_oracle_line(cur_data, parts[1])
     if actual != parts[2] {

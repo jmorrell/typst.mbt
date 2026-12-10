@@ -10,7 +10,7 @@
 
 ///|
 /// Compile a single test case, export it to PDF and dump its semantics.
-fn pdf_semantic_report(rel : String, tc : TestCase) -> String {
+async fn pdf_semantic_report(rel : String, tc : TestCase) -> String {
   let (world, id, doc) = match pdf_compile(rel, tc) {
     Some(r) => r
     None => return "<error>\n"
@@ -34,7 +34,7 @@ fn pdf_semantic_report(rel : String, tc : TestCase) -> String {
       if pdf_save_dir.val is Some(dir) {
         let path = "\{dir}/\{rel.unsafe_substring(start=0, end=rel.length() - 4)}/\{tc.name}.pdf"
         ensure_parent_dir(path)
-        @fs.write_bytes_to_file(path, bytes) catch {
+        @fs.write_binary(path, bytes) catch {
           _ => ()
         }
       }
@@ -51,7 +51,7 @@ let upstream_pdf_dir : Ref[String?] = Ref(None)
 ///|
 /// Run the MoonBit extractor on upstream's PDF of a test case and keep the
 /// diagnostics of the golden (they don't come from the extractor).
-fn pdf_extract_check_report(rel : String, tc : TestCase) -> String {
+async fn pdf_extract_check_report(rel : String, tc : TestCase) -> String {
   let golden = pdf_semantic_golden(rel).get(tc.name).unwrap_or("")
   if golden.has_prefix("<") || golden.has_prefix("export-error") {
     return golden
@@ -60,7 +60,7 @@ fn pdf_extract_check_report(rel : String, tc : TestCase) -> String {
     return "<no --upstream-pdfs>\n"
   }
   let path = "\{dir}/\{rel.unsafe_substring(start=0, end=rel.length() - 4)}/\{tc.name}.pdf"
-  let bytes = @fs.read_file_to_bytes(path) catch {
+  let bytes = @fs.read_binary(path) catch {
     _ => return "<missing upstream pdf>\n"
   }
   // Keep the diagnostic lines of the golden.
@@ -77,7 +77,7 @@ fn pdf_extract_check_report(rel : String, tc : TestCase) -> String {
 
 ///|
 /// The parsed `pdf-semantic` golden of a test file, cached per file.
-fn pdf_semantic_golden(rel : String) -> Map[String, String] {
+async fn pdf_semantic_golden(rel : String) -> Map[String, String] {
   if pdf_golden_cache.get(rel) is Some(m) {
     return m
   }

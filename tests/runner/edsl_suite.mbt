@@ -32,7 +32,7 @@ priv struct SuiteCase {
 }
 
 ///|
-fn suite_cases() -> Array[SuiteCase] {
+async fn suite_cases() -> Array[SuiteCase] {
   let cases : Array[SuiteCase] = []
   for file in typ_files(suite_dir) {
     let rel = file.unsafe_substring(
@@ -140,7 +140,7 @@ fn tsv_field(field : String) -> String {
 /// `--failed=<file>`: the cases whose generated code did not type-check
 /// (lines `number<TAB>message`), which are regenerated as whole-document
 /// fragments and recorded as compile errors.
-fn read_failed(path : String) -> Map[Int32, String] {
+async fn read_failed(path : String) -> Map[Int32, String] {
   let failed : Map[Int32, String] = Map([])
   for line in read(path).split("\n") {
     let line = line.to_owned()
@@ -158,7 +158,7 @@ fn read_failed(path : String) -> Map[Int32, String] {
 }
 
 ///|
-fn run_edsl_convert(
+async fn run_edsl_convert(
   filter : String?,
   baseline : Bool,
   prose : Bool,
@@ -251,14 +251,14 @@ fn run_edsl_convert(
       "///|\nfn init {\n" +
       registrations[shard].to_string() +
       "  ()\n}\n"
-    @fs.write_string_to_file("\{edsl_gen_dir}/\{name}/gen_cases.mbt", text) catch {
+    @fs.write_text("\{edsl_gen_dir}/\{name}/gen_cases.mbt", text) catch {
       _ => {
         println("edsl-convert: cannot write the shard \{name}")
         @env.exit(1)
       }
     }
   }
-  @fs.write_string_to_file("\{edsl_gen_dir}/manifest.tsv", manifest.to_string()) catch {
+  @fs.write_text("\{edsl_gen_dir}/manifest.tsv", manifest.to_string()) catch {
     _ => {
       println("edsl-convert: cannot write the manifest")
       @env.exit(1)
@@ -298,7 +298,7 @@ priv struct CaseChecks {
 }
 
 ///|
-fn CaseChecks::add(
+async fn CaseChecks::add(
   self : CaseChecks,
   check : String,
   edsl : String,
@@ -309,10 +309,10 @@ fn CaseChecks::add(
   } else {
     self.checks.push((check, first_difference(edsl, typst)))
     if edsl_dump_dir.val is Some(dir) {
-      @fs.write_string_to_file("\{dir}/\{check}.edsl.txt", edsl) catch {
+      @fs.write_text("\{dir}/\{check}.edsl.txt", edsl) catch {
         _ => ()
       }
-      @fs.write_string_to_file("\{dir}/\{check}.typst.txt", typst) catch {
+      @fs.write_text("\{dir}/\{check}.typst.txt", typst) catch {
         _ => ()
       }
     }
@@ -335,7 +335,7 @@ fn suite_frames(doc : @layout.PagedDocument, dumper : StructDumper) -> String {
 ///|
 /// Compare a converted case with its original (docs/edsl-convert.md,
 /// section 7).
-fn check_case(document : @doc.Document, case_ : SuiteCase) -> CaseChecks {
+async fn check_case(document : @doc.Document, case_ : SuiteCase) -> CaseChecks {
   let checks : CaseChecks = { checks: [], }
   let source = TestWorld::main_source(case_path(case_.rel), case_.tc.body)
   let library = test_library()
@@ -480,7 +480,7 @@ fn check_case(document : @doc.Document, case_ : SuiteCase) -> CaseChecks {
 }
 
 ///|
-fn run_edsl_suite(filter : String?, verbose : Bool) -> Unit {
+async fn run_edsl_suite(filter : String?, verbose : Bool) -> Unit {
   touch_shards()
   let registry = @registry.all()
   if registry.is_empty() {
@@ -572,7 +572,7 @@ fn run_edsl_suite(filter : String?, verbose : Bool) -> Unit {
       ]),
     )
   }
-  @fs.write_string_to_file("\{edsl_gen_dir}/results.tsv", results.to_string()) catch {
+  @fs.write_text("\{edsl_gen_dir}/results.tsv", results.to_string()) catch {
     _ => ()
   }
   println(

@@ -4,9 +4,9 @@
 // pixels with `testdata/oracle.tsv` (`gen_hayro_codec_tests ccitt`).
 
 ///|
-fn module_root() -> String? {
+async fn module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -59,11 +59,11 @@ impl @ccitt.Decoder for Recorder with fn next_line(self) {
 }
 
 ///|
-test "hayro-ccitt matches the oracle" {
+async test "hayro-ccitt matches the oracle" {
   guard module_root() is Some(root) else { return }
   let dir = root + "hayro/ccitt/testdata/"
-  let cases = @fs.read_file_to_string(dir + "cases.tsv")
-  let expected = @fs.read_file_to_string(dir + "oracle.tsv")
+  let cases = @utf8.decode_lossy(@fs.read_binary(dir + "cases.tsv"))
+  let expected = @utf8.decode_lossy(@fs.read_binary(dir + "oracle.tsv"))
     .split("\n")
     .filter(l => !l.is_empty() && !l.has_prefix("#"))
     .map(l => l.to_owned())
@@ -75,7 +75,7 @@ test "hayro-ccitt matches the oracle" {
       continue
     }
     let f = line.split("\t").map(p => p.to_owned()).to_array()
-    let data = @fs.read_file_to_bytes(dir + "files/" + f[0])
+    let data = @fs.read_binary(dir + "files/" + f[0])
     let k = @string.parse_int(f[3])
     let settings : @ccitt.DecodeSettings = {
       columns: @string.parse_int(f[1]).reinterpret_as_uint(),

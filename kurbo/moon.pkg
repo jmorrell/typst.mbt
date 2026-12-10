@@ -5,7 +5,9 @@ import {
 }
 
 import {
-  "moonbitlang/x/fs",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/utf8",
 } for "test"
 
 // `x/fs` is only used by `stroke_oracle_test.mbt` (native only), and moon.pkg

@@ -6,9 +6,9 @@
 // environments.
 
 ///|
-fn captures_module_root() -> String? {
+async fn captures_module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -377,12 +377,12 @@ test "captures: kept per node for one compilation" {
 
 ///|
 /// The `.typ` files below `dir` (sorted, so that failures are stable).
-fn typ_files(dir : String, out : Array[String]) -> Unit {
-  let entries = (@fs.read_dir(dir) catch { _ => [][:] }).to_owned()
+async fn typ_files(dir : String, out : Array[String]) -> Unit {
+  let entries = @fs.readdir(dir) catch { _ => [] }
   entries.sort_by((a, b) => @library.compare_str(a, b))
   for entry in entries {
     let path = dir + "/" + entry
-    let is_dir = @fs.is_dir(path) catch { _ => false }
+    let is_dir = (@fs.kind(path) == @fs.Directory) catch { _ => false }
     if is_dir {
       typ_files(path, out)
     } else if entry.has_suffix(".typ") {
@@ -394,7 +394,7 @@ fn typ_files(dir : String, out : Array[String]) -> Unit {
 ///|
 /// Check every file below `dir` (if it is there); returns the counts of
 /// files, analyzed nodes, comparisons and captured bindings.
-fn check_corpus(dir : String) -> (Int32, Int32, Int32, Int32) raise {
+async fn check_corpus(dir : String) -> (Int32, Int32, Int32, Int32) {
   guard captures_module_root() is Some(root) else { return (0, 0, 0, 0) }
   let files = []
   typ_files(root + dir, files)
@@ -402,7 +402,7 @@ fn check_corpus(dir : String) -> (Int32, Int32, Int32, Int32) raise {
   let mut comparisons = 0
   let mut bindings = 0
   for path in files {
-    let text = @fs.read_file_to_string(path) catch { _ => continue }
+    let text = @utf8.decode_lossy(@fs.read_binary(path)) catch { _ => continue }
     // As markup (what the files are) and as code and math, which analyze
     // other trees of the same text.
     for mode in 0..<3 {
@@ -421,7 +421,7 @@ fn check_corpus(dir : String) -> (Int32, Int32, Int32, Int32) raise {
 }
 
 ///|
-test "captures: the cache gives the visitor's scopes on upstream's suite" {
+async test "captures: the cache gives the visitor's scopes on upstream's suite" {
   let (files, nodes, comparisons, bindings) = check_corpus(
     ".repos/typst/tests/suite",
   )
@@ -436,7 +436,7 @@ test "captures: the cache gives the visitor's scopes on upstream's suite" {
 }
 
 ///|
-test "captures: the cache gives the visitor's scopes on packages" {
+async test "captures: the cache gives the visitor's scopes on packages" {
   // touying, cetz and fletcher, if they are in the local package cache.
   let mut total = 0
   for package_ in ["touying", "cetz", "fletcher"] {

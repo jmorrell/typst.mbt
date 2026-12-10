@@ -1,9 +1,9 @@
 ///|
 /// Locates the module's `target/` directory (holding the upstream fixtures
 /// via symlinks), if present.
-fn target_dir() -> String? {
+async fn target_dir() -> String? {
   for cand in ["target", "../target", "../../target", "../../../target"] {
-    if @fs.path_exists(cand + "/hayro") || @fs.path_exists(cand + "/assets") {
+    if @fs.exists(cand + "/hayro") || @fs.exists(cand + "/assets") {
       return Some(cand)
     }
   }
@@ -14,12 +14,12 @@ fn target_dir() -> String? {
 let pdf_cache : Map[String, Array[BytesView]] = Map([])
 
 ///|
-fn pdf_font_streams(path : String) -> Array[BytesView] {
+async fn pdf_font_streams(path : String) -> Array[BytesView] {
   if pdf_cache.get(path) is Some(v) {
     return v
   }
   let res = []
-  let data = @fs.read_file_to_bytes(path) catch { _ => return res }
+  let data = @fs.read_binary(path) catch { _ => return res }
   guard @syntax.Pdf::new(data) is Ok(pdf) else { return res }
   for obj in pdf.objects() {
     guard obj.into_dict() is Some(dict) else { continue }
@@ -37,7 +37,7 @@ fn pdf_font_streams(path : String) -> Array[BytesView] {
 
 ///|
 /// Loads the font data for a case, or `None` if the fixture is unavailable.
-fn load_case(
+async fn load_case(
   root : String,
   path : String,
   stream_len : Int32,
@@ -46,7 +46,7 @@ fn load_case(
   guard target_dir() is Some(t) else { return None }
   let full = t + "/" + root + "/" + path
   if stream_len < 0 {
-    return Some(@fs.read_file_to_bytes(full)[:]) catch { _ => None }
+    return Some(@fs.read_binary(full)[:]) catch { _ => None }
   }
   for s in pdf_font_streams(full) {
     if s.length() == stream_len && fnv(s) == stream_fnv {
@@ -59,7 +59,7 @@ fn load_case(
 ///|
 /// Compares a dump with the expected hash; on mismatch reports the first
 /// differing line if the full oracle output is available.
-fn check_dump(
+async fn check_dump(
   name : String,
   out : String,
   out_len : Int32,
@@ -72,7 +72,7 @@ fn check_dump(
   let mut msg = "\{name}: mismatch (len \{out.length()} vs \{out_len})"
   if target_dir() is Some(t) {
     let p = t + "/scratch/expected/" + name + ".txt"
-    let expected = @fs.read_file_to_string(p) catch { _ => "" }
+    let expected = @utf8.decode_lossy(@fs.read_binary(p)) catch { _ => "" }
     if expected != "" {
       let a : Array[StringView] = out.split("\n").to_array()
       let b : Array[StringView] = expected.split("\n").to_array()
@@ -98,7 +98,7 @@ fn check_dump(
 }
 
 ///|
-fn run_cases(kind : String, dump : (BytesView) -> String) -> Unit raise {
+async fn run_cases(kind : String, dump : (BytesView) -> String) -> Unit {
   let failures = []
   let mut ran = 0
   for case in cases {

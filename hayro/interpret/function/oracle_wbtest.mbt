@@ -10,9 +10,9 @@
 // skipped.
 
 ///|
-fn module_root() -> String? {
+async fn module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../", "../../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -166,10 +166,10 @@ fn function_summaries(path : String, pdf : @hayro_syntax.Pdf) -> Array[String] {
 }
 
 ///|
-test "functions of test pdfs match hayro-interpret" {
+async test "functions of test pdfs match hayro-interpret" {
   guard module_root() is Some(root) else { return }
-  let expected = @fs.read_file_to_string(
-    root + "hayro/interpret/function/testdata/func_summary.txt",
+  let expected = @utf8.decode_lossy(
+    @fs.read_binary(root + "hayro/interpret/function/testdata/func_summary.txt"),
   )
   let mut checked = 0
   let mut total = 0
@@ -182,10 +182,10 @@ test "functions of test pdfs match hayro-interpret" {
     let parts = line.split(" ").map(s => s.to_owned()).collect()
     let path = parts[0]
     let full = root + path
-    if !@fs.path_exists(full) {
+    if !@fs.exists(full) {
       continue
     }
-    let data = @fs.read_file_to_bytes(full)
+    let data = @fs.read_binary(full)
     guard @hayro_syntax.Pdf::new(data) is Ok(pdf) else {
       mismatches.push("\{path}: failed to load")
       continue
@@ -206,7 +206,7 @@ test "functions of test pdfs match hayro-interpret" {
   if mismatches.length() > 0 {
     fail(mismatches.join("\n"))
   }
-  if @fs.path_exists(root + "target/hayro") {
+  if @fs.exists(root + "target/hayro") {
     assert_eq(checked, total)
   }
 }
@@ -233,10 +233,10 @@ fn eval_program(prog : String, input : Array[Float]) -> Array[Float]? {
 }
 
 ///|
-test "postscript programs match hayro-interpret" {
+async test "postscript programs match hayro-interpret" {
   guard module_root() is Some(root) else { return }
-  let expected = @fs.read_file_to_string(
-    root + "hayro/interpret/function/testdata/ps_programs.txt",
+  let expected = @utf8.decode_lossy(
+    @fs.read_binary(root + "hayro/interpret/function/testdata/ps_programs.txt"),
   )
   let mismatches = []
   for line in expected.split("\n") {

@@ -15,10 +15,10 @@ let upstream_root = ".repos/typst"
 fn dev_assets_root() -> String {
   let home = @env.get_env_vars().get("HOME").unwrap_or("")
   let base = home + "/.cargo/git/checkouts"
-  let dirs = (@fs.read_dir(base) catch { _ => [][:] }).to_owned()
+  let dirs = @platform.read_dir(base) catch { _ => [] }
   for d in dirs {
     if d.has_prefix("typst-dev-assets-") {
-      let revs = (@fs.read_dir(base + "/" + d) catch { _ => [][:] }).to_owned()
+      let revs = @platform.read_dir(base + "/" + d) catch { _ => [] }
       for r in revs {
         return base + "/" + d + "/" + r + "/files"
       }
@@ -250,11 +250,11 @@ fn dev_assets_by_name() -> Map[String, String] {
   }
   let index : Map[String, String] = Map([])
   fn walk(dir : String) {
-    let entries = (@fs.read_dir(dir) catch { _ => [][:] }).to_owned()
+    let entries = @platform.read_dir(dir) catch { _ => [] }
     entries.sort()
     for entry in entries {
       let path = dir + "/" + entry
-      let is_dir = @fs.is_dir(path) catch { _ => false }
+      let is_dir = @platform.is_dir(path)
       if is_dir {
         if entry != "fonts" {
           walk(path)
@@ -284,7 +284,7 @@ fn test_files_load(id : @syntax.FileId) -> Bytes raise @library.FileError {
     guard dev_assets_by_name().get(name) is Some(real) else {
       raise @library.FileError::NotFound(path)
     }
-    return @fs.read_file_to_bytes(real) catch {
+    return @platform.read_file(real) catch {
       _ => raise @library.FileError::NotFound(path)
     }
   }
@@ -292,19 +292,19 @@ fn test_files_load(id : @syntax.FileId) -> Bytes raise @library.FileError {
     let real = dev_assets_root() +
       "/" +
       path.unsafe_substring(start=7, end=path.length())
-    return @fs.read_file_to_bytes(real) catch {
+    return @platform.read_file(real) catch {
       _ => raise @library.FileError::NotFound(path)
     }
   }
   let real = upstream_root + "/" + path
-  if !@fs.path_exists(real) {
+  if !@platform.exists(real) {
     raise @library.FileError::NotFound(path)
   }
-  let is_dir = @fs.is_dir(real) catch { _ => false }
+  let is_dir = @platform.is_dir(real)
   if is_dir {
     raise @library.FileError::IsDirectory
   }
-  @fs.read_file_to_bytes(real) catch {
+  @platform.read_file(real) catch {
     _ => raise @library.FileError::AccessDenied
   }
 }

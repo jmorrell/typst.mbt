@@ -190,7 +190,7 @@ fn string_option(args : Array[String], name : String) -> String? {
 
 ///|
 /// Run the stage.
-fn run_recompile_stage(
+async fn run_recompile_stage(
   args : Array[String],
   filter : String?,
   verbose : Bool,
@@ -225,7 +225,7 @@ fn run_recompile_stage(
   // The documents with packages have a summary line of their own: without
   // the packages it has no cases (which `scripts/ci/stages.mbtx` rejects, as
   // for the `packages` stage).
-  if @fs.path_exists(packages_dir) {
+  if @fs.exists(packages_dir) {
     groups.push(("recompile packages", package_documents(missing, all)))
   } else {
     println("recompile: \{packages_dir} is missing (run scripts/packages.sh)")
@@ -461,7 +461,7 @@ fn edit_kind(edit : String) -> String {
 /// Runs a sequence. Returns the `FAIL` line (and, verbosely, what differs)
 /// if a step of the watch loop gave something else than a fresh
 /// compilation, or changed the document of the step before.
-fn run_sequence(
+async fn run_sequence(
   document : Document,
   seed : Int32,
   name : String,
@@ -756,9 +756,9 @@ fn count_step(
 }
 
 ///|
-fn write_file(path : String, content : Bytes) -> Unit {
+async fn write_file(path : String, content : Bytes) -> Unit {
   ensure_parent_dir(path)
-  @fs.write_bytes_to_file(path, content) catch {
+  @fs.write_binary(path, content) catch {
     _ => println("recompile: cannot write \{path}")
   }
 }
@@ -767,7 +767,7 @@ fn write_file(path : String, content : Bytes) -> Unit {
 /// Writes what is needed to look at a failure: the edits, the edited files
 /// at the failing step and at the one before, and both sides of the part
 /// that differs.
-fn dump_failure(
+async fn dump_failure(
   dir : String,
   done : Array[RecompileStep],
   step : Int32,
@@ -815,7 +815,11 @@ fn dump_failure(
 /// Writes a snapshot: `meta.txt` (the document, what is not a file, and
 /// the edited files by their names) and the bytes of the edited files as
 /// `files/<number>`.
-fn write_snapshot(dir : String, document : String, snapshot : Snapshot) -> Unit {
+async fn write_snapshot(
+  dir : String,
+  document : String,
+  snapshot : Snapshot,
+) -> Unit {
   let variant = snapshot.variant
   let meta = StringBuilder()
   meta.write_string("document \{document}\n")
@@ -862,7 +866,7 @@ fn file_of_path(path : String) -> @syntax.FileId {
 ///|
 /// Compiles a snapshot in a fresh world, as the first compilation of this
 /// process, and prints the digest of what it gave (`--replay`).
-fn replay_snapshot(dir : String, documents : Array[Document]) -> Unit {
+async fn replay_snapshot(dir : String, documents : Array[Document]) -> Unit {
   let meta = read("\{dir}/meta.txt")
   let mut name = ""
   let mut main = ""
@@ -886,7 +890,7 @@ fn replay_snapshot(dir : String, documents : Array[Document]) -> Unit {
         }
         let number = value.unsafe_substring(start=0, end=space)
         let path = value.unsafe_substring(start=space + 1, end=value.length())
-        let bytes = @fs.read_file_to_bytes("\{dir}/files/\{number}") catch {
+        let bytes = @fs.read_binary("\{dir}/files/\{number}") catch {
           _ => abort("recompile: cannot read \{dir}/files/\{number}")
         }
         overlay.push((file_of_path(path), Some(bytes)))

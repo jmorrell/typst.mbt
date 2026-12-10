@@ -14,7 +14,7 @@
 
 ///|
 /// Decode a document from its `typst-frame-v1` records and export it.
-fn pdf_replay_report(rel : String, tc : TestCase) -> String {
+async fn pdf_replay_report(rel : String, tc : TestCase) -> String {
   let golden = paged_golden(rel).get(tc.name).unwrap_or("")
   let records = []
   for line in golden.split("\n") {
@@ -29,6 +29,7 @@ fn pdf_replay_report(rel : String, tc : TestCase) -> String {
     }
     records.push(fields)
   }
+  ignore(load_image_assets())
   let decoder = FrameDecoder::new(rel, tc, svg_fonts=true)
   for rec in records {
     if rec[0] is String("diagnostics") && rec[1] is String("err") {
@@ -62,7 +63,7 @@ fn pdf_replay_report(rel : String, tc : TestCase) -> String {
       if pdf_save_dir.val is Some(dir) {
         let path = "\{dir}/\{rel.unsafe_substring(start=0, end=rel.length() - 4)}/\{tc.name}.pdf"
         ensure_parent_dir(path)
-        @fs.write_bytes_to_file(path, bytes) catch {
+        @fs.write_binary(path, bytes) catch {
           _ => ()
         }
       }

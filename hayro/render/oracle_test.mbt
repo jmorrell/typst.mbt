@@ -10,9 +10,9 @@
 // missing. `hayro/render/cli` renders single pages for ad-hoc diffs.
 
 ///|
-fn module_root() -> String? {
+async fn module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -40,11 +40,11 @@ fn hex64(v : UInt64) -> String {
 }
 
 ///|
-test "hayro::render matches the oracle" {
+async test "hayro::render matches the oracle" {
   guard module_root() is Some(root) else { return }
-  guard @fs.path_exists(root + "target/hayro") else { return }
-  let expected = @fs.read_file_to_string(
-    root + "hayro/render/testdata/expected.tsv",
+  guard @fs.exists(root + "target/hayro") else { return }
+  let expected = @utf8.decode_lossy(
+    @fs.read_binary(root + "hayro/render/testdata/expected.tsv"),
   )
   let mismatches = []
   let mut checked = 0
@@ -60,7 +60,7 @@ test "hayro::render matches the oracle" {
     let width = @string.parse_int(parts[3])
     let height = @string.parse_int(parts[4])
     let hash = parts[5]
-    let data = @fs.read_file_to_bytes(path) catch {
+    let data = @fs.read_binary(path) catch {
       _ => {
         mismatches.push("\{parts[0]}: cannot read")
         continue

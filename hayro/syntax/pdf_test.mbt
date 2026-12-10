@@ -1,14 +1,14 @@
 ///|
-fn dev_asset(name : String) -> Bytes? {
+async fn dev_asset(name : String) -> Bytes? {
   let home = @env.get_env_vars().get("HOME").unwrap_or("")
   let base = home + "/.cargo/git/checkouts"
-  let dirs = (@fs.read_dir(base) catch { _ => [][:] }).to_owned()
+  let dirs = @fs.readdir(base) catch { _ => [] }
   for d in dirs {
     if d.has_prefix("typst-dev-assets-") {
-      let revs = (@fs.read_dir(base + "/" + d) catch { _ => [][:] }).to_owned()
+      let revs = @fs.readdir(base + "/" + d) catch { _ => [] }
       for r in revs {
         let path = base + "/" + d + "/" + r + "/files/" + name
-        return Some(@fs.read_file_to_bytes(path)) catch { _ => None }
+        return Some(@fs.read_binary(path)) catch { _ => None }
       }
     }
   }
@@ -16,7 +16,7 @@ fn dev_asset(name : String) -> Bytes? {
 }
 
 ///|
-fn describe(name : String) -> String {
+async fn describe(name : String) -> String {
   guard dev_asset(name) is Some(data) else { return "missing" }
   match @syntax.Pdf::new(data) {
     Err(Invalid) => "error invalid"
@@ -47,7 +47,7 @@ fn describe(name : String) -> String {
 }
 
 ///|
-test "load test pdfs" {
+async test "load test pdfs" {
   inspect(
     describe("images/star.pdf"),
     content=(

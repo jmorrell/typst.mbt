@@ -8,11 +8,11 @@
 // and are skipped when it is missing.
 
 ///|
-fn load_bundle() -> @cmap.Bundle? {
+async fn load_bundle() -> @cmap.Bundle? {
   guard module_root() is Some(root) else { return None }
   for path in ["target/hayro-cmaps.bundle", "target/scratch/cmaps.bundle"] {
-    if @fs.path_exists(root + path) {
-      let data = @fs.read_file_to_bytes(root + path) catch { _ => return None }
+    if @fs.exists(root + path) {
+      let data = @fs.read_binary(root + path) catch { _ => return None }
       return @cmap.Bundle::new(data)
     }
   }
@@ -26,7 +26,7 @@ fn embedded(bundle : @cmap.Bundle, name : @cmap.CMapName) -> @cmap.CMap {
 }
 
 ///|
-test "embedded cmaps" {
+async test "embedded cmaps" {
   guard load_bundle() is Some(bundle) else { return }
 
   // embedded_h_cmap

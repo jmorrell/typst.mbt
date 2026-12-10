@@ -145,9 +145,9 @@ fn fixed(v : Double) -> String {
 }
 
 ///|
-fn documents() -> Array[Doc] {
+async fn documents() -> Array[Doc] {
   let read = (path : String) => {
-    @fs.read_file_to_string(path) catch {
+    @utf8.decode_lossy(@fs.read_binary(path)) catch {
       _ => abort("cannot read \{path} (run from the repository's root)")
     }
   }

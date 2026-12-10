@@ -179,17 +179,17 @@ fn write_world_trace(
 ///|
 /// The cases of the stage: `(group, name)` for every
 /// `<docs>/<group>/<name>.typ`.
-fn packages_cases() -> Array[(String, String)] {
+async fn packages_cases() -> Array[(String, String)] {
   let out = []
-  let groups = (@fs.read_dir(packages_docs_dir) catch { _ => [][:] }).to_owned()
+  let groups = @fs.readdir(packages_docs_dir) catch { _ => [] }
   groups.sort_by(@library.compare_str)
   for group in groups {
     let dir = packages_docs_dir + "/" + group
-    let is_dir = @fs.is_dir(dir) catch { _ => false }
+    let is_dir = (@fs.kind(dir) == @fs.Directory) catch { _ => false }
     if !is_dir {
       continue
     }
-    let files = (@fs.read_dir(dir) catch { _ => [][:] }).to_owned()
+    let files = @fs.readdir(dir) catch { _ => [] }
     files.sort_by(@library.compare_str)
     for file in files {
       if file.has_suffix(".typ") {
@@ -202,9 +202,9 @@ fn packages_cases() -> Array[(String, String)] {
 
 ///|
 /// Compile a document; its frames report and its SVG.
-fn packages_reports(group : String, name : String) -> (String, String) {
+async fn packages_reports(group : String, name : String) -> (String, String) {
   let rel = "\{group}/\{name}.typ"
-  let text = @fs.read_file_to_string(packages_docs_dir + "/" + rel) catch {
+  let text = @utf8.decode_lossy(@fs.read_binary(packages_docs_dir + "/" + rel)) catch {
     _ => abort("cannot read \{packages_docs_dir}/\{rel}")
   }
   let vpath = @syntax.VirtualPath::new(rel) catch { e => abort(e.to_string()) }
@@ -216,7 +216,7 @@ fn packages_reports(group : String, name : String) -> (String, String) {
   let world : PackagesWorld = { main: source, library: packages_library(), }
   let dyn_world = world as &@library.World
   let enc = FrameEncoder::new(span => encode_world_span(dyn_world, span))
-  enc.header(upstream_revision, font_manifest_sha, name)
+  enc.header(upstream_revision.val, font_manifest_sha.val, name)
   runner_slate()
   let warned : @library.Warned[
     Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
@@ -258,7 +258,11 @@ fn packages_reports(group : String, name : String) -> (String, String) {
 
 ///|
 /// Run the stage. `--times` also prints the milliseconds per document.
-fn run_packages_stage(filter : String?, verbose : Bool, times : Bool) -> Unit {
+async fn run_packages_stage(
+  filter : String?,
+  verbose : Bool,
+  times : Bool,
+) -> Unit {
   let kinds = ["frames", "svg"]
   let passed = [0, 0]
   let failed = [0, 0]
@@ -266,7 +270,7 @@ fn run_packages_stage(filter : String?, verbose : Bool, times : Bool) -> Unit {
   let failures = []
   // Without the packages nothing is compared: the summary has no cases then
   // (which `scripts/ci/stages.mbtx` rejects).
-  let cases = if @fs.path_exists(packages_dir) {
+  let cases = if @fs.exists(packages_dir) {
     packages_cases()
   } else {
     println("packages: \{packages_dir} is missing (run scripts/packages.sh)")
@@ -293,7 +297,7 @@ fn run_packages_stage(filter : String?, verbose : Bool, times : Bool) -> Unit {
       if dump_actual.val {
         let out = "_build/actual/" + path
         ensure_parent_dir(out)
-        @fs.write_string_to_file(out, "=== \{name}\n\{actual[k]}") catch {
+        @fs.write_text(out, "=== \{name}\n\{actual[k]}") catch {
           _ => ()
         }
       }

@@ -2,7 +2,7 @@
 // world, in the format of `oracle/src/font.rs`.
 
 ///|
-fn run_font_stage(filter : String?, verbose : Bool) -> Unit {
+async fn run_font_stage(filter : String?, verbose : Bool) -> Unit {
   let mut passed = 0
   let mut failed = 0
   let mut index = 0
@@ -22,7 +22,7 @@ fn run_font_stage(filter : String?, verbose : Bool) -> Unit {
       if dump_actual.val {
         let out = "_build/actual/font/\{name}.txt"
         ensure_parent_dir(out)
-        @fs.write_string_to_file(out, actual) catch {
+        @fs.write_text(out, actual) catch {
           _ => ()
         }
       }
@@ -44,7 +44,7 @@ fn run_font_stage(filter : String?, verbose : Bool) -> Unit {
     if dump_actual.val {
       let out = "_build/actual/font/book.txt"
       ensure_parent_dir(out)
-      @fs.write_string_to_file(out, actual) catch {
+      @fs.write_text(out, actual) catch {
         _ => ()
       }
     }

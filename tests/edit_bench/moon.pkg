@@ -1,6 +1,6 @@
 import {
   "moonbitlang/typst/syntax",
-  "moonbitlang/x/fs",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/bench",
   "moonbitlang/core/double",

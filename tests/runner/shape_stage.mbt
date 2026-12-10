@@ -130,10 +130,10 @@ fn shape_run(
 }
 
 ///|
-fn run_shape_stage(filter : String?, verbose : Bool) -> Unit {
+async fn run_shape_stage(filter : String?, verbose : Bool) -> Unit {
   let fonts = test_fonts()
   let dir = golden_dir + "/shape"
-  let files = (@fs.read_dir(dir) catch { _ => [][:] }).to_owned()
+  let files = @fs.readdir(dir) catch { _ => [] }
   files.sort_by((a, b) => compare_str(a, b))
   let mut passed = 0
   let mut failed = 0
@@ -357,13 +357,13 @@ fn parse_hb_args(options : String) -> HbArgs {
 
 ///|
 /// The rustybuzz test harness `shape` (tests/shaping/main.rs).
-fn hb_shape(
+async fn hb_shape(
   font_path : String,
   text : Array[Int32],
   options : String,
 ) -> String? {
   let args = parse_hb_args(options)
-  let data = @fs.read_file_to_bytes(font_path) catch { _ => return None }
+  let data = @fs.read_binary(font_path) catch { _ => return None }
   let face = @shape.Face::from_slice(data[:], args.face_index).unwrap()
   face.set_points_per_em(args.font_ptem)
   if !args.variations.is_empty() {
@@ -437,9 +437,9 @@ fn hb_shape(
 }
 
 ///|
-fn run_shape_hb_stage(filter : String?, verbose : Bool) -> Unit {
+async fn run_shape_hb_stage(filter : String?, verbose : Bool) -> Unit {
   let dir = golden_dir + "/shape-hb"
-  let files = (@fs.read_dir(dir) catch { _ => [][:] }).to_owned()
+  let files = @fs.readdir(dir) catch { _ => [] }
   files.sort_by((a, b) => compare_str(a, b))
   let mut passed = 0
   let mut failed = 0

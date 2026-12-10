@@ -35,7 +35,7 @@ fn pdftags_report(rel : String, tc : TestCase) -> String {
 ///|
 /// Run the MoonBit formatter on upstream's PDF of a test case (see
 /// `pdf_extract_check_report`).
-fn pdftags_check_report(rel : String, tc : TestCase) -> String {
+async fn pdftags_check_report(rel : String, tc : TestCase) -> String {
   let golden = pdftags_golden(rel).get(tc.name).unwrap_or("")
   if golden.has_prefix("<") || golden.has_prefix("export-error") {
     return golden
@@ -44,7 +44,7 @@ fn pdftags_check_report(rel : String, tc : TestCase) -> String {
     return "<no --upstream-pdfs>\n"
   }
   let path = "\{dir}/\{rel.unsafe_substring(start=0, end=rel.length() - 4)}/\{tc.name}.pdf"
-  let bytes = @fs.read_file_to_bytes(path) catch {
+  let bytes = @fs.read_binary(path) catch {
     _ => return "<missing upstream pdf>\n"
   }
   let out = StringBuilder()
@@ -59,7 +59,7 @@ fn pdftags_check_report(rel : String, tc : TestCase) -> String {
 }
 
 ///|
-fn pdftags_golden(rel : String) -> Map[String, String] {
+async fn pdftags_golden(rel : String) -> Map[String, String] {
   let key = "pdftags:" + rel
   if pdf_golden_cache.get(key) is Some(m) {
     return m

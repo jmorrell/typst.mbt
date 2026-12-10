@@ -4,7 +4,7 @@ import {
   "moonbitlang/typst/hayro/render" @hayro_render,
   "moonbitlang/typst/vello_cpu",
   "moonbitlang/typst/typst_assets/pdf" @pdf_fonts,
-  "moonbitlang/x/fs",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
 }

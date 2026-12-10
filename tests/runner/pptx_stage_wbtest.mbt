@@ -404,10 +404,10 @@ test "notes slides are linted too" {
 }
 
 ///|
-test "a cascading Nastaliq word stays on its line" {
+async test "a cascading Nastaliq word stays on its line" {
   // Noto Nastaliq Urdu raises each glyph of a word a little more than the
   // last (`Mark::OwnText`): the word is one line, as Typst draws it.
-  let font = @fs.read_file_to_bytes(
+  let font = @fs.read_binary(
     rustybuzz_dir + "/tests/fonts/in-house/NotoNastaliqUrdu-Regular.ttf",
   ) catch {
     _ => return

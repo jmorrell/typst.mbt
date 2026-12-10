@@ -10,9 +10,9 @@
 // local PDFs, with absolute paths).
 
 ///|
-fn codec_module_root() -> String? {
+async fn codec_module_root() -> String? {
   for prefix in ["", "../", "../../", "../../../"] {
-    if @fs.path_exists(prefix + "moon.mod") {
+    if @fs.exists(prefix + "moon.mod") {
       return Some(prefix)
     }
   }
@@ -125,16 +125,16 @@ fn codec_result(
 
 ///|
 /// Check the recorded decodings of streams that use `filter`.
-fn check_codec_streams(filter : @syntax.Filter) -> Unit raise {
+async fn check_codec_streams(filter : @syntax.Filter) -> Unit {
   guard codec_module_root() is Some(root) else { return }
   let tsv = match @env.get_env_vars().get("HAYRO_CODEC_STREAMS") {
     Some(p) => p
     None => {
-      guard @fs.path_exists(root + "target/hayro") else { return }
+      guard @fs.exists(root + "target/hayro") else { return }
       root + "hayro/syntax/testdata/codec_streams.tsv"
     }
   }
-  let expected = @fs.read_file_to_string(tsv)
+  let expected = @utf8.decode_lossy(@fs.read_binary(tsv))
   let mismatches = []
   let mut checked = 0
   let mut cur_path = ""
@@ -150,7 +150,7 @@ fn check_codec_streams(filter : @syntax.Filter) -> Unit raise {
       cur_path = path
       cur_streams = Map([])
       let file = if path.has_prefix("/") { path } else { root + path }
-      let data = @fs.read_file_to_bytes(file) catch {
+      let data = @fs.read_binary(file) catch {
         _ => {
           mismatches.push("\{path}: cannot read")
           continue
@@ -190,21 +190,21 @@ fn check_codec_streams(filter : @syntax.Filter) -> Unit raise {
 }
 
 ///|
-test "codec oracle: CCITTFaxDecode" {
+async test "codec oracle: CCITTFaxDecode" {
   check_codec_streams(CcittFaxDecode)
 }
 
 ///|
-test "codec oracle: DCTDecode" {
+async test "codec oracle: DCTDecode" {
   check_codec_streams(DctDecode)
 }
 
 ///|
-test "codec oracle: JBIG2Decode" {
+async test "codec oracle: JBIG2Decode" {
   check_codec_streams(Jbig2Decode)
 }
 
 ///|
-test "codec oracle: JPXDecode" {
+async test "codec oracle: JPXDecode" {
   check_codec_streams(JpxDecode)
 }

@@ -312,7 +312,10 @@ fn first_difference(a : String, b : String) -> String {
 
 ///|
 /// Compare one twin; returns the failed checks.
-fn check_twin(twin : @twins.Twin, base : &@library.World) -> Array[String] {
+async fn check_twin(
+  twin : @twins.Twin,
+  base : &@library.World,
+) -> Array[String] {
   check_pair(
     (twin.build)(),
     twin_main(twin.typst, dir=twin.dir),
@@ -329,7 +332,7 @@ fn check_twin(twin : @twins.Twin, base : &@library.World) -> Array[String] {
 /// the source is markup that the document was converted from: element
 /// bodies differ in how text is split, so the structure is not compared
 /// and tags are compared by element name and location.
-fn check_pair(
+async fn check_pair(
   document : @doc.Document,
   main : @syntax.Source,
   base : &@library.World,
@@ -341,10 +344,10 @@ fn check_pair(
       failures.push("\{what}: \{first_difference(edsl, typst)}")
       if edsl_dump_dir.val is Some(dir) {
         let stem = "\{dir}/\{what.replace_all(old=" ", new="-")}"
-        @fs.write_string_to_file(stem + ".edsl.txt", edsl) catch {
+        @fs.write_text(stem + ".edsl.txt", edsl) catch {
           _ => ()
         }
-        @fs.write_string_to_file(stem + ".typst.txt", typst) catch {
+        @fs.write_text(stem + ".typst.txt", typst) catch {
           _ => ()
         }
       }

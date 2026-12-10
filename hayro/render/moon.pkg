@@ -9,6 +9,8 @@ import {
 
 import {
   "moonbitlang/typst/typst_assets/pdf" @pdf_fonts,
-  "moonbitlang/x/fs",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string",
 } for "test"

@@ -33,7 +33,7 @@ let render_raw_dir : Ref[String?] = Ref(None)
 
 ///|
 /// Compile a single test case, render it and compare with the reference.
-fn render_report(rel : String, tc : TestCase) -> String {
+async fn render_report(rel : String, tc : TestCase) -> String {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let library = test_library()
   let library = match parse_features(tc.attrs) {
@@ -50,7 +50,7 @@ fn render_report(rel : String, tc : TestCase) -> String {
       if render_raw_dir.val is Some(dir) {
         let out = "\{dir}/\{tc.name}.rgba"
         ensure_parent_dir(out)
-        @fs.write_bytes_to_file(out, pixmap.data()) catch {
+        @fs.write_binary(out, pixmap.data()) catch {
           _ => ()
         }
       }
@@ -63,9 +63,9 @@ fn render_report(rel : String, tc : TestCase) -> String {
 
 ///|
 /// Compares the pixmap with the reference PNG like `Render::matches`.
-fn compare_render_ref(tc : TestCase, pixmap : @skia.Pixmap) -> Unit {
+async fn compare_render_ref(tc : TestCase, pixmap : @skia.Pixmap) -> Unit {
   let path = "\{render_ref_dir}/\{tc.name}.png"
-  let data = @fs.read_file_to_bytes(path) catch {
+  let data = @fs.read_binary(path) catch {
     _ => {
       let (n, ok, missing) = render_ref_stats.val
       render_ref_stats.val = (n, ok, missing + 1)

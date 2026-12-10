@@ -228,7 +228,7 @@ let fuzz_expected : Array[(String, String)] = [
 ]
 
 ///|
-test "parsing and validation of corrupted profiles matches moxcms" {
+async test "parsing and validation of corrupted profiles matches moxcms" {
   let failures = []
   for case in fuzz_expected {
     let (name, want) = case

@@ -239,7 +239,7 @@ fn main() {
         let summary = summary(data);
         write!(
             out,
-            "\n///|\ntest \"oracle {name}\" {{\n  check_pdf(\n    {name:?},\n    (\n{}    ),\n  )\n}}\n",
+            "\n///|\nasync test \"oracle {name}\" {{\n  check_pdf(\n    {name:?},\n    (\n{}    ),\n  )\n}}\n",
             lit(&summary)
         )
         .unwrap();
