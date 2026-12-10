@@ -6,7 +6,7 @@ import {
 }
 
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "moonbitlang/typst/library",
   "moonbitlang/typst/layout",
   "moonbitlang/typst/syntax",

@@ -2,12 +2,12 @@
 package "moonbitlang/typst/kit/watcher"
 
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "moonbitlang/typst/kit",
 }
 
 // Values
-pub async fn run(async (@async.TaskGroup[Unit]) -> Unit) -> Unit
+pub async fn run(async (@async.TaskGroup) -> Unit) -> Unit
 
 // Errors
 
@@ -15,11 +15,11 @@ pub async fn run(async (@async.TaskGroup[Unit]) -> Unit) -> Unit
 pub struct Watcher {
   // private fields
 }
-pub fn Watcher::new(String?, @async.TaskGroup[Unit]) -> Self raise @kit.StrError
+pub fn Watcher::new(String?, @async.TaskGroup) -> Self raise @kit.StrError
 pub async fn Watcher::update(Self, Array[String]) -> Unit raise @kit.StrError
 pub async fn Watcher::wait(Self) -> Unit raise @kit.StrError
 
 // Type aliases
-pub type Tasks = @async.TaskGroup[Unit]
+pub using @async {type TaskGroup as Tasks}
 
 // Traits

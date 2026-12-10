@@ -9,7 +9,7 @@ import {
 }
 
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "moonbitlang/typst/library",
 } for "wbtest"
 

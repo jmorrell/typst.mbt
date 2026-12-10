@@ -1,5 +1,5 @@
 // The `watch` command on the targets that cannot watch files (wasm-gc, js:
-// `moonbitlang/async`, which `kit/watcher` is built on, has no file system
+// `moonbitlang/core/async`, which `kit/watcher` is built on, has no file system
 // watcher there). See `watch.mbt` for the others.
 
 ///|
