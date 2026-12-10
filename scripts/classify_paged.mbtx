@@ -4,7 +4,7 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/core/async/fs",
 }
 ---
 
@@ -96,7 +96,7 @@ async fn split_sections(
   if !@fs.exists(path) {
     return (order, out)
   }
-  let text = @utf8.decode_lossy(@fs.read_file(path).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(path))
   let mut name : String? = None
   let mut buf : Array[String] = []
   for raw in text.split("\n") {

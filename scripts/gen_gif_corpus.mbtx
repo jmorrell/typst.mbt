@@ -2,8 +2,8 @@
 import {
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -44,7 +44,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_gif_corpus: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -707,6 +707,6 @@ async fn main {
       i = end
     }
   }
-  @fs.write_file(out_path, out.to_string(), create_mode=CreateOrTruncate)
+  @fs.write_text(out_path, out.to_string(), create_mode=CreateOrTruncate)
   println("\{cases.length()} cases -> \{out_path}")
 }

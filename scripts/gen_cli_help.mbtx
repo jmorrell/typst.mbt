@@ -2,9 +2,9 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
-  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/async/process",
 }
 ---
 
@@ -53,7 +53,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_cli_help: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -64,20 +64,28 @@ async fn find_root() -> String {
 async fn capture(binary : String, args : Array[String]) -> String {
   let env_map = @env.get_env_vars()
   env_map.remove("COLUMNS")
-  let devnull = @process.redirect_from_file("/dev/null")
-  let (code, stdout_data, stderr_data) = @process.collect_output(
-    binary,
-    args[:],
-    extra_env=env_map,
-    inherit_env=false,
-    stdin=devnull,
-  )
+
+  let (code, stdout_data, stderr_data) = {
+    let result = @process.run(
+      binary,
+      args[:],
+      extra_env=env_map,
+      inherit_env=false,
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    (result.exit_code, result.stdout_binary(), result.stderr_binary())
+  }
   if code != 0 {
-    let err = @utf8.decode_lossy(stderr_data.binary())
-    @stdio.stderr.write("gen_cli_help: command failed (\{code}): \{err}" + "\n")
+    let err = @utf8.decode_lossy(stderr_data)
+    @stdio.stderr.text.write(
+      "gen_cli_help: command failed (\{code}): \{err}" + "\n",
+    )
     @env.exit(1)
   }
-  let mut text = @utf8.decode_lossy(stdout_data.binary())
+  let mut text = @utf8.decode_lossy(stdout_data)
   let name = basename(binary)
   if name != "typst" {
     text = text.replace_all(old="Usage: \{name}", new="Usage: typst")
@@ -88,7 +96,7 @@ async fn capture(binary : String, args : Array[String]) -> String {
 ///|
 async fn format_literal(text : String) -> String {
   if !text.has_suffix("\n") {
-    @stdio.stderr.write(
+    @stdio.stderr.text.write(
       "gen_cli_help: expected trailing newline in help output" + "\n",
     )
     @env.exit(1)
@@ -152,7 +160,7 @@ async fn main {
     buf.write_string("  (\"\{command}\", \{is_long}, \{ident}),\n")
   }
   buf.write_string("]\n")
-  @fs.write_file(
+  @fs.write_text(
     join_path(root, "internal/cli/help_gen.mbt"),
     buf.to_string(),
     create_mode=CreateOrTruncate,

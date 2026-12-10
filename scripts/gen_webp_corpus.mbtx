@@ -1,11 +1,12 @@
 ---
 import {
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/compress/zlib",
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
-  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/async/process",
 }
 ---
 
@@ -46,7 +47,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_webp_corpus: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -266,7 +267,7 @@ async fn write_png(
   out.write_bytesview(png_chunk(b"IHDR", ihdr.to_bytes()))
   out.write_bytesview(png_chunk(b"IDAT", @zlib.compress(raw.to_bytes()[:])))
   out.write_bytesview(png_chunk(b"IEND", b""))
-  @fs.write_file(path, out.to_bytes(), create_mode=CreateOrTruncate)
+  @fs.write_binary(path, out.to_bytes(), create_mode=CreateOrTruncate)
 }
 
 ///|
@@ -526,15 +527,24 @@ async fn write_gif(
     out.write_byte(b'\x00')
   }
   out.write_byte(b'\x3b')
-  @fs.write_file(path, out.to_bytes(), create_mode=CreateOrTruncate)
+  @fs.write_binary(path, out.to_bytes(), create_mode=CreateOrTruncate)
 }
 
 ///|
 async fn run_checked(cmd : String, args : Array[String]) -> Unit {
-  let (code, output) = @process.collect_output_merged(cmd, args)
+  let (code, output) = {
+    let result = @process.run(
+      cmd,
+      args,
+      stdout=Collect,
+      stderr=DuplicateStdout,
+      accepted_exit_code=_ => true,
+    )
+    (result.exit_code, result.stdout_binary())
+  }
   if code != 0 {
-    let text = output.text()
-    @stdio.stderr.write(
+    let text = @utf8.decode(output)
+    @stdio.stderr.text.write(
       "gen_webp_corpus: \{cmd} exited with \{code}\n\{text}\n",
     )
     @env.exit(1)
@@ -683,16 +693,18 @@ async fn main {
     ("trunc-lossless", "lossless-shapes150x100-z6"),
   ]
   for spec in trunc_specs {
-    let data = @fs.read_file(join_path(tmp, "\{spec.1}.webp")).binary()
+    let data = @fs.read_binary(join_path(tmp, "\{spec.1}.webp"))
     let dst = join_path(tmp, "\{spec.0}.webp")
-    @fs.write_file(
+    @fs.write_binary(
       dst,
       data[:data.length() * 2 / 3].to_owned(),
       create_mode=CreateOrTruncate,
     )
     cases.push((spec.0, dst))
   }
-  let corrupt_src = @fs.read_file(join_path(tmp, "lossless-noise33x17-z6.webp")).binary()
+  let corrupt_src = @fs.read_binary(
+    join_path(tmp, "lossless-noise33x17-z6.webp"),
+  )
   let corrupt_arr = FixedArray::makei(corrupt_src.length(), fn(i) {
     if i >= 40 && (i - 40) % 37 == 0 {
       (corrupt_src[i].to_int() ^ 0x5A).to_byte()
@@ -701,7 +713,7 @@ async fn main {
     }
   })
   let corrupt_dst = join_path(tmp, "corrupt-lossless.webp")
-  @fs.write_file(
+  @fs.write_binary(
     corrupt_dst,
     Bytes::from_array(corrupt_arr[:]),
     create_mode=CreateOrTruncate,
@@ -711,7 +723,7 @@ async fn main {
   let out = StringBuilder()
   for item in cases {
     let (name, path) = item
-    let data = @fs.read_file(path).binary()
+    let data = @fs.read_binary(path)
     out.write_string("=== \{name}\n")
     let b64 = @base64.encode(data[:])
     let mut i = 0
@@ -721,7 +733,7 @@ async fn main {
       i = end
     }
   }
-  @fs.write_file(out_path, out.to_string(), create_mode=CreateOrTruncate)
-  @fs.rmdir(tmp, recursive=true, allow_missing=true)
+  @fs.write_text(out_path, out.to_string(), create_mode=CreateOrTruncate)
+  @fs.remove(tmp, recursive=true, allow_missing=true)
   println("\{cases.length()} cases -> \{out_path}")
 }

@@ -1,9 +1,9 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/compress/zlib",
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
@@ -23,7 +23,7 @@ import {
 
 ///|
 async fn die(msg : String, code~ : Int32 = 1) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   @env.exit(code)
   abort(msg)
 }
@@ -144,9 +144,7 @@ suberror BadPng {
 
 ///|
 async fn decode_png(path : String) -> (Int32, Int32, Bytes) raise BadPng {
-  let d = @fs.read_file(path).binary() catch {
-    e => raise BadPng("\{path}: \{e}")
-  }
+  let d = @fs.read_binary(path) catch { e => raise BadPng("\{path}: \{e}") }
   if d.length() < 8 || d[:8].to_owned() != png_sig {
     raise BadPng("\{path}: not a PNG")
   }
@@ -297,8 +295,8 @@ async fn decode_png(path : String) -> (Int32, Int32, Bytes) raise BadPng {
 
 ///|
 async fn same_pixels(a : String, b : String) -> Bool raise BadPng {
-  let ba = @fs.read_file(a).binary() catch { e => raise BadPng("\{a}: \{e}") }
-  let bb = @fs.read_file(b).binary() catch { e => raise BadPng("\{b}: \{e}") }
+  let ba = @fs.read_binary(a) catch { e => raise BadPng("\{a}: \{e}") }
+  let bb = @fs.read_binary(b) catch { e => raise BadPng("\{b}: \{e}") }
   if ba == bb {
     return true
   }
@@ -307,7 +305,7 @@ async fn same_pixels(a : String, b : String) -> Bool raise BadPng {
 
 ///|
 async fn load_seeds(corpus : String) -> Array[(String, Bytes)] {
-  let text = @fs.read_file(corpus).text()
+  let text = @fs.read_text(corpus)
   let raw : Array[(String, StringBuilder)] = []
   for line_v in text.split("\n") {
     let line = line_v.to_owned()
@@ -659,21 +657,27 @@ async fn run_one(
 ) -> (RunStatus, Bytes) {
   let env = clean_env()
   let res = @async.with_timeout_opt(300000, async fn() {
-    let (code, _, stderr) = @process.collect_output(
-      binary,
-      [
-        "compile",
-        "--ignore-system-fonts",
-        "--creation-timestamp",
-        "0",
-        doc + ".typ",
-        out,
-      ],
-      cwd=cwd[:],
-      extra_env=env,
-      inherit_env=false,
-    )
-    (Exited(code), stderr.binary())
+    let (code, _, stderr) = {
+      let result = @process.run(
+        binary,
+        [
+          "compile",
+          "--ignore-system-fonts",
+          "--creation-timestamp",
+          "0",
+          doc + ".typ",
+          out,
+        ],
+        cwd=cwd[:],
+        extra_env=env,
+        inherit_env=false,
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      (result.exit_code, result.stdout_binary(), result.stderr_binary())
+    }
+    (Exited(code), stderr)
   })
   match res {
     Some(r) => r
@@ -710,11 +714,11 @@ async fn compare_damage(
   let up_dir = "\{cfg.out_dir}/up/\{seed}/\{name}"
   let port_dir = "\{cfg.out_dir}/port/\{seed}/\{name}"
   for d in [up_dir, port_dir] {
-    @fs.mkdir(d, permission=0o755, recursive=true, allow_exist=true)
-    @fs.write_file(d + "/p.png", data, create_mode=CreateOrTruncate)
-    @fs.write_file(d + "/p.svg", svg_text, create_mode=CreateOrTruncate)
+    @fs.mkdir(d, permission=0o755, recursive=true, allow_existing=true)
+    @fs.write_binary(d + "/p.png", data, create_mode=CreateOrTruncate)
+    @fs.write_text(d + "/p.svg", svg_text, create_mode=CreateOrTruncate)
     for dd in doc_defs {
-      @fs.write_file(
+      @fs.write_text(
         d + "/" + dd.0 + ".typ",
         dd.1,
         create_mode=CreateOrTruncate,
@@ -782,8 +786,8 @@ async fn compare_damage(
       }
       if ea {
         if fmt == "svg" {
-          let ba = @fs.read_file(a).binary()
-          let bb = @fs.read_file(b).binary()
+          let ba = @fs.read_binary(a)
+          let bb = @fs.read_binary(b)
           if ba != bb {
             rows.push((label, "DIFFERENT", "SVG bytes"))
             continue
@@ -952,7 +956,7 @@ async fn main {
     }
   }
   if @fs.exists(out_dir) {
-    @fs.rmdir(out_dir, recursive=true) catch {
+    @fs.remove(out_dir, recursive=true) catch {
       _ => ()
     }
   }
@@ -973,7 +977,7 @@ async fn main {
       async fn() { compare_damage(cfg, c.0, c.1, c.2) }
     },
   )
-  let nested = @async.all(tasks, max_concurrent=conc)
+  let nested = @async.all(tasks, max_concurrency=conc)
   let rows : Array[(String, String, String)] = []
   for batch in nested {
     for r in batch {
@@ -990,7 +994,7 @@ async fn main {
       for r in rows {
         buf.write_string("\{r.0}\t\{r.1}\t\{r.2}\n")
       }
-      @fs.write_file(p, buf.to_string(), create_mode=CreateOrTruncate)
+      @fs.write_text(p, buf.to_string(), create_mode=CreateOrTruncate)
     }
     None => ()
   }

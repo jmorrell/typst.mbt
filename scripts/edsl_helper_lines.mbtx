@@ -2,8 +2,8 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -69,7 +69,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "edsl_helper_lines: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -82,7 +82,7 @@ async fn code_lines(root : String, path : String) -> (Int32, Int32) {
   let mut own = 0
   let mut current = "own"
   let mut in_using = false
-  let text = @utf8.decode_lossy(@fs.read_file(join_path(root, path)).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(join_path(root, path)))
   let mut number = 0
   for raw in text.split("\n") {
     number += 1
@@ -90,7 +90,9 @@ async fn code_lines(root : String, path : String) -> (Int32, Int32) {
     if line.has_prefix(MARKER) {
       current = line[MARKER.length():].trim().to_owned()
       if current != "kit" && current != "own" {
-        @stdio.stderr.write("\{path}:\{number}: unknown class `\{current}`\n")
+        @stdio.stderr.text.write(
+          "\{path}:\{number}: unknown class `\{current}`\n",
+        )
         @env.exit(1)
       }
       continue

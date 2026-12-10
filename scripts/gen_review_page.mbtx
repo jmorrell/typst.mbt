@@ -2,8 +2,8 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -44,7 +44,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_review_page: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -65,13 +65,9 @@ async fn main {
   let root = find_root()
   let src = join_path(root, "doc/review_page")
   let out_path = join_path(root, "doc/review_page_gen.mbt")
-  let css = @utf8.decode_lossy(
-    @fs.read_file(join_path(src, "page.css")).binary(),
-  )
-  let js = @utf8.decode_lossy(@fs.read_file(join_path(src, "page.js")).binary())
-  let html = @utf8.decode_lossy(
-    @fs.read_file(join_path(src, "page.html")).binary(),
-  )
+  let css = @utf8.decode_lossy(@fs.read_binary(join_path(src, "page.css")))
+  let js = @utf8.decode_lossy(@fs.read_binary(join_path(src, "page.js")))
+  let html = @utf8.decode_lossy(@fs.read_binary(join_path(src, "page.html")))
   let files : Array[(String, String)] = [
     ("page.css", css),
     ("page.js", js),
@@ -80,7 +76,7 @@ async fn main {
   for item in files {
     let (name, text) = item
     if text.contains("</script") || text.contains("</style") {
-      @stdio.stderr.write(
+      @stdio.stderr.text.write(
         "\{name} must not contain a closing script or style tag\n",
       )
       @env.exit(1)
@@ -109,5 +105,5 @@ async fn main {
     ),
     format_constant("review_page_tail", "The markup after the pages.", tail),
   ]
-  @fs.write_file(out_path, out.join("\n"), create_mode=CreateOrTruncate)
+  @fs.write_text(out_path, out.join("\n"), create_mode=CreateOrTruncate)
 }

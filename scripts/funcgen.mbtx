@@ -1,8 +1,8 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
@@ -30,7 +30,7 @@ import {
 
 ///|
 async fn die(msg : String) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   abort(msg)
 }
 
@@ -70,7 +70,7 @@ struct TypeMapData {
 
 ///|
 async fn load_typemap(root : String) -> TypeMapData {
-  let text = @fs.read_file(root + "/scripts/typemap.json").text()
+  let text = @fs.read_text(root + "/scripts/typemap.json")
   let parsed = @json.parse(text) catch {
     e => {
       die("funcgen: failed to parse typemap.json: \{e}")
@@ -423,7 +423,7 @@ async fn defined_functions(lib : String) -> Map[String, Bool] {
     if !fname.has_suffix(".mbt") || fname.has_suffix("_gen.mbt") {
       continue
     }
-    let src = @fs.read_file(lib + "/" + fname).text()
+    let src = @fs.read_text(lib + "/" + fname)
     for line_v in src.split("\n") {
       let m = re.execute(line_v)
       if m.matched() {
@@ -509,7 +509,7 @@ async fn main {
   let lib = root + "/library"
   let tm = load_typemap(root)
   let defined = defined_functions(lib)
-  let mtext = @fs.read_file(root + "/gen/manifest.json").text()
+  let mtext = @fs.read_text(root + "/gen/manifest.json")
   let parsed = @json.parse(mtext) catch {
     e => {
       die("funcgen: failed to parse manifest.json: \{e}")
@@ -962,9 +962,9 @@ async fn main {
   reg.push(
     "///|\n/// The functions of the `calc` module.\nfn generated_calc_funcs() -> Array[NativeFuncData] {\n  [\{calc_s}]\n}\n",
   )
-  @fs.write_file(lib + "/funcs_gen.mbt", out.join("\n") + "\n" + reg.join("\n"))
-  @fs.write_file(lib + "/funcs_todo_gen.mbt", todo.join("\n"))
-  @stdio.stderr.write(
+  @fs.write_text(lib + "/funcs_gen.mbt", out.join("\n") + "\n" + reg.join("\n"))
+  @fs.write_text(lib + "/funcs_todo_gen.mbt", todo.join("\n"))
+  @stdio.stderr.text.write(
     "\{keys.length()} functions, \{todo_stub_count} todo stubs\n",
   )
 }

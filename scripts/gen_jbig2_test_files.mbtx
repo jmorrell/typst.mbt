@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -35,7 +35,7 @@ import {
 
 ///|
 async fn die(msg : String) -> Unit {
-  @stdio.stderr.write("gen_jbig2_test_files: \{msg}\n")
+  @stdio.stderr.text.write("gen_jbig2_test_files: \{msg}\n")
   @env.exit(1)
 }
 
@@ -272,7 +272,7 @@ fn parse_bin(s : StringView) -> Int32 {
 ///|
 async fn load_ccitt_tables(root : String) -> CcittTables {
   let src = @utf8.decode_lossy(
-    @fs.read_file(join_path(root, "hayro/ccitt/state_machine.mbt")).binary(),
+    @fs.read_binary(join_path(root, "hayro/ccitt/state_machine.mbt")),
   )
   let tuple_re = @regexp.compile("\\((\\d+), (\\d+), 0b([01]+)\\)")
   fn parse_table(name : String) -> Map[Int32, (Int32, Int32)] raise {
@@ -1477,11 +1477,11 @@ enum TableNode {
 ///|
 async fn load_standard_tables(root : String) -> Map[String, Array[HuffLeaf]] {
   let src = @utf8.decode_lossy(
-    @fs.read_file(
+    @fs.read_binary(
       join_path(
         root, "target/hayro/hayro-jbig2/src/huffman_tables_generated.rs",
       ),
-    ).binary(),
+    ),
   )
   let inter_re = @regexp.compile(
     "N::Intermediate \\{ zero: (?:Some\\(nz\\((\\d+)\\)\\)|None), one: (?:Some\\(nz\\((\\d+)\\)\\)|None) \\},",
@@ -2992,7 +2992,7 @@ struct Cases {
 ///|
 async fn Cases::new(out_dir : String) -> Cases {
   let files_dir = join_path(out_dir, "files")
-  @fs.mkdir(files_dir, permission=0o755, recursive=true, allow_exist=true)
+  @fs.mkdir(files_dir, permission=0o755, recursive=true, allow_existing=true)
   let existing = @fs.readdir(files_dir, include_hidden=true)
   for f in existing {
     @fs.remove(join_path(files_dir, f), allow_missing=true)
@@ -3002,7 +3002,7 @@ async fn Cases::new(out_dir : String) -> Cases {
 
 ///|
 async fn Cases::write(self : Cases, name : String, data : Bytes) -> Unit {
-  @fs.write_file(
+  @fs.write_binary(
     join_path(self.files_dir, name),
     data,
     create_mode=CreateOrTruncate,
@@ -3082,7 +3082,7 @@ async fn Cases::save(self : Cases) -> Unit {
   for r in self.rows {
     sb.write_string("\{r.0}\t\{r.1}\t\{r.2}\t\{r.3}\t\{r.4}\n")
   }
-  @fs.write_file(
+  @fs.write_text(
     join_path(self.out_dir, "cases.tsv"),
     sb.to_string(),
     create_mode=CreateOrTruncate,
@@ -4376,9 +4376,9 @@ async fn gen_files(env : Env, cases : Cases, rng : PyRng) -> Unit {
 
 ///|
 async fn check_oracle(out_dir : String, oracle_path : String) -> Unit {
-  let oracle_src = @utf8.decode_lossy(@fs.read_file(oracle_path).binary())
+  let oracle_src = @utf8.decode_lossy(@fs.read_binary(oracle_path))
   let cases_src = @utf8.decode_lossy(
-    @fs.read_file(join_path(out_dir, "cases.tsv")).binary(),
+    @fs.read_binary(join_path(out_dir, "cases.tsv")),
   )
   let lines : Array[String] = []
   for l_v in oracle_src.split("\n") {
@@ -4443,7 +4443,7 @@ async fn main {
   let files = @fs.readdir(cases.files_dir)
   let mut total = 0L
   for f in files {
-    let data = @fs.read_file(join_path(cases.files_dir, f)).binary()
+    let data = @fs.read_binary(join_path(cases.files_dir, f))
     total += data.length().to_int64()
   }
   println(

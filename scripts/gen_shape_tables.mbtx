@@ -1,8 +1,8 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
   "moonbitlang/regexp@0.3.7",
@@ -38,7 +38,7 @@ async fn find_root() -> String {
     }
     dir = dir[:slash].to_owned()
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_shape_tables: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -259,7 +259,7 @@ fn has_word(haystack : String, word : String) -> Bool {
 
 ///|
 async fn gen_unicode_norm(hb : String, out_dir : String) -> Unit {
-  let src = @fs.read_file(hb + "/unicode_norm.rs").text()
+  let src = @fs.read_text(hb + "/unicode_norm.rs")
   let dec = body_of(src, "pub const DECOMPOSITION_TABLE")
   let rows = findall(
     dec, "\\('((?:\\\\u\\{[0-9A-Fa-f]+\\})|.)', '((?:\\\\u\\{[0-9A-Fa-f]+\\})|.)', (None|Some\\('((?:\\\\u\\{[0-9A-Fa-f]+\\})|.)'\\))\\)",
@@ -310,7 +310,7 @@ async fn gen_unicode_norm(hb : String, out_dir : String) -> Unit {
       cflat,
       per_line=9,
     )
-  @fs.write_file(
+  @fs.write_text(
     out_dir + "/unicode_norm_gen.mbt",
     out,
     create_mode=CreateOrTruncate,
@@ -319,7 +319,7 @@ async fn gen_unicode_norm(hb : String, out_dir : String) -> Unit {
 
 ///|
 async fn gen_emoji(hb : String, out_dir : String) -> Unit {
-  let src = @fs.read_file(hb + "/unicode.rs").text()
+  let src = @fs.read_text(hb + "/unicode.rs")
   let i = find_from(src, "fn is_emoji_extended_pictographic", 0)
   let j = find_from(src, "_ => false", i)
   let ranges : Array[String] = []
@@ -348,7 +348,7 @@ async fn gen_emoji(hb : String, out_dir : String) -> Unit {
       ranges,
       per_line=8,
     )
-  @fs.write_file(
+  @fs.write_text(
     out_dir + "/unicode_emoji_gen.mbt",
     out,
     create_mode=CreateOrTruncate,
@@ -357,7 +357,7 @@ async fn gen_emoji(hb : String, out_dir : String) -> Unit {
 
 ///|
 async fn gen_aat_layout(hb : String, out_dir : String) -> Unit {
-  let src = @fs.read_file(hb + "/aat_layout.rs").text()
+  let src = @fs.read_text(hb + "/aat_layout.rs")
   let consts : Array[(String, String)] = []
   let values : Map[String, String] = Map([])
   let re_const = @regexp.compile(
@@ -394,7 +394,7 @@ async fn gen_aat_layout(hb : String, out_dir : String) -> Unit {
     }
   }
   for name in ["aat_map.rs", "aat_layout_morx_table.rs"] {
-    let fsrc = @fs.read_file(hb + "/" + name).text()
+    let fsrc = @fs.read_text(hb + "/" + name)
     for m in findall(fsrc, "HB_AAT_LAYOUT_FEATURE_\\w+") {
       used[m.get(0).unwrap().to_owned()] = true
     }
@@ -430,7 +430,7 @@ async fn gen_aat_layout(hb : String, out_dir : String) -> Unit {
     )
   }
   out.write_string("]\n")
-  @fs.write_file(
+  @fs.write_text(
     out_dir + "/aat_layout_gen.mbt",
     out.to_string(),
     create_mode=CreateOrTruncate,
@@ -476,7 +476,7 @@ async fn emit_ragel_scalar(
   value : String,
   driver : String,
 ) -> String {
-  let driver_src = @fs.read_file(out_dir + "/" + driver).text()
+  let driver_src = @fs.read_text(out_dir + "/" + driver)
   let out = StringBuilder()
   out.write_string("///|\n")
   if !has_word(driver_src, name) {
@@ -495,7 +495,7 @@ async fn gen_ragel_machine(
   module_name : String,
   out_name : String,
 ) -> Unit {
-  let src = @fs.read_file(hb + "/" + module_name).text()
+  let src = @fs.read_text(hb + "/" + module_name)
   let out = StringBuilder()
   out.write_string(header(module_name))
   for pair in rust_static_arrays(src) {
@@ -514,7 +514,7 @@ async fn gen_ragel_machine(
       emit_ragel_scalar(out_dir, "const", ascii_upper(pair.0), pair.1, driver),
     )
   }
-  @fs.write_file(
+  @fs.write_text(
     out_dir + "/" + out_name,
     out.to_string(),
     create_mode=CreateOrTruncate,
@@ -523,7 +523,7 @@ async fn gen_ragel_machine(
 
 ///|
 async fn use_categories(hb : String) -> Map[String, Int32] {
-  let src = @fs.read_file(hb + "/ot_shaper_use.rs").text()
+  let src = @fs.read_text(hb + "/ot_shaper_use.rs")
   let cats : Map[String, Int32] = Map([])
   let re = @regexp.compile("^\\s*pub const (\\w+): u8 = (\\d+);") catch {
     _ => panic()
@@ -543,7 +543,7 @@ async fn use_categories(hb : String) -> Map[String, Int32] {
 
 ///|
 async fn gen_use_table(hb : String, out_dir : String) -> Unit {
-  let src = @fs.read_file(hb + "/ot_shaper_use_table.rs").text()
+  let src = @fs.read_text(hb + "/ot_shaper_use_table.rs")
   let cats = use_categories(hb)
   let out = StringBuilder()
   out.write_string(header("ot_shaper_use_table.rs"))
@@ -582,7 +582,7 @@ async fn gen_use_table(hb : String, out_dir : String) -> Unit {
       ),
     )
   }
-  @fs.write_file(
+  @fs.write_text(
     out_dir + "/ot_shaper_use_table_gen.mbt",
     out.to_string(),
     create_mode=CreateOrTruncate,
@@ -591,7 +591,7 @@ async fn gen_use_table(hb : String, out_dir : String) -> Unit {
 
 ///|
 async fn indic_constants(hb : String) -> Map[String, Int32] {
-  let src = @fs.read_file(hb + "/ot_shaper_indic.rs").text()
+  let src = @fs.read_text(hb + "/ot_shaper_indic.rs")
   let consts : Map[String, Int32] = Map([])
   for m in findall(src, "pub const (\\w+): u8 = (\\w+);") {
     let name = m.get(1).unwrap().to_owned()
@@ -609,7 +609,7 @@ async fn indic_constants(hb : String) -> Map[String, Int32] {
 
 ///|
 async fn gen_indic_table(hb : String, out_dir : String) -> Unit {
-  let src = @fs.read_file(hb + "/ot_shaper_indic_table.rs").text()
+  let src = @fs.read_text(hb + "/ot_shaper_indic_table.rs")
   let consts = indic_constants(hb)
   let aliases : Map[String, String] = Map([])
   for m in findall(src, "use (\\w+)\\s+as (_\\w+);") {
@@ -742,7 +742,7 @@ async fn gen_indic_table(hb : String, out_dir : String) -> Unit {
   }
   code.write_string("    _ => ()\n  }\n  (OT_X, POS_END)\n}\n")
   out.write_string(code.to_string())
-  @fs.write_file(
+  @fs.write_text(
     out_dir + "/ot_shaper_indic_table_gen.mbt",
     out.to_string(),
     create_mode=CreateOrTruncate,
@@ -752,7 +752,7 @@ async fn gen_indic_table(hb : String, out_dir : String) -> Unit {
 ///|
 async fn gen_machine(hb : String, out_dir : String, name : String) -> Unit {
   let mod_name = "ot_shaper_\{name}_machine.rs"
-  let src = @fs.read_file(hb + "/" + mod_name).text()
+  let src = @fs.read_text(hb + "/" + mod_name)
   let out = StringBuilder()
   out.write_string(header(mod_name))
   for
@@ -792,7 +792,7 @@ async fn gen_machine(hb : String, out_dir : String, name : String) -> Unit {
       ),
     )
   }
-  @fs.write_file(
+  @fs.write_text(
     out_dir + "/ot_shaper_\{name}_machine_gen.mbt",
     out.to_string(),
     create_mode=CreateOrTruncate,
@@ -809,7 +809,7 @@ fn tag_lit(b : String) -> String {
 
 ///|
 async fn gen_tag_table(hb : String, out_dir : String) -> Unit {
-  let src = @fs.read_file(hb + "/tag_table.rs").text()
+  let src = @fs.read_text(hb + "/tag_table.rs")
   let out = StringBuilder()
   let hdr = header("tag_table.rs").replace_all(
     old=".\n// Do not edit.",
@@ -1015,7 +1015,7 @@ async fn gen_tag_table(hb : String, out_dir : String) -> Unit {
     }
   }
   out.write_string(res.join("\n") + "\n")
-  @fs.write_file(
+  @fs.write_text(
     out_dir + "/tag_table_gen.mbt",
     out.to_string(),
     create_mode=CreateOrTruncate,
@@ -1044,8 +1044,8 @@ fn strip_block_comments(s : String) -> String {
 
 ///|
 async fn gen_arabic_table(hb : String, out_dir : String) -> Unit {
-  let src = @fs.read_file(hb + "/ot_shaper_arabic_table.rs").text()
-  let arabic_src = @fs.read_file(hb + "/ot_shaper_arabic.rs").text()
+  let src = @fs.read_text(hb + "/ot_shaper_arabic_table.rs")
+  let arabic_src = @fs.read_text(hb + "/ot_shaper_arabic.rs")
   let ei = find_from(arabic_src, "pub enum hb_arabic_joining_type_t {", 0)
   let ej = find_from(arabic_src, "}", ei)
   let enum_body = arabic_src[ei:ej].to_owned()
@@ -1169,7 +1169,7 @@ async fn gen_arabic_table(hb : String, out_dir : String) -> Unit {
     out.write_string("    }\n")
   }
   out.write_string("    _ => ()\n  }\n  JOINING_TYPE_X\n}\n")
-  @fs.write_file(
+  @fs.write_text(
     out_dir + "/ot_shaper_arabic_table_gen.mbt",
     out.to_string(),
     create_mode=CreateOrTruncate,

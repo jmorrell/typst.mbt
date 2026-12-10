@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -495,7 +495,7 @@ async fn instrument(
     }
   }
 
-  let text = @utf8.decode_lossy(@fs.read_file(src).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(src))
   let out = StringBuilder()
   let lines : Array[String] = []
   for raw in text.split("\n") {
@@ -679,7 +679,7 @@ async fn instrument(
     "  fclose(f);\n" +
     "}\n",
   )
-  @fs.write_file(dst, out.to_string(), create_mode=CreateOrTruncate)
+  @fs.write_text(dst, out.to_string(), create_mode=CreateOrTruncate)
   let header = "static long alloc_site_counts[\{cap}];\n" +
     "/* Whether the reference that is given up is the last one. */\n" +
     "#ifndef ALLOC_SITE_UNIQUE\n" +
@@ -688,7 +688,7 @@ async fn instrument(
     "#define ALLOC_SITE_DECREF(i, f, p) \\\n" +
     "  (alloc_site_counts[i]++, alloc_site_counts[(i) + 1] += ALLOC_SITE_UNIQUE(p), f(p))\n" +
     "#define ALLOC_SITE_FREE(i, p) (alloc_site_counts[i]++, moonbit_free(p))\n"
-  @fs.write_file(dst + ".h", header, create_mode=CreateOrTruncate)
+  @fs.write_text(dst + ".h", header, create_mode=CreateOrTruncate)
   println("\{order.length()} call sites -> \{dst} (and \{dst}.h)")
 }
 
@@ -704,7 +704,7 @@ async fn read_counts(
 ) -> (Array[(String, String)], Map[String, CountEntry]) {
   let order : Array[(String, String)] = []
   let counts : Map[String, CountEntry] = Map([])
-  let text = @utf8.decode_lossy(@fs.read_file(path).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(path))
   for raw in text.split("\n") {
     let line = raw.to_owned()
     if line.is_empty() {
@@ -1101,7 +1101,7 @@ async fn main {
     }
     report_types(paths, top)
   } else {
-    @stdio.stderr.write(
+    @stdio.stderr.text.write(
       "Usage:\n  moonx scripts/alloc_sites.mbtx instrument <src.c> <dst.c> [--calls <regex>] [--in-function <regex>]\n  # Compile <dst.c> with `-include <dst.c>.h -w`, then run with ALLOC_COUNTS=counts.txt\n  moonx scripts/alloc_sites.mbtx report <counts.txt> [other.txt] [-n 40] [-k kinds]\n  moonx scripts/alloc_sites.mbtx types <counts.txt> [other.txt] [-n 40]\n",
     )
     @env.exit(1)

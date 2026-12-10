@@ -2,8 +2,8 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -48,7 +48,7 @@ async fn find_cargo_crate(subpath : String) -> String {
       return cand
     }
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_unicode_vo: could not find \{subpath} in \{reg}" + "\n",
   )
   @env.exit(1)
@@ -57,7 +57,7 @@ async fn find_cargo_crate(subpath : String) -> String {
 ///|
 async fn main {
   let path = find_cargo_crate("unicode-vo-0.1.0/src/lib.rs")
-  let src = @utf8.decode_lossy(@fs.read_file(path).binary())
+  let src = @utf8.decode_lossy(@fs.read_binary(path))
   let re = @regexp.compile(
     "^\\s*(0x[0-9A-F]+)(?:\\.\\.\\.(0x[0-9A-F]+))? => Orientation::(\\w+),",
   )
@@ -103,7 +103,7 @@ async fn main {
   out.push("  Rotated")
   out.push("}")
   out.push("")
-  @fs.write_file(
+  @fs.write_text(
     "usvg/unicode_vo_gen.mbt",
     out.join("\n"),
     create_mode=CreateOrTruncate,

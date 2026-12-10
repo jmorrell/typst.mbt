@@ -1,8 +1,8 @@
 ---
 import {
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -58,7 +58,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_cmyk_icc: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -113,7 +113,7 @@ async fn find_profile() -> String {
     }
   }
   if found.is_empty() {
-    @stdio.stderr.write("CMYK-to-XYZ.icc not found; pass its path" + "\n")
+    @stdio.stderr.text.write("CMYK-to-XYZ.icc not found; pass its path" + "\n")
     @env.exit(1)
   }
   found.sort_by(lex_compare)
@@ -141,7 +141,7 @@ async fn main {
   let root = find_root()
   let argv = @env.args()
   let path = if argv.length() > 1 { argv[1] } else { find_profile() }
-  let data = @fs.read_file(path).binary()
+  let data = @fs.read_binary(path)
   let count = u32_be(data, 128)
   let mut a2b0_off = -1
   let mut a2b0_size = 0
@@ -154,7 +154,9 @@ async fn main {
     }
   }
   if a2b0_off < 0 || a2b0_size < 52 || tag4(data, a2b0_off) != "mft2" {
-    @stdio.stderr.write("gen_cmyk_icc: invalid or missing A2B0 mft2 tag" + "\n")
+    @stdio.stderr.text.write(
+      "gen_cmyk_icc: invalid or missing A2B0 mft2 tag" + "\n",
+    )
     @env.exit(1)
   }
   let ins = data[a2b0_off + 8].to_int()
@@ -163,7 +165,7 @@ async fn main {
   let n_in = u16_be(data, a2b0_off + 48)
   let n_out = u16_be(data, a2b0_off + 50)
   if ins != 4 || outs != 3 {
-    @stdio.stderr.write(
+    @stdio.stderr.text.write(
       "gen_cmyk_icc: expected 4x3 channels, got \{ins}x\{outs}" + "\n",
     )
     @env.exit(1)
@@ -196,7 +198,7 @@ async fn main {
     format_array("cmyk_icc_clut", clut),
     format_array("cmyk_icc_output_tables", out_tab),
   ]
-  @fs.write_file(
+  @fs.write_text(
     join_path(root, "library/cmyk_icc_gen.mbt"),
     out.join("\n"),
     create_mode=CreateOrTruncate,

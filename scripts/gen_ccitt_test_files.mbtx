@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -49,7 +49,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_ccitt_test_files: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -212,7 +212,7 @@ fn parse_bin(s : StringView) -> Int32 {
 ///|
 async fn load_tables(root : String) -> Tables {
   let src = @utf8.decode_lossy(
-    @fs.read_file(join_path(root, "hayro/ccitt/state_machine.mbt")).binary(),
+    @fs.read_binary(join_path(root, "hayro/ccitt/state_machine.mbt")),
   )
   let tuple_re = @regexp.compile("\\((\\d+), (\\d+), 0b([01]+)\\)")
   fn parse_table(name : String) -> Map[Int32, (Int32, Int32)] raise {
@@ -567,7 +567,7 @@ async fn main {
   let t = load_tables(root)
   let out_dir = join_path(root, "hayro/ccitt/testdata")
   let files_dir = join_path(out_dir, "files")
-  @fs.mkdir(files_dir, recursive=true, allow_exist=true)
+  @fs.mkdir(files_dir, recursive=true, allow_existing=true)
   for f in @fs.readdir(files_dir, include_hidden=true, sort=false) {
     @fs.remove(join_path(files_dir, f), allow_missing=true)
   }
@@ -616,7 +616,7 @@ async fn main {
         let black1 = rng.random() < 0.2
         let name = "c\{pad3(n)}_\{kind}_\{w}x\{h}_k\{k}.bin"
         n += 1
-        @fs.write_file(
+        @fs.write_binary(
           join_path(files_dir, name),
           data,
           create_mode=CreateOrTruncate,
@@ -628,7 +628,7 @@ async fn main {
         }
         if rng.random() < 0.3 && data.length() > 4 {
           let tname = name.replace_all(old=".bin", new="_trunc.bin")
-          @fs.write_file(
+          @fs.write_binary(
             join_path(files_dir, tname),
             data[:data.length() * 2 / 3].to_owned(),
             create_mode=CreateOrTruncate,
@@ -643,7 +643,7 @@ async fn main {
             let bit = 1 << rng.randrange(0, 8)
             d[i] = (d[i].to_int() ^ bit).to_byte()
           }
-          @fs.write_file(
+          @fs.write_binary(
             join_path(files_dir, cname),
             Bytes::from_array(d[:]),
             create_mode=CreateOrTruncate,
@@ -665,7 +665,7 @@ async fn main {
       "\{c.0}\t\{c.1}\t\{c.2}\t\{c.3}\t\{b2i(c.4)}\t\{b2i(c.5)}\t\{b2i(c.6)}\t\{b2i(c.7)}\n",
     )
   }
-  @fs.write_file(
+  @fs.write_text(
     join_path(out_dir, "cases.tsv"),
     buf.to_string(),
     create_mode=CreateOrTruncate,

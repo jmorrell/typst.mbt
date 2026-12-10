@@ -1,9 +1,10 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/regexp@0.3.7",
@@ -20,7 +21,7 @@ import {
 
 ///|
 async fn die(msg : String) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   @env.exit(1)
   abort(msg)
 }
@@ -1024,7 +1025,9 @@ fn bytes_typst_literal(data : Bytes) -> String {
 
 ///|
 async fn png_cases(root : String) -> Array[OracleCase] {
-  let png = @fs.read_file(root + "/tests/recompile/docs/book/data/squares.png").binary()
+  let png = @fs.read_binary(
+    root + "/tests/recompile/docs/book/data/squares.png",
+  )
   let ihdr = png[16:29].to_owned()
   let rest = png[33:].to_owned()
   let head8 = png[:8].to_owned()
@@ -1130,15 +1133,21 @@ async fn png_cases(root : String) -> Array[OracleCase] {
 
 ///|
 async fn sharing_cases(root : String) -> Array[OracleCase] {
-  let (code, stdout, stderr) = @process.collect_output(
-    "moonx",
-    [root + "/scripts/sharing_probes.mbtx", "--dump-cases"],
-    cwd=root[:],
-  )
-  if code != 0 {
-    die("gen_typst_oracle: sharing_probes.mbtx failed: " + stderr.text())
+  let (code, stdout, stderr) = {
+    let result = @process.run(
+      "moonx",
+      [root + "/scripts/sharing_probes.mbtx", "--dump-cases"],
+      cwd=root[:],
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    (result.exit_code, result.stdout_binary(), result.stderr_binary())
   }
-  let parsed = @json.parse(stdout.text()) catch {
+  if code != 0 {
+    die("gen_typst_oracle: sharing_probes.mbtx failed: " + @utf8.decode(stderr))
+  }
+  let parsed = @json.parse(@utf8.decode(stdout)) catch {
     e => {
       die("gen_typst_oracle: failed to parse sharing cases: \{e}")
       Json::null()
@@ -1185,17 +1194,22 @@ async fn sharing_cases(root : String) -> Array[OracleCase] {
 
 ///|
 async fn run_ok(binary : String, args : Array[String]) -> String {
-  let devnull = @process.redirect_from_file("/dev/null")
-  let (code, stdout, stderr) = @process.collect_output(
-    binary,
-    args,
-    stdin=devnull,
-  )
+  let (code, stdout, stderr) = {
+    let result = @process.run(
+      binary,
+      args,
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    (result.exit_code, result.stdout_binary(), result.stderr_binary())
+  }
   if code != 0 {
     let args_s = args.join(" ")
-    die("gen_typst_oracle: command failed (\{args_s}): " + stderr.text())
+    die("gen_typst_oracle: command failed (\{args_s}): " + @utf8.decode(stderr))
   }
-  stdout.text()
+  @utf8.decode(stdout)
 }
 
 ///|
@@ -1219,27 +1233,35 @@ fn parse_str_array_json(text : String) -> Array[String] {
 async fn query_upstream(binary : String, c : OracleCase) -> Array[String] {
   let tmp = @fs.tmpdir(prefix="typst-oracle-")
   for pair in c.files {
-    @fs.write_file(tmp + "/" + pair.0, pair.1, create_mode=CreateOrTruncate)
+    @fs.write_text(tmp + "/" + pair.0, pair.1, create_mode=CreateOrTruncate)
   }
   let path = tmp + "/main.typ"
-  @fs.write_file(path, c.source, create_mode=CreateOrTruncate)
+  @fs.write_text(path, c.source, create_mode=CreateOrTruncate)
   let res : Array[String] = if c.kind == "metadata" || c.kind == "memoized" {
     let out = run_ok(binary, [
       "query", "--root", tmp, path, "metadata", "--field", "value",
     ])
     parse_str_array_json(out)
   } else if c.kind == "report" {
-    let devnull = @process.redirect_from_file("/dev/null")
-    let (code, stdout, stderr) = @process.collect_output(
-      binary,
-      [
-        "query", "--root", ".", "--diagnostic-format", "short", "main.typ", "metadata",
-        "--field", "value",
-      ],
-      cwd=tmp[:],
-      stdin=devnull,
-    )
-    let lines = stderr.text().split("\n").map(fn(s) { s.to_owned() }).collect()
+    let (code, stdout, stderr) = {
+      let result = @process.run(
+        binary,
+        [
+          "query", "--root", ".", "--diagnostic-format", "short", "main.typ", "metadata",
+          "--field", "value",
+        ],
+        cwd=tmp[:],
+        stdin=Empty,
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      (result.exit_code, result.stdout_binary(), result.stderr_binary())
+    }
+    let lines = @utf8.decode(stderr)
+      .split("\n")
+      .map(fn(s) { s.to_owned() })
+      .collect()
     while !lines.is_empty() && lines[lines.length() - 1].is_empty() {
       ignore(lines.pop())
     }
@@ -1264,19 +1286,24 @@ async fn query_upstream(binary : String, c : OracleCase) -> Array[String] {
     }
     if code == 0 {
       cleaned.push("--")
-      for v in parse_str_array_json(stdout.text()) {
+      for v in parse_str_array_json(@utf8.decode(stdout)) {
         cleaned.push(v)
       }
     }
     cleaned
   } else if c.kind == "traces" {
-    let devnull = @process.redirect_from_file("/dev/null")
-    let (_, _, stderr) = @process.collect_output(
-      binary,
-      ["compile", "--root", ".", "main.typ", "main.pdf"],
-      cwd=tmp[:],
-      stdin=devnull,
-    )
+    let (_, _, stderr) = {
+      let result = @process.run(
+        binary,
+        ["compile", "--root", ".", "main.typ", "main.pdf"],
+        cwd=tmp[:],
+        stdin=Empty,
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      (result.exit_code, result.stdout_binary(), result.stderr_binary())
+    }
     let re_msg = @regexp.compile("^(error|warning): (.*)$") catch {
       _ => panic()
     }
@@ -1288,7 +1315,7 @@ async fn query_upstream(binary : String, c : OracleCase) -> Array[String] {
     }
     let lines : Array[String] = []
     let mut pending : (String, String)? = None
-    for line_v in stderr.text().split("\n") {
+    for line_v in @utf8.decode(stderr).split("\n") {
       let m1 = re_msg.execute(line_v)
       if m1.matched() {
         if pending is Some(_) {
@@ -1330,7 +1357,7 @@ async fn query_upstream(binary : String, c : OracleCase) -> Array[String] {
         html,
       ]),
     )
-    let text = @fs.read_file(html).text()
+    let text = @fs.read_text(html)
     let re_title = @regexp.compile("<title>([\\s\\S]*?)</title>") catch {
       _ => panic()
     }
@@ -1344,7 +1371,7 @@ async fn query_upstream(binary : String, c : OracleCase) -> Array[String] {
     }
     [title]
   }
-  @fs.rmdir(tmp, recursive=true, allow_missing=true)
+  @fs.remove(tmp, recursive=true, allow_missing=true)
   res
 }
 
@@ -1474,6 +1501,6 @@ async fn main {
     body.write_string("}\n")
     out.push(body.to_string())
   }
-  @fs.write_file(out_path, out.join("\n"), create_mode=CreateOrTruncate)
+  @fs.write_text(out_path, out.join("\n"), create_mode=CreateOrTruncate)
   println("\{cases.length()} cases -> \{out_path}")
 }

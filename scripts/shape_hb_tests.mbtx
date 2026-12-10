@@ -3,8 +3,8 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -279,7 +279,7 @@ fn parse_shaping_tests(src : String) -> (Int32, Array[ShapingTest]) {
 async fn main {
   let argv = @env.args()
   if argv.length() < 3 {
-    @stdio.stderr.write(
+    @stdio.stderr.text.write(
       "Usage: moonx scripts/shape_hb_tests.mbtx <rustybuzz checkout> <out dir>\n",
     )
     @env.exit(2)
@@ -287,7 +287,7 @@ async fn main {
   let root = argv[1]
   let out = argv[2]
   let shaping = join_path(root, "tests/shaping")
-  @fs.mkdir(out, recursive=true, allow_exist=true)
+  @fs.mkdir(out, recursive=true, allow_existing=true)
   let names = @fs.readdir(shaping, include_hidden=false, sort=true)
   names.sort_by(lex_compare)
   let mut total = 0
@@ -295,12 +295,10 @@ async fn main {
     if !name.has_suffix(".rs") || name == "main.rs" || name == "wasm.rs" {
       continue
     }
-    let src = @utf8.decode_lossy(
-      @fs.read_file(join_path(shaping, name)).binary(),
-    )
+    let src = @utf8.decode_lossy(@fs.read_binary(join_path(shaping, name)))
     let (declared, tests) = parse_shaping_tests(src)
     if declared != tests.length() {
-      @stdio.stderr.write(
+      @stdio.stderr.text.write(
         "shape_hb_tests: \{name}: declared \{declared} != parsed \{tests.length()}\n",
       )
       @env.exit(1)
@@ -314,7 +312,7 @@ async fn main {
       let fields = [t.name, font, options, expected]
       for field in fields {
         if field.contains("\t") || field.contains("\n") {
-          @stdio.stderr.write(
+          @stdio.stderr.text.write(
             "shape_hb_tests: tab or newline in field for \{t.name}\n",
           )
           @env.exit(1)
@@ -324,12 +322,12 @@ async fn main {
     }
     let stem = name[:name.length() - 3].to_owned()
     let content = if lines.is_empty() { "" } else { lines.join("\n") + "\n" }
-    @fs.write_file(
+    @fs.write_text(
       join_path(out, "\{stem}.tsv"),
       content,
       create_mode=CreateOrTruncate,
     )
     total += lines.length()
   }
-  @stdio.stderr.write("extracted \{total} shaping tests\n")
+  @stdio.stderr.text.write("extracted \{total} shaping tests\n")
 }

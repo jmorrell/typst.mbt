@@ -2,9 +2,9 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
-  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/async/process",
 }
 ---
 
@@ -51,7 +51,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_validator_test: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -175,7 +175,7 @@ async fn main {
   let root = find_root()
   let tmp = @fs.tmpdir(prefix="wasmparser-val-")
   let d = join_path(tmp, "unit")
-  @fs.mkdir(d, recursive=true, allow_exist=true)
+  @fs.mkdir(d, recursive=true, allow_existing=true)
 
   let t1 = sec(1, vec([func_type([I32], [I32])]))
   let f1 = sec(3, vec([leb_i(0)]))
@@ -662,22 +662,28 @@ async fn main {
 
   for item in cases {
     let (k, v) = item
-    @fs.write_file(join_path(d, "\{k}.wasm"), v, create_mode=CreateOrTruncate)
+    @fs.write_binary(join_path(d, "\{k}.wasm"), v, create_mode=CreateOrTruncate)
   }
   let no_plugins = join_path(tmp, "no_plugins")
-  @fs.mkdir(no_plugins, recursive=true, allow_exist=true)
-  let (code, stdout_data, stderr_data) = @process.collect_output(
-    join_path(root, "oracle/target/release/gen_wasmparser_tests"),
-    [d, no_plugins],
-  )
+  @fs.mkdir(no_plugins, recursive=true, allow_existing=true)
+  let (code, stdout_data, stderr_data) = {
+    let result = @process.run(
+      join_path(root, "oracle/target/release/gen_wasmparser_tests"),
+      [d, no_plugins],
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    (result.exit_code, result.stdout_binary(), result.stderr_binary())
+  }
   if code != 0 {
     println(
-      "gen_validator_test: oracle exited with \{code}: \{@utf8.decode_lossy(stderr_data.binary())}",
+      "gen_validator_test: oracle exited with \{code}: \{@utf8.decode_lossy(stderr_data)}",
     )
-    @fs.rmdir(tmp, recursive=true, allow_missing=true)
+    @fs.remove(tmp, recursive=true, allow_missing=true)
     @env.exit(1)
   }
-  let out_text = @utf8.decode_lossy(stdout_data.binary())
+  let out_text = @utf8.decode_lossy(stdout_data)
   let lines : Array[String] = []
   for raw in out_text.split("\n") {
     let l = raw.to_owned()
@@ -815,17 +821,17 @@ async fn main {
       .replace_all(old="\\t", new="\t")
       .replace_all(old="\\\\", new="\\")
     }
-    let data = @fs.read_file(join_path(d, name)).binary()
+    let data = @fs.read_binary(join_path(d, name))
     let stem = name[:name.length() - 5].to_owned()
     res.write_string(
       "\n///|\ntest \"wasmi validate \{stem}\" {\n  assert_eq(\n    wasmi_outcome(\{mbt_bytes(data)}),\n    \{mbt_str(exp)},\n  )\n}\n",
     )
   }
-  @fs.write_file(
+  @fs.write_text(
     join_path(root, "wasmparser/validator_test.mbt"),
     res.to_string(),
     create_mode=CreateOrTruncate,
   )
   println(lines.length())
-  @fs.rmdir(tmp, recursive=true, allow_missing=true)
+  @fs.remove(tmp, recursive=true, allow_missing=true)
 }

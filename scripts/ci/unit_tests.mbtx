@@ -4,10 +4,10 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -118,7 +118,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "unit_tests: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -127,10 +127,20 @@ async fn find_root() -> String {
 
 ///|
 async fn detect_host() -> String {
-  let (_, sys_out) = @process.collect_stdout("uname", ["-s"])
-  let (_, mach_out) = @process.collect_stdout("uname", ["-m"])
-  let sys = to_ascii_lower(sys_out.text().trim().to_owned())
-  let mach = to_ascii_lower(mach_out.text().trim().to_owned())
+  let (_, sys_out) = {
+    let result = @process.run("uname", ["-s"], stdout=Collect, accepted_exit_code=_ => {
+      true
+    })
+    (result.exit_code, result.stdout_binary())
+  }
+  let (_, mach_out) = {
+    let result = @process.run("uname", ["-m"], stdout=Collect, accepted_exit_code=_ => {
+      true
+    })
+    (result.exit_code, result.stdout_binary())
+  }
+  let sys = to_ascii_lower(@utf8.decode(sys_out).trim().to_owned())
+  let mach = to_ascii_lower(@utf8.decode(mach_out).trim().to_owned())
   "\{sys}-\{mach}"
 }
 
@@ -206,7 +216,7 @@ async fn walk_packages(
       (if blackbox { 1 } else { 0 }) +
       (if whitebox { 1 } else { 0 })
     let manifest_text = @utf8.decode_lossy(
-      @fs.read_file(join_path(dir, "moon.pkg")).binary(),
+      @fs.read_binary(join_path(dir, "moon.pkg")),
     )
     let deps = extract_module_deps(manifest_text)
     out[rel] = { size, deps, kinds, }
@@ -319,7 +329,7 @@ async fn load_known_failures(root : String, host : String) -> Map[String, Unit] 
   if !@fs.exists(path) {
     return out
   }
-  let text = @utf8.decode_lossy(@fs.read_file(path).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(path))
   for raw_line in text.split("\n") {
     let line = strip_trailing_cr(raw_line.to_owned())
     if !line.trim().is_empty() && !line.has_prefix("#") {
@@ -460,14 +470,20 @@ async fn run_moon_test(
     log_path,
     append=true,
     create_mode=OpenOrCreate,
-    shared=true,
   )
   let args : Array[String] = ["test"]
   for a in moon_args {
     args.push(a)
   }
-  let code = @process.run("moon", args, stdout=out, stderr=out, cwd=root)
-  out.close()
+  defer out.close()
+  let code = @process.run(
+      "moon",
+      args,
+      stdout=Shared(out),
+      stderr=Shared(out),
+      cwd=root,
+      accepted_exit_code=_ => true,
+    ).exit_code
   let elapsed = (@async.now() - start).to_double() / 1000.0
   (code, elapsed)
 }
@@ -605,7 +621,7 @@ fn parse_shard_spec(spec : String) -> (Int32, Int32) {
 async fn append_step_summary(text : String) -> Unit {
   match @env.get_env_vars().get("GITHUB_STEP_SUMMARY") {
     Some(path) if !path.is_empty() =>
-      @fs.write_file(path, text, append=true, create_mode=OpenOrCreate)
+      @fs.write_text(path, text, append=true, create_mode=OpenOrCreate)
     _ => ()
   }
 }
@@ -614,9 +630,9 @@ async fn append_step_summary(text : String) -> Unit {
 async fn run_tests(root : String, args : CliArgs) -> Unit {
   let host = detect_host()
   let out_dir = join_path(root, "_build/ci/unit")
-  @fs.mkdir(out_dir, recursive=true, allow_exist=true)
+  @fs.mkdir(out_dir, recursive=true, allow_existing=true)
   let log = join_path(out_dir, "test.log")
-  @fs.write_file(log, "", create_mode=CreateOrTruncate)
+  @fs.write_text(log, "", create_mode=CreateOrTruncate)
   let moon_args : Array[String] = ["--target", "native"]
   match args.jobs {
     Some(j) if j > 0 => {
@@ -652,7 +668,7 @@ async fn run_tests(root : String, args : CliArgs) -> Unit {
   let (code, run_seconds) = run_moon_test(root, moon_args, log)
   println("run: exit \{code} after \{round_to_int(run_seconds)} s")
 
-  let log_text = @utf8.decode_lossy(@fs.read_file(log).binary())
+  let log_text = @utf8.decode_lossy(@fs.read_binary(log))
   let log_lines : Array[String] = []
   for raw in log_text.split("\n") {
     log_lines.push(strip_trailing_cr(raw.to_owned()))
@@ -691,7 +707,7 @@ async fn run_tests(root : String, args : CliArgs) -> Unit {
   } else {
     failures.join("\n") + "\n"
   }
-  @fs.write_file(
+  @fs.write_text(
     join_path(out_dir, "failures.txt"),
     failures_content,
     create_mode=CreateOrTruncate,
@@ -790,7 +806,7 @@ async fn run_tests(root : String, args : CliArgs) -> Unit {
     round_to_int(run_seconds).to_double(),
   )
   result_obj["ok"] = Json::boolean(ok)
-  @fs.write_file(
+  @fs.write_text(
     join_path(out_dir, "totals.json"),
     Json::object(result_obj).stringify(),
     create_mode=CreateOrTruncate,
@@ -928,7 +944,7 @@ async fn sum_totals(args : CliArgs) -> Unit {
   paths.sort_by(lex_compare)
   let hosts : Map[String, Array[TotalsRow]] = Map([])
   for path in paths {
-    let parsed = @json.parse(@fs.read_file(path).text())
+    let parsed = @json.parse(@fs.read_text(path))
     match parsed {
       Object(obj) => {
         let row : TotalsRow = {

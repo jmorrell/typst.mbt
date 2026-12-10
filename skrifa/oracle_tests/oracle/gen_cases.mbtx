@@ -3,9 +3,9 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -94,7 +94,7 @@ async fn glob_prefix_suffix(
 
 ///|
 async fn main {
-  @fs.mkdir(OUT_DIR, recursive=true, allow_exist=true)
+  @fs.mkdir(OUT_DIR, recursive=true, allow_existing=true)
   let cases : Array[CaseSpec] = []
 
   for f in glob_prefix_suffix("target/assets/fonts", "Foxit", ".pfb") {
@@ -175,13 +175,13 @@ async fn main {
       let i_str = fname[:dot].to_owned()
       let key = fname[dot + 1:].to_owned()
       let full = "\{d}/\{fname}"
-      let data = @fs.read_file(full).binary()
+      let data = @fs.read_binary(full)
       let kinds = match key {
         "FontFile" => ["t1", "cff"]
         "FontFile2" => ["otf", "otfh"]
         "FontFile3" => ["cff", "otf"]
         _ => {
-          @stdio.stderr.write(
+          @stdio.stderr.text.write(
             "gen_cases: unknown font stream key `\{key}` in \{full}\n",
           )
           @env.exit(1)
@@ -223,27 +223,29 @@ async fn main {
     }
     if should_run {
       let mode = if c.kind == "otfh" { "otf-hinted" } else { c.kind }
-      let (code, stdout_data, stderr_data) = @process.collect_output(ORACLE, [
-        mode,
-        c.local_path,
-      ])
+      let (code, stdout_data, stderr_data) = {
+        let result = @process.run(
+          ORACLE,
+          [mode, c.local_path],
+          stdout=Collect,
+          stderr=Collect,
+          accepted_exit_code=_ => true,
+        )
+        (result.exit_code, result.stdout_binary(), result.stderr_binary())
+      }
       if code != 0 {
-        let err = @utf8.decode_lossy(stderr_data.binary())
+        let err = @utf8.decode_lossy(stderr_data)
         let snippet = if err.length() > 300 {
           err[:300].to_owned()
         } else {
           err
         }
-        @stdio.stderr.write("oracle failed \{c.name} \{snippet}\n")
+        @stdio.stderr.text.write("oracle failed \{c.name} \{snippet}\n")
         continue
       }
-      @fs.write_file(
-        out_path,
-        stdout_data.binary(),
-        create_mode=CreateOrTruncate,
-      )
+      @fs.write_binary(out_path, stdout_data, create_mode=CreateOrTruncate)
     }
-    let out = @fs.read_file(out_path).binary()
+    let out = @fs.read_binary(out_path)
     rows.push((c, out.length(), fnv(out)))
   }
 
@@ -265,7 +267,7 @@ async fn main {
     )
   }
   buf.write_string("]\n")
-  @fs.write_file(
+  @fs.write_text(
     "skrifa/oracle_tests/cases_wbtest.mbt",
     buf.to_string(),
     create_mode=CreateOrTruncate,

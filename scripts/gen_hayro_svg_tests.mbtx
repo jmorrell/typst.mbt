@@ -2,9 +2,9 @@
 import {
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
 }
 ---
 
@@ -45,7 +45,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_hayro_svg_tests: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -126,7 +126,7 @@ fn hex16(v : UInt64) -> String {
 async fn main {
   let argv = @env.args()
   if argv.length() < 3 {
-    @stdio.stderr.write(
+    @stdio.stderr.text.write(
       "Usage: moonx scripts/gen_hayro_svg_tests.mbtx <oracle-binary> <pdf>[@page] ...\n",
     )
     @env.exit(2)
@@ -147,24 +147,29 @@ async fn main {
       }
       None => (arg, 0)
     }
-    let (code, stdout_data, _) = @process.collect_output(oracle, [
-      "svg",
-      path,
-      page.to_string(),
-    ])
+    let (code, stdout_data, _) = {
+      let result = @process.run(
+        oracle,
+        ["svg", path, page.to_string()],
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      (result.exit_code, result.stdout_binary(), result.stderr_binary())
+    }
     if code != 0 {
-      @stdio.stderr.write(
+      @stdio.stderr.text.write(
         "gen_hayro_svg_tests: oracle exited with \{code} for \{arg}\n",
       )
       @env.exit(1)
     }
-    let out = stdout_data.binary()
+    let out = stdout_data
     let rel = relpath(path, cwd, root)
     lines.push("\{rel}\t\{page}\t\{out.length()}\t\{hex16(fnv1a64(out))}")
   }
   let out_path = join_path(root, "hayro/svg/testdata/expected.tsv")
-  @fs.mkdir(dirname(out_path), recursive=true, allow_exist=true)
-  @fs.write_file(
+  @fs.mkdir(dirname(out_path), recursive=true, allow_existing=true)
+  @fs.write_text(
     out_path,
     lines.join("\n") + "\n",
     create_mode=CreateOrTruncate,

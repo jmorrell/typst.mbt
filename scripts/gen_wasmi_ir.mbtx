@@ -2,8 +2,8 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -60,7 +60,7 @@ async fn find_root() -> String {
     }
     cur = parent
   }
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "gen_wasmi_ir: could not locate repository root (moon.mod)\n",
   )
   @env.exit(1)
@@ -335,7 +335,7 @@ fn parse_ops(text : String) -> Array[OpSpec] raise {
 async fn main {
   let root = find_root()
   let src = find_source()
-  let text = @utf8.decode_lossy(@fs.read_file(src).binary())
+  let text = @utf8.decode_lossy(@fs.read_binary(src))
   let ops = parse_ops(text)
   let seen : Map[String, Unit] = Map([])
   for op in ops {
@@ -538,6 +538,6 @@ async fn main {
   }
 
   let path = join_path(root, "wasmi/ir/op_gen.mbt")
-  @fs.write_file(path, out.join("\n"), create_mode=CreateOrTruncate)
+  @fs.write_text(path, out.join("\n"), create_mode=CreateOrTruncate)
   println("wrote \{path}: \{ops.length()} ops")
 }

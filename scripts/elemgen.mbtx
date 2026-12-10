@@ -1,8 +1,8 @@
 ---
 import {
-  "moonbitlang/async@0.22.11",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
@@ -33,7 +33,7 @@ import {
 
 ///|
 async fn die(msg : String) -> Unit {
-  @stdio.stderr.write(msg + "\n")
+  @stdio.stderr.text.write(msg + "\n")
   abort(msg)
 }
 
@@ -73,7 +73,7 @@ struct TypeMapData {
 
 ///|
 async fn load_typemap(root : String) -> TypeMapData {
-  let text = @fs.read_file(root + "/scripts/typemap.json").text()
+  let text = @fs.read_text(root + "/scripts/typemap.json")
   let parsed = @json.parse(text) catch {
     e => {
       die("elemgen: failed to parse typemap.json: \{e}")
@@ -658,7 +658,7 @@ async fn scan_library(lib : String) -> (FoldInfo, Map[String, Bool]) {
     if !fname.has_suffix(".mbt") || fname.has_suffix("_gen.mbt") {
       continue
     }
-    let src = @fs.read_file(lib + "/" + fname).text()
+    let src = @fs.read_text(lib + "/" + fname)
     for line_v in src.split("\n") {
       let mf = re_fold.execute(line_v)
       if mf.matched() {
@@ -757,7 +757,7 @@ async fn main {
   let lib = root + "/library"
   let tm = load_typemap(root)
   let (fold_info, defined) = scan_library(lib)
-  let mtext = @fs.read_file(root + "/gen/manifest.json").text()
+  let mtext = @fs.read_text(root + "/gen/manifest.json")
   let parsed = @json.parse(mtext) catch {
     e => {
       die("elemgen: failed to parse manifest.json: \{e}")
@@ -979,16 +979,16 @@ async fn main {
     header.write_string("//   \{pad3(item.1)} \{item.0}\n")
   }
   let body = out[1:].iter().collect().join("\n")
-  @fs.write_file(
+  @fs.write_text(
     lib + "/elems_gen.mbt",
     out[0] + header.to_string() + "\n" + body,
   )
-  @fs.write_file(
+  @fs.write_text(
     lib + "/elems_todo_gen.mbt",
     "// Generated stubs for element hooks that are not ported yet.\n\n" +
     todo.join("\n"),
   )
-  @stdio.stderr.write(
+  @stdio.stderr.text.write(
     "\{elem_count} elements, \{todo.length()} TODO hooks, \{unmapped.length()} unmapped types\n",
   )
 }

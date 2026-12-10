@@ -2,8 +2,8 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/regexp@0.3.7",
 }
 ---
@@ -16,12 +16,14 @@ const OUT : String = "library/font_exceptions_gen.mbt"
 
 ///|
 async fn main {
-  let src = @utf8.decode_lossy(@fs.read_file(SRC).binary())
+  let src = @utf8.decode_lossy(@fs.read_binary(SRC))
   let marker = "phf::phf_map! {"
   let start = match src.find(marker) {
     Some(i) => i
     None => {
-      @stdio.stderr.write("gen_font_exceptions: phf::phf_map! not found" + "\n")
+      @stdio.stderr.text.write(
+        "gen_font_exceptions: phf::phf_map! not found" + "\n",
+      )
       @env.exit(1)
     }
   }
@@ -56,7 +58,7 @@ async fn main {
         "weight" => weight = "Some(FontWeight(\{arg}))"
         "stretch" => stretch = "Some(FontStretch(\{arg}))"
         _ => {
-          @stdio.stderr.write(
+          @stdio.stderr.text.write(
             "gen_font_exceptions: unknown call \{call}" + "\n",
           )
           @env.exit(1)
@@ -77,6 +79,6 @@ async fn main {
     )
   }
   out.push("}")
-  @fs.write_file(OUT, out.join("\n") + "\n", create_mode=CreateOrTruncate)
+  @fs.write_text(OUT, out.join("\n") + "\n", create_mode=CreateOrTruncate)
   println("\{rows.length()} exceptions")
 }
