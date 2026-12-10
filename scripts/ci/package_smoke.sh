@@ -67,12 +67,11 @@ version = "0.1.0"
 
 import {
   "moonbitlang/typst@$version",
-  "moonbitlang/async@0.22.5",
 }
 EOF
 cat > "$work/consumer/cmd/moon.pkg" <<'EOF'
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "moonbitlang/typst/doc",
   "moonbitlang/typst/doc/kit",
   "moonbitlang/typst/doc/system",
@@ -80,6 +79,7 @@ import {
 }
 
 pkgtype(kind: "executable")
+
 EOF
 cat > "$work/consumer/cmd/main.mbt" <<'EOF'
 ///|

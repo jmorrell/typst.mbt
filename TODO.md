@@ -35,7 +35,7 @@ goldens with `scripts/goldens.sh <stage>` (needs Rust; builds `oracle/`).
   - [ ] package downloads from Typst Universe (needs an HTTP client; today a
     missing `@preview` package is reported as not found), and `init` of
     unversioned `@preview` templates (needs the package index);
-  - [x] `watch` (native and wasm, on `moonbitlang/async`'s `@fs.Watcher`;
+  - [x] `watch` (native and wasm, on `moonbitlang/core/async`'s `@fs.Watcher`;
     `kit/watcher`, `scripts/watch_check.mbtx`), reusing the results of the
     previous compilation like upstream (`docs/incremental-design.md`);
   - [ ] the HTTP server of `watch` (HTML export), `--open`, `--timings`,

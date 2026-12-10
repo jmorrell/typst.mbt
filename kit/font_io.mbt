@@ -5,7 +5,15 @@
 ///|
 async fn font_read_range(file : @fs.File, offset : Int64, len : Int32) -> Bytes {
   let buffer = FixedArray::make(len, b'\x00')
-  let n = file.read_at(buffer, position=offset)
+  let view = file.at(offset)
+  let mut n = 0
+  while n < len {
+    let count = view.read_into(buffer.mut_view(start=n))
+    if count == 0 {
+      break
+    }
+    n += count
+  }
   let bytes = buffer.unsafe_reinterpret_as_bytes()
   if n == len {
     bytes
