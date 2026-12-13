@@ -150,6 +150,7 @@ pub fn layout_equation_block(
   }
   guard elem.numbering(styles) is Some(numbering) else {
     let frames = equation_builders.map(b => b.build_aligned())
+    mark_equation_parts(frames, equation_builders)
     return @library.Fragment::frames(frames)
   }
   let pod = @library.LayoutRegion::new(
@@ -198,7 +199,28 @@ pub fn layout_equation_block(
       full_number_width,
     )
   })
+  mark_equation_parts(frames, equation_builders)
   @library.Fragment::frames(frames)
+}
+
+///|
+/// Mark the rows that each region holds of an equation broken across
+/// regions (not upstream; see `@library.Mark`). An empty region holds none.
+fn mark_equation_parts(
+  frames : Array[@library.Frame],
+  builders : Array[MathRunFrameBuilder],
+) -> Unit {
+  guard frames.length() > 1 else { return }
+  let mut first = 0
+  for i, frame in frames {
+    let end = first + builders[i].frames.length()
+    if end > first {
+      let kind : @library.MarkKind = EquationPart(first, end)
+      frame.prepend(@library.Point::zero(), Mark(Start(kind)))
+      frame.push(@library.Point::with_x(frame.width()), Mark(End(kind)))
+    }
+    first = end
+  }
 }
 
 ///|
@@ -264,9 +286,13 @@ fn add_equation_number(
   }
   // The number is not part of the equation; layout marks it for exporters
   // that need to tell (not upstream; see `@library.Mark`).
+  let number_width = number.width()
   equation.push(@library.Point::new(x, y), Mark(Start(EquationNumber)))
   equation.push_frame(@library.Point::new(x, y), number)
-  equation.push(@library.Point::new(x + number.width(), y), Mark(End))
+  equation.push(
+    @library.Point::new(x + number_width, y),
+    Mark(End(EquationNumber)),
+  )
   equation
 }
 

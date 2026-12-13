@@ -99,7 +99,8 @@ fn kind_name(kind : BlockKind) -> String {
     Caption => "caption"
     Image => "image"
     Equation(_) => "equation"
-    EquationNumber => "equation-number"
+    Marked(EquationNumber) => "equation-number"
+    Marked(EquationPart(first, end)) => "equation-part \{first}..\{end}"
     Table => "table"
     TableCell(false) => "cell"
     TableCell(true) => "cell(repeated)"
@@ -277,8 +278,11 @@ test "an equation's number and hidden pieces are what layout marks" {
   inspect(
     tree(
       (
+        #|#set page(height: 60pt, columns: 2)
         #|#set math.equation(numbering: n => [(#n#hide[!])])
         #|$ a + #hide[$b c$] $
+        #|#show math.equation: set block(breakable: true)
+        #|$ x \ y \ w \ #hide[$z$] $
       ),
     ),
     content=(
@@ -292,6 +296,23 @@ test "an equation's number and hidden pieces are what layout marks" {
       #|      artifact(other)
       #|        <hidden 1>
       #|      ")"
+      #|  equation
+      #|    equation-part 0..2
+      #|      "𝑥𝑦"
+      #|      equation-number
+      #|        "(2"
+      #|        artifact(other)
+      #|          <hidden 1>
+      #|        ")"
+      #|    equation-part 2..4
+      #|      "𝑤"
+      #|      artifact(other)
+      #|        <hidden 1>
+      #|      equation-number
+      #|        "(2"
+      #|        artifact(other)
+      #|          <hidden 1>
+      #|        ")"
       #|
     ),
   )
@@ -398,7 +419,7 @@ test "a hidden heading keeps its tag, as touying titles do" {
       #|  place
       #|    artifact(other)
       #|      heading
-      #|        <hidden 2>
+      #|        <hidden 1>
       #|  par
       #|    "Slide title"
       #|

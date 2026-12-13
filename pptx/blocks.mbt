@@ -29,6 +29,9 @@ priv struct Block {
   mut start : Region?
   /// Where the start tag is in its region: a table cell's top left corner.
   mut start_at : @library.Point
+  /// The region of the end tag that closed the block on its page, and
+  /// where it is in it; `None` if no end tag did.
+  mut end : (Region, @library.Point)?
   children : Array[Child]
   /// What was laid out in the block and hidden, with its size
   /// (`@library.Mark::Hidden`): it draws nothing, so it is no child.
@@ -149,9 +152,9 @@ priv enum BlockKind {
   Image
   /// An equation; `true` if it is a block.
   Equation(Bool)
-  /// The number of a numbered equation, which layout marks
-  /// (`@library.MarkKind::EquationNumber`).
-  EquationNumber
+  /// What layout marks (`@library.Mark::Start`): an equation's number, or
+  /// the part of a broken equation that a region holds.
+  Marked(@library.MarkKind)
   Table
   /// A table cell; `true` for a repeated header or footer cell, which a
   /// slide shows again.
@@ -219,6 +222,7 @@ fn Block::new(kind : BlockKind, elem : @library.Content?) -> Block {
     continued: false,
     start: None,
     start_at: @library.Point::zero(),
+    end: None,
     children: [],
     hidden: [],
   }
@@ -234,6 +238,25 @@ fn Block::span(self : Block) -> @syntax.Span {
 }
 
 ///|
+/// The numbers in an equation (`@library.MarkKind::EquationNumber`), which
+/// are not part of it: what they draw is drawn as outside it.
+fn Block::numbers(self : Block) -> Array[Block] {
+  let out = []
+  fn go(block : Block) {
+    for child in block.children {
+      match child {
+        Sub({ kind: Marked(EquationNumber), .. } as number) => out.push(number)
+        Sub(sub) => go(sub)
+        Leaf(_) => ()
+      }
+    }
+  }
+
+  go(self)
+  out
+}
+
+///|
 /// An empty copy of the block, for its continuation on another page or
 /// after an overlapping tag closed it. `start`: where layout put the rest of
 /// it, a broken cell's frame on the next page.
@@ -244,6 +267,7 @@ fn Block::continuation(self : Block, start : Region?) -> Block {
     continued: true,
     start,
     start_at: @library.Point::zero(),
+    end: None,
     children: [],
     hidden: [],
   }

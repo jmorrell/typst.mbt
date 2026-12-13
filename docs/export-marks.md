@@ -21,7 +21,11 @@ the inference relies on. Only layout knows for sure, so layout states it.
   - It draws nothing. It is not introspectable: the introspector, queries
     and counters do not see it.
   - Renderers and PDF tagging skip it.
-  - `Frame::hide` keeps it, as it keeps tags.
+  - `Frame::hide` keeps it, as it keeps tags, but a `Hidden` mark: what
+    is hidden takes the room of the whole frame now, which `modify_frame`
+    marks.
+  - A transform that layout skips on a frame with nothing else to group
+    still moves its marks (`Frame::transform_marks`).
 - **Layout decides as if there were no marks.**
   - `Frame::is_empty` and `Frame::content_len` leave marks out.
   - Inlining (`should_inline`), the empty-frame checks of grid and list
@@ -31,11 +35,15 @@ the inference relies on. Only layout knows for sure, so layout states it.
   upstream (`paged`, the SVG and PDF stages) compare upstream's frames.
   Their counts and byte-identical counts must not change when a mark is
   added.
-- **Marks are frame data.** They are hashed, cached and replayed with
-  their frames, so incremental compilation needs nothing new.
+- **Marks are frame data.** They are cached and replayed with their
+  frames, so incremental compilation needs nothing new. A frame's
+  fingerprint leaves them out: identities derived from it, such as the
+  location of an element that holds a tiling, are upstream's. So nothing
+  that caches by a frame's fingerprint may depend on its marks.
 - **A pair is balanced in its frame.**
-  - `Start(kind)` and `End` come in pairs within one frame, and what lies
-    between them is balanced too.
+  - `Start(kind)` and `End(kind)` come in pairs within one frame, and
+    what lies between them is balanced too. An `End` ends the last open
+    `Start` of its kind.
   - Inlining moves the items of a frame together, so a pair stays balanced
     in whatever frame it ends up in. One region's pair never reaches
     another's.
@@ -47,7 +55,8 @@ the inference relies on. Only layout knows for sure, so layout states it.
 
 | Mark | Where | States |
 | --- | --- | --- |
-| `Start(EquationNumber)` … `End` | `add_equation_number`, around the number's frame | the items of a numbered equation's number, in each region |
+| `Start(EquationNumber)` … `End(EquationNumber)` | `add_equation_number`, around the number's frame | the items of a numbered equation's number, in each region |
+| `Start(EquationPart(first, end))` … `End(..)` | `layout_equation_block`, around each region's frame of an equation broken across regions | the rows `first..end` of the equation, counted at its line breaks; an empty region holds none |
 | `Hidden(size, baseline)` | `modify_frame`, after `Frame::hide` | content of that size and baseline was laid out here and hidden; its top left corner is at the mark |
 
 ## Adding a mark

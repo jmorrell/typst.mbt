@@ -8312,13 +8312,14 @@ pub impl[T : Reflect] Reflect for Margin[T]
 #derive(Eq)
 pub(all) enum Mark {
   Start(MarkKind)
-  End
+  End(MarkKind)
   Hidden(Axes[Abs], Abs)
 }
 
 #derive(Eq)
 pub(all) enum MarkKind {
   EquationNumber
+  EquationPart(Int32, Int32)
 }
 
 pub struct MatElem(Content)

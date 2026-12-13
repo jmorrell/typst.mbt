@@ -477,6 +477,9 @@ pub fn Frame::translate_visual(self : Frame, offset : Point) -> Unit {
 
 ///|
 /// Hide all content in the frame, but keep metadata.
+///
+/// Marks are kept but those of hidden content: what is hidden now takes the
+/// room of the whole frame (`Mark::Hidden`, pushed by `modify_frame`).
 pub fn Frame::hide(self : Frame) -> Unit {
   self.retain(item => {
     match item {
@@ -484,7 +487,7 @@ pub fn Frame::hide(self : Frame) -> Unit {
         group.frame.hide()
         !group.frame.is_empty()
       }
-      Tag(_) | Mark(_) => true
+      Tag(_) | Mark(Start(_) | End(_)) => true
       _ => false
     }
   })
@@ -504,6 +507,42 @@ pub fn Frame::fill(self : Frame, fill : Paint) -> Unit {
 pub fn Frame::transform(self : Frame, transform : Transform) -> Unit {
   if !self.is_empty() {
     self.group(g => g.transform = transform)
+  } else {
+    self.transform_marks(transform)
+  }
+}
+
+///|
+/// Transform the marks of a frame that has nothing else to group (not
+/// upstream; see [Mark]): a hidden room becomes the box around it.
+fn Frame::transform_marks(self : Frame, ts : Transform) -> Unit {
+  guard !ts.is_identity() && self.items.iter().any(entry => entry.1 is Mark(_)) else {
+    return
+  }
+  let items = self.make_mut()
+  for i, entry in items {
+    let (pos, item) = entry
+    items[i] = match item {
+      Mark(Hidden(size, baseline)) => {
+        let corners = [
+          pos,
+          pos + Point::with_x(size.x),
+          pos + Point::with_y(size.y),
+          pos + Point::new(size.x, size.y),
+        ].map(p => p.transform(ts))
+        let min = corners.fold(init=corners[0], (a, p) => a.min(p))
+        let max = corners.fold(init=corners[0], (a, p) => a.max(p))
+        let box = Axes::new(max.x - min.x, max.y - min.y)
+        // The baseline stays where it is unless the frame turns.
+        let baseline = if ts.kx.is_zero() && ts.ky.is_zero() {
+          (pos + Point::with_y(baseline)).transform(ts).y - min.y
+        } else {
+          box.y
+        }
+        (min, Mark(Hidden(box, baseline)))
+      }
+      item => (pos.transform(ts), item)
+    }
   }
 }
 
@@ -694,20 +733,23 @@ pub(all) enum FrameItem {
 /// A mark draws nothing, is not introspectable and counts for nothing in
 /// layout: a frame inlines, groups and tests empty as if its marks were not
 /// there ([Frame::content_len]), so an exporter that ignores marks sees
-/// upstream's frames. Marks are frame data, cached and replayed with the
-/// frames. Where layout drops a frame as empty, its marks go with it.
+/// upstream's frames. A frame's fingerprint leaves them out, so the
+/// identities derived from it (locations) are upstream's. Marks are frame
+/// data, cached and replayed with the frames. Where layout drops a frame
+/// as empty, its marks go with it.
 #derive(Eq)
 pub(all) enum Mark {
-  /// The start of what layout laid out for a purpose. The next `End` at
-  /// the same level of the same frame ends it: the items between are what
-  /// it laid out for it, in its frame or in groups.
+  /// The start of what layout laid out for a purpose. The next `End` of
+  /// the kind at the same level of the same frame ends it: the items
+  /// between are what it laid out for it, in its frame or in groups.
   Start(MarkKind)
-  /// The end of the last `Start`.
-  End
+  /// The end of the last `Start` of the kind.
+  End(MarkKind)
   /// Content of this size and baseline (from its top) was laid out here,
   /// with its top left corner at the mark, and hidden (`HideElem`): it
   /// takes its room and shows nothing. Hidden glyphs leave no other trace
-  /// in the frame.
+  /// in the frame. What is hidden in it has no mark of its own
+  /// ([Frame::hide]).
   Hidden(Axes[Abs], Abs)
 }
 
@@ -718,6 +760,10 @@ pub(all) enum MarkKind {
   /// The number of a numbered equation, laid out apart and added after the
   /// equation's content in each region (`add_equation_number`).
   EquationNumber
+  /// The part of a display equation broken across regions that one region
+  /// holds: its rows from the first to before the second, counted from
+  /// zero at the equation's line breaks (`layout_equation_block`).
+  EquationPart(Int32, Int32)
 }
 
 ///|

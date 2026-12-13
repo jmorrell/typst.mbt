@@ -2426,6 +2426,8 @@ test "an equation's number needs no span of its own" {
         #|$ c = d $
         #|#set math.equation(numbering: n => underline[(#n)])
         #|$ e = f $
+        #|#set math.equation(numbering: n => block[(#n)])
+        #|$ g = h $
         #|#let call(f, ..args) = f(..args)
         #|#call(math.equation, block: true, numbering: n => str(n), call(math.binom, [a], [b]))
       ),
@@ -2455,12 +2457,18 @@ test "an equation's number needs no span of its own" {
       #|box 195.94,69.62 14.06x15 nowrap
       #|  par left spacing 15
       #|    "(4)" NewComputerModernMath 11 #000000 en underline
-      #|box 26.19,94.43 167.62x21.92
+      #|box 26.19,93.71 167.62x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "𝑔 = ℎ" NewComputerModernMath 11 #000000 en
+      #|box 195.94,92.71 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(5)" NewComputerModernMath 11 #000000 en
+      #|box 26.19,117.51 167.62x21.92
       #|  par center spacing 21.92 as 100%
       #|    display "(a¦b)" NewComputerModernMath 11 #000000 en
-      #|box 204.5,97.68 5.5x15 nowrap
+      #|box 204.5,120.77 5.5x15 nowrap
       #|  par left spacing 15
-      #|    "5" NewComputerModernMath 11 #000000 en
+      #|    "6" NewComputerModernMath 11 #000000 en
       #|
     ),
   )
@@ -2482,10 +2490,13 @@ test "a breakable equation has a number in each region" {
     content=(
       #|box 10,38.35 200x33.67
       #|  par left spacing 33.67 as 100% indent 45.09
-      #|    display "𝑎; 𝑏; 𝑐; 𝑑; 𝑒" NewComputerModernMath 11 #000000 en
+      #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 11 #000000 en
       #|box 91.94,48.77 14.06x15 nowrap
       #|  par left spacing 15
       #|    "(1)" NewComputerModernMath 11 #000000 en
+      #|box 10,8.35 200x21.54
+      #|  par center spacing 21.54 as 100% margin 104
+      #|    display "𝑑; 𝑒" NewComputerModernMath 11 #000000 en
       #|box 195.94,12.7 14.06x15 nowrap
       #|  par left spacing 15
       #|    "(1)" NewComputerModernMath 11 #000000 en
@@ -2513,6 +2524,58 @@ test "hidden pieces of a one-line equation are on its line" {
       #|    " B " Libertinus Serif 11 #000000 en
       #|    inline "lim 𝑓" NewComputerModernMath 11 #000000 en
       #|    " C" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "spacing at an equation's ends is the equation's" {
+  // Shown or hidden, spacing at the end of an equation is in PowerPoint's
+  // equation, and no space beside it stands for it again; nor beside a
+  // picture, after a hidden piece.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 80pt, margin: 10pt)
+        #|A $x#hide[#h(0.5em)]$B $x#h(0.5em)$C $#h(0.5em)y$D
+        #|
+        #|A $x#hide[$y y y y$]$#box(circle(radius: 3pt, fill: green))B
+      ),
+    ),
+    content=(
+      #|box 10,6.72 200x34.78
+      #|  par left spacing 14.39 as 109%
+      #|    "A " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|    "B " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥 " NewComputerModernMath 11 #000000 en
+      #|    "C " Libertinus Serif 11 #000000 en
+      #|    inline " 𝑦" NewComputerModernMath 11 #000000 en
+      #|    "D" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14.39 as 109% before 6
+      #|    "A " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 3.25
+      #|    "B" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a hidden piece of an equation of several rows is on the row it spans" {
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 120pt, margin: 10pt)
+        #|$ a \ b + #hide[$(1000000)/2$] $
+      ),
+    ),
+    content=(
+      #|box 14.29,8.35 191.43x29.47
+      #|  par center spacing 22.04 as 100%
+      #|    display "𝑎; 𝑏 +" NewComputerModernMath 11 #000000 en
       #|
     ),
   )

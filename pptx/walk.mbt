@@ -219,19 +219,27 @@ fn Walker::visit_frame(
           }
         }
       }
-      Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
-      Mark(Start(EquationNumber)) => {
-        let block = Block::new(EquationNumber, None)
+      Tag(End(loc, _, flags)) =>
+        if flags.tagged {
+          self.close(loc, end=Some((region, pos)))
+        }
+      Mark(Start(kind)) => {
+        let block = Block::new(Marked(kind), None)
         block.start = Some(region)
         block.start_at = pos
         self.push(block)
       }
-      // Marks are balanced in a frame, and what is between them too.
-      Mark(End) =>
+      // Marks are balanced in a frame, and what is between them too, so
+      // the block is open in the detached group we are in.
+      Mark(End(kind)) =>
         for i = self.stack.length() - 1; i >= 0; i = i - 1 {
-          if self.stack[i].1.kind is EquationNumber {
-            self.close_at(i)
-            break
+          match self.stack[i].1.kind {
+            Marked(k) if k == kind => {
+              self.close_at(i)
+              break
+            }
+            Detached(_) => break
+            _ => ()
           }
         }
       // Hidden content has no place in the drawing order.
@@ -285,8 +293,12 @@ fn Walker::visit_detached(
 }
 
 ///|
-/// Close the block with the location.
-fn Walker::close(self : Walker, loc : @library.Location) -> Unit {
+/// Close the block with the location. `end`: where its end tag is.
+fn Walker::close(
+  self : Walker,
+  loc : @library.Location,
+  end~ : (Region, @library.Point)? = None,
+) -> Unit {
   let mut index = -1
   for i = self.stack.length() - 1; i >= 0; i = i - 1 {
     match self.stack[i] {
@@ -308,6 +320,7 @@ fn Walker::close(self : Walker, loc : @library.Location) -> Unit {
   // An end tag whose start is not open (it was in content that is not on
   // a page) is ignored, as upstream does.
   guard index >= 0 else { return }
+  self.stack[index].1.end = end
   self.close_at(index)
 }
 
@@ -346,11 +359,13 @@ fn Walker::attach(self : Walker, block : Block, targets : Array[Block]) -> Unit 
               targets.iter().any(t => physical_equal(t, parent))
             ) => {
             parent.children.append(children)
+            parent.hidden.append(detached.hidden)
             targets.push(parent)
           }
           (_, Some(parent)) => {
             let continued = parent.continuation(detached.start)
             continued.children.append(children)
+            continued.hidden.append(detached.hidden)
             kept.push(Child::Sub(continued))
           }
           _ => kept.push(child)
@@ -377,6 +392,7 @@ fn Walker::resolve_late(self : Walker, block : Block) -> Unit {
     if sub.kind is Detached(loc) && self.by_loc.get(loc) is Some(parent) {
       let continued = parent.continuation(sub.start)
       continued.children.append(sub.children)
+      continued.hidden.append(sub.hidden)
       block.children[i] = Sub(continued)
     }
   }
@@ -410,7 +426,7 @@ fn Block::prune(self : Block) -> Unit {
     match child {
       Sub(sub) => {
         sub.prune()
-        !(sub.continued && sub.children.is_empty())
+        !(sub.continued && sub.children.is_empty() && sub.hidden.is_empty())
       }
       Leaf(_) => true
     }

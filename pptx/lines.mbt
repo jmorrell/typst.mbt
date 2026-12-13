@@ -68,8 +68,11 @@ priv struct Line {
   /// The baseline: that of the line's text, not of raised or lowered parts.
   mut y : Double
   /// The room that the line's equations take and draw nothing in: their
-  /// hidden pieces (`Phantom`), by equation.
+  /// hidden pieces (`Room`), by equation.
   marks : Array[(Int32, Extent)]
+  /// Where the line's inline equations start or end, by equation: the
+  /// spacing at their ends is theirs (`Line::gap`).
+  sides : Array[(Int32, Double)]
 }
 
 ///|
@@ -83,7 +86,7 @@ fn split_lines(
   items : Array[Item],
   base_rtl : Bool,
   rules : Array[Rule],
-  phantoms : Array[Phantom],
+  rooms : Array[Room],
 ) -> Array[Line] {
   let lines : Array[Line] = []
   for i, item in items {
@@ -102,6 +105,7 @@ fn split_lines(
           x1: item.x + item.width,
           y: item.y,
           marks: [],
+          sides: [],
         })
     }
   }
@@ -111,37 +115,50 @@ fn split_lines(
   }
   // A hidden piece is on the line of its equation, wherever it is in it (a
   // numerator, a limit). Of an equation of several rows, it is on the row
-  // whose baseline is near its tags: within half an em, as a script's are,
-  // while rows are more than an em apart. A row that is all hidden has no
-  // line, and its pieces are on none.
-  for phantom in phantoms {
+  // whose baseline it spans (a fraction, a matrix), or else the row whose
+  // baseline is near its own: within half an em, as a script's are, while
+  // rows are more than an em apart. A row that is all hidden has no line,
+  // and its pieces are on none. A side of an inline equation is on the line
+  // whose baseline its tag is on.
+  for room in rooms {
     let holding = lines.filter(line => {
-      line.items.iter().any(i => i.ctx.equation == phantom.equation)
+      line.items.iter().any(i => i.ctx.equation == room.equation)
     })
     let mut best : Line? = None
     for line in holding {
       let size = line.items.fold(init=0.0, (m, i) => {
-        if i.ctx.equation == phantom.equation {
+        if i.ctx.equation == room.equation {
           @cmp.maximum(m, i.size)
         } else {
           m
         }
       })
-      let distance = (line.y - phantom.y).abs()
-      if (holding.length() == 1 || distance <= size / 2.0) &&
+      let distance = (y : Double) => {
+        if room.top < y && y < room.bottom {
+          0.0
+        } else {
+          (y - room.y).abs()
+        }
+      }
+      let near = if room.side {
+        distance(line.y) <= position_tolerance
+      } else {
+        holding.length() == 1 || distance(line.y) <= size / 2.0
+      }
+      if near &&
         (match best {
-          Some(b) => distance < (b.y - phantom.y).abs()
+          Some(b) => distance(line.y) < distance(b.y)
           None => true
         }) {
         best = Some(line)
       }
     }
-    if best is Some(line) {
-      line.marks.push(
-        (phantom.equation, { left: phantom.x0, right: phantom.x1, }),
-      )
-      line.x0 = @cmp.minimum(line.x0, phantom.x0)
-      line.x1 = @cmp.maximum(line.x1, phantom.x1)
+    if best is Some(line) && room.side {
+      line.sides.push((room.equation, room.x0))
+    } else if best is Some(line) {
+      line.marks.push((room.equation, { left: room.x0, right: room.x1, }))
+      line.x0 = @cmp.minimum(line.x0, room.x0)
+      line.x1 = @cmp.maximum(line.x1, room.x1)
     }
   }
   for line in lines {
@@ -557,6 +574,17 @@ fn Line::gap(
   let mut right = right
   let mut left = left
   if a.ctx.equation != b.ctx.equation {
+    // A tag in the gap is where the equation ends or starts; a tag outside
+    // it is outside the paragraph, which the equation starts or ends.
+    for side in self.sides {
+      let (equation, x) = side
+      if equation == a.ctx.equation && x > right && x <= left {
+        right = x
+      }
+      if equation == b.ctx.equation && x < left && x >= right {
+        left = x
+      }
+    }
     for mark in self.marks {
       let (equation, extent) = mark
       if equation == a.ctx.equation &&
@@ -777,7 +805,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   pieces.map(items => {
     ..unit,
     items,
-    lines: split_lines(items, unit.rtl, unit.rules, unit.phantoms),
+    lines: split_lines(items, unit.rtl, unit.rules, unit.rooms),
     par: None,
     // A display equation keeps its column.
     hug: !items.iter().all(i => i.ctx.display),

@@ -261,6 +261,7 @@ fn read_equation(
   display : Bool,
   layout : (@syntax.Span) -> DrawnExtent?,
   space~ : Double,
+  rows~ : (Int32, Int32)? = None,
 ) -> Result[(Formula, Array[String]), String] {
   let reader = { unsupported: None, lost: [], layout, space, }
   let size : @library.MathSize = if display { Display } else { Text }
@@ -268,6 +269,13 @@ fn read_equation(
     @library.EquationElem::set_size(size),
   )
   let lines = reader.lines(equation.body(), chain)
+  // The rows that a region holds of an equation broken across regions.
+  let lines = match rows {
+    Some((first, end)) if first >= 0 && end <= lines.length() && first < end =>
+      lines[first:end].to_owned()
+    Some(_) => []
+    None => lines
+  }
   match reader.unsupported {
     Some(name) => Err(name)
     None => {
@@ -636,19 +644,34 @@ fn operand_of(head : Formula, body : Formula) -> Formula {
   match head {
     Nary(op, sub~, sup~, limits~, _) => Nary(op, sub~, sup~, limits~, body)
     Sized(size, Nary(op, sub~, sup~, limits~, _)) =>
-      match body {
-        Sized(s, inner) if s == size =>
-          Sized(size, Nary(op, sub~, sup~, limits~, inner))
-        // A hidden operand has its size inside (`at_size`).
-        Hidden(Sized(s, inner)) if s == size =>
-          Sized(size, Nary(op, sub~, sup~, limits~, Hidden(inner)))
-        Row([]) => Sized(size, Nary(op, sub~, sup~, limits~, body))
-        body => {
+      match at_one_size(size, body) {
+        Some(body) => Sized(size, Nary(op, sub~, sup~, limits~, body))
+        None => {
           let mark = (f : Formula?) => f.map(f => at_size(size, f))
           Nary(op, sub=mark(sub), sup=mark(sup), limits~, body)
         }
       }
     head => Row([head, body])
+  }
+}
+
+///|
+/// A formula all of whose pieces are at `size`, without it: a hidden piece
+/// has its size inside (`at_size`), and `join_runs` keeps hidden pieces
+/// apart from shown ones. `None` if a piece is at another size.
+fn at_one_size(size : @library.MathSize, formula : Formula) -> Formula? {
+  match formula {
+    Sized(s, inner) if s == size => Some(inner)
+    Hidden(inner) => at_one_size(size, inner).map(f => Formula::Hidden(f))
+    Row(nodes) => {
+      let inner = []
+      for node in nodes {
+        guard at_one_size(size, node) is Some(node) else { return None }
+        inner.push(node)
+      }
+      Some(Row(inner))
+    }
+    _ => None
   }
 }
 

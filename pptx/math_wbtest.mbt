@@ -285,6 +285,7 @@ test "hidden pieces are phantoms that take their room" {
         #|$ attach(scripts(0), t: 0, tr: 2, b: i #hide[$+ 1$]) $
         #|$ attach(scripts(0), t: i #hide[$+ 1$], b: 0, br: #math.primes(1)) $
         #|$ x + sscript(sum_i^n #hide[$y$]) $
+        #|$ x + sscript(sum_i^n a #hide[$b$]) $
         #|#show math.equation.where(block: false): math.display
         #|Text $sum_i^#hide[n] i$.
       ),
@@ -307,6 +308,7 @@ test "hidden pieces are phantoms that take their room" {
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(limUpp(e("0") lim("0"))) sub("i" phant(phantPr(show=0) e("+1"))) sup("2"))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(limLow(e("0") lim("0"))) sub("′") sup("i" phant(phantPr(show=0) e("+1"))))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e(phant(phantPr(show=0) e("y"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("a" phant(phantPr(show=0) e("b"))))))))
       #|oMath(nary(naryPr(chr=∑ limLoc=undOvr) sub("i") sup(phant(phantPr(show=0) e([nor]"n"))) e("i")))
       #|
     ),

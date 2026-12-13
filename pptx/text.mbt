@@ -186,6 +186,9 @@ priv struct EquationDrawing {
   equation : @library.EquationElem
   display : Bool
   span : @syntax.Span
+  /// The rows of it that a region holds, where layout breaks it
+  /// (`@library.MarkKind::EquationPart`); `None` for all.
+  rows : (Int32, Int32)?
   /// The characters Typst drew for it, in drawing order.
   drawn : StringBuilder
   /// Where its glyphs are, by their source.
@@ -245,6 +248,9 @@ priv struct Context {
   equation : Int32
   /// Whether the equation is a block of its own, which is a paragraph.
   display : Bool
+  /// Whether the item is in a display equation's number, whose units hug
+  /// their text (`Collector::number_unit`).
+  number : Bool
   /// The table or grid cell the item is in.
   cell : Block?
   /// Whether the item is code.
@@ -319,7 +325,7 @@ priv struct TextUnit {
   /// The bars of the fractions in its inline equations.
   rules : Array[Rule]
   /// The hidden pieces of its equations.
-  phantoms : Array[Phantom]
+  rooms : Array[Room]
   /// The items' lines, once they are all collected.
   mut lines : Array[Line]
   /// Whether the paragraph is written right to left, once it is known.
@@ -346,7 +352,7 @@ priv struct TextUnit {
   par : @library.Content?
   /// Whether the unit is a piece of a line set apart from the rest (see
   /// `split_at_gaps`) or an equation's number, whose box hugs it.
-  mut hug : Bool
+  hug : Bool
   /// The places of the images in its lines.
   holes : Array[Hole]
 }
@@ -394,7 +400,7 @@ priv struct Collector {
   /// The lines drawn in the page's equations, and their hidden pieces:
   /// they are the equations', whichever paragraph their text goes to.
   rules : Array[Rule]
-  phantoms : Array[Phantom]
+  rooms : Array[Room]
   /// A list item's label, which goes into the item's first paragraph if
   /// that is in the list's box; otherwise it is a paragraph of its own
   /// (`flush_label`).
@@ -423,7 +429,7 @@ fn plan_text(
     equations: [],
     drawings: [],
     rules: [],
-    phantoms: [],
+    rooms: [],
     label: None,
   }
   let ctx = {
@@ -434,6 +440,7 @@ fn plan_text(
     script: 0,
     equation: 0,
     display: false,
+    number: false,
     cell: None,
     code: false,
     backdrop: false,
@@ -463,19 +470,14 @@ fn plan_text(
         unit.rules.append(
           collector.rules.filter(r => equations.contains(r.equation)),
         )
-        unit.phantoms.append(
-          collector.phantoms.filter(p => {
+        unit.rooms.append(
+          collector.rooms.filter(p => {
             equations.contains(p.equation) &&
             collector.equations[p.equation - 1] is Some(_)
           }),
         )
         unit.rtl = base_rtl(unit.items)
-        unit.lines = split_lines(
-          unit.items,
-          unit.rtl,
-          unit.rules,
-          unit.phantoms,
-        )
+        unit.lines = split_lines(unit.items, unit.rtl, unit.rules, unit.rooms)
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
         for part in split_at_leaps(unit) {
@@ -602,16 +604,27 @@ fn Collector::walk(
           }
           Equation(false) => {
             let ctx = self.within(sub, ctx)
+            self.sides(sub, ctx)
             self.walk(sub, container, ctx)
             self.check(ctx.equation)
           }
-          // An equation's number is not part of it (`number_unit`); what
-          // follows it is the equation's, in its next region.
-          EquationNumber => {
+          // An equation's number is not part of it (`number_unit`).
+          Marked(EquationNumber) => {
             let number = Collector::number_ctx(ctx)
             self.number_unit(container, number)
             self.walk(sub, container, number)
             self.close()
+            self.start(container, ctx, Body, None)
+          }
+          // Each region's part of a broken equation is an equation of its
+          // own, where Typst lays it out.
+          Marked(EquationPart(_, _)) => {
+            let part = self.within(sub, ctx)
+            self.close()
+            self.start(container, part, Body, None)
+            self.walk(sub, container, part)
+            self.close()
+            self.check(part.equation)
             self.start(container, ctx, Body, None)
           }
           // The rest of a paragraph that an overlapping end tag split.
@@ -705,14 +718,20 @@ priv struct Rule {
 }
 
 ///|
-/// Where a hidden piece of an equation is: Typst lays it out and draws none
-/// of it (`hide`), and PowerPoint's equation keeps its room (`m:phant`).
-/// `y` is its baseline.
-priv struct Phantom {
+/// Room that an equation takes on its line beyond its glyphs: a hidden
+/// piece, which Typst lays out and draws none of (`hide`) and PowerPoint's
+/// equation keeps the room of (`m:phant`), or a side of an inline equation,
+/// with the spacing there. `y` is its baseline; `top` and `bottom` are its
+/// top and bottom.
+priv struct Room {
   equation : Int32
   x0 : Double
   x1 : Double
   y : Double
+  top : Double
+  bottom : Double
+  /// Whether it is a side (`Collector::sides`).
+  side : Bool
 }
 
 ///|
@@ -729,21 +748,52 @@ fn Collector::hidden_room(
     let region = placed.region
     // Text in the equation is turned like the marks; `to_box` undoes that.
     let angle = @math.atan2(region.ts.ky.get(), region.ts.sx.get())
-    let at = (x : @library.Abs) => {
+    let at = (x : @library.Abs, y : @library.Abs) => {
       to_box(
         region,
-        @library.Point::new(placed.pos.x + x, placed.pos.y + baseline),
+        @library.Point::new(placed.pos.x + x, placed.pos.y + y),
         self.fit,
         angle,
       )
     }
-    let (a, y) = at(@library.Abs::zero())
-    let (b, _) = at(size.x)
-    self.phantoms.push({
+    let (a, y) = at(@library.Abs::zero(), baseline)
+    let (b, _) = at(size.x, baseline)
+    let (_, top) = at(@library.Abs::zero(), @library.Abs::zero())
+    let (_, bottom) = at(@library.Abs::zero(), size.y)
+    self.rooms.push({
       equation: ctx.equation,
       x0: @cmp.minimum(a, b),
       x1: @cmp.maximum(a, b),
       y,
+      top: @cmp.minimum(top, bottom),
+      bottom: @cmp.maximum(top, bottom),
+      side: false,
+    })
+  }
+}
+
+///|
+/// Note where an inline equation starts and ends: its tags are at its
+/// sides, on the baseline of its first and last line, unless it starts or
+/// ends its paragraph, whose tags are outside it (`split_lines` tells).
+/// Spacing at its ends, shown or hidden, is in it (`Line::gap`): Typst lays
+/// it out in the equation, and PowerPoint's equation holds it.
+fn Collector::sides(self : Collector, block : Block, ctx : Context) -> Unit {
+  guard ctx.equation != 0 && !ctx.display else { return }
+  let start = block.start.map(region => (region, block.start_at))
+  for tag in [start, block.end] {
+    guard tag is Some((region, pos)) else { continue }
+    // Text in the equation is turned like the tags; `to_box` undoes that.
+    let angle = @math.atan2(region.ts.ky.get(), region.ts.sx.get())
+    let (x, y) = to_box(region, pos, self.fit, angle)
+    self.rooms.push({
+      equation: ctx.equation,
+      x0: x,
+      x1: x,
+      y,
+      top: y,
+      bottom: y,
+      side: true,
     })
   }
 }
@@ -864,6 +914,7 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
       Sub({ kind: Equation(_), .. } as sub) => {
         let outer = self.open
         let inner = self.within(sub, ctx)
+        self.sides(sub, inner)
         self.gather(sub, inner)
         self.check(inner.equation)
         if sub.kind is Equation(true) &&
@@ -874,7 +925,12 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
           self.start(par.container, ctx, par.role, par.par)
         }
       }
-      Sub({ kind: EquationNumber, .. } as sub) =>
+      Sub({ kind: Marked(EquationPart(_, _)), .. } as sub) => {
+        let part = self.within(sub, ctx)
+        self.gather(sub, part)
+        self.check(part.equation)
+      }
+      Sub({ kind: Marked(EquationNumber), .. } as sub) =>
         if self.open is Some(unit) {
           let number = Collector::number_ctx(ctx)
           self.number_unit(unit.container, number)
@@ -893,7 +949,7 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
 /// The context of an equation's number, which is not in the equation: an
 /// equation in it (a numbering may give one) is an inline equation.
 fn Collector::number_ctx(ctx : Context) -> Context {
-  { ..ctx, equation: 0, display: false, }
+  { ..ctx, equation: 0, display: false, number: true, }
 }
 
 ///|
@@ -909,9 +965,6 @@ fn Collector::number_unit(
 ) -> Unit {
   self.close()
   self.start(container, ctx, Body, None)
-  if self.open is Some(unit) {
-    unit.hug = true
-  }
 }
 
 ///|
@@ -925,7 +978,7 @@ fn TextUnit::new(
   {
     items: [],
     rules: [],
-    phantoms: [],
+    rooms: [],
     lines: [],
     rtl: false,
     column: { left: 0.0, right: 0.0, },
@@ -937,7 +990,7 @@ fn TextUnit::new(
     artifact: ctx.artifact,
     list: ctx.list,
     par,
-    hug: false,
+    hug: ctx.number,
     holes: [],
   }
 }
@@ -1122,6 +1175,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           equation,
           display,
           span: block.span(),
+          rows: None,
           drawn: StringBuilder(),
           glyphs: {},
           space: None,
@@ -1129,6 +1183,26 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
         }),
       )
       { ..ctx, equation: self.equations.length(), display, }
+    }
+    // The rows of the equation that a region holds.
+    Marked(EquationPart(first, end)) => {
+      let drawing = if ctx.equation != 0 {
+        self.drawings[ctx.equation - 1]
+      } else {
+        None
+      }
+      self.equations.push(None)
+      self.drawings.push(
+        drawing.map(outer => {
+          ..outer,
+          rows: Some((first, end)),
+          drawn: StringBuilder(),
+          glyphs: {},
+          space: None,
+          scales: None,
+        }),
+      )
+      { ..ctx, equation: self.equations.length(), }
     }
     TableCell(_) | GridCell(_) => { ..ctx, cell: Some(block), }
     Code(_) => { ..ctx, code: true, }
@@ -1392,7 +1466,9 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
   let span = drawing.span
   let layout = (span : @syntax.Span) => drawing.glyphs.get(span)
   let space = drawing.space.unwrap_or(4.0 / 18.0)
-  match read_equation(drawing.equation, drawing.display, layout, space~) {
+  let rows = drawing.rows
+  match
+    read_equation(drawing.equation, drawing.display, layout, space~, rows~) {
     Ok((formula, lost)) =>
       match match_drawn(formula, drawn) {
         Some(formula) => {

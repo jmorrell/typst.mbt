@@ -698,7 +698,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     // Layout centres an equation with all it hides, in rows that are all
     // hidden too, which have no line.
     let equation = lines[0].items[0].ctx.equation
-    let hidden = unit.phantoms
+    let hidden = unit.rooms
       .filter(p => p.equation == equation)
       .map(p => Extent::{ left: p.x0, right: p.x1, })
     centred_margin(
@@ -1421,19 +1421,17 @@ fn emu(pt : Double) -> Int64 {
 
 ///|
 /// The width between two items next to each other on a line when an image
-/// is between them.
+/// is between them. The room that an equation takes and draws nothing in
+/// is the equation's (`Line::gap`).
 fn image_gap(holes : Array[Hole], line : Line, a : Item, b : Item) -> Double? {
-  let (lo, hi) = if a.x <= b.x {
-    (a.x + a.width, b.x)
-  } else {
-    (b.x + b.width, a.x)
-  }
+  let (l, r) = if a.x <= b.x { (a, b) } else { (b, a) }
+  let (lo, hi) = (l.x + l.width, r.x)
   let tol = position_tolerance
   if hi - lo > tol &&
     holes
     .iter()
     .any(h => h.x0 >= lo - tol && h.x1 <= hi + tol && h.holds(line.y)) {
-    Some(hi - lo)
+    Some(line.gap(l, lo, r, hi))
   } else {
     None
   }
