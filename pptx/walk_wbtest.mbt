@@ -100,7 +100,8 @@ fn kind_name(kind : BlockKind) -> String {
     Image => "image"
     Equation(_) => "equation"
     Marked(EquationNumber) => "equation-number"
-    Marked(EquationPart(first, end)) => "equation-part \{first}..\{end}"
+    Marked(EquationPart(first~, end~, rows~)) =>
+      "equation-part \{first}..\{end} of \{rows}"
     Table => "table"
     TableCell(false) => "cell"
     TableCell(true) => "cell(repeated)"
@@ -282,7 +283,7 @@ test "an equation's number and hidden pieces are what layout marks" {
         #|#set math.equation(numbering: n => [(#n#hide[!])])
         #|$ a + #hide[$b c$] $
         #|#show math.equation: set block(breakable: true)
-        #|$ x \ y \ w \ #hide[$z$] $
+        #|$ x \ #hide[$y \ w$] \ z $
       ),
     ),
     content=(
@@ -297,17 +298,19 @@ test "an equation's number and hidden pieces are what layout marks" {
       #|        <hidden 1>
       #|      ")"
       #|  equation
-      #|    equation-part 0..2
-      #|      "𝑥𝑦"
+      #|    equation-part 0..2 of 4
+      #|      "𝑥"
+      #|      artifact(other)
+      #|        <hidden 1>
       #|      equation-number
       #|        "(2"
       #|        artifact(other)
       #|          <hidden 1>
       #|        ")"
-      #|    equation-part 2..4
-      #|      "𝑤"
-      #|      artifact(other)
+      #|    equation-part 2..4 of 4
+      #|      artifact(other) (continued)
       #|        <hidden 1>
+      #|      "𝑧"
       #|      equation-number
       #|        "(2"
       #|        artifact(other)

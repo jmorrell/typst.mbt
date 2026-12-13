@@ -286,6 +286,7 @@ test "hidden pieces are phantoms that take their room" {
         #|$ attach(scripts(0), t: i #hide[$+ 1$], b: 0, br: #math.primes(1)) $
         #|$ x + sscript(sum_i^n #hide[$y$]) $
         #|$ x + sscript(sum_i^n a #hide[$b$]) $
+        #|$ x + script(sum_i^n sin #hide[$x$]) $
         #|#show math.equation.where(block: false): math.display
         #|Text $sum_i^#hide[n] i$.
       ),
@@ -302,13 +303,14 @@ test "hidden pieces are phantoms that take their room" {
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(eqArr(e("a" "&" "=b" phant(phantPr(show=0) e("=c"))) e(phant(phantPr(show=0) e("d")) "&" phant(phantPr(show=0) e("=e"))))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a+" phant(phantPr(show=0) e(nary(naryPr(chr=∫ limLoc=subSup) sub("0") sup("1") e(func(fName([sty=p]"sin") e(d(e("x")))) " " [sty=p]"d" "x"))))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(argPr(argSz=-1) "a+b")) "+" phant(phantPr(show=0) e(argPr(argSz=-1) "c+d"))))
-      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=subSup) sub(argPr(argSz=-1) "k=1") sup(argPr(argSz=-1) "n") e(func(fName(argPr(argSz=-1) [sty=p]"sin") e(argPr(argSz=-1) "x")))))) "+" phant(phantPr(show=0) e("a=" box(e(argPr(argSz=-1) "b"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(argPr(argSz=-1) nary(naryPr(chr=∑ limLoc=subSup) sub("k=1") sup("n") e(func(fName([sty=p]"sin") e("x")))))) "+" phant(phantPr(show=0) e("a=" box(e(argPr(argSz=-1) "b"))))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e("a")) "+" sSup(e(limLow(e("a") lim("i" phant(phantPr(show=0) e("=1"))))) sup("v"))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" phant(phantPr(show=0) e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("y")))) "+" phant(phantPr(show=0) e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("y"))))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(limUpp(e("0") lim("0"))) sub("i" phant(phantPr(show=0) e("+1"))) sup("2"))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(limLow(e("0") lim("0"))) sub("′") sup("i" phant(phantPr(show=0) e("+1"))))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e(phant(phantPr(show=0) e("y"))))))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("a" phant(phantPr(show=0) e("b"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-1) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e(func(fName([sty=p]"sin") e(phant(phantPr(show=0) e("x"))))))))))
       #|oMath(nary(naryPr(chr=∑ limLoc=undOvr) sub("i") sup(phant(phantPr(show=0) e([nor]"n"))) e("i")))
       #|
     ),

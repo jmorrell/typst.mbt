@@ -119,7 +119,7 @@ fn split_lines(
   // baseline is near its own: within half an em, as a script's are, while
   // rows are more than an em apart. A row that is all hidden has no line,
   // and its pieces are on none. A side of an inline equation is on the line
-  // whose baseline its tag is on.
+  // whose baseline its tag is on, where the equation starts or ends.
   for room in rooms {
     let holding = lines.filter(line => {
       line.items.iter().any(i => i.ctx.equation == room.equation)
@@ -140,7 +140,7 @@ fn split_lines(
           (y - room.y).abs()
         }
       }
-      let near = if room.side {
+      let near = if room.side is Some(_) {
         distance(line.y) <= position_tolerance
       } else {
         holding.length() == 1 || distance(line.y) <= size / 2.0
@@ -153,9 +153,32 @@ fn split_lines(
         best = Some(line)
       }
     }
-    if best is Some(line) && room.side {
-      line.sides.push((room.equation, room.x0))
-    } else if best is Some(line) {
+    guard best is Some(line) else { continue }
+    if room.side is Some(side) {
+      // A tag outside the equation's glyphs is outside the paragraph,
+      // which the equation starts or ends.
+      let (lo, hi) = line.items.fold(
+        init=(@double.infinity, -@double.infinity),
+        (e, i) => {
+          if i.ctx.equation == room.equation {
+            (@cmp.minimum(e.0, i.x), @cmp.maximum(e.1, i.x + i.width))
+          } else {
+            e
+          }
+        },
+      )
+      let x = room.x0
+      let inside = match side {
+        Start => x <= lo + position_tolerance
+        End => x >= hi - position_tolerance
+      }
+      if inside {
+        line.sides.push((room.equation, x))
+        line.marks.push((room.equation, { left: x, right: x, }))
+        line.x0 = @cmp.minimum(line.x0, x)
+        line.x1 = @cmp.maximum(line.x1, x)
+      }
+    } else {
       line.marks.push((room.equation, { left: room.x0, right: room.x1, }))
       line.x0 = @cmp.minimum(line.x0, room.x0)
       line.x1 = @cmp.maximum(line.x1, room.x1)

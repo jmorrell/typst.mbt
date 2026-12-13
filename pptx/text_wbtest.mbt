@@ -1191,7 +1191,7 @@ test "stacked pieces of an equation read in a line" {
       #|    "Sum " Libertinus Serif 11 #000000 en
       #|    inline "∑ᵢ₌₁ⁿ 𝑥" NewComputerModernMath 11 #000000 en
       #|    " here." Libertinus Serif 11 #000000 en
-      #|box 11.1,63.31 35.47x14.66 nowrap
+      #|box 10,63.31 36.57x14.66 nowrap
       #|  par left spacing 14.66 as 111.08%
       #|    inline "(𝑎+𝑏)/𝑐 + 𝑥" NewComputerModernMath 11 #000000 en
       #|box 10,84.03 39.6x14.66 nowrap
@@ -2541,10 +2541,12 @@ test "spacing at an equation's ends is the equation's" {
         #|A $x#hide[#h(0.5em)]$B $x#h(0.5em)$C $#h(0.5em)y$D
         #|
         #|A $x#hide[$y y y y$]$#box(circle(radius: 3pt, fill: green))B
+        #|
+        #|$#h(1em)x$B
       ),
     ),
     content=(
-      #|box 10,6.72 200x34.78
+      #|box 10,6.72 200x55.44
       #|  par left spacing 14.39 as 109%
       #|    "A " Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
@@ -2558,6 +2560,109 @@ test "spacing at an equation's ends is the equation's" {
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 3.25
       #|    "B" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14.66 as 111.08% before 6
+      #|    inline " 𝑥" NewComputerModernMath 11 #000000 en
+      #|    "B" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "each region's part of a broken equation is an equation of its own" {
+  // A tag that spans a line break spans the regions too: it goes on in the
+  // next part, and the number takes nothing from it. What one part holds
+  // that PowerPoint cannot show leaves the other an equation. Lines that
+  // layout does not break at (in `limits`) are no rows of their own. In a
+  // heading, each part is a paragraph of its own.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 62pt, margin: 10pt, columns: 2)
+        #|#show math.equation: set block(breakable: true)
+        #|#set math.equation(numbering: "(1)")
+        #|$ a \ #underline[$b \ c$] \ d $
+        #|#colbreak()
+        #|$ a \ #hide[$b \ c$] \ d $
+        #|#colbreak()
+        #|$ a \ b \ c \ #box[d] $
+        #|#colbreak()
+        #|$ x + limits(a \ 1/2) \ 2/1 $
+        #|#colbreak()
+        #|= #v(20pt) $ p \ q \ r \ s $
+      ),
+    ),
+    content=(
+      #|slide 1
+      #|box 11.61,9.7 232.26x39.1
+      #|  par left spacing 39.1 as 100% indent 52.36
+      #|    "𝑎" NewComputerModernMath 12.77 #000000 en
+      #|    "𝑏𝑐" NewComputerModernMath 12.77 #000000 en underline
+      #|box 106.77,21.57 16.33x17 nowrap
+      #|  par left spacing 17
+      #|    "(1)" NewComputerModernMath 12.77 #000000 en
+      #|box 11.61,8.48 232.26x15.4
+      #|  par center spacing 17.03 as 100% margin 120.77
+      #|    "𝑑" NewComputerModernMath 12.77 #000000 en
+      #|box 227.55,7.48 16.33x17 nowrap
+      #|  par left spacing 17
+      #|    "(1)" NewComputerModernMath 12.77 #000000 en
+      #|slide 2
+      #|box 11.61,5.26 232.26x15.4
+      #|  par left spacing 17.03 as 100% indent 52.36
+      #|    display "𝑎" NewComputerModernMath 12.77 #000000 en
+      #|box 106.77,21.57 16.33x17 nowrap
+      #|  par left spacing 17
+      #|    "(2)" NewComputerModernMath 12.77 #000000 en
+      #|box 11.61,8.48 232.26x15.4
+      #|  par center spacing 17.03 as 100% margin 120.77
+      #|    display "𝑑" NewComputerModernMath 12.77 #000000 en
+      #|box 227.55,7.48 16.33x17 nowrap
+      #|  par left spacing 17
+      #|    "(2)" NewComputerModernMath 12.77 #000000 en
+      #|slide 3
+      #|box 11.61,9.7 232.26x39.1
+      #|  par left spacing 39.1 as 100% indent 52.36
+      #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 12.77 #000000 en
+      #|box 106.77,21.57 16.33x17 nowrap
+      #|  par left spacing 17
+      #|    "(3)" NewComputerModernMath 12.77 #000000 en
+      #|box 11.61,8.34 232.26x15.4
+      #|  par center spacing 17.03 as 100% margin 120.77
+      #|    "d" NewComputerModernMath 12.77 #000000 en
+      #|box 227.55,7.34 16.33x17 nowrap
+      #|  par left spacing 17
+      #|    "(3)" NewComputerModernMath 12.77 #000000 en
+      #|slide 4
+      #|box 11.61,9.7 232.26x42.99
+      #|  par left spacing 42.99 as 100% indent 39.81
+      #|    display "𝑥 + 𝑎; 1/2" NewComputerModernMath 12.77 #000000 en
+      #|box 106.77,38.62 16.33x17 nowrap
+      #|  par left spacing 17
+      #|    "(4)" NewComputerModernMath 12.77 #000000 en
+      #|box 11.61,9.7 232.26x27.83
+      #|  par center spacing 27.83 as 100% margin 120.77
+      #|    display "2/1" NewComputerModernMath 12.77 #000000 en
+      #|box 227.55,15.77 16.33x17 nowrap
+      #|  par left spacing 17
+      #|    "(4)" NewComputerModernMath 12.77 #000000 en
+      #|slide 5
+      #|slide 6
+      #|box 11.61,8.93 111.48x37.06 heading
+      #|  par center spacing 37.06 as 100%
+      #|    display "𝑝; 𝑞" NewComputerModernMath 17.88 #000000 en
+      #|box 100.24,16.91 22.86x24 nowrap
+      #|  par left spacing 24
+      #|    "(5)" NewComputerModernMath 17.88 #000000 en
+      #|box 132.39,8.93 111.48x30.51 heading
+      #|  par center spacing 30.51 as 100%
+      #|    display "𝑟; 𝑠" NewComputerModernMath 17.88 #000000 en
+      #|box 221.02,13.63 22.86x24 nowrap
+      #|  par left spacing 24
+      #|    "(5)" NewComputerModernMath 17.88 #000000 en
+      #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
+      #|warning: PowerPoint's equations cannot hold `underline` (the equation is text)
+      #|warning: PowerPoint's equations cannot hold `box` (the equation is text)
       #|
     ),
   )

@@ -661,12 +661,43 @@ pub fn Frame::mark_line(self : Frame, y : Abs) -> Unit {
 
 ///|
 /// Structural equality (upstream derives `PartialEq` through `Hash`-based
-/// `LazyHash` comparison of the items).
+/// `LazyHash` comparison of the items). Marks are left out, as from the
+/// fingerprint (not upstream; see [Mark]): frames that upstream's are equal
+/// are, so that layout compares paints and strokes as upstream does.
 pub impl Eq for Frame with fn equal(self, other) {
   self.size == other.size &&
   self.baseline == other.baseline &&
   self.kind == other.kind &&
-  (physical_equal(self.items, other.items) || self.items == other.items)
+  (
+    physical_equal(self.items, other.items) ||
+    content_equal(self.items, other.items)
+  )
+}
+
+///|
+/// Whether two lists of items are equal but for their marks.
+fn content_equal(
+  a : Array[(Point, FrameItem)],
+  b : Array[(Point, FrameItem)],
+) -> Bool {
+  let mut i = 0
+  let mut j = 0
+  while true {
+    while i < a.length() && a[i].1 is Mark(_) {
+      i += 1
+    }
+    while j < b.length() && b[j].1 is Mark(_) {
+      j += 1
+    }
+    match (i < a.length(), j < b.length()) {
+      (false, false) => return true
+      (true, true) => if a[i] != b[j] { return false }
+      _ => return false
+    }
+    i += 1
+    j += 1
+  }
+  true
 }
 
 ///|
@@ -761,9 +792,10 @@ pub(all) enum MarkKind {
   /// equation's content in each region (`add_equation_number`).
   EquationNumber
   /// The part of a display equation broken across regions that one region
-  /// holds: its rows from the first to before the second, counted from
-  /// zero at the equation's line breaks (`layout_equation_block`).
-  EquationPart(Int32, Int32)
+  /// holds (`layout_equation_block`): its rows from `first` to before
+  /// `end`, of `rows` in all, counted from zero where layout breaks the
+  /// equation into rows.
+  EquationPart(first~ : Int32, end~ : Int32, rows~ : Int32)
 }
 
 ///|

@@ -37,13 +37,18 @@ the inference relies on. Only layout knows for sure, so layout states it.
   added.
 - **Marks are frame data.** They are cached and replayed with their
   frames, so incremental compilation needs nothing new. A frame's
-  fingerprint leaves them out: identities derived from it, such as the
-  location of an element that holds a tiling, are upstream's. So nothing
-  that caches by a frame's fingerprint may depend on its marks.
+  fingerprint and its equality leave them out: identities derived from it
+  (the location of an element that holds a tiling) are upstream's, and so
+  are the paints and strokes layout compares. So nothing that caches by a
+  frame's fingerprint may depend on its marks.
 - **A pair is balanced in its frame.**
   - `Start(kind)` and `End(kind)` come in pairs within one frame, and
-    what lies between them is balanced too. An `End` ends the last open
+    the marks between them are balanced too. An `End` ends the last open
     `Start` of its kind.
+  - Tags between them need not be: a tag in an equation may span its line
+    breaks, and so the regions it is broken across. An exporter takes the
+    blocks open at a part's end on into the next part, and those open at
+    a number's start on past it (the PPTX walker does).
   - Inlining moves the items of a frame together, so a pair stays balanced
     in whatever frame it ends up in. One region's pair never reaches
     another's.
@@ -56,7 +61,7 @@ the inference relies on. Only layout knows for sure, so layout states it.
 | Mark | Where | States |
 | --- | --- | --- |
 | `Start(EquationNumber)` … `End(EquationNumber)` | `add_equation_number`, around the number's frame | the items of a numbered equation's number, in each region |
-| `Start(EquationPart(first, end))` … `End(..)` | `layout_equation_block`, around each region's frame of an equation broken across regions | the rows `first..end` of the equation, counted at its line breaks; an empty region holds none |
+| `Start(EquationPart(first~, end~, rows~))` … `End(..)` | `layout_equation_block`, around each region's frame of an equation broken across regions | the rows `first..end` of the `rows` that layout breaks the equation into; an empty region holds none |
 | `Hidden(size, baseline)` | `modify_frame`, after `Frame::hide` | content of that size and baseline was laid out here and hidden; its top left corner is at the mark |
 
 ## Adding a mark

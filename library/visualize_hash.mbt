@@ -668,10 +668,11 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
       let kind = (kind : MarkKind) => {
         match kind {
           EquationNumber => state.write_discriminant(0)
-          EquationPart(first, end) => {
+          EquationPart(first~, end~, rows~) => {
             state.write_discriminant(1)
             state.write_usize(first)
             state.write_usize(end)
+            state.write_usize(rows)
           }
         }
       }

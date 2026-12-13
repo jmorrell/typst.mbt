@@ -63,6 +63,14 @@ priv struct Walker {
   mut drawn : Int32
   /// The current page's `<pdfpc>` metadata, in document order.
   pdfpc : Array[@library.Value]
+  /// The blocks open in a broken equation at the end of one of its parts,
+  /// by the equation's location: they go on in its next part
+  /// (`Mark::Start(EquationPart)`). A tag in an equation may span its
+  /// line breaks, and so the regions it is broken across.
+  between_parts : Map[@library.Location, Array[(@library.Location?, Block)]]
+  /// The blocks open in an equation where its number starts: they are not
+  /// the number's, and go on after it.
+  beside_number : Array[(@library.Location?, Block)]
 }
 
 ///|
@@ -76,6 +84,8 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     on_page: Map([]),
     drawn: 0,
     pdfpc: [],
+    between_parts: Map([]),
+    beside_number: [],
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -224,18 +234,38 @@ fn Walker::visit_frame(
           self.close(loc, end=Some((region, pos)))
         }
       Mark(Start(kind)) => {
+        if kind is EquationNumber {
+          self.beside_number.append(self.set_aside())
+        }
         let block = Block::new(Marked(kind), None)
         block.start = Some(region)
         block.start_at = pos
         self.push(block)
+        if kind is EquationPart(..) &&
+          self.equation() is Some((_, Some(loc))) &&
+          self.between_parts.get(loc) is Some(open) {
+          self.between_parts.remove(loc)
+          open.each(entry => self.reopen(entry))
+        }
       }
-      // Marks are balanced in a frame, and what is between them too, so
-      // the block is open in the detached group we are in.
+      // Marks are balanced in a frame, so the block is open in the
+      // detached group we are in; tags in an equation need not be.
       Mark(End(kind)) =>
         for i = self.stack.length() - 1; i >= 0; i = i - 1 {
           match self.stack[i].1.kind {
             Marked(k) if k == kind => {
-              self.close_at(i)
+              let open = self.stack[i + 1:].to_owned()
+              self.stack.truncate(i)
+              match kind {
+                EquationNumber => {
+                  self.beside_number.each(entry => self.reopen(entry))
+                  self.beside_number.clear()
+                }
+                EquationPart(..) =>
+                  if self.equation() is Some((_, Some(loc))) {
+                    self.between_parts[loc] = open
+                  }
+              }
               break
             }
             Detached(_) => break
@@ -253,6 +283,35 @@ fn Walker::visit_frame(
       }
     }
   }
+}
+
+///|
+/// The innermost open equation, or part of one, in the detached group we
+/// are in: its index in the stack and the equation's location.
+fn Walker::equation(self : Walker) -> (Int32, @library.Location?)? {
+  for i = self.stack.length() - 1; i >= 0; i = i - 1 {
+    match self.stack[i] {
+      (loc, { kind: Equation(_), .. }) => return Some((i, loc))
+      (_, { kind: Marked(EquationPart(..)), .. }) =>
+        for j = i - 1; j >= 0; j = j - 1 {
+          if self.stack[j] is (loc, { kind: Equation(_), .. }) {
+            return Some((i, loc))
+          }
+        }
+      (_, { kind: Detached(_), .. }) => return None
+      _ => ()
+    }
+  }
+  None
+}
+
+///|
+/// Take the blocks open in the innermost equation off the stack.
+fn Walker::set_aside(self : Walker) -> Array[(@library.Location?, Block)] {
+  guard self.equation() is Some((i, _)) else { return [] }
+  let open = self.stack[i + 1:].to_owned()
+  self.stack.truncate(i + 1)
+  open
 }
 
 ///|

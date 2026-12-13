@@ -186,9 +186,10 @@ priv struct EquationDrawing {
   equation : @library.EquationElem
   display : Bool
   span : @syntax.Span
-  /// The rows of it that a region holds, where layout breaks it
+  /// The rows of it that a region holds, from the first to before the
+  /// second, of the third in all, where layout breaks it
   /// (`@library.MarkKind::EquationPart`); `None` for all.
-  rows : (Int32, Int32)?
+  rows : (Int32, Int32, Int32)?
   /// The characters Typst drew for it, in drawing order.
   drawn : StringBuilder
   /// Where its glyphs are, by their source.
@@ -618,7 +619,7 @@ fn Collector::walk(
           }
           // Each region's part of a broken equation is an equation of its
           // own, where Typst lays it out.
-          Marked(EquationPart(_, _)) => {
+          Marked(EquationPart(..)) => {
             let part = self.within(sub, ctx)
             self.close()
             self.start(container, part, Body, None)
@@ -730,8 +731,15 @@ priv struct Room {
   y : Double
   top : Double
   bottom : Double
-  /// Whether it is a side (`Collector::sides`).
-  side : Bool
+  /// Which side it is (`Collector::sides`); `None` for a hidden piece.
+  side : Side?
+}
+
+///|
+/// A side of an inline equation.
+priv enum Side {
+  Start
+  End
 }
 
 ///|
@@ -767,7 +775,7 @@ fn Collector::hidden_room(
       y,
       top: @cmp.minimum(top, bottom),
       bottom: @cmp.maximum(top, bottom),
-      side: false,
+      side: None,
     })
   }
 }
@@ -780,9 +788,10 @@ fn Collector::hidden_room(
 /// it out in the equation, and PowerPoint's equation holds it.
 fn Collector::sides(self : Collector, block : Block, ctx : Context) -> Unit {
   guard ctx.equation != 0 && !ctx.display else { return }
-  let start = block.start.map(region => (region, block.start_at))
-  for tag in [start, block.end] {
-    guard tag is Some((region, pos)) else { continue }
+  let start = block.start.map(region => (region, block.start_at, Side::Start))
+  let end = block.end.map(end => (end.0, end.1, Side::End))
+  for tag in [start, end] {
+    guard tag is Some((region, pos, side)) else { continue }
     // Text in the equation is turned like the tags; `to_box` undoes that.
     let angle = @math.atan2(region.ts.ky.get(), region.ts.sx.get())
     let (x, y) = to_box(region, pos, self.fit, angle)
@@ -793,7 +802,7 @@ fn Collector::sides(self : Collector, block : Block, ctx : Context) -> Unit {
       y,
       top: y,
       bottom: y,
-      side: true,
+      side: Some(side),
     })
   }
 }
@@ -925,9 +934,20 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
           self.start(par.container, ctx, par.role, par.par)
         }
       }
-      Sub({ kind: Marked(EquationPart(_, _)), .. } as sub) => {
+      // Each region's part of a broken equation is a paragraph of its own
+      // (`walk`); the paragraph it is in goes on after it.
+      Sub({ kind: Marked(EquationPart(..)), .. } as sub) => {
         let part = self.within(sub, ctx)
-        self.gather(sub, part)
+        match self.open {
+          Some(unit) => {
+            self.close()
+            self.start(unit.container, part, unit.role, unit.par)
+            self.gather(sub, part)
+            self.close()
+            self.start(unit.container, ctx, unit.role, unit.par)
+          }
+          None => self.gather(sub, part)
+        }
         self.check(part.equation)
       }
       Sub({ kind: Marked(EquationNumber), .. } as sub) =>
@@ -1185,7 +1205,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
       { ..ctx, equation: self.equations.length(), display, }
     }
     // The rows of the equation that a region holds.
-    Marked(EquationPart(first, end)) => {
+    Marked(EquationPart(first~, end~, rows~)) => {
       let drawing = if ctx.equation != 0 {
         self.drawings[ctx.equation - 1]
       } else {
@@ -1195,7 +1215,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
       self.drawings.push(
         drawing.map(outer => {
           ..outer,
-          rows: Some((first, end)),
+          rows: Some((first, end, rows)),
           drawn: StringBuilder(),
           glyphs: {},
           space: None,
@@ -1495,10 +1515,16 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
             hint="the equation is text; rules from outside it, such as show rules, may change it",
           )
       }
-    Err(name) =>
+    Err(Unsupported(name)) =>
       self.warnings.once(
         span,
         "PowerPoint's equations cannot hold `\{name}`",
+        hint="the equation is text",
+      )
+    Err(Rows) =>
+      self.warnings.once(
+        span,
+        "PPTX export could not tell which lines of an equation are in which column or page",
         hint="the equation is text",
       )
   }

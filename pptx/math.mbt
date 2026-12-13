@@ -234,14 +234,58 @@ priv enum Head {
 ///|
 /// Reads an equation's body.
 priv struct MathReader {
-  /// The first element without a structure in OMML, by name.
-  mut unsupported : String?
-  /// What OMML cannot show and the equation leaves out, for a warning.
-  lost : Array[String]
+  /// The elements without a structure in OMML, by name, and what OMML
+  /// cannot show and the equation leaves out, for a warning; each where it
+  /// is in the equation (`MathReader::here`).
+  flags : Array[(Int32, Flag)]
+  /// The pieces of the equation's own row, while they are read.
+  mut top : Array[Atom]?
   /// Where layout drew the glyphs of a source span, across the slide.
   layout : (@syntax.Span) -> DrawnExtent?
   /// A space in the source, in em: the math font's (`space_width`).
   space : Double
+}
+
+///|
+/// Why an equation has no formula.
+priv enum Unread {
+  /// It holds an element without a structure in OMML, by name.
+  Unsupported(String)
+  /// Its lines are not the rows layout breaks it into across regions
+  /// (`@library.MarkKind::EquationPart`).
+  Rows
+}
+
+///|
+/// What the reader notes of an equation.
+priv enum Flag {
+  /// An element without a structure in OMML, by name.
+  Unsupported(String)
+  /// What OMML cannot show and the equation leaves out.
+  Lost(String)
+}
+
+///|
+/// Note `flag` where the reader is: before the piece of the equation's
+/// row that is being read. `lines` turns that into the row.
+fn MathReader::note(self : MathReader, flag : Flag) -> Unit {
+  self.flags.push((self.top.map(top => top.length()).unwrap_or(0), flag))
+}
+
+///|
+/// The pieces of `out` from `start` on became one piece: what was noted in
+/// them is in it.
+fn MathReader::regroup(
+  self : MathReader,
+  out : Array[Atom],
+  start : Int32,
+) -> Unit {
+  guard self.top is Some(top) && physical_equal(top, out) else { return }
+  for i, entry in self.flags {
+    if entry.0 > start {
+      self.flags[i] = (start, entry.1)
+    }
+  }
 }
 
 ///|
@@ -261,46 +305,80 @@ fn read_equation(
   display : Bool,
   layout : (@syntax.Span) -> DrawnExtent?,
   space~ : Double,
-  rows~ : (Int32, Int32)? = None,
-) -> Result[(Formula, Array[String]), String] {
-  let reader = { unsupported: None, lost: [], layout, space, }
+  rows~ : (Int32, Int32, Int32)? = None,
+) -> Result[(Formula, Array[String]), Unread] {
+  let reader = { flags: [], top: None, layout, space, }
   let size : @library.MathSize = if display { Display } else { Text }
   let chain = @library.StyleChain::empty().chain_one(
     @library.EquationElem::set_size(size),
   )
-  let lines = reader.lines(equation.body(), chain)
-  // The rows that a region holds of an equation broken across regions.
-  let lines = match rows {
-    Some((first, end)) if first >= 0 && end <= lines.length() && first < end =>
-      lines[first:end].to_owned()
-    Some(_) => []
-    None => lines
+  let lines = reader.lines(equation.body(), chain, top=true)
+  // The rows that a region holds of an equation broken across regions, if
+  // they are layout's: what is noted elsewhere is another part's.
+  let (first, end) = match rows {
+    None => (0, lines.length())
+    Some((first, end, all)) if all == lines.length() &&
+      0 <= first &&
+      first < end &&
+      end <= all => (first, end)
+    // An element without a structure leaves out rows of its own.
+    Some(_) =>
+      return Err(
+        match reader.flags.search_by(entry => entry.1 is Unsupported(_)) {
+          Some(i) if reader.flags[i].1 is Unsupported(name) => Unsupported(name)
+          _ => Rows
+        },
+      )
   }
-  match reader.unsupported {
-    Some(name) => Err(name)
-    None => {
-      let formula = match lines {
-        [line] => line
-        lines => Aligned(lines)
-      }
-      Ok((formula, reader.lost))
+  let lost = []
+  for entry in reader.flags {
+    guard first <= entry.0 && entry.0 < end else { continue }
+    match entry.1 {
+      Unsupported(name) => return Err(Unsupported(name))
+      Lost(what) => if !lost.contains(what) { lost.push(what) }
     }
   }
+  let formula = match lines[first:end] {
+    [line] => line
+    lines => Aligned(lines.to_owned())
+  }
+  Ok((formula, lost))
 }
 
 ///|
 /// The lines of content, at its line breaks.
+/// `top`: the content is the equation's, whose notes (`MathReader::note`)
+/// become the rows they are in.
 fn MathReader::lines(
   self : MathReader,
   content : @library.Content,
   chain : @library.StyleChain,
+  top~ : Bool = false,
 ) -> Array[Formula] {
   let atoms = []
-  self.atoms(content, chain, atoms)
-  // As Typst does: a line break at the end makes no line.
-  if atoms.last() is Some({ head: Break, .. }) {
-    atoms.pop() |> ignore
+  if top {
+    self.top = Some(atoms)
   }
+  self.atoms(content, chain, atoms)
+  if top {
+    self.top = None
+    for i, entry in self.flags {
+      let row = atoms[:@cmp.minimum(entry.0, atoms.length())]
+        .iter()
+        .filter(atom => atom.head is Break)
+        .count()
+      self.flags[i] = (row, entry.1)
+    }
+  }
+  formula_lines(atoms)
+}
+
+///|
+/// Atoms split at their line breaks.
+fn formula_lines(atoms : Array[Atom]) -> Array[Formula] {
+  let atoms = atoms[:]
+  // As Typst does: a line break at the end makes no line.
+  let atoms = if atoms is [.. rest, { head: Break, .. }] { rest } else { atoms }
   let lines = []
   let line = []
   for atom in atoms {
@@ -671,8 +749,33 @@ fn at_one_size(size : @library.MathSize, formula : Formula) -> Formula? {
       }
       Some(Row(inner))
     }
+    // An operator's name and its argument, pieces of the row joined.
+    Func(name, arg) =>
+      match (at_one_size(size, name), at_one_size(size, arg)) {
+        (Some(name), Some(arg)) => Some(Func(name, arg))
+        _ => None
+      }
     _ => None
   }
+}
+
+///|
+/// The atoms of the body of an element that layout resolves into one item
+/// (`limits`, `scripts`, `stretch`), appended to `out`: its pieces are of
+/// the row, but its line breaks are its own lines, not the row's.
+fn MathReader::wrapped(
+  self : MathReader,
+  body : @library.Content,
+  chain : @library.StyleChain,
+  out : Array[Atom],
+) -> Unit {
+  let start = out.length()
+  self.atoms(body, chain, out)
+  guard out[start:].iter().any(atom => atom.head is Break) else { return }
+  let lines = formula_lines(out[start:].to_owned())
+  out.truncate(start)
+  self.regroup(out, start)
+  out.push({ node: Aligned(lines), class: None, head: NoHead, spaced: false, })
 }
 
 ///|
@@ -830,14 +933,15 @@ fn MathReader::atoms(
       let spaced = out[start:] is [one] && one.spaced
       let body = assemble(out[start:].to_owned())
       out.truncate(start)
+      self.regroup(out, start)
       out.push({ node: body, class: Some(class.class()), head: NoHead, spaced, })
     }
   } else if @library.LimitsElem::of(content) is Some(limits) {
-    self.atoms(limits.body(), chain, out)
+    self.wrapped(limits.body(), chain, out)
   } else if @library.ScriptsElem::of(content) is Some(scripts) {
-    self.atoms(scripts.body(), chain, out)
+    self.wrapped(scripts.body(), chain, out)
   } else if @library.StretchElem::of(content) is Some(stretch) {
-    self.atoms(stretch.body(), chain, out)
+    self.wrapped(stretch.body(), chain, out)
   } else if @library.AccentElem::of(content) is Some(accent) {
     let base = self.formula(accent.base(), chain)
     let c = accent.accent().0.to_string()
@@ -869,7 +973,7 @@ fn MathReader::atoms(
       (true, false)
     }
     if cancel.angle(chain) is Custom(_) {
-      self.lost.push("cancel lines at an angle")
+      self.note(Lost("cancel lines at an angle"))
     }
     atom(Cancel(body, up~, down~), Some(Normal))
   } else if @library.MatElem::of(content) is Some(mat) {
@@ -878,7 +982,7 @@ fn MathReader::atoms(
       .rows()
       .map(row => row.map(c => sized(self.cell(c, cells), cells, around=chain)))
     if mat.augment(chain) is Some(_) {
-      self.lost.push("augmentation lines")
+      self.note(Lost("augmentation lines"))
     }
     let settable = if mat.delim_local() is None { Mat } else { Fixed }
     atom(
@@ -927,8 +1031,8 @@ fn MathReader::atoms(
       Delim(open~, close="", sep="", [lines], settable~)
     }
     atom(node, Some(Normal))
-  } else if self.unsupported is None {
-    self.unsupported = Some(content.func().name())
+  } else {
+    self.note(Unsupported(content.func().name()))
   }
 }
 

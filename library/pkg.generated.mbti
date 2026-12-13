@@ -8319,7 +8319,7 @@ pub(all) enum Mark {
 #derive(Eq)
 pub(all) enum MarkKind {
   EquationNumber
-  EquationPart(Int32, Int32)
+  EquationPart(first~ : Int32, end~ : Int32, rows~ : Int32)
 }
 
 pub struct MatElem(Content)

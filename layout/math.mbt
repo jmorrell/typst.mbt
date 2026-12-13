@@ -211,11 +211,12 @@ fn mark_equation_parts(
   builders : Array[MathRunFrameBuilder],
 ) -> Unit {
   guard frames.length() > 1 else { return }
+  let rows = builders.fold(init=0, (n, b) => n + b.frames.length())
   let mut first = 0
   for i, frame in frames {
     let end = first + builders[i].frames.length()
     if end > first {
-      let kind : @library.MarkKind = EquationPart(first, end)
+      let kind : @library.MarkKind = EquationPart(first~, end~, rows~)
       frame.prepend(@library.Point::zero(), Mark(Start(kind)))
       frame.push(@library.Point::with_x(frame.width()), Mark(End(kind)))
     }

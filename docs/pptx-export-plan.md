@@ -974,8 +974,14 @@ XML.
     hides is not the equation's.
   - A display equation broken across regions (columns, pages) is an
     equation in each, where Typst lays out its part: layout marks the rows
-    each region holds (`Mark::Start(EquationPart(first, end))`), and each
-    part is the formula of those lines, with its number if it has one.
+    each region holds of all its rows (`Mark::Start(EquationPart(..))`),
+    and each part is the formula of those lines, with its number if it
+    has one, in a heading too. The lines are the reader's only if they are
+    as many as layout's rows (line breaks in `limits`, `scripts` and
+    `stretch` are their own lines, as layout's); otherwise the equation is
+    text. What a part cannot show leaves the others equations. A tag that
+    spans a line break (touying's `#hide`) goes on in the next part, and
+    the number takes nothing from it.
   - `hide` in an equation is a phantom (`m:phant` with `m:show` off),
     which takes the room Typst lays the hidden piece out in and shows
     nothing: touying hides what a later subslide shows this way. Typst
@@ -1004,8 +1010,9 @@ XML.
     and lines. Spacing at an inline equation's ends, shown or hidden, is
     in the equation: its tags are at its sides (`Line::sides`), and no
     space beside it, nor one for a picture beside it, stands for it again.
-    A tag outside the gap is outside the paragraph, which the equation
-    starts or ends. Known limit: the boxes take the room's width, not yet
+    The sides bound the line too, so spacing at a paragraph's start is
+    no indent. A tag outside the equation's glyphs is outside the
+    paragraph, which the equation starts or ends. Known limit: the boxes take the room's width, not yet
     its height, which the marks also give.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is
