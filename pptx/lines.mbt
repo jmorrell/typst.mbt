@@ -90,10 +90,13 @@ fn split_lines(
   base_rtl : Bool,
   rules : Array[Rule],
   ends : Map[Int32, EquationEnd],
-  equations : Array[EquationPlan?],
+  shapes : Map[Int32, EquationShape],
   sizes : Map[Int32, Double],
 ) -> Array[Line] {
   let lines : Array[Line] = []
+  let pieces = piece_baselines(items, rules, ends, shapes)
+  // The pieces of equations the last line has.
+  let held : Set[(Int32, @syntax.Span)] = Set([])
   for i, item in items {
     // Text after an equation goes on from the equation's baseline, where
     // its end tag is: its first glyph, a line's start, may be far above
@@ -106,12 +109,15 @@ fn split_lines(
       line.y = end.y
     }
     match lines.last() {
-      Some(line) if continues_line(line, items, i, ends, equations, sizes) => {
+      Some(line) if continues_line(
+          line, items, i, pieces, held, ends, shapes, sizes,
+        ) => {
         line.items.push(item)
         line.x0 = @cmp.minimum(line.x0, item.x)
         line.x1 = @cmp.maximum(line.x1, item.x + item.width)
       }
-      _ =>
+      _ => {
+        held.clear()
         lines.push({
           items: [item],
           rtl: [],
@@ -120,8 +126,12 @@ fn split_lines(
           ends: Map([]),
           x0: item.x,
           x1: item.x + item.width,
-          y: item.y,
+          y: pieces[i].bind(p => p.1).unwrap_or(item.y),
         })
+      }
+    }
+    if pieces[i] is Some((piece, _)) {
+      held.insert((item.ctx.equation, piece))
     }
   }
   // The line each equation ends in, whose baseline Typst marked.
@@ -200,24 +210,54 @@ fn continues_line(
   line : Line,
   items : Array[Item],
   i : Int32,
+  pieces : Array[(@syntax.Span, Double?)?],
+  held : Set[(Int32, @syntax.Span)],
   ends : Map[Int32, EquationEnd],
-  equations : Array[EquationPlan?],
+  shapes : Map[Int32, EquationShape],
   sizes : Map[Int32, Double],
 ) -> Bool {
   let item = items[i]
   let size = line.items.fold(init=item.size, (m, i) => @cmp.maximum(m, i.size))
-  let dy = item.y - line.y
   let equation = item.ctx.equation
+  // A display equation's rows are lines of their own, unless they are an
+  // equation array, one line. (The item before is on the line.)
+  let previous = items[i - 1]
+  if previous.ctx.equation == equation && shapes.get(equation) is Some(shape) {
+    if shape.whole {
+      return true
+    }
+    let row_of = (item : Item) => {
+      for glyph in item.source.glyphs {
+        if shape.rows.get(glyph.span) is Some(row) {
+          return Some(row)
+        }
+      }
+      None
+    }
+    if row_of(item) is Some(row) &&
+      row_of(previous) is Some(other) &&
+      other != row {
+      return false
+    }
+  }
+  // A piece of the equation's row is on one line, at its baseline
+  // (`piece_baselines`).
+  let (y, piece) = match pieces[i] {
+    Some((piece, baseline)) => (baseline.unwrap_or(item.y), Some(piece))
+    None => (item.y, None)
+  }
+  if piece is Some(piece) && held.contains((equation, piece)) {
+    return true
+  }
+  let dy = y - line.y
   if equation != 0 && items[i - 1].ctx.equation == equation {
-    // A piece of the equation's row that the line has (Typst breaks only
-    // between them: a fraction's parts, a matrix), a limit or a piece
-    // under the equation's other pieces, or a piece further right, such
-    // as a tall delimiter that layout assembled with its baseline at its
-    // bottom piece's; a broken equation goes on at the start of the next
-    // line.
+    // A limit or a part under the equation's other parts (in a piece the
+    // line has, where its structure is known), or a piece further right,
+    // such as a tall delimiter that layout assembled with its baseline at
+    // its bottom piece's; a broken equation goes on at the start of the
+    // next line.
     if dy < line_down * size ||
-      same_piece(line, item, equations) ||
-      over_equation(line, item) ||
+      (piece is None && over_equation(line, item)) ||
       item.x >= line.x1 - line_back * size {
       return true
     }
@@ -234,29 +274,70 @@ fn continues_line(
 }
 
 ///|
-/// Whether an item is in a piece of its equation's top-level row that an
-/// item of the line is in (`row_pieces`), as its glyphs' sources say.
-fn same_piece(
-  line : Line,
-  item : Item,
-  equations : Array[EquationPlan?],
-) -> Bool {
-  guard equations.get(item.ctx.equation - 1) is Some(Some(plan)) else {
-    return false
-  }
-  let piece = (item : Item) => {
+/// The piece of its equation's top-level row each item is in
+/// (`EquationShape`), as its glyphs' sources say, and the piece's
+/// baseline where its glyphs are not on it: a fraction's is `AxisHeight`
+/// below its bar (`Rule::below`); another piece of more than one item (a
+/// matrix, whose assembled delimiters have their baselines at their
+/// bottom pieces) is on the line of what follows it, as Typst breaks only
+/// after a piece of the row, so on the baseline of the next item of a
+/// piece of its own, or the equation's end tag's.
+fn piece_baselines(
+  items : Array[Item],
+  rules : Array[Rule],
+  ends : Map[Int32, EquationEnd],
+  shapes : Map[Int32, EquationShape],
+) -> Array[(@syntax.Span, Double?)?] {
+  let piece_of = (item : Item) => {
+    guard shapes.get(item.ctx.equation) is Some(shape) else { return None }
     for glyph in item.source.glyphs {
-      if plan.pieces.get(glyph.span) is Some(piece) {
+      if shape.pieces.get(glyph.span) is Some(piece) {
         return Some(piece)
       }
     }
     None
   }
-  guard piece(item) is Some(mine) else { return false }
-  line.items
-  .iter()
-  .any(other => {
-    other.ctx.equation == item.ctx.equation && piece(other) == Some(mine)
+  let pieces = items.map(piece_of)
+  // How many items each piece has, and its last.
+  let count : Map[(Int32, @syntax.Span), Int32] = Map([])
+  let last : Map[(Int32, @syntax.Span), Int32] = Map([])
+  for i, piece in pieces {
+    if piece is Some(piece) {
+      let key = (items[i].ctx.equation, piece)
+      count[key] = count.get(key).unwrap_or(0) + 1
+      last[key] = i
+    }
+  }
+  let baselines : Map[(Int32, @syntax.Span), Double?] = Map([])
+  pieces.mapi((i, piece) => {
+    guard piece is Some(piece) else { return None }
+    let equation = items[i].ctx.equation
+    let key = (equation, piece)
+    guard count.get(key).unwrap_or(0) > 1 else { return Some((piece, None)) }
+    if baselines.get(key) is Some(baseline) {
+      return Some((piece, baseline))
+    }
+    let bar = rules.search_by(r => r.span == piece && r.below is Some(_))
+    let baseline = match bar {
+      Some(k) => Some(rules[k].y + rules[k].below.unwrap())
+      None => {
+        let mut next = None
+        for k in (last[key] + 1)..<items.length() {
+          guard items[k].ctx.equation == equation else { break }
+          if pieces[k] is Some(other) &&
+            count.get((equation, other)).unwrap_or(0) == 1 {
+            next = Some(items[k].y)
+            break
+          }
+        }
+        match next {
+          Some(_) => next
+          None => ends.get(equation).map(end => end.y)
+        }
+      }
+    }
+    baselines[key] = baseline
+    Some((piece, baseline))
   })
 }
 
@@ -318,8 +399,8 @@ fn baseline(line : Line, rules : Array[Rule]) -> Double {
   })
   if !bars.is_empty() &&
     largest.iter().all(i => bars.iter().any(rule => inside(rule, i))) {
-    // Of bars as wide, the last drawn: a fraction's bar is drawn after
-    // its parts, an overline of a whole part among them.
+    // Of bars as wide (nested fractions), the last drawn: a fraction's
+    // bar is drawn after its parts.
     let bar = bars.fold(init=bars[0], (m, r) => {
       if r.x1 - r.x0 >= m.x1 - m.x0 - 1.0e-6 * size {
         r
@@ -821,26 +902,7 @@ fn split_at_leaps(
 fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   // The line's items are in drawing order.
   guard unit.lines is [line] && line.items.length() > 1 else { return [unit] }
-  // An equation's items are as wide as it: a fraction's narrow numerator,
-  // drawn first, is not where the fraction starts.
-  let reach : Map[Int32, (Double, Double)] = Map([])
-  for item in line.items {
-    if item.ctx.equation != 0 {
-      let (x0, x1) = reach
-        .get(item.ctx.equation)
-        .unwrap_or((item.x, item.x + item.width))
-      reach[item.ctx.equation] = (
-        @cmp.minimum(x0, item.x),
-        @cmp.maximum(x1, item.x + item.width),
-      )
-    }
-  }
-  let left = (item : Item) => {
-    reach.get(item.ctx.equation).map(r => r.0).unwrap_or(item.x)
-  }
-  let right = (item : Item) => {
-    reach.get(item.ctx.equation).map(r => r.1).unwrap_or(item.x + item.width)
-  }
+  let (left, right) = equation_reach(line.items)
   let pieces = [[line.items[0]]]
   for i in 1..<line.items.length() {
     let (a, b) = (line.items[i - 1], line.items[i])
@@ -863,12 +925,16 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
     // line's do. It is on a baseline of its own: text can be raised, and a
     // display equation set apart from its number is centred on it.
     let display = items.iter().all(i => i.ctx.display)
+    // The line's items are its own: reading them moves them
+    // (`linear_stacks`), the unit's stay as drawn.
     let piece : Line = {
-      items,
+      items: items.copy(),
       rtl: directions(items, unit.rtl),
       logical: [],
       x0: items.fold(init=items[0].x, (m, i) => @cmp.minimum(m, i.x)),
-      x1: items.fold(init=items[0].x, (m, i) => @cmp.maximum(m, i.x + i.width)),
+      x1: items.fold(init=items[0].x + items[0].width, (m, i) => {
+        @cmp.maximum(m, i.x + i.width)
+      }),
       y: 0.0,
       ends: Map([]),
       equations: line.equations.filter(ink => {
@@ -891,6 +957,32 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       hug: !display,
     }
   })
+}
+
+///|
+/// Where each item of a line starts and ends, an equation's as wide as the
+/// equation: a fraction's narrow numerator, drawn first, is not where the
+/// fraction starts. For the gaps between items of different equations, or
+/// an equation and text (`split_at_gaps`, `Line::spaced`).
+fn equation_reach(items : Array[Item]) -> ((Item) -> Double, (Item) -> Double) {
+  let reach : Map[Int32, (Double, Double)] = Map([])
+  for item in items {
+    if item.ctx.equation != 0 {
+      let (x0, x1) = reach
+        .get(item.ctx.equation)
+        .unwrap_or((item.x, item.x + item.width))
+      reach[item.ctx.equation] = (
+        @cmp.minimum(x0, item.x),
+        @cmp.maximum(x1, item.x + item.width),
+      )
+    }
+  }
+  (
+    item => reach.get(item.ctx.equation).map(r => r.0).unwrap_or(item.x),
+    item => {
+      reach.get(item.ctx.equation).map(r => r.1).unwrap_or(item.x + item.width)
+    },
+  )
 }
 
 ///|
@@ -1008,14 +1100,29 @@ fn Line::trailing_space(self : Line) -> Double {
 fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
   let items = self.items
   let n = items.length()
+  let (reach_left, reach_right) = equation_reach(items)
   let gaps = Array::makei(n - 1, i => {
     let (a, b) = (items[i], items[i + 1])
     let repeated = (k : Int32) => {
       k >= 0 && k + 1 < n && items[k].text == items[k + 1].text
     }
     let (fa, fb) = (a.region.frame(), b.region.frame())
-    let right = if fb.within(fa) { a.x + a.width } else { a.frame_x.right }
-    let left = if fa.within(fb) { b.x } else { b.frame_x.left }
+    // An equation is as wide as all of it.
+    let apart = a.ctx.equation != b.ctx.equation
+    let right = if apart && a.ctx.equation != 0 {
+      reach_right(a)
+    } else if fb.within(fa) {
+      a.x + a.width
+    } else {
+      a.frame_x.right
+    }
+    let left = if apart && b.ctx.equation != 0 {
+      reach_left(b)
+    } else if fa.within(fb) {
+      b.x
+    } else {
+      b.frame_x.left
+    }
     let spaced = left - right > space_gap * @cmp.maximum(a.size, b.size) &&
       !(repeated(i) && (repeated(i - 1) || repeated(i + 1))) &&
       !a.text.has_suffix(" ") &&

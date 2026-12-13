@@ -178,14 +178,13 @@ priv struct EquationPlan {
   /// scripts: its math font's `ScriptPercentScaleDown` and
   /// `ScriptScriptPercentScaleDown` (upstream's `style_for_script_scale`).
   scales : (Double, Double)
-  /// The style Typst set it in: its own, display or text, or display for
-  /// an inline one that a style from outside set so (`read_equation`).
+  /// The style Typst set it in: its own, display or text, or the other
+  /// one that a style from outside set (`math.display` on an inline
+  /// equation, `math.inline` on a display one; `read_equation`).
   style : @library.MathSize
   /// The size of its text, in points on the slide, as most of what it
   /// draws says (`MathReader::drawn_size`), if anything does.
   size : Double?
-  /// The piece of its top-level row each source is in (`row_pieces`).
-  pieces : Map[@syntax.Span, Int32]
 }
 
 ///|
@@ -404,6 +403,9 @@ priv struct Collector {
   equations : Array[EquationPlan?]
   /// What Typst drew for the page's equations, by number, until they are
   /// checked.
+  /// Where the sources of each equation PowerPoint shows are in its
+  /// structure, by equation (`equation_shape`).
+  shapes : Map[Int32, EquationShape]
   drawings : Array[EquationDrawing?]
   /// Where each inline equation's end tag is, by number (`EquationEnd`).
   ends : Map[Int32, EquationEnd]
@@ -434,6 +436,7 @@ fn plan_text(
     last_par: None,
     equations: [],
     drawings: [],
+    shapes: Map([]),
     ends: Map([]),
     label: None,
   }
@@ -484,7 +487,7 @@ fn plan_text(
           unit.rtl,
           unit.rules,
           collector.ends,
-          collector.equations,
+          collector.shapes,
           sizes,
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
@@ -1480,8 +1483,11 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
             scales,
             style: read.style,
             size: read.size,
-            pieces: row_pieces(drawing.equation.body()),
           })
+          self.shapes[equation] = equation_shape(
+            drawing.equation.body(),
+            whole=drawing.display && display_lines(formula) is [Aligned(_)],
+          )
         }
         None =>
           self.warnings.once(

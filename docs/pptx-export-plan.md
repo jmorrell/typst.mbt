@@ -456,10 +456,8 @@ XML.
       above a limit, a brace's label or an accent, which the export
       overestimates by 0.07em. The ink is that of Typst's layout, whose
       glyphs are in the paragraph's items: the paragraph's line holds
-      the equation's fallback text, side by side. An extent taller than a
-      line about any baseline in it sets the line alone, since stacked
-      pieces (`1/2`) have no text on the equation's baseline. With it,
-      equations between lines of text land within 1pt, where taking the
+      the equation's fallback text, side by side. With it, equations
+      between lines of text land within 1pt, where taking the
       line to start at the ink left a lone `x` 9pt low;
     - a line spaced at `m` times single spacing (`spcPct`, `m` over 1)
       is `m` times as high as the line single spaced, which reaches as
@@ -1056,8 +1054,8 @@ XML.
     equation's glyphs transforms them (`Region::moved_from`); else a
     fraction's bar
     places it (the equation's math font's `AxisHeight` below, `Rule::below`;
-    of bars as wide, the last drawn, not an overline of a whole part), as
-    it does a display equation's.
+    of bars as wide, the last drawn: a fraction's bar after its parts; an
+    overline has no `below`), as it does a display equation's.
     An equation raised with `text(baseline:)` keeps the line's baseline,
     where PowerPoint draws it too. A display equation is a paragraph of
     its own, `m:oMathPara` when nothing else is in it (`jc` `center` for
@@ -1065,12 +1063,21 @@ XML.
     ends where the box does and starts where a list item's or indented
     block's text does (within 0.25 em: layout centres the equation with
     the space around its fractions), else aligned to the margin it is at.
-    An equation's pieces are one line, whatever their baselines (a tall
-    delimiter's is at its bottom piece). Typst breaks an inline equation
-    only between the pieces of its top-level row, so the glyphs of one
-    piece (a fraction, a matrix) are one line, as their sources say
-    (`row_pieces`, `same_piece`), and text after an equation goes on from
-    its end tag's baseline, as does an equation that ends on the line's.
+    An equation's lines follow its structure, as its glyphs' sources say
+    (`equation_shape`): Typst breaks an inline equation only between the
+    pieces of its top-level row, a fenced body's pieces among them
+    (`math/fenced.rs`), so a piece (a fraction, a matrix, an operator
+    with its limits) is on one line, at one baseline (`piece_baselines`):
+    a fraction's is `AxisHeight` below its bar; another piece's, whose
+    glyphs may be off it (a matrix's assembled delimiters have theirs at
+    their bottom pieces), is that of what follows it, as Typst breaks only
+    after a piece, else the equation's end tag's. A display equation's
+    rows are lines of their own. Content drawn twice (`#let`) has one
+    source in two places and says nothing; nor does an equation not read
+    into a formula, whose limits and stacked parts are told by where they
+    are (`over_equation`), and a tall delimiter that is further right
+    goes on its line. Text after an equation goes on from its end tag's
+    baseline, as does an equation that ends on the line's.
     A delimiter assembled from
     pieces is as wide as its widest piece. Its line is as tall as the
     equation above its baseline, so that the box holds it.
@@ -1089,9 +1096,10 @@ XML.
     equation that keep its characters (`cancel(cross:)`, `mat(align:)`,
     `cases(gap:)`) are not seen. A display style set on an inline
     equation from outside it is read only from parts at another size
-    (above): one with none (`$sum_i x$`, `$mat(delim: #none, a)$`) only
-    moves its limits, and OMML has no display style inline for its large
-    operators. `move` in a show rule moves an equation's glyphs inside
+    (above), and OMML has no display style inline for its large
+    operators: one with none moves only its limits (`$sum_i x$`), or reads
+    its parts a level too large (`$mat(delim: #none, a)$`, whose one cell
+    is at script size). `move` in a show rule moves an equation's glyphs inside
     its tags without a transform (`translate_visual`), which the layout
     does not tell: the equation stays on its line's baseline.
     A line

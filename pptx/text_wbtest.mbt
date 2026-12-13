@@ -2432,7 +2432,6 @@ test "text beside a tall inline equation is on its line" {
       #|box 10,0.96 180x29.4
       #|  par left spacing 14.39 as 109%
       #|    "Z" Libertinus Serif 11 #000000 en
-      #|    " " NewComputerModernMath 11 #000000 en tracking -1.45
       #|    inline "(1/2)/3" NewComputerModernMath 11 #000000 en
       #|
     ),
@@ -2475,8 +2474,8 @@ test "an inline equation broken across wrapped lines keeps its end tag" {
       "#set page(width: 75pt, height: 100pt, margin: 10pt)\n$a + b + c + sqrt(1/2) sqrt(3/4)$",
     ),
     content=(
-      #|box 10,8.64 53.63x31.38 nowrap
-      #|  par left spacing 14.66 as 111.08%
+      #|box 10,4.97 53.63x33.57 nowrap
+      #|  par left spacing 14.66 as 111.06%
       #|    inline "𝑎 + 𝑏 + 𝑐 + √(1/2)√(3/4)" NewComputerModernMath 11 #000000 en
       #|
     ),
@@ -2499,6 +2498,95 @@ test "a display equation with a part's own text size keeps its size" {
       #|    inline "(1)" NewComputerModernMath 20 #000000 en
       #|warning: PowerPoint's equations have no text sizes of their own (the equation leaves them out)
       #|
+    ),
+  )
+}
+
+///|
+test "an equation's lines are found from its structure" {
+  // A forced break before a fraction whose numerator is near the line
+  // above; reused content (one source drawn in two rows); a fenced row
+  // that Typst breaks inside; a wrapped tall equation after text.
+  let narrow = "#set page(width: 80pt, height: 200pt, margin: 10pt)\n"
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "#set par(leading: 0.5em)\nI \\ $1/(a+b+c+d+e+f)$") +
+    boxes(page + "#let f(t) = $1 + t$\n$ f(a) \\ f(b) $") +
+    boxes(narrow + "$(a+b+c+d+e+f+g+h+i+j)$") +
+    boxes(narrow + "Z $display((1/2)/3) + a + b + c + d$") +
+    boxes(narrow + "Z $mat(a; b; c; d) + a + b + c + d$") +
+    boxes(page + "Z$1/(a+b+c+d+e+f)$"),
+    content=(
+      #|box 10,6.67 180x29.62
+      #|  par left spacing 13.01 as 100% margin 1.1 indent -1.1
+      #|    "I" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    inline "1/(𝑎+𝑏+𝑐+𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
+      #|box 23.81,8.23 152.38x31.04
+      #|  par center spacing 18.11 as 100%
+      #|    display "𝑓(𝑎); 𝑓(𝑏)" NewComputerModernMath 11 #000000 en
+      #|box 10,6.52 57.91x58.64 nowrap
+      #|  par left spacing 14.66 as 111.06%
+      #|    inline "(𝑎 + 𝑏 + 𝑐 + 𝑑 + 𝑒 + 𝑓 + 𝑔 + ℎ + 𝑖 + 𝑗)" NewComputerModernMath 11 #000000 en
+      #|box 10,-5.93 60x53.11
+      #|  par left spacing 17.45 as 132.2%
+      #|    "Z " Libertinus Serif 11 #000000 en
+      #|    inline "(1/2)/3 + 𝑎 + 𝑏 + 𝑐 + 𝑑" NewComputerModernMath 11 #000000 en
+      #|box 10,-2 60x76.65
+      #|  par left spacing 14.66 as 111.06%
+      #|    "Z " Libertinus Serif 11 #000000 en
+      #|    inline "(𝑎; 𝑏; 𝑐; 𝑑) + 𝑎 + 𝑏 + 𝑐 + 𝑑" NewComputerModernMath 11 #000000 en
+      #|box 10,4.98 180x17.9
+      #|  par left spacing 14.39 as 109%
+      #|    "Z" Libertinus Serif 11 #000000 en
+      #|    inline "1/(𝑎+𝑏+𝑐+𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a separator's own style is read with it" {
+  let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "$lr((a mid(script(|)) b))$") +
+    boxes(page + "$lr((a mid(||) b))$") +
+    boxes(
+      page +
+      "#show math.equation.where(block: false): math.display\n#set text(size: 20pt)\n$#text(size: 30pt)[1]/(a+b+c)$",
+    ),
+    content=(
+      #|box 10,6.52 21.81x14.66 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "(𝑎|𝑏)" NewComputerModernMath 11 #000000 en
+      #|box 10,6.52 29.74x14.66 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "(𝑎‖𝑏)" NewComputerModernMath 11 #000000 en
+      #|box 12,-7.77 77.5x57.57 nowrap
+      #|  par left spacing 26.66 as 111.08%
+      #|    inline "1/(𝑎+𝑏+𝑐)" NewComputerModernMath 20 #000000 en
+      #|warning: PowerPoint's equations have no text sizes of their own (the equation leaves them out)
+      #|
+    ),
+  )
+}
+
+///|
+test "a display equation's rows are its lines" {
+  // Its rows overlap from left to right, and have baselines of their own;
+  // rows that align are one equation array, one line.
+  let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "$ x \\ x $") + boxes(page + "$ a &= b \\ &= c $"),
+    content=(
+      #|box 11.9,4.86 176.19x25.06
+      #|  par center spacing 12.13 as 100%
+      #|    display "𝑥; 𝑥" NewComputerModernMath 11 #000000 en
+      #|box 11.9,8.39 176.19x21.5
+      #|  par center spacing 21.5 as 100%
+      #|    display "𝑎 = 𝑏; = 𝑐" NewComputerModernMath 11 #000000 en
+      #|
+
     ),
   )
 }
