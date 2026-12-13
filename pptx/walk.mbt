@@ -219,10 +219,24 @@ fn Walker::visit_frame(
           }
         }
       }
-      Tag(End(loc, _, flags)) =>
-        if flags.tagged {
-          self.close(loc, end=Some((region, pos)))
+      Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
+      Mark(Start(EquationNumber)) => {
+        let block = Block::new(EquationNumber, None)
+        block.start = Some(region)
+        block.start_at = pos
+        self.push(block)
+      }
+      // Marks are balanced in a frame, and what is between them too.
+      Mark(End) =>
+        for i = self.stack.length() - 1; i >= 0; i = i - 1 {
+          if self.stack[i].1.kind is EquationNumber {
+            self.close_at(i)
+            break
+          }
         }
+      // Hidden content has no place in the drawing order.
+      Mark(Hidden(_, _)) =>
+        self.current().hidden.push({ item, pos, region, order: self.drawn, })
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         self.current().children.push(
           Leaf({ item, pos, region, order: self.drawn, }),
@@ -271,12 +285,8 @@ fn Walker::visit_detached(
 }
 
 ///|
-/// Close the block with the location. `end`: where its end tag is.
-fn Walker::close(
-  self : Walker,
-  loc : @library.Location,
-  end~ : (Region, @library.Point)? = None,
-) -> Unit {
+/// Close the block with the location.
+fn Walker::close(self : Walker, loc : @library.Location) -> Unit {
   let mut index = -1
   for i = self.stack.length() - 1; i >= 0; i = i - 1 {
     match self.stack[i] {
@@ -298,7 +308,12 @@ fn Walker::close(
   // An end tag whose start is not open (it was in content that is not on
   // a page) is ignored, as upstream does.
   guard index >= 0 else { return }
-  self.stack[index].1.end = end
+  self.close_at(index)
+}
+
+///|
+/// Close the open block at `index` of the stack.
+fn Walker::close_at(self : Walker, index : Int32) -> Unit {
   // Close the blocks inside it too and reopen them after it.
   let inner = self.stack[index + 1:].to_owned()
   self.stack.truncate(index)

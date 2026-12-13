@@ -262,7 +262,11 @@ fn add_equation_number(
       End => align_baselines(last, number)
     }
   }
+  // The number is not part of the equation; layout marks it for exporters
+  // that need to tell (not upstream; see `@library.Mark`).
+  equation.push(@library.Point::new(x, y), Mark(Start(EquationNumber)))
   equation.push_frame(@library.Point::new(x, y), number)
+  equation.push(@library.Point::new(x + number.width(), y), Mark(End))
   equation
 }
 

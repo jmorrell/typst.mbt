@@ -639,6 +639,9 @@ fn operand_of(head : Formula, body : Formula) -> Formula {
       match body {
         Sized(s, inner) if s == size =>
           Sized(size, Nary(op, sub~, sup~, limits~, inner))
+        // A hidden operand has its size inside (`at_size`).
+        Hidden(Sized(s, inner)) if s == size =>
+          Sized(size, Nary(op, sub~, sup~, limits~, Hidden(inner)))
         Row([]) => Sized(size, Nary(op, sub~, sup~, limits~, body))
         body => {
           let mark = (f : Formula?) => f.map(f => at_size(size, f))
@@ -1426,15 +1429,18 @@ fn MathReader::attach(
       // Layout shows what styles from outside the equation decided, where
       // it put the top and bottom attachments. The corner ones are beside
       // the base either way, and a top or bottom one stays over or under
-      // it when its corner is taken, unless by primes, which a top one
-      // joins (`resolve_attach`).
-      let attachments = [(t, tr), (b, br)].filter_map(pair => {
-        match pair {
-          (Some(a), None) => Some(a)
-          (Some(a), Some(c)) if c.is_(@library.primes_elem()) => Some(a)
-          _ => None
-        }
-      })
+      // it when its corner is taken, unless a top one joins primes there
+      // (`resolve_attach`).
+      let attachments = []
+      match (t, tr) {
+        (Some(a), None) => attachments.push(a)
+        (Some(a), Some(c)) if c.is_(@library.primes_elem()) =>
+          attachments.push(a)
+        _ => ()
+      }
+      if (b, br) is (Some(a), None) {
+        attachments.push(a)
+      }
       let limits = match self.drawn_limits(base, attachments) {
         Some(limits) => limits
         None => limits_of(base, one, chain)

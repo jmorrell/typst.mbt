@@ -29,10 +29,10 @@ priv struct Block {
   mut start : Region?
   /// Where the start tag is in its region: a table cell's top left corner.
   mut start_at : @library.Point
-  /// The region of the end tag that closed the block on its page, and
-  /// where it is in it; `None` if no end tag did.
-  mut end : (Region, @library.Point)?
   children : Array[Child]
+  /// What was laid out in the block and hidden, with its size
+  /// (`@library.Mark::Hidden`): it draws nothing, so it is no child.
+  hidden : Array[Placed]
 }
 
 ///|
@@ -149,6 +149,9 @@ priv enum BlockKind {
   Image
   /// An equation; `true` if it is a block.
   Equation(Bool)
+  /// The number of a numbered equation, which layout marks
+  /// (`@library.MarkKind::EquationNumber`).
+  EquationNumber
   Table
   /// A table cell; `true` for a repeated header or footer cell, which a
   /// slide shows again.
@@ -216,8 +219,8 @@ fn Block::new(kind : BlockKind, elem : @library.Content?) -> Block {
     continued: false,
     start: None,
     start_at: @library.Point::zero(),
-    end: None,
     children: [],
+    hidden: [],
   }
 }
 
@@ -241,7 +244,7 @@ fn Block::continuation(self : Block, start : Region?) -> Block {
     continued: true,
     start,
     start_at: @library.Point::zero(),
-    end: None,
     children: [],
+    hidden: [],
   }
 }

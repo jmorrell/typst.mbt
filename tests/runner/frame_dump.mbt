@@ -224,7 +224,9 @@ fn FrameEncoder::frame(
   let kind = if frame.kind().is_hard() { "hard" } else { "soft" }
   let items : Array[(@library.Point, @library.FrameItem)] = []
   for entry in frame.items() {
-    if !(self.tag_names_only && self.skips(entry.1)) {
+    // Upstream has no marks (`@library.Mark`): they are left out, and what
+    // remains is upstream's frame.
+    if !(entry.1 is Mark(_)) && !(self.tag_names_only && self.skips(entry.1)) {
       items.push(entry)
     }
   }
@@ -401,6 +403,8 @@ fn FrameEncoder::item(
       rec.append(tag_flags_enc(flags))
       self.record(rec)
     }
+    // Left out (`FrameEncoder::frame`).
+    Mark(_) => ()
   }
   self.frames(deferred)
 }

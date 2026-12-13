@@ -152,9 +152,27 @@ pub fn Frame::kind(self : Frame) -> FrameKind {
 }
 
 ///|
-/// Whether the frame contains no items.
+/// Whether the frame contains no items. Marks count for nothing
+/// ([Frame::content_len]).
 pub fn Frame::is_empty(self : Frame) -> Bool {
-  self.items.is_empty()
+  self.content_len(limit=1) == 0
+}
+
+///|
+/// How many items the frame has, but its marks, counted up to `limit`:
+/// layout decides by it as upstream does by the number of items, so marks
+/// change no decision ([Mark]).
+pub fn Frame::content_len(self : Frame, limit? : Int32) -> Int32 {
+  let mut n = 0
+  for entry in self.items {
+    if !(entry.1 is Mark(_)) {
+      n += 1
+      if limit is Some(limit) && n >= limit {
+        break
+      }
+    }
+  }
+  n
 }
 
 ///|
@@ -348,7 +366,7 @@ pub fn Frame::retain(self : Frame, filter : (FrameItem) -> Bool) -> Unit {
 /// Whether the given frame should be inlined.
 fn Frame::should_inline(self : Frame, frame : Frame) -> Bool {
   // We do not inline big frames and hard frames.
-  frame.kind().is_soft() && (self.items.is_empty() || frame.items.length() <= 5)
+  frame.kind().is_soft() && (self.is_empty() || frame.content_len(limit=6) <= 5)
 }
 
 ///|
@@ -466,7 +484,7 @@ pub fn Frame::hide(self : Frame) -> Unit {
         group.frame.hide()
         !group.frame.is_empty()
       }
-      Tag(_) => true
+      Tag(_) | Mark(_) => true
       _ => false
     }
   })
@@ -664,6 +682,42 @@ pub(all) enum FrameItem {
   Link(Destination, Axes[Abs])
   /// An introspectable element that produced something within this frame.
   Tag(Tag)
+  /// Structure that layout states for exporters (not upstream; see [Mark]).
+  Mark(Mark)
+}
+
+///|
+/// Structure that layout states for exporters, where it builds it, so that
+/// an exporter that needs it (PPTX) does not infer it from the glyphs (not
+/// upstream).
+///
+/// A mark draws nothing, is not introspectable and counts for nothing in
+/// layout: a frame inlines, groups and tests empty as if its marks were not
+/// there ([Frame::content_len]), so an exporter that ignores marks sees
+/// upstream's frames. Marks are frame data, cached and replayed with the
+/// frames. Where layout drops a frame as empty, its marks go with it.
+#derive(Eq)
+pub(all) enum Mark {
+  /// The start of what layout laid out for a purpose. The next `End` at
+  /// the same level of the same frame ends it: the items between are what
+  /// it laid out for it, in its frame or in groups.
+  Start(MarkKind)
+  /// The end of the last `Start`.
+  End
+  /// Content of this size and baseline (from its top) was laid out here,
+  /// with its top left corner at the mark, and hidden (`HideElem`): it
+  /// takes its room and shows nothing. Hidden glyphs leave no other trace
+  /// in the frame.
+  Hidden(Axes[Abs], Abs)
+}
+
+///|
+/// What a pair of marks encloses.
+#derive(Eq)
+pub(all) enum MarkKind {
+  /// The number of a numbered equation, laid out apart and added after the
+  /// equation's content in each region (`add_equation_number`).
+  EquationNumber
 }
 
 ///|

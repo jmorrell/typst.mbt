@@ -684,7 +684,8 @@ fn should_skip_first_frame(fragment : @library.Fragment) -> Bool {
 ///
 /// HACK: Also consider frames empty if they only contain tags. Table and
 /// grid cells need to be locatable for pdf accessibility, but the
-/// introspection tags interfere with the layouting.
+/// introspection tags interfere with the layouting. Marks count for
+/// nothing (`@library.Mark`).
 fn is_empty_frame(frame : @library.Frame) -> Bool {
-  frame.items().iter().all(entry => entry.1 is Tag(_))
+  frame.items().iter().all(entry => entry.1 is (Tag(_) | Mark(_)))
 }

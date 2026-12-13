@@ -2322,7 +2322,7 @@ test "what a show rule or context makes in an equation is not its number" {
 }
 
 ///|
-test "a number's glyphs come from its numbering" {
+test "an equation's number is what layout marks as its number" {
   // A numbering that shows nothing leaves all to the equation; one in
   // several runs, raised, spaced or with an equation, is all number, from
   // a helper too; what a show rule leaves of the formula stays its; a
@@ -2402,6 +2402,93 @@ test "a number's glyphs come from its numbering" {
       #|    display "𝑒 = 𝑓" NewComputerModernMath 11 #000000 en
       #|warning: PPTX export could not match an equation to its layout (the equation is text; rules from outside it, such as show rules, may change it)
       #|warning: PowerPoint's equations cannot hold `context` (the equation is text)
+      #|
+    ),
+  )
+}
+
+///|
+test "an equation's number needs no span of its own" {
+  // Text a numbering function makes from a string, content it shares with
+  // the equation, a function with arguments, a rule drawn in it, and a
+  // rebuilt equation's number made by a function.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 220pt, margin: 10pt)
+        #|#set math.equation(numbering: n => text(blue, numbering("(1)", n)))
+        #|$ a = b $
+        #|#let tail = [7]
+        #|#set math.equation(numbering: n => tail)
+        #|$ x = #tail $
+        #|#let fmt(prefix, n) = [#prefix (#n)]
+        #|#set math.equation(numbering: fmt.with([Eq.]))
+        #|$ c = d $
+        #|#set math.equation(numbering: n => underline[(#n)])
+        #|$ e = f $
+        #|#let call(f, ..args) = f(..args)
+        #|#call(math.equation, block: true, numbering: n => str(n), call(math.binom, [a], [b]))
+      ),
+    ),
+    content=(
+      #|box 26.19,7.63 167.62x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "𝑎 = 𝑏" NewComputerModernMath 11 #000000 en
+      #|box 195.94,6.63 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(1)" NewComputerModernMath 11 #0074d9 en
+      #|box 26.19,28.47 167.62x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "𝑥 = 7" NewComputerModernMath 11 #000000 en
+      #|box 204.5,27.47 5.5x15 nowrap
+      #|  par left spacing 15
+      #|    "7" NewComputerModernMath 11 #000000 en
+      #|box 26.19,49.54 167.62x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "𝑐 = 𝑑" NewComputerModernMath 11 #000000 en
+      #|box 175.93,48.54 34.07x15 nowrap
+      #|  par left spacing 15
+      #|    "Eq. (3)" NewComputerModernMath 11 #000000 en
+      #|box 26.19,70.62 167.62x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "𝑒 = 𝑓" NewComputerModernMath 11 #000000 en
+      #|box 195.94,69.62 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(4)" NewComputerModernMath 11 #000000 en underline
+      #|box 26.19,94.43 167.62x21.92
+      #|  par center spacing 21.92 as 100%
+      #|    display "(a¦b)" NewComputerModernMath 11 #000000 en
+      #|box 204.5,97.68 5.5x15 nowrap
+      #|  par left spacing 15
+      #|    "5" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a breakable equation has a number in each region" {
+  // Layout numbers each region the equation is in; each is a number.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 90pt, margin: 10pt, columns: 2)
+        #|#set math.equation(numbering: "(1)")
+        #|#show math.equation: set block(breakable: true)
+        #|#v(30pt)
+        #|$ a \ b \ c \ d \ e $
+      ),
+    ),
+    content=(
+      #|box 10,38.35 200x33.67
+      #|  par left spacing 33.67 as 100% indent 45.09
+      #|    display "𝑎; 𝑏; 𝑐; 𝑑; 𝑒" NewComputerModernMath 11 #000000 en
+      #|box 91.94,48.77 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(1)" NewComputerModernMath 11 #000000 en
+      #|box 195.94,12.7 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(1)" NewComputerModernMath 11 #000000 en
       #|
     ),
   )

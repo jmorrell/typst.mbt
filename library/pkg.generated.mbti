@@ -6747,6 +6747,7 @@ pub fn Frame::clear(Self) -> Unit
 pub fn Frame::clear_baseline(Self) -> Unit
 pub fn Frame::clip(Self, Curve) -> Unit
 pub fn Frame::clone(Self) -> Self
+pub fn Frame::content_len(Self, limit? : Int32) -> Int32
 pub fn Frame::deep_clone(Self) -> Self
 pub fn Frame::descent(Self) -> Abs
 pub fn Frame::fill(Self, Paint) -> Unit
@@ -6804,6 +6805,7 @@ pub(all) enum FrameItem {
   Image(Image, Axes[Abs], @moonbitlang/typst/syntax.Span)
   Link(Destination, Axes[Abs])
   Tag(Tag)
+  Mark(Mark)
 }
 pub fn FrameItem::clone(Self) -> Self
 pub impl Fingerprint for FrameItem
@@ -8306,6 +8308,18 @@ pub impl[T : Fold] Fold for Margin[T]
 pub impl[T : FromValue] FromValue for Margin[T]
 pub impl[T : IntoValue + Eq] IntoValue for Margin[T]
 pub impl[T : Reflect] Reflect for Margin[T]
+
+#derive(Eq)
+pub(all) enum Mark {
+  Start(MarkKind)
+  End
+  Hidden(Axes[Abs], Abs)
+}
+
+#derive(Eq)
+pub(all) enum MarkKind {
+  EquationNumber
+}
 
 pub struct MatElem(Content)
 pub fn MatElem::align(Self, StyleChain) -> HAlignment

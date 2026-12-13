@@ -33,6 +33,9 @@ fn dump(
       text.reset()
     }
   }
+  if !block.hidden.is_empty() {
+    out.write_string("  ".repeat(depth) + "<hidden \{block.hidden.length()}>\n")
+  }
   for i, child in block.children {
     match child {
       Sub(sub) => {
@@ -96,6 +99,7 @@ fn kind_name(kind : BlockKind) -> String {
     Caption => "caption"
     Image => "image"
     Equation(_) => "equation"
+    EquationNumber => "equation-number"
     Table => "table"
     TableCell(false) => "cell"
     TableCell(true) => "cell(repeated)"
@@ -269,6 +273,31 @@ test "figures, images, equations and raw" {
 }
 
 ///|
+test "an equation's number and hidden pieces are what layout marks" {
+  inspect(
+    tree(
+      (
+        #|#set math.equation(numbering: n => [(#n#hide[!])])
+        #|$ a + #hide[$b c$] $
+      ),
+    ),
+    content=(
+      #|page 1
+      #|  equation
+      #|    "𝑎+"
+      #|    artifact(other)
+      #|      <hidden 2>
+      #|    equation-number
+      #|      "(1"
+      #|      artifact(other)
+      #|        <hidden 1>
+      #|      ")"
+      #|
+    ),
+  )
+}
+
+///|
 test "a paragraph broken across pages continues on the next page" {
   inspect(
     tree(
@@ -369,6 +398,7 @@ test "a hidden heading keeps its tag, as touying titles do" {
       #|  place
       #|    artifact(other)
       #|      heading
+      #|        <hidden 2>
       #|  par
       #|    "Slide title"
       #|

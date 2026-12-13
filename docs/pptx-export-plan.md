@@ -960,24 +960,19 @@ XML.
     structure for (`box`, `context`, images), keeps the equation as text
     (linearised runs, §3.2) with a warning; so do warnings for what OMML
     leaves out only when the equation is OMML. A numbered equation's
-    number is laid out in a frame of its own and added after the content
-    (`add_equation_number`), so on a page it is the equation's last texts.
-    Their glyphs tell which: they come from the numbering's code, a
-    function's and what it captures, or, with no span of their
-    own, get the equation's (`.spanned(span)`), as a pattern's do. What a
-    show rule or `context` made in the equation comes from neither, and a
-    numbering that shows nothing leaves all to the equation. A package
-    that rebuilds the equation and its content at one call site (touying)
-    gives the content the equation's span too: a pattern's number is then
-    told by the formula (the texts before it show its characters), or,
-    when the equation stays text, is the texts at the end that follow one
-    another on one baseline of its frame, as the runs of the number's line
-    do. The number is a paragraph of its own whose box hugs it, beside an
-    equation of several lines, in a heading or in a grid cell too; an
-    equation in it (a numbering may give one) stays an inline equation,
-    and what it hides takes no room in the equation. Known limit: numbers
-    of a breakable equation in two columns of one page are taken for its
-    content but the last.
+    number is not part of it: layout lays the number out apart and adds
+    it after the content in each region (`add_equation_number`), and
+    marks it there (`Mark::Start(EquationNumber)` … `Mark::End`, see
+    [export marks](export-marks.md)). The walker makes the marked items an
+    `EquationNumber` block. Nothing is inferred from spans, characters or
+    places, so show rules, `context`, numbering functions of any kind and
+    rebuilt equations (touying) make no difference, nor do the numbers of
+    a breakable equation in each column. The number is a paragraph of its
+    own whose box hugs it, beside an equation of several lines, in a
+    heading or in a grid cell too; what follows it is the equation's, in
+    its next region. An equation in a number (a numbering may give one)
+    stays an inline equation, and what a number draws or hides is not the
+    equation's.
   - `hide` in an equation is a phantom (`m:phant` with `m:show` off),
     which takes the room Typst lays the hidden piece out in and shows
     nothing: touying hides what a later subslide shows this way. Typst
@@ -990,19 +985,20 @@ XML.
     operator takes the hidden start of its operand. A hidden base is a
     group (its tags are items too), which has no limits: its attachments
     are scripts. Limits are judged from the top and bottom attachments
-    that are all shown. Hidden glyphs are not in the frame, but the `hide`
-    element's tags are at the piece's sides, on its baseline: the room is
-    that of the equation's line (`Line::marks`), wherever in it the piece
-    is (a numerator, a limit), or, of an equation of several rows, of the
-    row within half an em. So no space stands for it beside an inline
-    equation, and a display equation is centred with it, and with rows
-    that are all hidden, which have no line. The room is the equation's
-    whichever paragraph its text goes to, and only where PowerPoint shows
-    it as an equation; a piece that a line break splits counts only where
-    it starts and ends. The fallback leaves out what is hidden, and the
-    operators and separators of hidden scripts, indices and lines. Known
-    limit: the room is only as high as what is drawn, as the tags have no
-    height.
+    that are all shown and whose corner is free (a top one also when it
+    joins primes there). Hidden glyphs are not in the frame; layout marks
+    each hidden frame with its size and baseline (`Mark::Hidden`), so the
+    room is known glyph by glyph, on each line a break splits it into.
+    It is that of the equation's line (`Line::marks`), wherever in it the
+    piece is (a numerator, a limit), or, of an equation of several rows,
+    of the row within half an em. So no space stands for it beside an
+    inline equation, and a display equation is centred with it, and with
+    rows that are all hidden, which have no line. The room is the
+    equation's whichever paragraph its text goes to, and only where
+    PowerPoint shows it as an equation. The fallback leaves out what is
+    hidden, and the operators and separators of hidden scripts, indices
+    and lines. Known limit: the boxes take the room's width, not yet its
+    height, which the marks also give.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is
     PowerPoint's to make. Its size is that of its largest text, or of the

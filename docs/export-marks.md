@@ -1,0 +1,63 @@
+# Export marks
+
+Frames may carry marks (`@library.Mark`, the frame item `Mark`), which are
+not upstream. A mark states structure that layout builds, where it builds
+it, for an exporter that needs that structure and could otherwise only
+infer it from the glyphs. The PPTX exporter is the first such exporter.
+
+## Why
+
+An editable export needs more than what is drawn. It must know which items
+are an equation's number, or how much room a hidden piece takes. Typst's
+frames do not record this, and upstream's exporters do not need it. The
+PDF exporter's tagging, for example, keeps the number inside the formula.
+Inferring such structure from spans, characters or geometry fails whenever
+a show rule, a captured value, a rebuilt equation or a font changes what
+the inference relies on. Only layout knows for sure, so layout states it.
+
+## The contract
+
+- **A mark changes nothing upstream does.**
+  - It draws nothing. It is not introspectable: the introspector, queries
+    and counters do not see it.
+  - Renderers and PDF tagging skip it.
+  - `Frame::hide` keeps it, as it keeps tags.
+- **Layout decides as if there were no marks.**
+  - `Frame::is_empty` and `Frame::content_len` leave marks out.
+  - Inlining (`should_inline`), the empty-frame checks of grid and list
+    layout, and the migratable flow items do the same.
+  - So a frame inlines, groups and tests empty as upstream's does.
+- **The frame dump leaves marks out.** Stages that compare frames with
+  upstream (`paged`, the SVG and PDF stages) compare upstream's frames.
+  Their counts and byte-identical counts must not change when a mark is
+  added.
+- **Marks are frame data.** They are hashed, cached and replayed with
+  their frames, so incremental compilation needs nothing new.
+- **A pair is balanced in its frame.**
+  - `Start(kind)` and `End` come in pairs within one frame, and what lies
+    between them is balanced too.
+  - Inlining moves the items of a frame together, so a pair stays balanced
+    in whatever frame it ends up in. One region's pair never reaches
+    another's.
+- **Marks go where their frame goes.** Where layout drops a frame as
+  empty, its marks go with it. A mark is pushed into the frame whose
+  structure it states, never into one that layout may discard.
+
+## Marks
+
+| Mark | Where | States |
+| --- | --- | --- |
+| `Start(EquationNumber)` … `End` | `add_equation_number`, around the number's frame | the items of a numbered equation's number, in each region |
+| `Hidden(size, baseline)` | `modify_frame`, after `Frame::hide` | content of that size and baseline was laid out here and hidden; its top left corner is at the mark |
+
+## Adding a mark
+
+1. Add the variant or kind to `@library.Mark`, with what it states and
+   where it is pushed.
+2. Push it in layout, in the frame whose structure it states.
+3. Handle it where the compiler asks: every match over frame items must
+   decide. Skip it unless the code is an exporter that reads it.
+4. Check parity: the `paged`, `svg`, `svg-replay`, `pdf-semantic`,
+   `pdf-semantic-replay`, `pdftags`, `render` and `recompile` stages keep
+   their counts.
+5. Add it to the table above.

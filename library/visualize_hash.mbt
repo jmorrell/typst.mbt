@@ -656,6 +656,19 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
       state.write_discriminant(5)
       state.write(tag)
     }
+    // Not upstream ([Mark]).
+    Mark(mark) => {
+      state.write_discriminant(6)
+      match mark {
+        Start(EquationNumber) => state.write_discriminant(0)
+        End => state.write_discriminant(1)
+        Hidden(size, baseline) => {
+          state.write_discriminant(2)
+          state.write_size(size)
+          state.write_abs(baseline)
+        }
+      }
+    }
   }
 }
 

@@ -93,6 +93,12 @@ fn modify_frame(
   }
   if modifiers.hidden {
     frame.hide()
+    // What is hidden takes its room and leaves no other trace in the frame
+    // (not upstream; see `@library.Mark`).
+    frame.push(
+      @library.Point::zero(),
+      Mark(Hidden(frame.size(), frame.baseline())),
+    )
   }
 }
 
