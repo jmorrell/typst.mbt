@@ -291,8 +291,9 @@ fn text_body(
       right=Emu(right),
       bottom=Emu(bottom),
     )
-    // A display equation alone, which PowerPoint sets to heights of its
-    // own, is centred where Typst centred it: the box is its ink.
+    // A display equation alone, which PowerPoint may set taller or
+    // shorter than Typst, is centred where Typst centred it: the box is
+    // its line (`math_line`).
     .with_anchor(
       if plan.paragraphs is [par] && par.display_math() {
         AnchorCenter

@@ -75,15 +75,15 @@ test "a table is PowerPoint's table, with its grid, spans and text" {
     content=(
       #|table 20,20 cols 60 200 rows 17.1 17.24 31.63 header
       #|  cell 0,0 lines #000000 1
-      #|    text "A" inset 5 1.41 5 1.44
+      #|    text "A" inset 5 1.1 5 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "B" inset 5 1.41 5 1.44
+      #|    text "B" inset 5 1.1 5 2.25
       #|  cell 1,0 span 1x2 lines #000000 1
-      #|    text "x" inset 5 1.45 5 5
+      #|    text "x" inset 5 1.24 5 5
       #|  cell 1,1 lines #000000 1
-      #|    text "y" inset 5 1.45 5 1.4
+      #|    text "y" inset 5 1.24 5 2.25
       #|  cell 2,1 lines #000000 1
-      #|    text "z long text that wraps over two lines in its cell, maybe three" inset 5 1.45 2.25 1.4
+      #|    text "z long text that wraps over two lines in its cell, maybe three" inset 5 1.43 2.25 2.44
       #|
     ),
   )
@@ -110,29 +110,29 @@ test "fills, strokes and alignment are the cells'" {
     content=(
       #|table 20,20 cols 51.79 33.21 27.9 rows 17.24 17.24 17.24 17.24
       #|  cell 0,0 lines t none, r none, b #0074d9 2, l none
-      #|    text "Name" inset 5 1.45 5 1.4
+      #|    text "Name" inset 5 1.24 5 2.25
       #|  cell 0,1 lines t none, r none, b #0074d9 2, l none
-      #|    text "Kind" inset 5 1.45 0 1.4
+      #|    text "Kind" inset 5 1.24 0 2.25
       #|  cell 0,2 middle lines t none, r none, b #0074d9 2, l none
-      #|    text "Size" inset 5 1.45 0 1.4
+      #|    text "Size" inset 5 1.24 0 2.25
       #|  cell 1,0 fill #e6e6e6 lines t #0074d9 2, r none, b none, l none
-      #|    text "walk.mbt" inset 5 1.45 0 1.4
+      #|    text "walk.mbt" inset 5 1.24 0 2.25
       #|  cell 1,1 fill #e6e6e6 lines t #0074d9 2, r none, b none, l none
-      #|    text "stage" inset 5 1.45 0 1.4
+      #|    text "stage" inset 5 1.24 0 2.25
       #|  cell 1,2 fill #e6e6e6 middle lines t #0074d9 2, r none, b none, l none
-      #|    text "12" inset 0 1.45 5 1.4
+      #|    text "12" inset 0 1.24 5 2.25
       #|  cell 2,0
-      #|    text "plan.mbt" inset 5 1.45 0 1.4
+      #|    text "plan.mbt" inset 5 1.24 0 2.25
       #|  cell 2,1
-      #|    text "stage" inset 5 1.45 0 1.4
+      #|    text "stage" inset 5 1.24 0 2.25
       #|  cell 2,2 middle
-      #|    text "9" inset 5 1.45 5 1.4
+      #|    text "9" inset 5 1.24 5 2.25
       #|  cell 3,0 fill #e6e6e6
-      #|    text "emit.mbt" inset 5 1.45 0 1.4
+      #|    text "emit.mbt" inset 5 1.24 0 2.25
       #|  cell 3,1 fill #e6e6e6
-      #|    text "stage" inset 5 1.45 0 1.4
+      #|    text "stage" inset 5 1.24 0 2.25
       #|  cell 3,2 fill #e6e6e6 middle
-      #|    text "7" inset 5 1.45 5 1.4
+      #|    text "7" inset 5 1.24 5 2.25
       #|
     ),
   )
@@ -155,39 +155,39 @@ test "a table broken across pages is a table on each, its header repeated" {
       #|slide 1
       #|table 10,10 cols 23.15 23.14 rows 17.24 17.24 17.24 17.24 header
       #|  cell 0,0 lines #000000 1
-      #|    text "H1" inset 5 1.45 0 1.4
+      #|    text "H1" inset 5 1.24 0 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "H2" inset 5 1.45 0 1.4
+      #|    text "H2" inset 5 1.24 0 2.25
       #|  cell 1,0 lines #000000 1
-      #|    text "r0" inset 5 1.45 0 1.4
+      #|    text "r0" inset 5 1.24 0 2.25
       #|  cell 1,1 lines #000000 1
-      #|    text "v0" inset 5 1.45 0 1.4
+      #|    text "v0" inset 5 1.24 0 2.25
       #|  cell 2,0 lines #000000 1
-      #|    text "r1" inset 5 1.45 0 1.4
+      #|    text "r1" inset 5 1.24 0 2.25
       #|  cell 2,1 lines #000000 1
-      #|    text "v1" inset 5 1.45 0 1.4
+      #|    text "v1" inset 5 1.24 0 2.25
       #|  cell 3,0 lines #000000 1
-      #|    text "r2" inset 5 1.45 0 1.4
+      #|    text "r2" inset 5 1.24 0 2.25
       #|  cell 3,1 lines #000000 1
-      #|    text "v2" inset 5 1.45 0 1.4
+      #|    text "v2" inset 5 1.24 0 2.25
       #|slide 2
       #|table 10,10 cols 23.15 23.14 rows 17.24 17.24 17.24 17.24 header
       #|  cell 0,0 lines #000000 1
-      #|    text "H1" inset 5 1.45 0 1.4
+      #|    text "H1" inset 5 1.24 0 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "H2" inset 5 1.45 0 1.4
+      #|    text "H2" inset 5 1.24 0 2.25
       #|  cell 1,0 lines #000000 1
-      #|    text "r3" inset 5 1.45 0 1.4
+      #|    text "r3" inset 5 1.24 0 2.25
       #|  cell 1,1 lines #000000 1
-      #|    text "v3" inset 5 1.45 0 1.4
+      #|    text "v3" inset 5 1.24 0 2.25
       #|  cell 2,0 lines #000000 1
-      #|    text "r4" inset 5 1.45 0 1.4
+      #|    text "r4" inset 5 1.24 0 2.25
       #|  cell 2,1 lines #000000 1
-      #|    text "v4" inset 5 1.45 0 1.4
+      #|    text "v4" inset 5 1.24 0 2.25
       #|  cell 3,0 lines #000000 1
-      #|    text "r5" inset 5 1.45 0 1.4
+      #|    text "r5" inset 5 1.24 0 2.25
       #|  cell 3,1 lines #000000 1
-      #|    text "v5" inset 5 1.45 0 1.4
+      #|    text "v5" inset 5 1.24 0 2.25
       #|
     ),
   )
@@ -212,13 +212,13 @@ test "gutters, no strokes and colspans" {
     content=(
       #|table 10,10 cols 50 4 50 4 50 rows 17.24 4 17.24
       #|  cell 0,0 span 3x1 fill #7fdbff
-      #|    text "wide" inset 5 1.45 5 1.4
+      #|    text "wide" inset 5 1.24 5 2.25
       #|  cell 0,4 fill #7fdbff
-      #|    text "c" inset 5 1.45 5 1.4
+      #|    text "c" inset 5 1.24 5 2.25
       #|  cell 2,0 fill #7fdbff
-      #|    text "d" inset 5 1.45 5 1.4
+      #|    text "d" inset 5 1.24 5 2.25
       #|  cell 2,2 span 3x1 fill #7fdbff
-      #|    text "e" inset 5 1.45 5 1.4
+      #|    text "e" inset 5 1.24 5 2.25
       #|
     ),
   )
@@ -237,7 +237,7 @@ test "a table in a cell, or turned, stays as it is laid out" {
     content=(
       #|table 10,10 cols 33.87 35.97 rows 27.24
       #|  cell 0,0 lines #000000 1
-      #|    text "outer" inset 5 1.45 0 5
+      #|    text "outer" inset 5 1.24 0 5
       #|  cell 0,1 lines #000000 1
       #|line 48.87,14.5 0x18.24 stroke #000000 1
       #|line 61.85,14.5 0x18.24 stroke #000000 1
@@ -277,10 +277,10 @@ test "a picture or a shape in a cell is drawn over the table" {
     content=(
       #|table 10,10 cols 29.49 30 rows 20 18
       #|  cell 0,0 lines #000000 1
-      #|    text "logo" inset 5 1.45 0 4.16
+      #|    text "logo" inset 5 1.24 0 5
       #|  cell 0,1 lines #000000 1
       #|  cell 1,0 lines #000000 1
-      #|    text "dot" inset 5 1.45 0 2.16
+      #|    text "dot" inset 5 1.24 0 3.01
       #|  cell 1,1 lines #000000 1
       #|picture png 44.49,15 20x10
       #|ellipse 44.49,35 8x8 fill #ff4136
@@ -307,21 +307,21 @@ test "a row broken across pages" {
       #|slide 1
       #|table 10,10 cols 40 140 rows 17.24 82.76
       #|  cell 0,0 lines #000000 1
-      #|    text "a" inset 5 1.45 5 1.4
+      #|    text "a" inset 5 1.24 5 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "short" inset 5 1.45 5 1.4
+      #|    text "short" inset 5 1.24 5 2.25
       #|  cell 1,0 lines #000000 1
-      #|    text "b" inset 5 1.45 5 5
+      #|    text "b" inset 5 1.24 5 5
       #|  cell 1,1 lines #000000 1
-      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magnam aliquam" inset 5 1.45 4.36 5
+      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magnam aliquam" inset 5 2.01 4.36 5
       #|slide 2
       #|table 10,10 cols 40 140 rows 46.01 17.24
       #|  cell 0,1 lines #000000 1
-      #|    text "quaerat voluptatem. Ut enim aeque doleamus animo, cum corpore dolemus, fieri." inset 5 1.45 2.25 1.4
+      #|    text "quaerat voluptatem. Ut enim aeque doleamus animo, cum corpore dolemus, fieri." inset 5 1.63 2.25 2.64
       #|  cell 1,0 lines #000000 1
-      #|    text "c" inset 5 1.45 5 1.4
+      #|    text "c" inset 5 1.24 5 2.25
       #|  cell 1,1 lines #000000 1
-      #|    text "after" inset 5 1.45 5 1.4
+      #|    text "after" inset 5 1.24 5 2.25
       #|
     ),
   )
@@ -339,13 +339,13 @@ test "a footer row is the table's last row" {
     content=(
       #|table 10,10 cols 28.82 15.11 rows 17.24 17.24 footer
       #|  cell 0,0 lines #000000 1
-      #|    text "a" inset 5 1.45 5 1.4
+      #|    text "a" inset 5 1.24 5 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "1" inset 5 1.45 0 1.4
+      #|    text "1" inset 5 1.24 0 2.25
       #|  cell 1,0 lines #000000 1
-      #|    text "sum" inset 5 1.45 0 1.4
+      #|    text "sum" inset 5 1.24 0 2.25
       #|  cell 1,1 lines #000000 1
-      #|    text "1" inset 5 1.45 0 1.4
+      #|    text "1" inset 5 1.24 0 2.25
       #|
     ),
   )
@@ -367,14 +367,14 @@ test "a table whose frame layout inlined into a grid cell keeps its size" {
     content=(
       #|table 10,10 cols 15.03 15.42 rows 17.24
       #|  cell 0,0
-      #|    text "a" inset 5 1.45 0 1.4
+      #|    text "a" inset 5 1.24 0 2.25
       #|  cell 0,1
-      #|    text "b" inset 5 1.45 0 1.4
+      #|    text "b" inset 5 1.24 0 2.25
       #|table 150,10 cols 14.71 15.57 rows 17.24
       #|  cell 0,0 lines #000000 1
-      #|    text "c" inset 5 1.45 0 1.4
+      #|    text "c" inset 5 1.24 0 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "d" inset 5 1.45 0 1.4
+      #|    text "d" inset 5 1.24 0 2.25
       #|
     ),
   )
@@ -397,33 +397,33 @@ test "large text and any inset keep text in its cell" {
     content=(
       #|table 10,10 cols 48.29 24.88 rows 20.53
       #|  cell 0,0 lines #000000 1
-      #|    text "Name" inset 5 0 0 0
+      #|    text "Name" inset 5 0.53 0 1
       #|  cell 0,1 lines #000000 1
-      #|    text "42" inset 5 0 0 0
+      #|    text "42" inset 5 0.53 0 1
       #|table 10,10 cols 5.03 5.42 rows 7.24
       #|  cell 0,0 lines #000000 1
-      #|    text "a" inset 0 0 0 0
+      #|    text "a" inset 0 0.49 0 0
       #|  cell 0,1 lines #000000 1
-      #|    text "b" inset 0 0 0 0
+      #|    text "b" inset 0 0.49 0 0
       #|table 10,10 cols 54.73 55.56 rows 27.24 27.24
       #|  cell 0,0 lines #000000 1
-      #|    text "Method" inset 10 6.45 0 6.4
+      #|    text "Method" inset 10 6.24 0 7.25
       #|  cell 0,1 lines #000000 1
-      #|    text "Latency" inset 10 6.45 0 6.4
+      #|    text "Latency" inset 10 6.24 0 7.25
       #|  cell 1,0 lines #000000 1
-      #|    text "12 ms" inset 10 6.45 0 6.4
+      #|    text "12 ms" inset 10 6.24 0 7.25
       #|  cell 1,1 lines #000000 1
-      #|    text "x" inset 10 6.45 10 6.4
+      #|    text "x" inset 10 6.24 10 7.25
       #|table 10,10 cols 16.03 16.42 rows 18.24
       #|  cell 0,0 lines #000000 1
-      #|    text "a" inset 5.5 1.95 0 1.9
+      #|    text "a" inset 5.5 1.74 0 2.75
       #|  cell 0,1 lines #000000 1
-      #|    text "b" inset 5.5 1.95 0 1.9
+      #|    text "b" inset 5.5 1.74 0 2.75
       #|table 10,10 cols 100 100 rows 17.24
       #|  cell 0,0 lines #000000 1
-      #|    text "a" inset 10 1.45 10 1.4
+      #|    text "a" inset 10 1.24 10 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "b" inset 10 1.45 10 1.4
+      #|    text "b" inset 10 1.24 10 2.25
       #|
     ),
   )
@@ -443,13 +443,13 @@ test "a table on a filled block keeps its text in its cells" {
       #|rect 10,10 55.36x54.48 fill #f0f0f0
       #|table 20,20 cols 17.65 17.71 rows 17.24 17.24
       #|  cell 0,0 lines #000000 1
-      #|    text "A" inset 5 1.45 0 1.4
+      #|    text "A" inset 5 1.24 0 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "B" inset 5 1.45 0 1.4
+      #|    text "B" inset 5 1.24 0 2.25
       #|  cell 1,0 lines #000000 1
-      #|    text "C" inset 5 1.45 0 1.4
+      #|    text "C" inset 5 1.24 0 2.25
       #|  cell 1,1 lines #000000 1
-      #|    text "D" inset 5 1.45 0 1.4
+      #|    text "D" inset 5 1.24 0 2.25
       #|
     ),
   )
@@ -476,31 +476,31 @@ test "spans over tracks that no cell starts in" {
     content=(
       #|table 10,10 cols 15.03 15.42 19.21 rows 17.24 17.24 17.24
       #|  cell 0,0 span 2x2 lines #000000 1
-      #|    text "Big" inset 5 1.45 0 5
+      #|    text "Big" inset 5 1.24 0 5
       #|  cell 0,2 lines #000000 1
-      #|    text "r0" inset 5 1.45 0 1.4
+      #|    text "r0" inset 5 1.24 0 2.25
       #|  cell 1,2 lines #000000 1
-      #|    text "r1" inset 5 1.45 0 1.4
+      #|    text "r1" inset 5 1.24 0 2.25
       #|  cell 2,0 lines #000000 1
-      #|    text "a" inset 5 1.45 0 1.4
+      #|    text "a" inset 5 1.24 0 2.25
       #|  cell 2,1 lines #000000 1
-      #|    text "b" inset 5 1.45 0 1.4
+      #|    text "b" inset 5 1.24 0 2.25
       #|  cell 2,2 lines #000000 1
-      #|    text "c" inset 5 1.45 0 1.4
+      #|    text "c" inset 5 1.24 0 2.25
       #|table 10,10 cols 40 80 rows 17.24 17.24
       #|  cell 0,0 span 2x1 lines #000000 1
-      #|    text "Header" inset 5 1.45 5 1.4
+      #|    text "Header" inset 5 1.24 5 2.25
       #|  cell 1,0 lines #000000 1
-      #|    text "a" inset 5 1.45 5 1.4
+      #|    text "a" inset 5 1.24 5 2.25
       #|  cell 1,1 lines #000000 1
-      #|    text "bc" inset 5 1.45 5 1.4
+      #|    text "bc" inset 5 1.24 5 2.25
       #|table 10,10 cols 30 30 rows 17.24 17.24
       #|  cell 0,0 span 2x1 lines #000000 1
-      #|    text "Top" inset 5 1.45 5 1.4
+      #|    text "Top" inset 5 1.24 5 2.25
       #|  cell 1,0 lines #000000 1
-      #|    text "a" inset 5 1.45 5 1.4
+      #|    text "a" inset 5 1.24 5 2.25
       #|  cell 1,1 lines #000000 1
-      #|    text "b" inset 5 1.45 5 1.4
+      #|    text "b" inset 5 1.24 5 2.25
       #|
     ),
   )
@@ -522,20 +522,20 @@ test "thin fills and gutters are cells, not lines" {
       #|table 10,10 cols 4 100 rows 17.24 17.24
       #|  cell 0,0 fill #001f3f lines #000000 1
       #|  cell 0,1 lines #000000 1
-      #|    text "Row 1" inset 5 1.45 5 1.4
+      #|    text "Row 1" inset 5 1.24 5 2.25
       #|  cell 1,0 fill #001f3f lines #000000 1
       #|  cell 1,1 lines #000000 1
-      #|    text "Row 2" inset 5 1.45 5 1.4
+      #|    text "Row 2" inset 5 1.24 5 2.25
       #|table 10,10 cols 50 1 50 rows 17.24
       #|  cell 0,0 lines #000000 1
-      #|    text "a" inset 5 1.45 5 1.4
+      #|    text "a" inset 5 1.24 5 2.25
       #|  cell 0,2 lines #000000 1
-      #|    text "b" inset 5 1.45 5 1.4
+      #|    text "b" inset 5 1.24 5 2.25
       #|table 10,10 cols 50 2 50 rows 17.24
       #|  cell 0,0 lines #000000 4
-      #|    text "a" inset 5 1.45 5 1.4
+      #|    text "a" inset 5 1.24 5 2.25
       #|  cell 0,2 lines #000000 4
-      #|    text "b" inset 5 1.45 5 1.4
+      #|    text "b" inset 5 1.24 5 2.25
       #|
     ),
   )
@@ -553,11 +553,11 @@ test "a heading in a cell heads the cell, not the slide" {
     content=(
       #|table 10,10 cols 100 100 rows 19.93 17.24
       #|  cell 0,0 span 2x1 lines #000000 1
-      #|    text "Quarterly Results" inset 5 0 5 0.01
+      #|    text "Quarterly Results" inset 5 0.93 5 0.9
       #|  cell 1,0 lines #000000 1
-      #|    text "Q1" inset 5 1.45 5 1.4
+      #|    text "Q1" inset 5 1.24 5 2.25
       #|  cell 1,1 lines #000000 1
-      #|    text "100" inset 5 1.45 5 1.4
+      #|    text "100" inset 5 1.24 5 2.25
       #|
     ),
   )
@@ -580,14 +580,14 @@ test "a scaled table, and a table right to left" {
     content=(
       #|table 10,10 cols 100 100 rows 36.48
       #|  cell 0,0 lines #000000 2
-      #|    text "a" inset 11 3.89 11 3.81
+      #|    text "a" inset 11 3.48 11 5.5
       #|  cell 0,1 lines #000000 2
-      #|    text "b" inset 11 3.89 11 3.81
+      #|    text "b" inset 11 3.48 11 5.5
       #|table 190,10 cols 40 60 rows 17.24
       #|  cell 0,1 lines #000000 1
-      #|    text "A" inset 5 1.45 5 1.4
+      #|    text "A" inset 5 1.24 5 2.25
       #|  cell 0,0 lines #000000 1
-      #|    text "B" inset 5 1.45 5 1.4
+      #|    text "B" inset 5 1.24 5 2.25
       #|
     ),
   )
@@ -613,9 +613,9 @@ test "a cell's paragraphs, list and link are one text" {
     content=(
       #|table 10,10 cols 43.18 63.93 rows 52.06
       #|  cell 0,0 lines #000000 1
-      #|    text "Pros:/fast/small" inset 5 1.45 0 5
+      #|    text "Pros:/fast/small" inset 5 1.24 0 5
       #|  cell 0,1 lines #000000 1
-      #|    text "First.Second line./A link." inset 5 1.45 0 1.4
+      #|    text "First.Second line./A link." inset 5 1.43 0 1.88
       #|
     ),
   )
@@ -638,16 +638,16 @@ test "what does not fit a cell stays as it is laid out" {
       #|table 10,10 cols 30 30 rows 17.24
       #|  cell 0,0 lines #000000 1
       #|  cell 0,1 lines #000000 1
-      #|    text "b" inset 5 1.45 5 1.4
+      #|    text "b" inset 5 1.24 5 2.25
       #|text "Supercalifragilistic"
       #|table 10,10 cols 38.92 10 rows 17.24
       #|  cell 0,0
-      #|    text "Name:" inset 5 1.45 0 1.4
+      #|    text "Name:" inset 5 1.24 0 2.25
       #|  cell 0,1
       #|table 10,10 cols 30 31.29 rows 30
       #|  cell 0,0
       #|  cell 0,1
-      #|    text "label" inset 5 1.45 0 5
+      #|    text "label" inset 5 1.24 0 5
       #|ellipse 15,15 20x20 fill #ff4136
       #|
     ),
@@ -673,32 +673,32 @@ test "a row span broken across pages" {
       #|slide 1
       #|table 10,10 cols 40 140 rows 17.24 46.01 header
       #|  cell 0,0 fill #e6e6e6 lines #000000 1
-      #|    text "H" inset 5 1.45 5 1.4
+      #|    text "H" inset 5 1.24 5 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "Head" inset 5 1.45 5 1.4
+      #|    text "Head" inset 5 1.24 5 2.25
       #|  cell 1,0 fill #e6e6e6 lines #000000 1
-      #|    text "span" inset 5 1.45 0 5
+      #|    text "span" inset 5 1.24 0 5
       #|  cell 1,1 lines #000000 1
-      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor." inset 5 1.45 2.25 1.4
+      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor." inset 5 1.63 2.25 2.64
       #|slide 2
       #|table 10,10 cols 40 140 rows 17.24 46.01 header
       #|  cell 0,0 fill #e6e6e6 lines #000000 1
-      #|    text "H" inset 5 1.45 5 1.4
+      #|    text "H" inset 5 1.24 5 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "Head" inset 5 1.45 5 1.4
+      #|    text "Head" inset 5 1.24 5 2.25
       #|  cell 1,1 lines #000000 1
-      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor." inset 5 1.45 2.25 1.4
+      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor." inset 5 1.63 2.25 2.64
       #|  cell 1,0 fill #e6e6e6 lines #000000 1
       #|slide 3
       #|table 10,10 cols 40 140 rows 17.24 17.24 header
       #|  cell 0,0 fill #e6e6e6 lines #000000 1
-      #|    text "H" inset 5 1.45 5 1.4
+      #|    text "H" inset 5 1.24 5 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "Head" inset 5 1.45 5 1.4
+      #|    text "Head" inset 5 1.24 5 2.25
       #|  cell 1,0 fill #e6e6e6 lines #000000 1
-      #|    text "c" inset 5 1.45 5 1.4
+      #|    text "c" inset 5 1.24 5 2.25
       #|  cell 1,1 lines #000000 1
-      #|    text "after" inset 5 1.45 5 1.4
+      #|    text "after" inset 5 1.24 5 2.25
       #|
     ),
   )
@@ -728,14 +728,14 @@ test "a table continued in a filled block" {
       #|rect 10,30 180x31.24 fill #f0f0f0
       #|table 18,38 cols 22.95 141.05 rows 15.24
       #|  cell 0,0 lines #000000 0.5
-      #|    text "Big" inset 4 0.45 0 0.4
+      #|    text "Big" inset 4 0.24 0 1.25
       #|  cell 0,1 lines #000000 0.5
-      #|    text "Pros: fast and small and more" inset 4 0.45 0 0.4
+      #|    text "Pros: fast and small and more" inset 4 0.24 0 1.25
       #|slide 2
       #|rect 10,10 180x31.24 fill #f0f0f0
       #|table 18,18 cols 22.95 141.05 rows 15.24
       #|  cell 0,1 lines #000000 0.5
-      #|    text "See it." inset 4 0.45 4 0.4
+      #|    text "See it." inset 4 0.24 4 1.25
       #|
     ),
   )
@@ -774,51 +774,51 @@ test "a continued page has all the table's columns" {
       #|slide 1
       #|table 10,10 cols 60 60 rows 60
       #|  cell 0,0 lines #000000 1
-      #|    text "Lorem ipsum dolor sit" inset 5 1.45 2.25 5
+      #|    text "Lorem ipsum dolor sit" inset 5 1.63 2.25 5
       #|  cell 0,1 lines #000000 1
-      #|    text "big" inset 5 1.45 5 5
+      #|    text "big" inset 5 1.24 5 5
       #|slide 2
       #|table 10,10 cols 60 60 rows 60
       #|  cell 0,0 lines #000000 1
-      #|    text "amet, consectetur adipiscing" inset 5 1.45 0.24 5
+      #|    text "amet, consectetur adipiscing" inset 5 1.63 0.24 5
       #|slide 3
       #|table 10,10 cols 60 60 rows 46.01
       #|  cell 0,0 lines #000000 1
-      #|    text "elit, sed do eiusmod tempor." inset 5 1.45 2.25 1.4
+      #|    text "elit, sed do eiusmod tempor." inset 5 1.63 2.25 2.64
       #|slide 4
       #|table 10,10 cols 60 60 rows 17.24 17.24
       #|  cell 0,0 lines #000000 1
-      #|    text "p2" inset 5 1.45 5 1.4
+      #|    text "p2" inset 5 1.24 5 2.25
       #|  cell 1,0 span 2x1 lines #000000 1
-      #|    text "foot" inset 5 1.45 5 1.4
+      #|    text "foot" inset 5 1.24 5 2.25
       #|slide 1
       #|table 10,10 cols 100 40 40 rows 80
       #|  cell 0,0 lines #000000 1
-      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor" inset 5 1.45 2.71 5
+      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor" inset 5 2.01 2.71 5
       #|  cell 0,1 lines #000000 1
-      #|    text "B" inset 5 1.45 5 5
+      #|    text "B" inset 5 1.24 5 5
       #|  cell 0,2 lines #000000 1
-      #|    text "C" inset 5 1.45 5 5
+      #|    text "C" inset 5 1.24 5 5
       #|slide 2
       #|table 10,10 cols 100 40 40 rows 31.63 17.24
       #|  cell 0,0 lines #000000 1
-      #|    text "incididunt ut labore." inset 5 1.45 4.42 1.4
+      #|    text "incididunt ut labore." inset 5 1.43 4.42 2.44
       #|  cell 1,0 lines #000000 1
-      #|    text "next" inset 5 1.45 5 1.4
+      #|    text "next" inset 5 1.24 5 2.25
       #|slide 1
       #|table 10,10 cols 40 40 100 rows 80
       #|  cell 0,0 fill #e6e6e6 lines #000000 1
-      #|    text "A" inset 5 1.45 5 5
+      #|    text "A" inset 5 1.24 5 5
       #|  cell 0,1 fill #7fdbff lines #000000 1
-      #|    text "B" inset 5 1.45 5 5
+      #|    text "B" inset 5 1.24 5 5
       #|  cell 0,2 lines #000000 1
-      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor" inset 5 1.45 2.71 5
+      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor" inset 5 2.01 2.71 5
       #|slide 2
       #|table 10,10 cols 40 40 100 rows 31.63 17.24
       #|  cell 0,2 lines #000000 1
-      #|    text "incididunt ut labore." inset 5 1.45 4.42 1.4
+      #|    text "incididunt ut labore." inset 5 1.43 4.42 2.44
       #|  cell 1,2 lines #000000 1
-      #|    text "next" inset 5 1.45 5 1.4
+      #|    text "next" inset 5 1.24 5 2.25
       #|  cell 0,1 span 1x2 fill #7fdbff lines #000000 1
       #|  cell 0,0 span 1x2 fill #e6e6e6 lines #000000 1
       #|
@@ -851,26 +851,26 @@ test "a continued table leaves its block's strokes and fill alone" {
       #|line 10,30 0x31.24 stroke #ff4136 2
       #|table 18,38 cols 15.65 148.35 rows 15.24
       #|  cell 0,0 lines #000000 1
-      #|    text "A" inset 4 0.45 0 0.4
+      #|    text "A" inset 4 0.24 0 1.25
       #|  cell 0,1 lines #000000 1
-      #|    text "Pros: fast and small and more" inset 4 0.45 0 0.4
+      #|    text "Pros: fast and small and more" inset 4 0.24 0 1.25
       #|slide 2
       #|line 10,10 0x31.24 stroke #ff4136 2
       #|table 18,18 cols 15.65 148.35 rows 15.24
       #|  cell 0,0 lines #000000 1
-      #|    text "B" inset 4 0.45 0 0.4
+      #|    text "B" inset 4 0.24 0 1.25
       #|  cell 0,1 lines #000000 1
-      #|    text "See it." inset 4 0.45 4 0.4
+      #|    text "See it." inset 4 0.24 4 1.25
       #|slide 1
       #|rect 12,36 120x20.69 fill #f0f0f0
       #|table 12,36 cols 120 rows 20.69
       #|  cell 0,0 fill #7fdbff lines #000000 1.2
-      #|    text "Row 1" inset 6 1.74 6 1.68
+      #|    text "Row 1" inset 6 1.69 6 2.7
       #|slide 2
       #|rect 12,12 120x20.69 fill #f0f0f0
       #|table 12,12 cols 120 rows 20.69
       #|  cell 0,0 fill #7fdbff lines #000000 1.2
-      #|    text "Row 2" inset 6 1.74 6 1.68
+      #|    text "Row 2" inset 6 1.69 6 2.7
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|
     ),
@@ -901,31 +901,31 @@ test "right to left on a continued page, and thin columns" {
       #|slide 1
       #|table 30,10 cols 100 60 rows 60
       #|  cell 0,1 lines #000000 1
-      #|    text "big" inset 5 1.45 5 5
+      #|    text "big" inset 5 1.24 5 5
       #|  cell 0,0 lines #000000 1
-      #|    text " Lorem ipsum dolor sit amet, consectetur" inset 0 1.45 5 5
+      #|    text " Lorem ipsum dolor sit amet, consectetur" inset 0 1.63 5 5
       #|slide 2
       #|table 30,10 cols 100 60 rows 31.63 17.24
       #|  cell 0,0 lines #000000 1
-      #|    text " adipiscing elit, sed.do eiusmod tempor" inset 0 1.45 5 1.4
+      #|    text " adipiscing elit, sed.do eiusmod tempor" inset 0 1.43 5 2.44
       #|  cell 1,0 lines #000000 1
-      #|    text "p2" inset 5 1.45 5 1.4
+      #|    text "p2" inset 5 1.24 5 2.25
       #|slide 3
       #|table 30,10 cols 100 60 rows 17.24
       #|  cell 0,0 span 2x1 lines #000000 1
-      #|    text "foot" inset 5 1.45 5 1.4
+      #|    text "foot" inset 5 1.24 5 2.25
       #|slide 1
       #|table 10,10 cols 80 1 50 rows 80
       #|  cell 0,0 lines #000000 1
-      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod" inset 5 1.45 2.25 5
+      #|    text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod" inset 5 2.01 2.25 5
       #|  cell 0,2 fill #7fdbff lines #000000 1
-      #|    text "B" inset 5 1.45 5 5
+      #|    text "B" inset 5 1.24 5 5
       #|slide 2
       #|table 10,10 cols 80 1 50 rows 46.01 1 17.24
       #|  cell 0,0 lines #000000 1
-      #|    text "tempor incididunt ut labore." inset 5 1.45 2.25 1.4
+      #|    text "tempor incididunt ut labore." inset 5 1.63 2.25 2.64
       #|  cell 2,0 lines #000000 1
-      #|    text "next" inset 5 1.45 5 1.4
+      #|    text "next" inset 5 1.24 5 2.25
       #|  cell 0,2 span 1x3 fill #7fdbff lines #000000 1
       #|
     ),
@@ -963,7 +963,7 @@ test "cell text: small insets, inline fills, numbered lists, em insets" {
     content=(
       #|table 10,10 cols 80 rows 54.4
       #|  cell 0,0 lines #000000 1
-      #|    text "This is a longer line that wraps onto a second line" inset 2 0 0 0
+      #|    text "This is a longer line that wraps onto a second line" inset 2 1.32 0 1.33
       #|table 10,10 cols 140 rows 21.24
       #|  cell 0,0 lines #000000 1
       #|rect 46.75,15 18.73x11.24 fill #ffdc00
@@ -974,17 +974,17 @@ test "cell text: small insets, inline fills, numbered lists, em insets" {
       #|text "One/Two"
       #|table 10,10 cols 100 rows 35.16
       #|  cell 0,0 lines #000000 1
-      #|    text "Big" inset 11 4.54 11 4.46
+      #|    text "Big" inset 11 4.16 11 6
       #|table 10,10 cols 39.92 11 rows 18.24
       #|  cell 0,0
-      #|    text "Name:" inset 5.5 1.95 0 1.9
+      #|    text "Name:" inset 5.5 1.74 0 2.75
       #|  cell 0,1
       #|text "x"
       #|table 10,10 cols 80 80 rows 17.51
       #|  cell 0,0 lines #000000 1
-      #|    text "$𝑥 + 𝑦$" inset 5 1.52 5 1.33
+      #|    text "$𝑥 + 𝑦$" inset 5 1.52 5 2.25
       #|  cell 0,1 lines #000000 1
-      #|    text "$𝑧$" inset 5 1.52 5 1.33
+      #|    text "$𝑧$" inset 5 1.52 5 2.25
       #|
     ),
   )

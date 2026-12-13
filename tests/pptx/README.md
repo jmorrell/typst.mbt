@@ -20,6 +20,7 @@ a difference points at it.
 | `equations.typ` | display and inline fractions; scripts and limits; matrices and vectors, inline too; cases; braces with labels; numbered and aligned equations |
 | `tables.typ` | merged cells with all borders; partial borders (`stroke` by cell, `hline`) around a 2×2 merge; rows of 10 to 24pt text |
 | `terms.typ` | a term list; `h()` gaps (absolute, `em`, `fr`); links to URLs and to a label; the label's page |
+| `lines.typ` | 1–3: twelve-line paragraphs pitched 14.45, 15.71 and 16.55pt, which PowerPoint rounds to whole points; 4–8: `x`, `x^2`, `1/2`, `(x)` and a sum as display equations between two lines of text; 9: a table whose rows are too low for PowerPoint's lines; 10: text at the bottom and the middle of rows taller than it |
 
 The fixtures name Office fonts, which CI doesn't have, so they stay out of
 `pptx_validate.sh` (an unknown font is a warning there).
@@ -88,50 +89,40 @@ The harness is not in CI: it needs PowerPoint and a logged-in user.
 
 ### Results (PowerPoint 16.115, macOS)
 
-9 of 24 pages pass. The rest differ in these ways:
+20 of 34 pages pass (the first run passed 9 of the 24 pages it had). The
+rest differ in these ways:
 
-- **Exact spacing** (`spacing` 1–8) mostly lands within 1pt, as measured
-  by hand for §3.2: Aptos, Calibri, Times New Roman and Consolas pass,
-  and so do the wider leadings (p8). These are just over:
-  - Cambria (p3): the 48pt lines are 1.0 to 1.2pt high.
-  - Arial (p5): the first 24pt line is 1.1pt low.
-  - Verdana (p7): the 24pt lines are 1.6 and 2.0pt low.
-
-  Of these fonts §3.2 measured only Arial, at 12, 24 and 48pt within
-  0.6pt, so the quarter-line descent may not hold for every face.
-- **Wrapping** (`spacing` p9): PowerPoint breaks the 8-line paragraph
-  where Typst does, and every line is within 0.9pt.
-- **Relative spacing** (`spacing` p10): lines with inline scripts in Times
-  New Roman (20pt) and Verdana (14pt) are 0.6 to 2.1pt low, growing line by
-  line. Aptos (16pt) is within 0.2pt.
-- **Inline fractions** (`spacing` p11): by design (§3.2), a line with an
-  equation taller than the line grows in PowerPoint, where Typst lets the
-  fraction into the leading. The first line is 4.5pt low, the second 6.9pt,
-  and what follows moves down with them.
-- **Display equations** (`equations`, all pages). PowerPoint sets math to
-  heights of its own:
-  - Even a display equation of the same height as Typst's is 3 to 4pt
-    lower, e.g. the cases on p4.
+- **Whole points** (`lines` 1–3). PowerPoint rounds exact line spacing
+  to whole points (§3.2), so a paragraph Typst pitches 14.45pt apart is
+  set 14pt apart. The export places the paragraph so the error is as
+  large at its first line as at its last: ±2.5pt in twelve lines, ±1.8pt
+  at 15.71pt, where it drifted to 5.8pt.
+- **Inline scripts** (`spacing` 10): relative spacing with inline
+  scripts is within 1.9pt. Its lines grow as PowerPoint grows them, and
+  the paragraph after it is placed from where PowerPoint ends it.
+- **A tight table** (`lines` 9): the rows' 2pt inset is less than the
+  quarter em PowerPoint keeps below a row's last baseline, so each line
+  is 2pt higher than Typst's, and the rows keep Typst's heights. They
+  grew 1.7pt each before, moving every row below.
+- **Inline fractions** (`spacing` 11): PowerPoint draws an inline
+  fraction larger than Typst (about 1.15em above the baseline against
+  0.72em at 16pt), and grows the line for it: the first line is 4.5pt
+  low, the second 6.9pt.
+- **Display equations** (`equations`, `lines` 4–8) land within 1pt where
+  PowerPoint sets the equation as Typst does (`equations` p2–p4, `lines`
+  4, 6–8). The rest is PowerPoint's own math layout:
   - A nested fraction is not shrunk, so p1's equation is taller.
   - Matrix delimiters hug their entries, and columns are spaced wider:
     `cGp`/`cSp` are ignored, a known limit (p3).
   - Inline matrices and cases are not shrunk, a known limit (p3).
-  - Brace labels sit further from the brace (p5, 6 to 15pt).
-  - The text line above each equation (Calibri 20pt) is 0.9pt low on every
-    page: within tolerance, but steady.
-- **Tables** (`tables`): rules are exact. Cell text is 0.4 to 1.0pt low
-  (p1 and p2 pass at 1.0 and 0.6pt). On p3 the rows drift to 0.8pt, and the
-  24pt row's descent reaches 1.9pt lower.
-- **Term lists and gaps** (`terms` p1, p2). Lines of Aptos 18pt are pitched
-  about 0.5pt wider than Typst's, so they drift 0.4 to 1.8pt by the fourth
-  line.
-- **`h(1fr)` at the start of a line** (`terms` p2): the first run found
-  `#h(1fr) pushed right` after a `\` line break at the left margin, 300pt
-  off. The gap is now a no-break space as wide as it (§3.4), and the line
-  is within 0.2pt.
+  - Brace labels sit further from the brace (p5, about 12pt).
+  - The second aligned equation on p6 is 3.6pt shorter.
+  - A superscript in a display equation (`lines` 5) is drawn a little
+    lower than the 0.15em of headroom the line model gives it: 0.6pt,
+    and the line below is 1.4pt high.
 - **Links** (`terms` p3): PowerPoint draws hyperlinks underlined in the
   theme's hyperlink colour, a known limit (§3.4). The underline of the
-  wrapped URL is an extra band, and the lines drift as on p1.
+  wrapped URL is an extra band.
 
 PowerPoint doesn't hyphenate, a known limit (§3.2). The fixtures leave
 hyphenation off (no justified text), so it doesn't show here.

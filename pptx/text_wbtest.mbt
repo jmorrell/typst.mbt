@@ -222,8 +222,8 @@ test "a paragraph keeps its words and wraps where Typst did" {
       ),
     ),
     content=(
-      #|box 10,6.45 180.66x43.17
-      #|  par left spacing 14.39
+      #|box 10,6.63 180.66x42
+      #|  par left spacing 14
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -241,8 +241,8 @@ test "a forced line break is kept, a soft one is left to PowerPoint" {
       ),
     ),
     content=(
-      #|box 10,6.45 182.75x43.17
-      #|  par left spacing 14.39
+      #|box 10,6.63 182.75x42
+      #|  par left spacing 14
       #|    "First line" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    "second line, which is long enough to wrap at the edge of the page." Libertinus Serif 11 #000000 en
@@ -263,13 +263,13 @@ test "a forced break between letters stays forced where the next word would not 
       ),
     ),
     content=(
-      #|cell 0,0: box 15,11.45 52.31x28.78
-      #|  par left spacing 14.39
+      #|cell 0,0: box 15,11.43 52.31x28
+      #|  par left spacing 14
       #|    "Alice Smith" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    "CEO" Libertinus Serif 11 #000000 en
-      #|cell 0,1: box 77.31,11.45 5.42x14.39
-      #|  par left spacing 14.39
+      #|cell 0,1: box 77.31,11.24 5.42x14
+      #|  par left spacing 14
       #|    "b" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -291,10 +291,10 @@ test "hyphenation and breaks without a space are soft" {
       ),
     ),
     content=(
-      #|box 10,6.45 100x92.38
-      #|  par justify spacing 14.39
+      #|box 10,6.63 100x91
+      #|  par justify spacing 14
       #|    "Extraordinarily in{shy}comprehensible char{shy}acteristically." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 before 6.04
+      #|  par left spacing 14 before 7
       #|    "aaaaaaaaaa{zwsp}bbbbbbbbbbbb{zwsp}ccccc{shy}ccc" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -320,15 +320,15 @@ test "alignment comes from where the lines are" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x98.44
-      #|  par center spacing 14.39
+      #|box 10,6.43 180x98
+      #|  par center spacing 14
       #|    "Centered text that wraps around onto a second line here" Libertinus Serif 11 #000000 en
-      #|  par center spacing 14.39 before 6.05
+      #|  par center spacing 14 before 7
       #|    "Centered text whose last line ends with a period." Libertinus Serif 11 #000000 en
-      #|  par right spacing 14.39 before 6.05
+      #|  par right spacing 14 before 7
       #|    "Right-aligned text that also wraps onto a second line" Libertinus Serif 11 #000000 en
-      #|box 10,110.92 181.16x57.56
-      #|  par justify spacing 14.39
+      #|box 10,111.3 181.16x56
+      #|  par justify spacing 14
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magnam aliquam quaerat." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -348,11 +348,11 @@ test "a paragraph that starts with an inline box wraps in its column" {
       ),
     ),
     content=(
-      #|box 10,6.45 182.75x57.56
-      #|  par left spacing 14.39
+      #|box 10,6.82 182.75x56
+      #|  par left spacing 14
       #|    "Note: Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magnam aliquam quaerat." Libertinus Serif 11 #000000 en
-      #|cell 0,0: box 15,75.05 75.02x14.39
-      #|  par left spacing 14.39
+      #|cell 0,0: box 15,74.84 75.02x14
+      #|  par left spacing 14
       #|    "New feature text" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -370,8 +370,8 @@ test "a ragged line that reaches the column's end is not justified" {
       ),
     ),
     content=(
-      #|box 19.36,6.45 173.32x28.78
-      #|  par left spacing 14.39
+      #|box 19.36,6.43 173.32x28
+      #|  par left spacing 14
       #|    "New feature text that goes on to wrap onto the next line" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -392,10 +392,10 @@ test "first-line and hanging indents" {
       ),
     ),
     content=(
-      #|box 10,6.45 180.66x106.77
-      #|  par left spacing 14.39 indent 12
+      #|box 10,6.63 180.66x105
+      #|  par left spacing 14 indent 12
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 before 6.04 margin 12 indent -12
+      #|  par left spacing 14 before 7 margin 12 indent -12
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -417,15 +417,15 @@ test "paragraphs of a block share a box and headings have their own" {
       ),
     ),
     content=(
-      #|box 10,4.98 180x19.94 heading [title]
-      #|  par left spacing 19.94
+      #|box 10,4.93 180x20 heading [title]
+      #|  par left spacing 20
       #|    "A heading" Libertinus Serif 15.4 #000000 en bold
-      #|box 10,24.63 184x80.58
-      #|  par left spacing 14.39
+      #|box 10,24.42 184x81
+      #|  par left spacing 14
       #|    "First paragraph." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 before 6.05
+      #|  par left spacing 14 before 7
       #|    "Second paragraph, a little longer so that it wraps onto a line." Libertinus Serif 11 #000000 en
-      #|  par left spacing 20.93 before 10.43
+      #|  par left spacing 21 before 11
       #|    "Bigger." Libertinus Serif 16 #000000 en
       #|
     ),
@@ -444,8 +444,8 @@ test "runs carry the face, size, colour and language" {
       ),
     ),
     content=(
-      #|box 10,5.48 280x18.31
-      #|  par left spacing 18.31
+      #|box 10,5.21 280x18
+      #|  par left spacing 18
       #|    "Plain " Libertinus Serif 11 #000000 de-AT
       #|    "strong" Libertinus Serif 11 #000000 de-AT bold
       #|    " " Libertinus Serif 11 #000000 de-AT
@@ -481,11 +481,11 @@ test "tracking becomes character spacing, and kerning is not tracking" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x121.17
-      #|  par left spacing 14.39
+      #|box 10,6.43 180x120
+      #|  par left spacing 14
       #|    "Tight text here" Libertinus Serif 11 #000000 en tracking -0.3
       #|    " and normal text. AVATAR Wave Toyota" Libertinus Serif 11 #000000 en
-      #|  par justify spacing 14.39 before 6.05
+      #|  par justify spacing 14 before 8
       #|    "Lorem ipsum dolor sit amet, con{shy}sectetur adipiscing elit, sed do eius{shy}mod tempor incididunt ut labore et dolore magnam aliquam quaerat voluptatem. Ut enim aeque dolea{shy}mus." Libertinus Serif 11 #000000 en tracking 0.5
       #|
     ),
@@ -503,8 +503,8 @@ test "decorations become run properties" {
       ),
     ),
     content=(
-      #|box 10,6.45 280x14.39
-      #|  par left spacing 14.39
+      #|box 10,6.24 280x14
+      #|  par left spacing 14
       #|    "under" Libertinus Serif 11 #000000 en underline
       #|    " " Libertinus Serif 11 #000000 en
       #|    "struck" Libertinus Serif 11 #000000 en strike
@@ -535,8 +535,8 @@ test "subscripts and superscripts keep the size of the text around them" {
       ),
     ),
     content=(
-      #|box 10,6.45 280x14.39
-      #|  par left spacing 14.39
+      #|box 10,6.24 280x14
+      #|  par left spacing 14
       #|    "H" Libertinus Serif 11 #000000 en
       #|    "2" Libertinus Serif 11 #000000 en baseline -25
       #|    "O and x" Libertinus Serif 11 #000000 en
@@ -563,14 +563,14 @@ test "text in a block uses the block's width; a box that hugs does not wrap" {
       ),
     ),
     content=(
-      #|box 10,6.45 122.75x43.17
-      #|  par left spacing 14.39
+      #|box 10,6.63 122.75x42
+      #|  par left spacing 14
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit." Libertinus Serif 11 #000000 en
-      #|box 155.72,6.45 29.28x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box 155.72,6.24 29.28x14 nowrap
+      #|  par left spacing 14
       #|    "Placed" Libertinus Serif 11 #000000 en
-      #|box 10,55.66 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,55.45 180x14
+      #|  par left spacing 14
       #|    "In a box" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -589,14 +589,14 @@ test "turned and scaled text" {
       ),
     ),
     content=(
-      #|box 83.69,92.83 32.59x14.39 rot 30 nowrap
-      #|  par left spacing 14.39
+      #|box 83.89,92.67 32.59x14 rot 30 nowrap
+      #|  par left spacing 14
       #|    "Turned" Libertinus Serif 11 #000000 en
-      #|box 10,2.89 57.07x28.78 nowrap
-      #|  par left spacing 28.78
+      #|box 10,2.48 57.07x29 nowrap
+      #|  par left spacing 29
       #|    "Scaled" Libertinus Serif 22 #000000 en
-      #|box 8.68,179.21 34.5x14.39 nowrap
-      #|  par right spacing 14.39
+      #|box 8.68,179 34.5x14 nowrap
+      #|  par right spacing 14
       #|    "Skewed" Libertinus Serif 11 #000000 en
       #|warning: PPTX export does not support skewed, stretched or mirrored text (the text is only turned and scaled)
       #|
@@ -615,8 +615,8 @@ test "right-to-left paragraphs" {
       ),
     ),
     content=(
-      #|box 7.25,6.45 182.75x28.78
-      #|  par right spacing 14.39 rtl
+      #|box 7.25,6.43 182.75x28
+      #|  par right spacing 14 rtl
       #|    "abc def ghi jkl mno pqr stu vwx yz abc def ghi jkl mno pqr stu" Libertinus Serif 11 #000000 he
       #|
     ),
@@ -634,12 +634,12 @@ test "equations are PowerPoint's: inline in their paragraph, display ones centre
       ),
     ),
     content=(
-      #|box 10,6.72 180x52.09
+      #|box 10,6.72 180x52.14
       #|  par left spacing 14.39 as 109%
       #|    "Inline " Libertinus Serif 11 #000000 en
       #|    inline "𝑥² + 𝑎/𝑏" NewComputerModernMath 11 #000000 en
       #|    " math." Libertinus Serif 11 #000000 en
-      #|  par center spacing 14.66 as 100% before 9.6
+      #|  par center spacing 29.75 as 100% before 8
       #|    display "∑ᵢ₌₁ⁿ 𝑖 = (𝑛(𝑛+1))/2" NewComputerModernMath 11 #000000 en
       #|
     ),
@@ -668,25 +668,25 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
     ),
     content=(
       #|slide 1
-      #|box 20,15.38 117.32x26.16 nowrap [title]
-      #|  par left spacing 26.16
+      #|box 20,15 117.32x26 nowrap [title]
+      #|  par left spacing 26
       #|    "Hidden title" Libertinus Serif 20 #000000 en
-      #|box 247,24.21 33x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box 247,24 33x14 nowrap
+      #|  par left spacing 14
       #|    "Section" Libertinus Serif 11 #000000 en
-      #|box 20,46.45 260x14.39
-      #|  par left spacing 14.39
+      #|box 20,46.24 260x14
+      #|  par left spacing 14
       #|    "Body of the slide." Libertinus Serif 11 #000000 en
       #|slide 2
-      #|box 20,16.45 260x14.39
-      #|  par left spacing 14.39
+      #|box 20,16.24 260x14
+      #|  par left spacing 14
       #|    "Some text first." Libertinus Serif 11 #000000 en
-      #|box 20,42.01 260x19.94 heading
-      #|  par left spacing 19.94
+      #|box 20,41.97 260x20 heading
+      #|  par left spacing 20
       #|    "A heading" Libertinus Serif 15.4 #000000 en bold
       #|slide 3
-      #|box 20,13.9 260x24.22 title [centre title]
-      #|  par left spacing 24.22
+      #|box 20,14.06 260x24 title [centre title]
+      #|  par left spacing 24
       #|    "Deck" Libertinus Serif 18.7 #000000 en bold
       #|
     ),
@@ -717,28 +717,28 @@ test "a hidden heading's title matches whatever its quotes, case or number" {
     ),
     content=(
       #|slide 1
-      #|box 20,26.17 31.92x11.77 nowrap
-      #|  par left spacing 11.77
+      #|box 20,26 31.92x12 nowrap
+      #|  par left spacing 12
       #|    "Methods" Libertinus Serif 9 #000000 en
-      #|box 141.04,15.38 158.96x26.16 nowrap [title]
-      #|  par left spacing 26.16
+      #|box 141.04,15 158.96x26 nowrap [title]
+      #|  par left spacing 26
       #|    "2.1 Don’t “panic”" Libertinus Serif 20 #000000 en
-      #|box 20,46.45 260x14.39
-      #|  par left spacing 14.39
+      #|box 20,46.24 260x14
+      #|  par left spacing 14
       #|    "Body." Libertinus Serif 11 #000000 en
       #|slide 2
-      #|box 20,24.21 260x14.39 [title]
-      #|  par left spacing 14.39
+      #|box 20,24 260x14 [title]
+      #|  par left spacing 14
       #|    "SHOUTING TITLE" Libertinus Serif 11 #000000 en
-      #|box 20,46.45 260x14.39
-      #|  par left spacing 14.39
+      #|box 20,46.24 260x14
+      #|  par left spacing 14
       #|    "Body." Libertinus Serif 11 #000000 en
       #|slide 3
-      #|box 20,14.98 30.98x19.94 nowrap heading
-      #|  par left spacing 19.94
+      #|box 20,14.93 30.98x20 nowrap heading
+      #|  par left spacing 20
       #|    "Pros" Libertinus Serif 15.4 #000000 en bold
-      #|box 150,14.98 35.42x19.94 nowrap heading
-      #|  par left spacing 19.94
+      #|box 150,14.93 35.42x20 nowrap heading
+      #|  par left spacing 20
       #|    "Cons" Libertinus Serif 15.4 #000000 en bold
       #|
     ),
@@ -779,44 +779,44 @@ test "list items get PowerPoint's bullets and numbers" {
       ),
     ),
     content=(
-      #|box 10,6.45 202.75x92.38
-      #|  par left spacing 14.39 margin 9.36 indent -9.36 bullet "•"
+      #|box 10,6.24 202.75x92
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
       #|    "One" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 18.99 indent -9.62 level 1 bullet "‣"
+      #|  par left spacing 14 margin 18.99 indent -9.62 level 1 bullet "‣"
       #|    "Inner one" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 18.99 indent -9.62 level 1 bullet "‣"
+      #|  par left spacing 14 before 1 margin 18.99 indent -9.62 level 1 bullet "‣"
       #|    "Inner two" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 9.36 indent -9.36 bullet "•"
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
       #|    "Two, with an item long enough that it wraps onto a second line." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 before 6.05 margin 9.36 no-marker
+      #|  par left spacing 14 before 7 margin 9.36 no-marker
       #|    "And a second paragraph." Libertinus Serif 11 #000000 en
-      #|box 10,104.88 200x43.16
-      #|  par left spacing 14.39 margin 13.03 indent -13.03 number ArabicPeriod from 1
+      #|box 10,104.67 200x43
+      #|  par left spacing 14 margin 13.03 indent -13.03 number ArabicPeriod from 1
       #|    "First" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 26.07 indent -13.03 level 1 number ArabicPeriod from 1
+      #|  par left spacing 14 margin 26.07 indent -13.03 level 1 number ArabicPeriod from 1
       #|    "Nested" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 13.03 indent -13.03 number ArabicPeriod from 1
+      #|  par left spacing 14 before 1 margin 13.03 indent -13.03 number ArabicPeriod from 1
       #|    "Second" Libertinus Serif 11 #000000 en
-      #|box 10,154.09 200x28.78
-      #|  par left spacing 14.39 margin 17.61 indent -17.61 number AlphaLcParenBoth from 1
+      #|box 10,153.88 200x28
+      #|  par left spacing 14 margin 17.61 indent -17.61 number AlphaLcParenBoth from 1
       #|    "Alpha" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 17.61 indent -17.61 number AlphaLcParenBoth from 1
+      #|  par left spacing 14 margin 17.61 indent -17.61 number AlphaLcParenBoth from 1
       #|    "Beta" Libertinus Serif 11 #000000 en
-      #|box 10,188.92 200x28.78
-      #|  par left spacing 14.39 margin 16.86 indent -16.86 number RomanLcPeriod from 3
+      #|box 10,188.71 200x28
+      #|  par left spacing 14 margin 16.86 indent -16.86 number RomanLcPeriod from 3
       #|    "Three" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 16.86 indent -16.86 number RomanLcPeriod from 3
+      #|  par left spacing 14 margin 16.86 indent -16.86 number RomanLcPeriod from 3
       #|    "Four" Libertinus Serif 11 #000000 en
-      #|box 10,223.74 200x28.78
-      #|  par left spacing 14.39 margin 35.4 indent -35.4 no-marker
+      #|box 10,223.53 200x28
+      #|  par left spacing 14 margin 35.4 indent -35.4 no-marker
       #|    "Step 1:	Plan" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 35.4 indent -35.4 no-marker
+      #|  par left spacing 14 margin 35.4 indent -35.4 no-marker
       #|    "Step 2:	Do" Libertinus Serif 11 #000000 en
-      #|box 10,256.79 200x21.58
-      #|  par left spacing 21.58 margin 14.54 indent -14.54 bullet "–" size 150% color #ff4136
+      #|box 10,255.98 200x22
+      #|  par left spacing 22 margin 14.54 indent -14.54 bullet "–" size 150% color #ff4136
       #|    "Dash" Libertinus Serif 11 #000000 en
-      #|box 10,282.62 200x14.39
-      #|  par left spacing 14.39 margin 12.83 indent -12.83 bullet "◆" color #0074d9
+      #|box 10,282.42 200x14
+      #|  par left spacing 14 margin 12.83 indent -12.83 bullet "◆" color #0074d9
       #|    "Diamond" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -841,32 +841,32 @@ test "a label without a paragraph in its list's box stays text" {
       ),
     ),
     content=(
-      #|box 10,6.45 200x14.39
-      #|  par left spacing 14.39 indent -13.03 no-marker
+      #|box 10,6.24 200x14
+      #|  par left spacing 14 indent -13.03 no-marker
       #|    "1." Libertinus Serif 11 #000000 en
-      #|box 10,23.6 200x14.39
-      #|  par left spacing 14.39 margin 72.23 no-marker
+      #|box 10,23.39 200x14
+      #|  par left spacing 14 margin 72.23 no-marker
       #|    "Figure 1: A box" Libertinus Serif 11 #000000 en
-      #|box 10,37.99 200x28.78
-      #|  par left spacing 14.39 indent -13.03 no-marker
+      #|box 10,37.78 200x28
+      #|  par left spacing 14 indent -13.03 no-marker
       #|    "2." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 indent -13.03 no-marker
+      #|  par left spacing 14 indent -13.03 no-marker
       #|    "3." Libertinus Serif 11 #000000 en
-      #|box 10,52.37 200x28.78
-      #|  par left spacing 14.39 margin 22.4 indent -9.36 level 1 bullet "•"
+      #|box 10,52.16 200x28
+      #|  par left spacing 14 margin 22.4 indent -9.36 level 1 bullet "•"
       #|    "Nested first" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 indent -13.03 no-marker
+      #|  par left spacing 14 indent -13.03 no-marker
       #|    "4." Libertinus Serif 11 #000000 en
-      #|cell 0,0: box 28.03,71.76 17.83x14.39
-      #|  par left spacing 14.39 no-marker
+      #|cell 0,0: box 28.03,71.55 17.83x14
+      #|  par left spacing 14 no-marker
       #|    "Cell" Libertinus Serif 11 #000000 en
-      #|box 10,93.02 200x14.39
-      #|  par left spacing 14.39 indent -13.03 no-marker
+      #|box 10,92.81 200x14
+      #|  par left spacing 14 indent -13.03 no-marker
       #|    "5." Libertinus Serif 11 #000000 en
-      #|box 10,94.7 200x27.21
+      #|box 10,92.81 200x28.93
       #|  par center spacing 14.66 as 100% margin 12.42 no-marker
       #|    display "𝑥²" NewComputerModernMath 11 #000000 en
-      #|  par left spacing 14.39 before 3.6 margin 13.03 indent -13.03 number ArabicPeriod from 6
+      #|  par left spacing 14 before 1 margin 13.03 indent -13.03 number ArabicPeriod from 6
       #|    "Last" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -898,54 +898,54 @@ test "labels that PowerPoint numbers differently stay text" {
       ),
     ),
     content=(
-      #|box 10,6.45 200x28.78
-      #|  par left spacing 14.39 margin 13.03 indent -13.03 no-marker
+      #|box 10,6.24 200x28
+      #|  par left spacing 14 margin 13.03 indent -13.03 no-marker
       #|    "0.	Zero" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 13.03 indent -13.03 no-marker
+      #|  par left spacing 14 margin 13.03 indent -13.03 no-marker
       #|    "1.	One" Libertinus Serif 11 #000000 en
-      #|box 10,41.27 200x14.39
-      #|  par left spacing 14.39 margin 18.15 indent -18.15 no-marker
+      #|box 10,41.06 200x14
+      #|  par left spacing 14 margin 18.15 indent -18.15 no-marker
       #|    "01.	Padded" Libertinus Serif 11 #000000 en
-      #|box 10,61.71 200x28.78
-      #|  par left spacing 14.39 margin 17.97 indent -17.97 no-marker
+      #|box 10,61.5 200x28
+      #|  par left spacing 14 margin 17.97 indent -17.97 no-marker
       #|    "z.	Z" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 17.97 indent -17.97 no-marker
+      #|  par left spacing 14 margin 17.97 indent -17.97 no-marker
       #|    "aa.	AA" Libertinus Serif 11 #000000 en
-      #|box 10,96.54 200x28.78
-      #|  par left spacing 14.39 margin 13.03 indent -13.03 no-marker
+      #|box 10,96.33 200x28
+      #|  par left spacing 14 margin 13.03 indent -13.03 no-marker
       #|    "2.	Two" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 13.03 indent -13.03 no-marker
+      #|  par left spacing 14 margin 13.03 indent -13.03 no-marker
       #|    "1.	One" Libertinus Serif 11 #000000 en
-      #|box 10,131.36 200x28.78
-      #|  par left spacing 14.39 margin 14.45 indent -14.45 number RomanUcPeriod from 1
+      #|box 10,131.15 200x28
+      #|  par left spacing 14 margin 14.45 indent -14.45 number RomanUcPeriod from 1
       #|    "First" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 14.45 indent -14.45 number RomanUcPeriod from 1
+      #|  par left spacing 14 margin 14.45 indent -14.45 number RomanUcPeriod from 1
       #|    "Second" Libertinus Serif 11 #000000 en
-      #|box 10,166.19 200x14.39
-      #|  par left spacing 14.39 margin 12.63 indent -12.63 number AlphaLcPeriod from 3
+      #|box 10,165.98 200x14
+      #|  par left spacing 14 margin 12.63 indent -12.63 number AlphaLcPeriod from 3
       #|    "C" Libertinus Serif 11 #000000 en
-      #|box 10,186.63 200x14.39
-      #|  par left spacing 14.39 margin 13.03 indent -13.03 no-marker
+      #|box 10,186.42 200x14
+      #|  par left spacing 14 margin 13.03 indent -13.03 no-marker
       #|    "1.	" Libertinus Serif 11 #000000 en
       #|    "Bold" Libertinus Serif 11 #000000 en bold
       #|    " first" Libertinus Serif 11 #000000 en
-      #|box 10,207.07 200x14.39
-      #|  par left spacing 14.39 margin 9.36 indent -9.36 bullet "•" size 80%
+      #|box 10,206.86 200x14
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•" size 80%
       #|    "Scaled marker" Libertinus Serif 11 #000000 en
-      #|box 10,227.5 200x43.16
-      #|  par left spacing 14.39 margin 13.03 indent -13.03 number ArabicPeriod from 1
+      #|box 10,227.29 200x43
+      #|  par left spacing 14 margin 13.03 indent -13.03 number ArabicPeriod from 1
       #|    "One" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 13.03 indent -13.03 number ArabicPeriod from 1
+      #|  par left spacing 14 margin 13.03 indent -13.03 number ArabicPeriod from 1
       #|    "Two" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 13.03 indent -13.03 number ArabicPeriod from 1
+      #|  par left spacing 14 before 1 margin 13.03 indent -13.03 number ArabicPeriod from 1
       #|    "Five" Libertinus Serif 11 #000000 en
-      #|box 10,276.72 200x28.78
-      #|  par left spacing 14.39 margin 9.36 indent -9.36 bullet "•"
+      #|box 10,276.51 200x28
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
       #|    "Outer" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 22.4 indent -13.03 level 1 number ArabicPeriod from 1
+      #|  par left spacing 14 margin 22.4 indent -13.03 level 1 number ArabicPeriod from 1
       #|    "A" Libertinus Serif 11 #000000 en
-      #|box 10,311.54 200x14.39
-      #|  par left spacing 14.39 margin 22.4 indent -13.03 level 1 number ArabicPeriod from 1
+      #|box 10,311.33 200x14
+      #|  par left spacing 14 margin 22.4 indent -13.03 level 1 number ArabicPeriod from 1
       #|    "Again" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -963,12 +963,12 @@ test "a term starts its description's first line" {
       ),
     ),
     content=(
-      #|box 10,6.45 202.75x43.13
-      #|  par left spacing 14.39 margin 22 indent -22
+      #|box 10,6.43 202.75x43
+      #|  par left spacing 14 margin 22 indent -22
       #|    "Term" Libertinus Serif 11 #000000 en bold
       #|    " " Libertinus Serif 11 #000000 en tracking 3.85
       #|    "A description long enough to wrap onto a second line here." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.25 before 0.1 margin 22 indent -22
+      #|  par left spacing 14 before 1 margin 22 indent -22
       #|    "Other" Libertinus Serif 11 #000000 en bold
       #|    " " Libertinus Serif 11 #000000 en tracking 3.85
       #|    "Short." Libertinus Serif 11 #000000 en
@@ -989,28 +989,28 @@ test "table cells, headers and footers get boxes of their own" {
       ),
     ),
     content=(
-      #|box 20,3.21 160x14.39
-      #|  par left spacing 14.39
+      #|box 20,3 160x14
+      #|  par left spacing 14
       #|    "Head" Libertinus Serif 11 #000000 en
-      #|cell 0,0: box 25,21.45 5.03x14.39
-      #|  par left spacing 14.39
+      #|cell 0,0: box 25,21.24 5.03x14
+      #|  par left spacing 14
       #|    "a" Libertinus Serif 11 #000000 en
-      #|cell 0,1: box 40.03,21.45 5.57x14.39
-      #|  par left spacing 14.39
+      #|cell 0,1: box 40.03,21.24 5.57x14
+      #|  par left spacing 14
       #|    "b" Libertinus Serif 11 #000000 en
-      #|cell 1,0: box 25,38.69 5.03x14.39
-      #|  par left spacing 14.39
+      #|cell 1,0: box 25,38.48 5.03x14
+      #|  par left spacing 14
       #|    "c" Libertinus Serif 11 #000000 en
-      #|cell 1,1: box 40.03,38.69 5.57x14.39
-      #|  par left spacing 14.39
+      #|cell 1,1: box 40.03,38.48 5.57x14
+      #|  par left spacing 14
       #|    "d" Libertinus Serif 11 #000000 en
-      #|box 20,64.12 160x28.78
-      #|  par left spacing 14.39 margin 9.36 indent -9.36 bullet "•"
+      #|box 20,63.91 160x28
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
       #|    "One" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 margin 9.36 indent -9.36 bullet "•"
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
       #|    "Two" Libertinus Serif 11 #000000 en
-      #|box 20,132.45 160x14.39
-      #|  par left spacing 14.39
+      #|box 20,132.24 160x14
+      #|  par left spacing 14
       #|    "1" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1030,12 +1030,12 @@ test "a page of another size is scaled and centred on the slide" {
     ),
     content=(
       #|slide 1
-      #|box 10,6.45 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x14
+      #|  par left spacing 14
       #|    "First" Libertinus Serif 11 #000000 en
       #|slide 2
-      #|box 60,6.45 80x14.39
-      #|  par left spacing 14.39
+      #|box 60,6.24 80x14
+      #|  par left spacing 14
       #|    "Second" Libertinus Serif 11 #000000 en
       #|warning: a PPTX deck has one slide size, but the pages have different sizes (page 2 is scaled to fit the size of page 1)
       #|
@@ -1054,8 +1054,8 @@ test "gradient and stroked text degrade with a warning" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x14
+      #|  par left spacing 14
       #|    "Gradient" Libertinus Serif 11 #a37095 en
       #|    " Stroked" Libertinus Serif 11 #000000 en
       #|warning: PPTX export does not support gradients on text yet (the text has the gradient's middle colour)
@@ -1075,8 +1075,8 @@ test "a line ending in punctuation stays centred" {
       ),
     ),
     content=(
-      #|box 16.48,6.45 167.04x28.78
-      #|  par center spacing 14.39
+      #|box 16.48,6.43 167.04x28
+      #|  par center spacing 14
       #|    "Words that wrap right after this comma, and then go on for a while." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1095,10 +1095,10 @@ test "page margins need not be round numbers and margins are never negative" {
       ),
     ),
     content=(
-      #|box 13.37,9.82 176.01x77.99
-      #|  par left spacing 14.39
+      #|box 13.37,10 176.01x77
+      #|  par left spacing 14
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 before 6.04
+      #|  par left spacing 14 before 7
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1115,11 +1115,11 @@ test "text in grid cells keeps to its cell" {
       ),
     ),
     content=(
-      #|box 10,6.45 84.82x28.78
-      #|  par left spacing 14.39
+      #|box 10,6.43 84.82x28
+      #|  par left spacing 14
       #|    "Short left text that wraps onto lines" Libertinus Serif 11 #000000 en
-      #|box 105,6.45 24.33x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box 105,6.24 24.33x14 nowrap
+      #|  par left spacing 14
       #|    "Right" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1146,16 +1146,16 @@ test "a cell inlined into its row keeps to its lines, not the row's width" {
       ),
     ),
     content=(
-      #|box 20,16.45 130.91x71.95
-      #|  par justify spacing 14.39
+      #|box 20,17.01 130.91x70
+      #|  par justify spacing 14
       #|    "Typst lays out text with care: it hyphenates, justifies, and hangs punctuation into the margin. The export reads where every line landed." Libertinus Serif 11 #000000 en
-      #|box 170.91,15.43 109.09x81.52
-      #|  par left spacing 18.13
+      #|box 170.91,15.16 109.09x82
+      #|  par left spacing 18
       #|    "“Typography is what language looks like.”" Libertinus Serif 14 #000000 en italic
-      #|  par right spacing 11.77 before 15.36
+      #|  par right spacing 12 before 16
       #|    "— Ellen Lupton" Libertinus Serif 9 #000000 en
-      #|box 20,103.66 118.83x28.78
-      #|  par left spacing 14.39
+      #|box 20,103.64 118.83x28
+      #|  par left spacing 14
       #|    "Text beside an empty cell, which leaves no frame" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1182,12 +1182,12 @@ test "stacked pieces of an equation read in a line" {
       ),
     ),
     content=(
-      #|box 10,8.98 180x41.25
+      #|box 10,8.04 180x50.07
       #|  par left spacing 14.39 as 109%
       #|    "A half is " Libertinus Serif 11 #000000 en
       #|    inline "1/2" NewComputerModernMath 11 #000000 en
       #|    " of it." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 as 109% before 12.47
+      #|  par left spacing 14.39 as 109% before 5
       #|    "Sum " Libertinus Serif 11 #000000 en
       #|    inline "∑ᵢ₌₁ⁿ 𝑥" NewComputerModernMath 11 #000000 en
       #|    " here." Libertinus Serif 11 #000000 en
@@ -1215,12 +1215,12 @@ test "an inline box's inset is no space, and a gap's space is plain and as wide 
       ),
     ),
     content=(
-      #|box 10,6.45 180x34.83
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x34
+      #|  par left spacing 14
       #|    "call " Libertinus Serif 11 #000000 en
       #|    "f" DejaVu Sans Mono 8.8 #000000 en
       #|    "(x) now" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 before 6.05
+      #|  par left spacing 14 before 6
       #|    "Name" Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 2.75
       #|    "Value" Libertinus Serif 11 #000000 en underline
@@ -1243,8 +1243,8 @@ test "a gap that starts a line is a no-break space as wide as it, a right-to-lef
       ),
     ),
     content=(
-      #|box 10,6.45 180x71.95
-      #|  par left spacing 14.39
+      #|box 10,7.01 180x70
+      #|  par left spacing 14
       #|    "First" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    " " Libertinus Serif 11 #000000 en tracking 120.22
@@ -1294,12 +1294,12 @@ test "runs against the paragraph's direction keep their reading order" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x34.83
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x34
+      #|  par left spacing 14
       #|    "English with " Libertinus Serif 11 #000000 en
       #|    "שלום" Libertinus Serif 11 #000000 en bold
       #|    " עולם inside." Libertinus Serif 11 #000000 en
-      #|  par right spacing 14.39 before 6.05 rtl
+      #|  par right spacing 14 before 6 rtl
       #|    "שלום " Libertinus Serif 11 #000000 he
       #|    "Hello" Libertinus Serif 11 #000000 he bold
       #|    " World סוף" Libertinus Serif 11 #000000 he
@@ -1318,14 +1318,14 @@ test "parts of a line set apart get boxes of their own" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x14
+      #|  par left spacing 14
       #|    "Body." Libertinus Serif 11 #000000 en
-      #|box 10,139.45 32.14x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box 10,139.24 32.14x14 nowrap
+      #|  par left spacing 14
       #|    "Author" Libertinus Serif 11 #000000 en
-      #|box 169.54,139.45 20.46x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box 169.54,139.24 20.46x14 nowrap
+      #|  par left spacing 14
       #|    "2026" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1345,17 +1345,17 @@ test "text in a block or cell keeps inside its inset" {
       ),
     ),
     content=(
-      #|box 16,12.45 141.39x71.95
-      #|  par justify spacing 14.39
+      #|box 16,13.01 141.39x70
+      #|  par justify spacing 14
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magnam ali{shy}quam quaerat." Libertinus Serif 11 #000000 en
-      #|box 17.22,102.44 135.55x28.78
-      #|  par center spacing 14.39
+      #|box 17.22,102.42 135.55x28
+      #|  par center spacing 14
       #|    "Centred text in an inset block that wraps" Libertinus Serif 11 #000000 en
-      #|cell 0,0: box 15,148.26 82.75x57.56
-      #|  par left spacing 14.39
+      #|cell 0,0: box 15,148.64 82.75x56
+      #|  par left spacing 14
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit." Libertinus Serif 11 #000000 en
-      #|cell 0,1: box 105,148.26 80x71.95
-      #|  par justify spacing 14.39
+      #|cell 0,1: box 105,148.83 80x70
+      #|  par justify spacing 14
       #|    "Lorem ipsum do{shy}lor sit amet, con{shy}sectetur adipisc{shy}ing elit, sed do eiusmod tempor." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1376,8 +1376,8 @@ test "CJK text keeps to its block, breaking between ideographs" {
       ),
     ),
     content=(
-      #|box 10,6.45 100.06x28.78
-      #|  par justify spacing 14.39
+      #|box 10,6.43 100.06x28
+      #|  par justify spacing 14
       #|    "好的排版在每一种语言里都很重要。好的排版在每一种语言里都很重要。好的排版" Libertinus Serif 11 #000000 zh
       #|
     ),
@@ -1396,11 +1396,11 @@ test "loose text far apart is not one paragraph" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x14
+      #|  par left spacing 14
       #|    "Top" Libertinus Serif 11 #000000 en
-      #|box 10,129.21 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,129 180x14
+      #|  par left spacing 14
       #|    "Bottom" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1418,11 +1418,11 @@ test "a word wider than its block widens the box, which keeps its lines" {
       ),
     ),
     content=(
-      #|box -34.12,6.45 148.24x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box -34.12,6.24 148.24x14 nowrap
+      #|  par left spacing 14
       #|    "Supercalifragilisticexpialidocious" Libertinus Serif 11 #000000 en
-      #|box 10,26.88 148.24x43.17 nowrap
-      #|  par left spacing 14.39
+      #|box 10,27.06 148.24x42 nowrap
+      #|  par left spacing 14
       #|    "Supercalifragilisticexpialidocious" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    "and more" Libertinus Serif 11 #000000 en
@@ -1443,8 +1443,8 @@ test "raised and lowered text stays on its line" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x14
+      #|  par left spacing 14
       #|    "xup ydown z" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1462,8 +1462,8 @@ test "a hyphen repeated at the start of a line is dropped" {
       ),
     ),
     content=(
-      #|box 10,6.45 26.07x28.78
-      #|  par left spacing 14.39
+      #|box 10,6.43 26.07x28
+      #|  par left spacing 14
       #|    "e-mail" Libertinus Serif 11 #000000 pt
       #|
     ),
@@ -1482,8 +1482,8 @@ test "a justified paragraph with a forced break stays justified" {
       ),
     ),
     content=(
-      #|box 10,6.45 181.16x57.56
-      #|  par justify spacing 14.39
+      #|box 10,6.82 181.16x56
+      #|  par justify spacing 14
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor." Libertinus Serif 11 #000000 en
       #|    <br>
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor." Libertinus Serif 11 #000000 en
@@ -1502,8 +1502,8 @@ test "empty lines between forced breaks are kept" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x57.56
-      #|  par left spacing 14.39
+      #|box 10,6.82 180x56
+      #|  par left spacing 14
       #|    "One" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    <br>
@@ -1526,17 +1526,17 @@ test "turned text in a line is a box of its own, and the line keeps its place" {
       ),
     ),
     content=(
-      #|box 10,6.45 32.01x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box 10,6.24 32.01x14 nowrap
+      #|  par left spacing 14
       #|    "Before" Libertinus Serif 11 #000000 en
-      #|box 42,6.44 29.93x14.39 rot 30 nowrap
-      #|  par left spacing 14.39
+      #|box 42.2,6.29 29.93x14 rot 30 nowrap
+      #|  par left spacing 14
       #|    "turned" Libertinus Serif 11 #000000 en
-      #|box 71.94,6.45 25.11x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box 71.94,6.24 25.11x14 nowrap
+      #|  par left spacing 14
       #|    " after." Libertinus Serif 11 #000000 en
-      #|box 10,26.89 39.1x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box 10,26.68 39.1x14 nowrap
+      #|  par left spacing 14
       #|    "Full turn" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1553,8 +1553,8 @@ test "scripts take the size of the text next to them" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x14
+      #|  par left spacing 14
       #|    "Big " Libertinus Serif 11 #000000 en
       #|    "x" Libertinus Serif 8 #000000 en
       #|    "2" Libertinus Serif 8 #000000 en baseline 30
@@ -1580,15 +1580,15 @@ test "formatting across paragraphs" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x75.7
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x75
+      #|  par left spacing 14
       #|    "One." Libertinus Serif 11 #000000 en highlight #fffd11a1
-      #|  par left spacing 14.39 before 6.05
+      #|  par left spacing 14 before 6
       #|    "Two" Libertinus Serif 11 #000000 en highlight #fffd11a1
       #|    " continues." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 before 6.05
+      #|  par left spacing 14 before 7
       #|    "Three." Libertinus Serif 11 #000000 en underline
-      #|  par left spacing 14.39 before 6.05
+      #|  par left spacing 14 before 6
       #|    "Four" Libertinus Serif 11 #000000 en underline
       #|    " continues." Libertinus Serif 11 #000000 en
       #|
@@ -1609,18 +1609,18 @@ test "a heading's number keeps its space; an outline's dots are not spaced" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x14 nowrap
+      #|  par left spacing 14
       #|    "1." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 2.75
       #|    "Introduction ........................ ⁠1" Libertinus Serif 11 #000000 en
-      #|box 10,32.01 180x19.94 heading
-      #|  par left spacing 19.94
+      #|box 10,31.97 180x20 heading
+      #|  par left spacing 20
       #|    "1." Libertinus Serif 15.4 #000000 en bold
       #|    " " Libertinus Serif 15.4 #000000 en bold tracking 0.77
       #|    "Introduction" Libertinus Serif 15.4 #000000 en bold
-      #|box 10,51.67 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,51.46 180x14
+      #|  par left spacing 14
       #|    "Name" Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 6.05
       #|    "Value" Libertinus Serif 11 #000000 en
@@ -1641,11 +1641,11 @@ test "a centred heading spans its column and wraps" {
       ),
     ),
     content=(
-      #|box 10,4.98 180x19.94 heading [title]
-      #|  par center spacing 19.94
+      #|box 10,4.93 180x20 heading [title]
+      #|  par center spacing 20
       #|    "Results" Libertinus Serif 15.4 #000000 en bold
-      #|box 10,24.63 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,24.42 180x14
+      #|  par left spacing 14
       #|    "Body text under the heading." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1665,10 +1665,10 @@ test "a title slide whose lines are all centred" {
       ),
     ),
     content=(
-      #|box 26.79,78.83 346.43x63.18
-      #|  par center spacing 31.39
+      #|box 26.79,79.38 346.43x62
+      #|  par center spacing 31
       #|    "A Title for the Talk" Libertinus Serif 24 #000000 en
-      #|  par center spacing 14.39 before 17.4
+      #|  par center spacing 14 before 17
       #|    "The Speaker" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1686,8 +1686,8 @@ test "a wide leading is not taken for empty lines" {
       ),
     ),
     content=(
-      #|box 10,-4.69 180.66x87.72
-      #|  par left spacing 29.24
+      #|box 10,-4.52 180.66x87
+      #|  par left spacing 29
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1727,11 +1727,11 @@ test "paragraphs laid out far apart get their own boxes" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,6.24 180x14
+      #|  par left spacing 14
       #|    "Top text." Libertinus Serif 11 #000000 en
-      #|box 10,179.21 180x14.39
-      #|  par left spacing 14.39
+      #|box 10,179 180x14
+      #|  par left spacing 14
       #|    "Bottom text." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1749,8 +1749,8 @@ test "a right-to-left paragraph that starts with code" {
       ),
     ),
     content=(
-      #|box 10,6.45 180x14.39
-      #|  par right spacing 14.39 rtl
+      #|box 10,6.24 180x14
+      #|  par right spacing 14 rtl
       #|    "print" DejaVu Sans Mono 8.8 #000000 en
       #|    " מדפיס את הטקסט על המסך." Libertinus Serif 11 #000000 he
       #|
@@ -1769,8 +1769,8 @@ test "a justified paragraph with a hanging indent" {
       ),
     ),
     content=(
-      #|box 10,6.45 182.45x71.95
-      #|  par justify spacing 14.39 margin 12 indent -12
+      #|box 10,7.01 182.45x70
+      #|  par justify spacing 14 margin 12 indent -12
       #|    "Lorem ipsum dolor sit amet, consecte{shy}tur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magnam aliquam quaerat voluptatem. Ut enim aeque." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1791,10 +1791,10 @@ test "margins of different widths keep the line breaks" {
       ),
     ),
     content=(
-      #|box 40,6.45 140.26x106.77
-      #|  par left spacing 14.39
+      #|box 40,6.82 140.26x105
+      #|  par left spacing 14
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 before 6.04
+      #|  par left spacing 14 before 7
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1809,10 +1809,10 @@ test "margins of different widths keep the line breaks" {
       ),
     ),
     content=(
-      #|box 10,6.45 149.78x106.77
-      #|  par left spacing 14.39
+      #|box 10,6.82 149.78x105
+      #|  par left spacing 14
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 before 6.04
+      #|  par left spacing 14 before 7
       #|    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1830,8 +1830,8 @@ test "hyphenated left-aligned text wraps at its soft hyphens" {
       ),
     ),
     content=(
-      #|box 10,6.45 82.75x43.17
-      #|  par left spacing 14.39
+      #|box 10,6.63 82.75x42
+      #|  par left spacing 14
       #|    "Incomprehensi{shy}bilities character{shy}ization" Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1852,18 +1852,18 @@ test "a link inside a link is the inner one's, and the rest the outer one's" {
     ),
     content=(
       #|slide 1
-      #|box 20,16.45 260x14.39 nowrap
-      #|  par left spacing 14.39
+      #|box 20,16.24 260x14 nowrap
+      #|  par left spacing 14
       #|    "Intro to " Libertinus Serif 11 #000000 en link page 2
       #|    "Typst" Libertinus Serif 11 #000000 en link https://typst.app
       #|    " .............................................. ⁠2" Libertinus Serif 11 #000000 en link page 2
-      #|box 20,36.89 260x14.39
-      #|  par left spacing 14.39
+      #|box 20,36.68 260x14
+      #|  par left spacing 14
       #|    "B" Libertinus Serif 11 #000000 en link https://b.org
       #|    " and A" Libertinus Serif 11 #000000 en link https://a.org
       #|slide 2
-      #|box 20,14.98 260x19.94 heading [title]
-      #|  par left spacing 19.94
+      #|box 20,14.93 260x20 heading [title]
+      #|  par left spacing 20
       #|    "Intro to " Libertinus Serif 15.4 #000000 en bold
       #|    "Typst" Libertinus Serif 15.4 #000000 en bold link https://typst.app
       #|
@@ -1883,19 +1883,19 @@ test "a box whose text is all one link is clicked as a whole, and links to its o
       ),
     ),
     content=(
-      #|box 216.27,146.56 63.73x14.39 nowrap link https://typst.app
-      #|  par left spacing 14.39
+      #|box 216.27,146.35 63.73x14 nowrap link https://typst.app
+      #|  par left spacing 14
       #|    "The Typst site" Libertinus Serif 11 #000000 en
-      #|box 20,16.45 260x14.39
-      #|  par left spacing 14.39
+      #|box 20,16.24 260x14
+      #|  par left spacing 14
       #|    "Text with a footnote." Libertinus Serif 11 #000000 en
       #|    "1" Libertinus Serif 11 #000000 en baseline 30
       #|    " See Figure 1." Libertinus Serif 11 #000000 en
-      #|box 20,54.04 260x14.39
-      #|  par center spacing 14.39
+      #|box 20,53.83 260x14
+      #|  par center spacing 14
       #|    "Figure 1: A square" Libertinus Serif 11 #000000 en
-      #|box 20,170.83 260x12.23
-      #|  par left spacing 12.23 indent 9.35
+      #|box 20,171 260x12
+      #|  par left spacing 12 indent 9.35
       #|    "1" Libertinus Serif 9.35 #000000 en baseline 30
       #|    "A note." Libertinus Serif 9.35 #000000 en
       #|
@@ -1925,19 +1925,19 @@ test "links are on their runs, and point to URLs or slides" {
     ),
     content=(
       #|slide 1
-      #|box 20,16.45 260x14.39
-      #|  par left spacing 14.39
+      #|box 20,16.24 260x14
+      #|  par left spacing 14
       #|    "See " Libertinus Serif 11 #000000 en
       #|    "the Typst site" Libertinus Serif 11 #000000 en link https://typst.app
       #|    " or " Libertinus Serif 11 #000000 en
       #|    "the next slide" Libertinus Serif 11 #000000 en link page 2
       #|    "." Libertinus Serif 11 #000000 en
       #|slide 2
-      #|box 20,14.98 260x19.94 heading [title]
-      #|  par left spacing 19.94
+      #|box 20,14.93 260x20 heading [title]
+      #|  par left spacing 20
       #|    "Later" Libertinus Serif 15.4 #000000 en bold
-      #|box 20,34.63 260x14.39
-      #|  par left spacing 14.39
+      #|box 20,34.42 260x14
+      #|  par left spacing 14
       #|    "Back to " Libertinus Serif 11 #000000 en
       #|    "the start" Libertinus Serif 11 #000000 en link page 1
       #|    "." Libertinus Serif 11 #000000 en
@@ -1959,16 +1959,16 @@ test "a display equation's number stays text beside it" {
       ),
     ),
     content=(
-      #|box 10,6.45 200x33.21
-      #|  par left spacing 14.39
+      #|box 10,6.24 200x35.93
+      #|  par left spacing 14
       #|    "Before." Libertinus Serif 11 #000000 en
-      #|  par center spacing 14.66 as 100% before 9.6
+      #|  par center spacing 14.66 as 100% before 8
       #|    display "𝐸 = 𝑚𝑐²" NewComputerModernMath 11 #000000 en
-      #|box 195.94,28.55 14.06x14.66 nowrap
-      #|  par left spacing 14.66
+      #|box 195.94,28.54 14.06x15 nowrap
+      #|  par left spacing 15
       #|    "(1)" NewComputerModernMath 11 #000000 en
-      #|box 10,49.31 200x14.39
-      #|  par left spacing 14.39
+      #|box 10,49.1 200x14
+      #|  par left spacing 14
       #|    "After." Libertinus Serif 11 #000000 en
       #|
     ),
@@ -1986,12 +1986,12 @@ test "an inline fraction has its text's size; tall delimiters keep a display equ
       ),
     ),
     content=(
-      #|box 10,6.72 200x64.98
+      #|box 10,6.72 200x65.03
       #|  par left spacing 14.39 as 109%
       #|    "Half is " Libertinus Serif 11 #000000 en
       #|    inline "1/2" NewComputerModernMath 11 #000000 en
       #|    " here." Libertinus Serif 11 #000000 en
-      #|  par center spacing 31 as 100% before 9.6
+      #|  par center spacing 42.64 as 100% before 8
       #|    display "𝑥 = (𝑎; 𝑏; 𝑐)" NewComputerModernMath 11 #000000 en
       #|
     ),
@@ -2016,7 +2016,7 @@ test "a code block is monospace text in its block, a paragraph per line" {
     shapes(markup),
     content=(
       #|roundRect 8421 10,10 280x47.5 fill #f0f0f0
-      #|  text "fn main() {/  let x = 1; // one/}" inset 6.83 4.21 6.83 3.73 nowrap
+      #|  text "fn main() {/  let x = 1; // one/}" inset 6.83 4.51 6.83 3.64 nowrap
       #|text "Inline let y too."
       #|
     ),
@@ -2024,13 +2024,13 @@ test "a code block is monospace text in its block, a paragraph per line" {
   inspect(
     boxes(markup),
     content=(
-      #|box 18,15.38 264x37.22 nowrap
-      #|  par left spacing 12.41
+      #|box 18,15.69 264x37 nowrap
+      #|  par left spacing 12
       #|    "fn" DejaVu Sans Mono 8.8 #d73948 en
       #|    " " DejaVu Sans Mono 8.8 #000000 en
       #|    "main" DejaVu Sans Mono 8.8 #4b69c6 en
       #|    "() {" DejaVu Sans Mono 8.8 #000000 en
-      #|  par left spacing 12.41
+      #|  par left spacing 12
       #|    "  " DejaVu Sans Mono 8.8 #000000 en
       #|    "let" DejaVu Sans Mono 8.8 #d73948 en
       #|    " x " DejaVu Sans Mono 8.8 #000000 en
@@ -2039,10 +2039,10 @@ test "a code block is monospace text in its block, a paragraph per line" {
       #|    "1" DejaVu Sans Mono 8.8 #b60157 en
       #|    "; " DejaVu Sans Mono 8.8 #000000 en
       #|    "// one" DejaVu Sans Mono 8.8 #74747c en
-      #|  par left spacing 12.41
+      #|  par left spacing 12 before 1
       #|    "}" DejaVu Sans Mono 8.8 #000000 en
-      #|box 10,67.14 280x14.39
-      #|  par left spacing 14.39
+      #|box 10,66.94 280x14
+      #|  par left spacing 14
       #|    "Inline " Libertinus Serif 11 #000000 en
       #|    "let y" DejaVu Sans Mono 8.8 #000000 en
       #|    " too." Libertinus Serif 11 #000000 en
@@ -2065,7 +2065,7 @@ test "a line of code that Typst wrapped wraps in PowerPoint too" {
     ),
     content=(
       #|rect 10,10 180x35.09 fill #f0f0f0
-      #|  text "let x = 1 // a comment that is far too long for one line" inset 8 5.38 5.8 4.89
+      #|  text "let x = 1 // a comment that is far too long for one line" inset 8 5.89 5.8 5.2
       #|
     ),
   )

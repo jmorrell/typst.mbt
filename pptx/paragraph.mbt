@@ -34,12 +34,100 @@ let overflow_em = 0.5
 let line_descent = 0.25
 
 ///|
+/// A length as PowerPoint lays text out: in whole points from the top of
+/// its box. It rounds an exact line spacing, the space before and after a
+/// paragraph, and the distance from a line's top to its baseline
+/// (measured in PowerPoint 16.115: lines spaced 14.45pt are 14pt apart,
+/// 16.55pt ones 17pt; a space of 10.25pt is 10pt, one of 10.5pt 11pt). The
+/// export writes the whole points, which every viewer then sets alike.
+fn whole_points(pt : Double) -> Double {
+  pt.round()
+}
+
+///|
+/// How far below the top of a line spaced exactly `pitch` PowerPoint puts
+/// its baseline (`line_descent`, `whole_points`).
+fn exact_above(pitch : Double) -> Double {
+  whole_points((1.0 - line_descent) * pitch)
+}
+
+///|
+/// How far below the last baseline of its text PowerPoint makes a table
+/// row reach, in em of the line's largest text, whatever the line's own
+/// height: a row is its top margin, the text down to its last baseline,
+/// this and its bottom margin, or the height it is given if more
+/// (measured in PowerPoint 16.115 at 16 and 24pt, lines spaced 6 to 34pt
+/// exactly: 0.23 to 0.27em, with whole-point rounding).
+let row_descent = 0.25
+
+///|
+/// How far below its last baseline PowerPoint makes a table row hold the
+/// paragraph, and anchors it in the cell, spaced `pitch` apart: a row holds
+/// `row_descent` below the baseline, or below three quarters of an exact
+/// line if rounding (`exact_above`) put the baseline above that (measured
+/// in PowerPoint 16.115 at 16, 24 and 32pt, lines 21 to 40pt apart,
+/// anchored at the top, the middle and the bottom: within 0.2pt; adding
+/// what rounding put the baseline below takes too little, and rows grow).
+fn ParPlan::reach(self : ParPlan, pitch : Double) -> Double {
+  match self.percent {
+    None =>
+      self.row_descent +
+      @cmp.maximum(0.0, (1.0 - line_descent) * pitch - exact_above(pitch))
+    Some(_) => self.row_descent
+  }
+}
+
+///|
 /// PowerPoint's single line spacing, in em of a line's largest text. It is
 /// the same for every font (measured in PowerPoint 16.115 with Aptos,
 /// Calibri, Avenir Next, Georgia and Times New Roman, whose own line
 /// heights run from 1.14 to 1.37 em); a line holding an equation grows to
 /// fit it.
 let single_line_em = 1.2
+
+///|
+/// Where PowerPoint puts the baseline of a display equation's line, in em
+/// of the equation: the line is `single_line_em` high, and its bottom is
+/// Cambria Math's descent (0.222em) scaled to it, as for text in viewers
+/// that size lines by the font (measured in PowerPoint 16.115 from 10 to
+/// 72pt: the baseline is this far down, rounded to whole points).
+let math_ascent : Double = single_line_em * (1.0 - 0.222)
+
+///|
+/// How far below its baseline a display equation's line ends, in em,
+/// unless its ink goes lower: then the line ends at the ink.
+let math_descent : Double = single_line_em - math_ascent
+
+///|
+/// How far above its ink a display equation's line starts, in em, when its
+/// ink is higher than `math_ascent` (fractions, limits, matrices: 0.13 to
+/// 0.17em, from 10 to 72pt).
+let math_headroom = 0.15
+
+///|
+/// The top and the bottom of the line PowerPoint sets a display equation
+/// in: its first and last baselines and its ink, at its size.
+fn math_line(
+  first : Double,
+  last : Double,
+  ink : (Double, Double),
+  size : Double,
+) -> (Double, Double) {
+  let (top, bottom) = ink
+  let (above, below) = (top - math_headroom * size, bottom)
+  // Ink too tall for a line about any baseline in it sets the line alone:
+  // stacked pieces (`1/2`) have no text on the equation's baseline.
+  if above + math_ascent * size <= below - math_descent * size {
+    (above, below)
+  } else {
+    // The first baseline is whole points below the line's top.
+    let reach = @cmp.maximum(math_ascent * size, first - above)
+    (
+      first - whole_points(reach),
+      @cmp.maximum(last + math_descent * size, below),
+    )
+  }
+}
 
 ///|
 /// What a paragraph needs to stay where Typst put it when its box widens.
@@ -80,17 +168,17 @@ priv struct Paragraph {
   slot : Int32?
   column : Extent
   angle : Double
-  /// The first baseline, and the last as PowerPoint puts it: every line
-  /// spaced alike.
+  /// The first baseline and the last, as PowerPoint puts them
+  /// (`set_lines`): where the error at either end is least.
   first : Double
   last : Double
   /// The number of lines PowerPoint shows, empty ones included.
   lines : Int32
-  /// How far above the bottom of a line PowerPoint puts its baseline
-  /// (`line_descent`).
-  descent : Double
+  /// How far the first line reaches above its baseline, as PowerPoint
+  /// sets it; the last line's reach below is `ParPlan::below`.
+  above : Double
   /// The top and the bottom of its ink, for a display equation, whose line
-  /// PowerPoint sizes to fit it (`ParPlan::percent`).
+  /// PowerPoint sizes to fit it (`math_line`).
   ink : (Double, Double)?
   /// The width of the widest line, hanging punctuation included.
   widest : Double
@@ -634,15 +722,28 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     }
     Center | Right => (centred.unwrap_or(0.0), 0.0)
   }
-  // A display equation's line is tall enough to hold the equation above
-  // its baseline, which PowerPoint puts `line_descent` of it above its
-  // bottom.
+  // A display equation's line is as high as PowerPoint sets it. Its ink
+  // is that of Typst's layout: its line holds the text PowerPoint shows
+  // without equations, side by side.
   let display = lines[0].items[0].ctx.display
-  let single = if display {
-    @cmp.maximum(
-      single_spacing(unit.items),
-      (lines[0].y - ink_top(lines[0])) / (1.0 - line_descent),
-    )
+  let ink = if display {
+    unit.items
+    .fold(init=None, (ink : (Double, Double)?, item) => {
+      match (ink, item_ink(item)) {
+        (Some((top, bottom)), Some((above, below))) =>
+          Some((@cmp.minimum(top, above), @cmp.maximum(bottom, below)))
+        (None, glyphs) => glyphs
+        (ink, None) => ink
+      }
+    })
+    .unwrap_or((lines[0].y, lines[0].y))
+    |> Some
+  } else {
+    None
+  }
+  let single = if ink is Some(ink) {
+    let (top, bottom) = math_line(lines[0].y, lines[0].y, ink, size)
+    @cmp.maximum(single_spacing(unit.items), bottom - top)
   } else {
     single_spacing(unit.items)
   }
@@ -807,6 +908,32 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     }
   }
   let count = spans.fold(init=1, (sum, k) => sum + k)
+  let percent = if display {
+    Some(100.0)
+  } else if pieces.iter().any(p => p is Math(_, _)) {
+    // Text lines keep Typst's pitch; a line with a taller equation
+    // grows, never shrinks into the line above.
+    Some(@cmp.maximum(100.0, spacing / (single_line_em * size) * 100.0))
+  } else {
+    None
+  }
+  let pitch = match percent {
+    Some(_) => spacing
+    None => @cmp.maximum(1.0, whole_points(spacing))
+  }
+  // PowerPoint spaces its lines alike, and Typst's are not quite (exact
+  // spacing in whole points, lines grown by equations): the error adds up
+  // down the paragraph, so it is as large at either end.
+  let set = set_lines(lines, spans, pitch, percent)
+  let (first, last) = if display {
+    (lines[0].y, lines[0].y + (count - 1).to_double() * spacing)
+  } else {
+    let errors = lines.mapi((i, line) => line.y - lines[0].y - set.baselines[i])
+    let least = errors.fold(init=@double.infinity, @cmp.minimum)
+    let most = errors.fold(init=-@double.infinity, @cmp.maximum)
+    let first = lines[0].y + (least + most) / 2.0
+    (first, first + set.baselines[n - 1])
+  }
   {
     plan: {
       align: if rtl {
@@ -820,17 +947,15 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       },
       margin: emu(margin),
       indent: emu(indent),
-      line_spacing: spacing,
-      percent: if display {
-        Some(100.0)
-      } else if pieces.iter().any(p => p is Math(_, _)) {
-        // Text lines keep Typst's pitch; a line with a taller equation
-        // grows, never shrinks into the line above.
-        Some(@cmp.maximum(100.0, spacing / (single_line_em * size) * 100.0))
-      } else {
-        None
-      },
+      line_spacing: pitch,
+      percent,
       space_before: 0.0,
+      below: match ink {
+        Some(ink) => math_line(first, last, ink, size).1 - last
+        None => set.below
+      },
+      row_descent: row_descent *
+      lines[n - 1].items.fold(init=0.0, (m, i) => @cmp.maximum(m, i.size.abs())),
       rtl,
       level: match unit.list {
         // DrawingML's levels go from 0 to 8.
@@ -851,15 +976,11 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     slot: None,
     column,
     angle: unit.items[0].angle,
-    first: lines[0].y,
-    last: lines[0].y + (count - 1).to_double() * spacing,
+    first,
+    last,
     lines: count,
-    descent: line_descent * spacing,
-    ink: if display {
-      Some((ink_top(lines[0]), ink_bottom(lines[n - 1])))
-    } else {
-      None
-    },
+    above: set.above,
+    ink,
     size,
     widest: lines.fold(init=0.0, (m, l) => @cmp.maximum(m, l.x1 - l.x0)),
     wraps,
@@ -1129,32 +1250,25 @@ fn space_between(prev : Paragraph, next : Paragraph) -> Double {
 }
 
 ///|
-/// The top of the paragraph's first line as PowerPoint sets it. PowerPoint
-/// puts a line's baseline its descent above the line's bottom; a line it
-/// sizes to an equation starts at the equation's ink.
+/// The top of the paragraph's first line as PowerPoint sets it
+/// (`set_lines`, or `math_line` for a display equation).
 fn Paragraph::top(self : Paragraph) -> Double {
   match self.ink {
-    Some((top, _)) => top
-    None => self.first - self.plan.line_spacing + self.descent
+    Some(ink) => math_line(self.first, self.last, ink, self.size).0
+    None => self.first - self.above
   }
 }
 
 ///|
 /// The bottom of the paragraph's last line as PowerPoint sets it.
 fn Paragraph::bottom(self : Paragraph) -> Double {
-  match self.ink {
-    Some((_, bottom)) => bottom
-    None => self.last + self.descent
-  }
+  self.last + self.plan.below
 }
 
 ///|
 /// The height of the paragraph's lines as PowerPoint sets them.
 fn Paragraph::height(self : Paragraph) -> Double {
-  match self.ink {
-    Some((top, bottom)) => bottom - top
-    None => self.lines.to_double() * self.plan.line_spacing
-  }
+  self.bottom() - self.top()
 }
 
 ///|
@@ -1233,16 +1347,16 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
   let starts = number_starts(paragraphs)
   let first = paragraphs[0]
   let top = first.top()
+  // Where PowerPoint ends the paragraphs so far, below the box's top.
   let mut height = 0.0
   let plans = []
   for i, par in paragraphs {
-    // `joins` allows a little overlap. DrawingML has hundredths of a
-    // point.
+    // From where PowerPoint ends the paragraph above, so that the rounding
+    // does not add up. `joins` allows a little overlap.
     let space_before = if i == 0 {
       0.0
     } else {
-      (@cmp.maximum(0.0, space_between(paragraphs[i - 1], par)) * 100.0).round() /
-      100.0
+      @cmp.maximum(0.0, whole_points(par.top() - (top + height)))
     }
     height += space_before + par.height()
     let marker = match (par.numbered, starts[i]) {
@@ -1416,29 +1530,79 @@ fn math_style(unit : TextUnit, item : Item) -> RunStyle {
 let script_scale = 0.75
 
 ///|
-/// The top of the glyphs of a line.
-fn ink_top(line : Line) -> Double {
-  line.items.fold(init=line.y, (top, item) => {
-    let bbox = item.source.bbox()
-    let above = @cmp.minimum(bbox.min.y.to_pt(), bbox.max.y.to_pt())
-    if above.is_inf() {
-      top
-    } else {
-      @cmp.minimum(top, item.y + above * item.scale)
-    }
-  })
+/// The top and the bottom of an item's glyphs, if it has any.
+fn item_ink(item : Item) -> (Double, Double)? {
+  let bbox = item.source.bbox()
+  let (a, b) = (bbox.min.y.to_pt(), bbox.max.y.to_pt())
+  guard !a.is_inf() && !b.is_inf() else { return None }
+  Some(
+    (
+      item.y + @cmp.minimum(a, b) * item.scale,
+      item.y + @cmp.maximum(a, b) * item.scale,
+    ),
+  )
 }
 
 ///|
-/// The bottom of the glyphs of a line.
-fn ink_bottom(line : Line) -> Double {
-  line.items.fold(init=line.y, (bottom, item) => {
-    let bbox = item.source.bbox()
-    let below = @cmp.maximum(bbox.min.y.to_pt(), bbox.max.y.to_pt())
-    if below.is_inf() {
-      bottom
-    } else {
-      @cmp.maximum(bottom, item.y + below * item.scale)
+/// The lines of a paragraph as PowerPoint sets them.
+priv struct SetLines {
+  /// Each line's baseline, below the first's.
+  baselines : Array[Double]
+  /// How far the first line reaches above its baseline, and the last
+  /// below its own.
+  above : Double
+  below : Double
+}
+
+///|
+/// How PowerPoint sets lines spaced `pitch` apart, or at `percent` of its
+/// single spacing. An exact line is in whole points (`whole_points`). A
+/// relative one is that share of `single_line_em` of its largest text, and
+/// grows to fit its equations as a display equation's line does
+/// (`math_line`). An empty line between two (`spans`) is as high as the
+/// line above it.
+fn set_lines(
+  lines : Array[Line],
+  spans : Array[Int32],
+  pitch : Double,
+  percent : Double?,
+) -> SetLines {
+  // Above the baseline, below it, and the line's height.
+  let extents = lines.map(line => {
+    match percent {
+      None => {
+        let above = exact_above(pitch)
+        (above, pitch - above, pitch)
+      }
+      Some(percent) => {
+        let largest = line.items.fold(init=0.0, (m, i) => {
+          @cmp.maximum(m, i.size.abs())
+        })
+        let height = percent / 100.0 * single_line_em * largest
+        let mut above = (1.0 - line_descent) * height
+        let mut below = line_descent * height
+        for item in line.items {
+          if item.ctx.equation != 0 && item_ink(item) is Some((top, bottom)) {
+            above = @cmp.maximum(
+              above,
+              line.y - (top - math_headroom * largest),
+            )
+            below = @cmp.maximum(below, bottom - line.y)
+          }
+        }
+        (above, below, height)
+      }
     }
   })
+  let baselines = [0.0]
+  for i in 1..<lines.length() {
+    let (_, below, height) = extents[i - 1]
+    baselines.push(
+      baselines[i - 1] +
+      below +
+      (spans[i - 1] - 1).to_double() * height +
+      extents[i].0,
+    )
+  }
+  { baselines, above: extents[0].0, below: extents[lines.length() - 1].1, }
 }

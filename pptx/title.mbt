@@ -111,15 +111,17 @@ fn top_heading(boxes : Array[TextBoxPlan]) -> Int32? {
     }
   }
   guard top is Some(t) else { return None }
-  // Half a point.
-  let tolerance = 6350L
+  // Text above the title starts above its middle. Boxes are where
+  // PowerPoint sets their lines, which may reach past their text by a few
+  // points (`set_lines`): a box just under the title may start above its
+  // bottom.
   let title = boxes[t]
   let above = boxes
     .iter()
     .any(box => {
       !physical_equal(box, title) &&
       !box.artifact &&
-      box.y < title.y + title.h - tolerance
+      box.y < title.y + title.h / 2
     })
   if above {
     None

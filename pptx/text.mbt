@@ -123,6 +123,13 @@ priv struct ParPlan {
   percent : Double?
   /// The space above the paragraph, in points.
   space_before : Double
+  /// How far below its last baseline PowerPoint ends the paragraph, in
+  /// points: its last line's part below the baseline (`set_lines`), or a
+  /// display equation's line's (`math_line`).
+  below : Double
+  /// How far below its last baseline PowerPoint makes a table row hold
+  /// the paragraph, in points (`row_descent`).
+  row_descent : Double
   rtl : Bool
   /// The list level, from 0.
   level : Int32

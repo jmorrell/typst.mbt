@@ -383,7 +383,7 @@ test "text becomes text boxes that PowerPoint can edit" {
   inspect(
     text_body_xml(slide_xml(deck, 0), "TextBox 2"),
     content=(
-      #|<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr><a:lnSpc><a:spcPts val="1439"/></a:lnSpc></a:pPr><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>Body text with </a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100" b="1"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>bold</a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t> and </a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="DejaVu Sans Mono"/><a:ea typeface="DejaVu Sans Mono"/><a:cs typeface="DejaVu Sans Mono"/></a:rPr><a:t>mono</a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>.</a:t></a:r><a:br><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr></a:br><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>Next line.</a:t></a:r><a:endParaRPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      #|<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr><a:lnSpc><a:spcPts val="1400"/></a:lnSpc></a:pPr><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>Body text with </a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100" b="1"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>bold</a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t> and </a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="DejaVu Sans Mono"/><a:ea typeface="DejaVu Sans Mono"/><a:cs typeface="DejaVu Sans Mono"/></a:rPr><a:t>mono</a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>.</a:t></a:r><a:br><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr></a:br><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>Next line.</a:t></a:r><a:endParaRPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
     ),
   )
 }
@@ -543,7 +543,7 @@ test "a title placeholder sets what its layout and master would" {
     content=(
       #|<p:ph type="title"/>
       #|false
-      #|<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr marL="0" indent="0" algn="l" rtl="0"><a:lnSpc><a:spcPts val="2014"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr><a:r><a:rPr lang="en" sz="1540" spc="0" kern="100" b="0" i="0" u="none" strike="noStrike" baseline="0" cap="none"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>Plain title</a:t></a:r><a:endParaRPr lang="en" sz="1540" spc="0" kern="100" b="0" i="0" u="none" strike="noStrike" baseline="0" cap="none"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      #|<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr marL="0" indent="0" algn="l" rtl="0"><a:lnSpc><a:spcPts val="2000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr><a:r><a:rPr lang="en" sz="1540" spc="0" kern="100" b="0" i="0" u="none" strike="noStrike" baseline="0" cap="none"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>Plain title</a:t></a:r><a:endParaRPr lang="en" sz="1540" spc="0" kern="100" b="0" i="0" u="none" strike="noStrike" baseline="0" cap="none"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
     ),
   )
 }
@@ -567,10 +567,10 @@ test "list markers become bullets and numbers PowerPoint keeps counting" {
     .map(name => paragraph_properties(xml, name))
     .join("\n"),
     content=(
-      #|<a:pPr marL="118885" indent="-118885"><a:lnSpc><a:spcPts val="1439"/></a:lnSpc><a:buClr><a:srgbClr val="000000"/></a:buClr><a:buChar char="•"/></a:pPr>
-      #|<a:pPr lvl="1" marL="241122" indent="-122237"><a:lnSpc><a:spcPts val="1439"/></a:lnSpc><a:buChar char="‣"/></a:pPr>
-      #|<a:pPr marL="180353" indent="-180353"><a:lnSpc><a:spcPts val="1439"/></a:lnSpc><a:buAutoNum type="alphaLcParenR"/></a:pPr>
-      #|<a:pPr marL="180353" indent="-180353"><a:lnSpc><a:spcPts val="1439"/></a:lnSpc><a:buAutoNum type="alphaLcParenR"/></a:pPr>
+      #|<a:pPr marL="118885" indent="-118885"><a:lnSpc><a:spcPts val="1400"/></a:lnSpc><a:buClr><a:srgbClr val="000000"/></a:buClr><a:buChar char="•"/></a:pPr>
+      #|<a:pPr lvl="1" marL="241122" indent="-122237"><a:lnSpc><a:spcPts val="1400"/></a:lnSpc><a:buChar char="‣"/></a:pPr>
+      #|<a:pPr marL="180353" indent="-180353"><a:lnSpc><a:spcPts val="1400"/></a:lnSpc><a:buAutoNum type="alphaLcParenR"/></a:pPr>
+      #|<a:pPr marL="180353" indent="-180353"><a:lnSpc><a:spcPts val="1400"/></a:lnSpc><a:buAutoNum type="alphaLcParenR"/></a:pPr>
     ),
   )
 }
@@ -634,7 +634,7 @@ test "shapes are PowerPoint's shapes, with their text and in drawing order" {
   inspect(
     between(block, "<a:bodyPr", ">"),
     content=(
-      #| wrap="none" lIns="81141" tIns="36019" rIns="81141" bIns="35459" anchor="t"
+      #| wrap="none" lIns="81141" tIns="33365" rIns="81141" bIns="43041" anchor="t"
     ),
   )
   let line = between(tree, "<p:cxnSp>", "</p:cxnSp>")
@@ -894,17 +894,17 @@ test "a table's cells carry PowerPoint's merges, margins, anchors and borders" {
   inspect(
     rows.collect().join("\n--\n"),
     content=(
-      #|[gridSpan="2" rowSpan="2"|marL="101600" marT="102160" marR="101600" marB="101600" anchor="ctr"|B]
+      #|[gridSpan="2" rowSpan="2"|marL="101600" marT="101600" marR="101600" marB="114453" anchor="ctr"|B]
       #|[rowSpan="2" hMerge="1"|marL="0" marT="0" marR="0" marB="0"|]
-      #|[|marL="101600" marT="56477" marR="101600" marB="14795" anchor="t"|]
+      #|[|marL="101600" marT="53823" marR="101600" marB="25552" anchor="t"|]
       #|--
       #|[gridSpan="2" vMerge="1"|marL="0" marT="0" marR="0" marB="0"|B]
       #|[hMerge="1" vMerge="1"|marL="0" marT="0" marR="0" marB="0"|B]
-      #|[|marL="101600" marT="56477" marR="101600" marB="14795" anchor="t"|B]
+      #|[|marL="101600" marT="53823" marR="101600" marB="25552" anchor="t"|B]
       #|--
-      #|[|marL="101600" marT="101600" marR="101600" marB="55918" anchor="b"|T]
+      #|[|marL="101600" marT="101600" marR="101600" marB="66675" anchor="b"|T]
       #|[|marL="0" marT="0" marR="0" marB="0" anchor="t"|T]
-      #|[|marL="101600" marT="56477" marR="101600" marB="101600" anchor="t"|T]
+      #|[|marL="101600" marT="53823" marR="101600" marB="101600" anchor="t"|T]
     ),
   )
   // An empty cell's paragraph is a 1pt end mark, with no run.

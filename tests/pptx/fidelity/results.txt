@@ -1,27 +1,37 @@
 # Written by scripts/pptx_powerpoint.sh --update; one line per page:
 # <fixture> p<page> pass|differ bands <typst>/<powerpoint> y <worst>pt x <worst>pt
 #   [y-over <bands>] [x-over <bands>] [unmatched <bands>]
-equations p1 differ bands 6/6 y 7.8pt x 49.1pt y-over 2 x-over 2 unmatched 6
-equations p2 differ bands 3/3 y 6.2pt x 3.4pt y-over 2 x-over 1
-equations p3 differ bands 3/3 y 6.0pt x 15.4pt y-over 1 x-over 1 unmatched 2
-equations p4 differ bands 3/3 y 6.6pt x 1.0pt y-over 2
-equations p5 differ bands 6/6 y 6.4pt x 62.5pt y-over 1 x-over 1 unmatched 8
-equations p6 differ bands 3/3 y 4.1pt x 2.0pt y-over 2
-spacing p1 pass bands 5/5 y 0.4pt x 1.0pt
-spacing p2 pass bands 5/5 y 0.9pt x 0.2pt
-spacing p3 differ bands 5/5 y 1.2pt x 0.1pt y-over 1
-spacing p4 pass bands 5/5 y 0.6pt x 0.5pt
-spacing p5 differ bands 5/5 y 1.1pt x 0.8pt y-over 1
+equations p1 differ bands 6/6 y 0.5pt x 4.8pt x-over 1 unmatched 8
+equations p2 differ bands 3/3 y 0.9pt x 3.4pt x-over 1
+equations p3 differ bands 3/3 y 0.1pt x 0.5pt unmatched 4
+equations p4 differ bands 3/3 y 0.1pt x 0.2pt unmatched 2
+equations p5 differ bands 6/6 y 6.0pt x 27.6pt y-over 3 x-over 2 unmatched 4
+equations p6 differ bands 3/3 y 3.6pt x 2.0pt y-over 1
+lines p1 differ bands 12/12 y 2.4pt x 0.2pt y-over 7
+lines p2 differ bands 12/12 y 1.8pt x 0.2pt y-over 4
+lines p3 differ bands 12/12 y 2.5pt x 0.2pt y-over 7
+lines p4 pass bands 3/3 y 0.5pt x 0.1pt
+lines p5 differ bands 3/3 y 1.4pt x 0.1pt y-over 1
+lines p6 pass bands 5/5 y 0.8pt x 0.1pt
+lines p7 pass bands 3/3 y 1.0pt x 0.1pt
+lines p8 pass bands 5/5 y 0.2pt x 0.1pt
+lines p9 differ bands 8/8 y 2.1pt x 0.0pt y-over 8
+lines p10 pass bands 6/6 y 0.8pt x 0.6pt
+spacing p1 pass bands 5/5 y 0.6pt x 1.0pt
+spacing p2 pass bands 5/5 y 0.6pt x 0.2pt
+spacing p3 pass bands 5/5 y 0.6pt x 0.1pt
+spacing p4 pass bands 5/5 y 0.2pt x 0.5pt
+spacing p5 pass bands 5/5 y 0.8pt x 0.8pt
 spacing p6 pass bands 5/5 y 0.6pt x 0.9pt
-spacing p7 differ bands 5/5 y 2.0pt x 0.4pt y-over 2
-spacing p8 pass bands 6/6 y 0.8pt x 0.5pt
-spacing p9 pass bands 8/8 y 0.9pt x 1.6pt
-spacing p10 differ bands 9/9 y 2.1pt x 0.9pt y-over 5
+spacing p7 pass bands 5/5 y 0.8pt x 0.4pt
+spacing p8 pass bands 6/6 y 0.4pt x 0.5pt
+spacing p9 pass bands 8/8 y 0.4pt x 1.6pt
+spacing p10 differ bands 9/9 y 1.9pt x 0.9pt y-over 4
 spacing p11 differ bands 4/4 y 6.9pt x 3.1pt y-over 2 x-over 1 unmatched 4
-tables p1 pass bands 9/9 y 1.0pt x 0.1pt
-tables p2 pass bands 6/6 y 0.6pt x 0.8pt
-tables p3 differ bands 5/5 y 1.9pt x 0.1pt y-over 1
-terms p1 differ bands 4/4 y 1.8pt x 0.2pt y-over 2
-terms p2 differ bands 3/3 y 1.4pt x 0.2pt y-over 1
-terms p3 differ bands 3/4 y 1.4pt x 2.1pt y-over 1 x-over 1 unmatched 1
-terms p4 pass bands 1/1 y 0.5pt x 0.0pt
+tables p1 pass bands 9/9 y 0.1pt x 0.1pt
+tables p2 pass bands 6/6 y 0.1pt x 0.8pt
+tables p3 pass bands 5/5 y 0.8pt x 0.1pt
+terms p1 pass bands 4/4 y 0.4pt x 0.2pt
+terms p2 pass bands 3/3 y 0.6pt x 0.2pt
+terms p3 differ bands 3/4 y 0.4pt x 2.1pt x-over 1 unmatched 1
+terms p4 pass bands 1/1 y 0.0pt x 0.0pt

@@ -434,12 +434,30 @@ XML.
       50pt, but the `spcAft` of the paragraph above it is kept, text or
       equation.
 
-    So a display equation is single spaced and its box is measured from
-    its ink; the emitter writes the space above it as the space after the
-    paragraph above. A paragraph with inline equations gets Typst's pitch
-    as a percentage of 1.2em, at least 100%: its text lines keep their
-    places, and a line with a taller equation grows instead of running
-    into the line above.
+    - a display equation's line is 1.2em of Cambria Math at its size,
+      its baseline 0.933em down, rounded to whole points: below it is
+      Cambria Math's descent (0.222em) scaled to the line (measured from
+      10 to 72pt). Ink higher than that grows the line to about 0.15em
+      above the ink (0.13 to 0.17em for fractions, limits and matrices),
+      and ink lower grows it to the ink (`math_line`). The ink is that of
+      Typst's layout, whose glyphs are in the paragraph's items: the
+      paragraph's line holds the equation's fallback text, side by side.
+      Ink taller than a line about any baseline in it sets the line
+      alone, since stacked pieces (`1/2`) have no text on the equation's
+      baseline. With it, equations between lines of text land within
+      1pt, where taking the line to start at the ink left a lone `x`
+      9pt low.
+
+    So a display equation is single spaced; the emitter writes the space
+    above it as the space after the paragraph above. A paragraph with
+    inline equations gets Typst's pitch as a percentage of 1.2em, at least
+    100%: its text lines keep their places, and a line with a taller
+    equation grows instead of running into the line above. Each line
+    grows as a display equation's does, to its equations' ink and
+    headroom (`set_lines`), which places the paragraphs after it; an
+    inline fraction PowerPoint draws larger than Typst (about 1.15em
+    above the baseline against Typst's 0.72em at 16pt), which no model
+    of Typst's ink sees.
   - Viewers put the first baseline at `box top + line height − descent`,
     where the descent is their own, not the font's. PowerPoint 16.115 puts
     it a quarter of the line's height above its bottom, with exact and
@@ -450,9 +468,22 @@ XML.
     them 2.5 to 4.5pt high. LibreOffice uses 0.2em for every font
     (measured with four fonts whose descenders run from 0.21 to 0.37em),
     so it sets the export's lines 0.05 to 0.1em lower than PowerPoint.
-  - `spcBef` is measured from where PowerPoint puts the previous
-    paragraph's last baseline (every line spaced alike), so a taller line
-    doesn't make the error grow. It is clamped at 0.
+  - PowerPoint lays text out in whole points from the top of its box: it
+    rounds an exact line spacing (14.45pt lines are 14pt apart, 16.55pt
+    ones 17pt, averaged over 11 lines), `spcBef` and `spcAft` (10.25pt is
+    10pt, 10.5pt 11pt), and the distance from a line's top to its
+    baseline (three quarters of 21pt is 16pt). Relative spacing is not
+    rounded so (within 0.14pt a line). The export writes the whole points
+    (`whole_points`), which every viewer then sets alike, and keeps exact
+    spacing: relative spacing would be exact in PowerPoint, but other
+    viewers take a percentage of the font's own line height, not of
+    1.2em. Down a paragraph the error adds up, so the paragraph is placed
+    where it is as large at its first line as at its last (`set_lines`):
+    a twelve-line paragraph is within ±2.5pt, where it drifted to 5.8pt.
+  - `spcBef` is measured from where PowerPoint ends the paragraph above
+    (whole-point lines, grown lines), so the error of one paragraph does
+    not carry into the next. It is clamped at 0. In a list whose items
+    Typst pitches 14.39pt apart, every few items get 1pt before them.
 - **Run properties.**
   - The face is named by its legacy family (name ID 1) plus `b`/`i`. Static
     weights other than regular and bold have their own legacy family (e.g.
@@ -645,9 +676,26 @@ XML.
     cell's inside its inset, widened to hold Typst's lines (an inset in
     em is of the cell's text size, not of its largest text). The margins are the
     box's distances from the cell's sides, so its baselines stay where
-    Typst put them. PowerPoint's line is taller than Typst's room for it
-    with large text or a small inset: a single line gives up the excess
-    from its spacing, and no margin is negative. On the side the text is
+    Typst put them. PowerPoint makes a row as tall as its top margin, its
+    text down to the last baseline, a quarter em of the last line's
+    largest text below that (`row_descent`), and its bottom margin; the
+    row's own height is a minimum. Where rounding put an exact line's
+    baseline above three quarters of the line, the quarter em is below
+    that instead (`ParPlan::reach`). Measured at 16, 24 and 32pt, lines
+    21 to 40pt apart, whatever the line's own height: within 0.2pt. A
+    cell anchors its text at the bottom or the middle by the same extent.
+    With large text or a small inset that is more than Typst's room, and
+    the row would grow, moving every row below (1pt by the fourth row of
+    `tables` p3, 1.7pt a row in a tight table). So the text moves up as
+    far as it must. PowerPoint puts the first baseline three quarters of
+    a line below the text's top, where Typst's may be higher (cap height
+    and inset): a paragraph spaced exactly gives up whole points of its
+    spacing, as few as keep its first and last baselines nearest Typst's,
+    the error balanced between them. Other text (several paragraphs, a
+    display equation) moves up as far as its top margin allows, and its
+    row grows if that is not enough. No margin is negative. Boxes stacked
+    in a cell are spaced from where PowerPoint ends the box above, as in
+    a text box. On the side the text is
     not aligned to, the margin is no more than Typst's inset, so a cell
     asks for no more height than it needs (LibreOffice gives the last
     row of a row span the span's whole height). PowerPoint wraps text in
@@ -860,9 +908,10 @@ XML.
       root's degree at script-script, matrices not at all. It never scales
       `m:nor` text, so text is written at the size of the math at its
       place (`MathText::scaled`);
-    - a box holding a display equation alone is its ink in Typst, anchored
-      at the middle: PowerPoint sets the equation to heights of its own,
-      and centred it stays beside its number, a box of its own;
+    - a box holding a display equation alone is its line as PowerPoint
+      sets it (`math_line`), anchored at the middle: PowerPoint sets the
+      equation to heights of its own, and centred it stays beside its
+      number, a box of its own;
     - a display equation's lines with alignment points are one `m:eqArr`
       (`&` in a run, Word's form); without, each line is an `m:oMath`.
   - The tag holds no style chain, so set rules from outside the equation
@@ -1248,12 +1297,13 @@ repository.
   their left and right ink within 2pt. It also writes a side-by-side PNG
   per fixture, and fails on a regression against the recorded
   `tests/pptx/fidelity/results.txt`. It needs PowerPoint, so it is not in
-  CI. First run: 9 of 24 pages pass. Exact spacing is within 1pt for
-  Aptos, Calibri, Times New Roman and Consolas, and 1 to 2pt off for
-  Cambria, Arial and Verdana at 24 and 48pt. Relative spacing drifts up to
-  2pt. Display equations sit 3 to 4pt low. Aptos 18pt lines are pitched
-  0.5pt wide. A line that starts with `h(1fr)` lost its gap; that is now
-  fixed. The differences are listed in `tests/pptx/README.md`.
+  CI. First run: 9 of 24 pages pass. Exact spacing was 1 to 2pt off for
+  Cambria, Arial and Verdana, display equations sat 3 to 9pt low, and
+  table rows grew. Measured there, whole-point layout (§3.2), the
+  equation line (§3.4) and the row rule (tables) bring it to 15 of the
+  24, and the `lines` fixture records them: 20 of 34 pages pass. The
+  rest are PowerPoint's own math layout and the limits of whole points;
+  `tests/pptx/README.md` lists them.
 - **Merged subslides:** the merged slide must match the last page of its run,
   and the plan's builds are snapshot-tested (`present_wbtest.mbt`). That
   each click shows what the matching page shows is checked by hand in a

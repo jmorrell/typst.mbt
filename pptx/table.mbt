@@ -1154,6 +1154,9 @@ fn stack_boxes(boxes : Array[TextBoxPlan]) -> TextBoxPlan? {
   })
   let paragraphs = []
   let mut bottom = boxes[0].y
+  // Where PowerPoint ends the text so far: each gap is from there, so that
+  // the rounding to whole points does not add up (as in `box_of`).
+  let mut end = boxes[0].y
   // The list levels numbered in earlier boxes: boxes are apart where a
   // count starts again, which PowerPoint would count on in one.
   let numbered : Map[Int32, Bool] = Map([])
@@ -1186,14 +1189,21 @@ fn stack_boxes(boxes : Array[TextBoxPlan]) -> TextBoxPlan? {
       }
       guard fits else { return None }
       let space_before = if j == 0 && i > 0 {
-        par.space_before + @cmp.maximum(0L, gap).to_double() / emu_per_pt
+        whole_points(
+          par.space_before +
+          @cmp.maximum(0L, box.y - end).to_double() / emu_per_pt,
+        )
       } else {
         par.space_before
       }
       guard space_before <= max_space_before else { return None }
+      if j == 0 && i > 0 {
+        end += emu(space_before)
+      }
       paragraphs.push({ ..par, margin: par.margin + dx, space_before, })
     }
     bottom = box.y + box.h
+    end += box.h
   }
   let first = boxes[0]
   let same = (f : (TextBoxPlan) -> Bool) => boxes.iter().all(f)
@@ -1201,7 +1211,7 @@ fn stack_boxes(boxes : Array[TextBoxPlan]) -> TextBoxPlan? {
     ..first,
     x: left,
     w: right - left,
-    h: bottom - first.y,
+    h: end - first.y,
     wrap: boxes.iter().any(b => b.wrap),
     typst_wrapped: boxes.iter().any(b => b.typst_wrapped),
     code: same(b => b.code),
@@ -1238,22 +1248,88 @@ fn seat_in_cell(box : TextBoxPlan, slot : CellSlot, tables : Tables) -> Bool {
   guard seat_text(box, insets, x1 - x0, true) is Some(seat) else {
     return false
   }
-  // PowerPoint's line is taller than Typst's room for it with a small
-  // inset or large text. A single line loses the excess from its spacing,
-  // which keeps its baseline; the first line of more is a little lower.
-  let (text, top) = match seat.text.paragraphs {
-    [par] if seat.top < 0L &&
-      (pt_of(seat.text.h) - par.line_spacing).abs() <= 0.5 => {
-      let less = pt_of(-seat.top)
-      let par = {
-        ..par,
-        line_spacing: @cmp.maximum(1.0, par.line_spacing - less),
+  // PowerPoint makes a row tall enough for its text down to the last
+  // baseline and some way below it (`ParPlan::reach`), and anchors the
+  // text by the same extent. With a small inset or large text that is
+  // more than Typst's room, and the row would grow, moving every row
+  // below. So the text moves up as far as it must. PowerPoint puts the
+  // first baseline three quarters of a line below the text's top, where
+  // Typst's may be higher: a paragraph spaced exactly gives up whole points
+  // of its spacing, as few as keep its first and last baselines nearest
+  // Typst's.
+  let room = pt_of(y1 - y0)
+  let lines = match seat.text.paragraphs {
+    [par] if par.percent is None => {
+      let n = (pt_of(seat.text.h) / par.line_spacing).round()
+      if n >= 1.0 && (pt_of(seat.text.h) - n * par.line_spacing).abs() <= 0.5 {
+        Some((par, n))
+      } else {
+        None
       }
-      ({ ..seat.text, h: seat.text.h + seat.top, paragraphs: [par], }, 0L)
     }
-    _ => (seat.text, @cmp.maximum(0L, seat.top))
+    _ => None
   }
-  let bottom = @cmp.maximum(0L, seat.bottom)
+  let (text, top, bottom) = match lines {
+    Some((par, n)) => {
+      // The first and last baselines below the cell's top, as set at the
+      // paragraph's spacing.
+      let wanted = pt_of(seat.top) + exact_above(par.line_spacing)
+      let span = (n - 1.0) * par.line_spacing
+      // The first baseline at `pitch` nearest those, and how far either is
+      // off: `None` if the lines do not fit.
+      let fit = (pitch : Double) => {
+        let lo = exact_above(pitch)
+        let hi = room - par.reach(pitch) - (n - 1.0) * pitch
+        guard lo <= hi else { None }
+        let first = wanted + (span - (n - 1.0) * pitch) / 2.0
+        let first = @cmp.maximum(lo, @cmp.minimum(hi, first))
+        let off = @cmp.maximum(
+          (first - wanted).abs(),
+          (first + (n - 1.0) * pitch - wanted - span).abs(),
+        )
+        Some((first, off))
+      }
+      let mut best = (par.line_spacing, wanted, @double.infinity)
+      let mut pitch = par.line_spacing
+      while pitch >= 1.0 {
+        if fit(pitch) is Some((first, off)) && off < best.2 - 0.01 {
+          best = (pitch, first, off)
+        }
+        pitch -= 1.0
+      }
+      let (pitch, first, _) = best
+      let top = @cmp.maximum(0.0, first - exact_above(pitch))
+      let last = top + exact_above(pitch) + (n - 1.0) * pitch
+      (
+        {
+          ..seat.text,
+          h: emu(n * pitch),
+          paragraphs: [
+            { ..par, line_spacing: pitch, below: pitch - exact_above(pitch), },
+          ],
+        },
+        emu(top),
+        emu(@cmp.maximum(0.0, room - last - par.reach(pitch))),
+      )
+    }
+    None => {
+      // The last baseline, below the text's top.
+      let last = match seat.text.paragraphs.last() {
+        Some(par) =>
+          (pt_of(seat.text.h) - par.below, par.reach(par.line_spacing))
+        None => (0.0, 0.0)
+      }
+      let top = @cmp.maximum(
+        0.0,
+        @cmp.minimum(pt_of(seat.top), room - last.0 - last.1),
+      )
+      (
+        seat.text,
+        emu(top),
+        emu(@cmp.maximum(0.0, room - top - last.0 - last.1)),
+      )
+    }
+  }
   // Where the cell is taller than its text, the margin on the side its text
   // is not aligned to is no more than Typst's inset: the text sits where it
   // does, and the cell asks for no more height than it needs.
