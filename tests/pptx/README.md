@@ -110,7 +110,8 @@ rest differ in these ways:
   holding a stacked formula grows as PowerPoint grows it (§3.2: the ink
   and Cambria Math's `MathLeading` above it, then spaced), within 1pt of
   PowerPoint's own lines, but for the nested fraction on p12, whose
-  line PowerPoint starts 1.1pt higher than the model. What is left is Typst's: Typst lets a fraction reach into the
+  line PowerPoint starts 1.1pt higher than the model; p12's bands are
+  within 1.8pt. What is left is Typst's: Typst lets a fraction reach into the
   leading where PowerPoint grows the line, so the lines can't all keep
   their places, and the export puts the error as much at a paragraph's
   first line as at its last. On p11 the lines are within 1.5pt and

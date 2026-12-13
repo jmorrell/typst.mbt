@@ -464,19 +464,21 @@ XML.
       while that is at least a quarter of the line, and the line grows
       above alone (a fraction with a deep denominator). Otherwise the
       part is a quarter of the line, or what it was and a quarter of the
-      growth, if that is more (`spaced_line`). Measured with Aptos and
-      Calibri lines holding fractions, binomials, scripts, matrices,
-      cases, limits, roots and accents, at 16, 20, 32 and 40pt, spaced
-      100 to 200%: within 1pt, but for a subscript and a superscript
-      together, whose line reaches up to 1.7pt less above its baseline at
-      16 and 32pt. Two cases are left out. At exactly 100% PowerPoint
-      keeps the line as it is: 101% can set a line higher above its
-      baseline. A line of text alone at 100% takes its font's own split
-      (Calibri at 40pt: 37 and 11pt, not 36 and 12). PowerPoint puts
-      baselines whole points apart (within 0.12pt); the model does not
-      round. Rounding its lines fits PowerPoint worse (0.57pt rms
-      against 0.38pt, at 16 and 32pt), because its extents are up to 1pt
-      off at 16pt;
+      growth, if that is more (`spaced_line`), so the part jumps where it
+      falls under a quarter of the line (`1/2` at 32pt is 16.6pt below
+      its baseline at 109% and 19.4pt at 120%, just past the quarter).
+      Measured with Aptos and Calibri lines holding fractions, binomials,
+      scripts, matrices, cases, limits, roots and accents, at 16, 20, 32
+      and 40pt, spaced 100 to 200%: within 1pt, but for a subscript and a
+      superscript together, whose line reaches up to 1.7pt less above its
+      baseline at 16 and 32pt. At exactly 100% PowerPoint keeps the line as it is,
+      so 101% can leave less room above the baseline. Not modelled: a
+      line of text alone at 100% takes its font's own split (Calibri at
+      40pt: 37 and 11pt, not 36 and 12). PowerPoint puts each baseline on
+      whole points from the box's top (within 0.12pt), though its lines
+      average unrounded (below); the model does not round, since rounding
+      fits PowerPoint worse (0.57pt rms against 0.38pt, at 16 and 32pt)
+      while its extents are up to 1pt off at 16pt;
     - an exact line doesn't hold a fraction either way: PowerPoint
       pushes the line above it down (6pt in one probe), so a paragraph
       with equations stays relative.
@@ -486,7 +488,7 @@ XML.
     inline equations gets Typst's pitch as a percentage of 1.2em, at least
     100%: its text lines keep their places. Each line holding an equation
     is set single spaced to its equations' extents, then spaced
-    (`set_lines`, `math_reach`), which places the paragraphs after it.
+    (`set_lines`, `line_math`), which places the paragraphs after it.
     The ink is read from the line's items before a fraction's parts are
     read into the line (`Line.equations`), where they take the bar's
     place. What is left is Typst's own: Typst lets a fraction reach into

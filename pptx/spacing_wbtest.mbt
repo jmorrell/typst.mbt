@@ -86,9 +86,10 @@ test "a display equation's line is its font's about its baseline, or its extent'
 
 ///|
 test "a line spaced by percentage grows above until its part below is a quarter" {
-  // Measured in PowerPoint 16.115 with Aptos at 32pt (whole points apart,
-  // so within 0.5pt): above and below the baseline of a line single
-  // spaced, the line at 109% or 120%, and PowerPoint's.
+  // Measured in PowerPoint 16.115 with Aptos at 32pt, its baselines on
+  // whole points (so the model is checked within 0.6 and 0.8pt): above
+  // and below the baseline of a line single spaced, the line at 109% or
+  // 120%, and PowerPoint's.
   let cases = [
     // Text: 0.9 and 0.3em; below is a quarter of the line.
     (28.8, 9.6, 1.2, 35.12, 11.32),
@@ -107,6 +108,15 @@ test "a line spaced by percentage grows above until its part below is a quarter"
     assert_true((a - powerpoint_above).abs() < 0.6)
     assert_true((b - powerpoint_below).abs() < 0.8)
   }
+  // Its part below is a quarter of the line where that is more than what
+  // it was and a quarter of the growth.
+  debug_inspect(spaced_line(40.0, 5.0, 1.2), content="(40.5, 13.5)")
+  // The part below jumps where it falls under a quarter of the line, as
+  // measured on both sides (`1/2` above: 16.6pt at 109%, 19.4pt at 120%).
+  // A line 40pt high single spaced is 48pt at 120%: 12pt below its
+  // baseline stays, 11.5pt becomes 13.5.
+  debug_inspect(spaced_line(28.0, 12.0, 1.2), content="(36, 12)")
+  debug_inspect(spaced_line(28.5, 11.5, 1.2), content="(34.5, 13.5)")
   // Single spaced, a line is as it is, even when its part below is less
   // than a quarter.
   debug_inspect(spaced_line(40.0, 5.0, 1.0), content="(40, 5)")

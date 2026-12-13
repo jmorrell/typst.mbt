@@ -1808,19 +1808,20 @@ fn formula_chars(formula : Formula, out : StringBuilder) -> Unit {
 
 ///|
 /// Whether PowerPoint stacks parts of a formula one over another: a
-/// fraction's or a binomial's, a matrix's or an equation array's rows, a
-/// subscript and a superscript together, a limit or a brace over or under
-/// its base, an accent or a bar over or under it, a root's sign over its
-/// radicand, and in a display equation a large operator's limits over
-/// and under it. Its math layout leaves `math_leading` above such a
-/// formula's ink, and the line grows to fit it. It leaves none above a
-/// lone script, a linear fraction or an operator's limits beside it,
-/// which inline it sets beside the operator even as `undOvr` (measured in
-/// PowerPoint 16.115 at 16 to 40pt). Over a limit, a brace's label or an
-/// accent it leaves about half (0.07em at 40pt), and over a subscript and
-/// a superscript together up to 1.7pt less at 16 and 32pt, which the
-/// whole leading overestimates. A skewed fraction and the forms under a
-/// base were not measured: they are taken as their measured kin.
+/// fraction's or a binomial's, the rows of a matrix or of an equation
+/// array (`m:eqArr`), a subscript and a superscript together, a limit or
+/// a brace (with its label or without) over or under its base, an accent
+/// or a bar over or under it, a root's sign over its radicand, and in a
+/// display equation a large operator's limits over and under it. Its math
+/// layout leaves `math_leading` above such a formula's ink, and the line
+/// grows to fit it. It leaves none above a lone script, a linear fraction
+/// or an operator's limits beside it, which inline it sets beside the
+/// operator even as `undOvr` (measured in PowerPoint 16.115 at 16 to
+/// 40pt). Over a limit, a brace's label or an accent it leaves about half
+/// (0.07em at 40pt), and over a subscript and a superscript together up
+/// to 1.7pt less at 16 and 32pt, which the whole leading overestimates. A
+/// skewed fraction and the forms under a base were not measured: they are
+/// taken as their measured kin.
 fn Formula::stacks(self : Formula, display~ : Bool) -> Bool {
   let any = (formulas : Array[Formula]) => {
     formulas.iter().any(f => f.stacks(display~))
@@ -1829,9 +1830,15 @@ fn Formula::stacks(self : Formula, display~ : Bool) -> Bool {
   match self {
     Chars(_) | AlignPoint => false
     Frac(num, den, Linear) => num.stacks(display~) || den.stacks(display~)
+    // One row stacks nothing.
+    Matrix(rows, _) => rows.length() > 1 || rows.iter().any(any)
+    // A display equation's lines without alignment points are lines of
+    // their own (`omml_of`): the first is at the top.
+    Aligned(lines) =>
+      !display ||
+      lines.iter().any(has_align_point) ||
+      (lines is [first, ..] && first.stacks(display~))
     Frac(_, _, Bar | NoBar | Skewed)
-    | Matrix(_, _)
-    | Aligned(_)
     | Limits(_, ..)
     | Brace(_, _, ..)
     | Accent(_, _)

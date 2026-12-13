@@ -768,6 +768,20 @@ test "PowerPoint leaves leading above stacked parts, not beside them" {
     stacks("$x^2$ $x_i$ $a slash b$ $x y$ $sum_(i=1)^n x$ $f(x)$"),
     content="[false, false, false, false, false, false]",
   )
-  // A display operator's limits stack over and under it.
-  debug_inspect(stacks("$ sum_(i=1)^n x $"), content="[true]")
+  // A display operator's limits stack over and under it; beside it, or
+  // inline even when asked for, they do not.
+  debug_inspect(
+    stacks("$ sum_(i=1)^n x $ $ integral_0^1 x $ $limits(sum)_(i=1)^n x$"),
+    content="[true, false, false]",
+  )
+  // One row stacks nothing. A display equation's lines without alignment
+  // points are lines of their own: its first is at the top.
+  debug_inspect(
+    stacks(
+      (
+        #|$mat(1, 2)$ $ x \ a/b $ $ a/b \ x $ $ x &= 1 \ y &= 2 $
+      ),
+    ),
+    content="[false, false, true, true]",
+  )
 }

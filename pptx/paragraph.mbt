@@ -142,7 +142,7 @@ fn math_line(
 /// reaches single spaced. Text reaches three quarters of `single_line_em`
 /// above its baseline and a quarter below (`line_descent`); an equation
 /// as far as its ink, and `math_leading` above it if it stacks parts
-/// (`math_reach`). Measured in PowerPoint 16.115 with lines of text
+/// (`line_math`). Measured in PowerPoint 16.115 with lines of text
 /// holding fractions, binomials, scripts, matrices, cases, limits, roots
 /// and accents, at 16 to 40pt, spaced 100 to 200% (within 1pt, but for a
 /// subscript and a superscript together, whose line can reach up to 1.7pt
@@ -154,6 +154,11 @@ fn math_line(
 /// - otherwise the part is a quarter of the line, or what it was and a
 ///   quarter of the growth, whichever is more. The second is more exactly
 ///   when the part was at least a quarter of the line single spaced.
+///
+/// So the part jumps by a quarter of the growth where it falls under a
+/// quarter of the line, as measured on both sides: `1/2` at 32pt is
+/// 16.6pt below its baseline at 109%, its own 16pt, and 19.4pt at 120%,
+/// just past the quarter (16.2pt).
 ///
 /// At exactly 100% PowerPoint keeps the line as it is, so 101% can leave
 /// less room above the baseline than 100%, when the part below grows to a
@@ -768,17 +773,26 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   }
   // A display equation's line is as high as PowerPoint sets it. Its ink
   // is that of Typst's layout: its line holds the text PowerPoint shows
-  // without equations, side by side.
+  // without equations, side by side. The equation's ink is its lines'
+  // (`Line.equations`): its items may be a fraction's parts at its bar.
   let display = lines[0].items[0].ctx.display
   let extent = if display {
-    let (top, bottom) = unit.items
-      .fold(init=None, (ink : (Double, Double)?, item) => {
-        match (ink, item_ink(item)) {
-          (Some((top, bottom)), Some((above, below))) =>
-            Some((@cmp.minimum(top, above), @cmp.maximum(bottom, below)))
-          (None, glyphs) => glyphs
-          (ink, None) => ink
-        }
+    let union = (ink : (Double, Double)?, glyphs : (Double, Double)?) => {
+      match (ink, glyphs) {
+        (Some((top, bottom)), Some((above, below))) =>
+          Some((@cmp.minimum(top, above), @cmp.maximum(bottom, below)))
+        (None, glyphs) => glyphs
+        (ink, None) => ink
+      }
+    }
+    let text = unit.items.fold(init=None, (ink, item) => {
+      union(ink, if item.ctx.equation == 0 { item_ink(item) } else { None })
+    })
+    let (top, bottom) = lines
+      .fold(init=text, (ink, line) => {
+        line.equations.fold(init=ink, (ink, glyphs) => {
+          union(ink, Some((glyphs.1, glyphs.2)))
+        })
       })
       .unwrap_or((lines[0].y, lines[0].y))
     let lead = match equation_of(equations, lines[0].items[0]) {
@@ -790,8 +804,9 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   } else {
     None
   }
-  // How far each line's equations reach as PowerPoint sets them.
-  let math = math_reach(unit, equations)
+  // How large each line's text is, and how far its equations reach, as
+  // PowerPoint sets them.
+  let math = line_math(unit, equations)
   let single = if extent is Some(extent) {
     let (top, bottom) = math_line(lines[0].y, lines[0].y, extent, size)
     @cmp.maximum(single_spacing(unit.items), bottom - top)
@@ -975,7 +990,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   // PowerPoint spaces its lines alike, and Typst's are not quite (exact
   // spacing in whole points, lines grown by equations): the error adds up
   // down the paragraph, so it is as large at either end.
-  let set = set_lines(lines, spans, pitch, percent, math)
+  let set = set_lines(math, spans, pitch, percent)
   let (first, last) = if display {
     (lines[0].y, lines[0].y + (count - 1).to_double() * spacing)
   } else {
@@ -1550,26 +1565,51 @@ fn math_size(unit : TextUnit, item : Item) -> Double {
 }
 
 ///|
-/// How far the equations that PowerPoint shows in each of a paragraph's
-/// lines reach above and below its baseline, as PowerPoint sizes the line:
-/// as far as Typst's ink, and `math_leading` above the ink of an equation
-/// that stacks parts. PowerPoint draws them as Typst does (an inline
-/// fraction's ink is as tall on both sides), so Typst's ink stands for
-/// PowerPoint's.
-fn math_reach(
+/// What PowerPoint sizes a line spaced by percentage by (`set_lines`).
+priv struct LineMath {
+  /// The size of its largest text, an equation's at the size of its text
+  /// (`math_size`), whose parts may be smaller.
+  largest : Double
+  /// How far the equations that PowerPoint shows in it reach above and
+  /// below its baseline, if it holds any.
+  reach : (Double, Double)?
+}
+
+///|
+/// What PowerPoint sizes each of a paragraph's lines by. An equation
+/// reaches as far as Typst's ink, and `math_leading` above it if it
+/// stacks parts. PowerPoint draws it as Typst does (an inline fraction's
+/// ink is as tall on both sides), so Typst's ink stands for PowerPoint's.
+/// Its line is a line of text: a display equation there is in an
+/// `m:oMath` of the paragraph, set inline.
+fn line_math(
   unit : TextUnit,
   equations : Array[EquationPlan?],
-) -> Array[(Double, Double)?] {
+) -> Array[LineMath] {
+  // Each equation's size, from any of its items.
+  let sizes : Map[Int32, Double] = Map([])
+  for item in unit.items {
+    let equation = item.ctx.equation
+    if equation != 0 && !sizes.contains(equation) {
+      sizes[equation] = math_size(unit, item)
+    }
+  }
   unit.lines.map(line => {
-    line.equations.fold(init=None, (reach : (Double, Double)?, ink) => {
+    let largest = line.items.fold(init=0.0, (m, item) => {
+      let shown = item.ctx.equation != 0 &&
+        equations[item.ctx.equation - 1] is Some(_)
+      let size = if shown {
+        sizes.get(item.ctx.equation).unwrap_or(item.size)
+      } else {
+        item.size
+      }
+      @cmp.maximum(m, size.abs())
+    })
+    let reach = line.equations.fold(init=None, (reach : (Double, Double)?, ink) => {
       let (equation, top, bottom) = ink
       guard equations[equation - 1] is Some(plan) else { return reach }
-      let lead = if plan.formula.stacks(display=plan.display) {
-        // Its size is that of its text: any of its items tells.
-        match unit.items.search_by(i => i.ctx.equation == equation) {
-          Some(i) => math_leading * math_size(unit, unit.items[i])
-          None => 0.0
-        }
+      let lead = if plan.formula.stacks(display=false) {
+        math_leading * sizes.get(equation).unwrap_or(0.0)
       } else {
         0.0
       }
@@ -1579,6 +1619,7 @@ fn math_reach(
         None => Some((above, below))
       }
     })
+    { largest, reach, }
   })
 }
 
@@ -1650,19 +1691,17 @@ priv struct SetLines {
 /// How PowerPoint sets lines spaced `pitch` apart, or at `percent` of its
 /// single spacing. An exact line is in whole points (`whole_points`). A
 /// relative one is first set single spaced, as high as `single_line_em` of
-/// its largest text and as far as its equations reach (`math`, each
-/// line's above and below its baseline, `math_reach`), then spaced
-/// (`spaced_line`). An empty line between two (`spans`) is as high as the
-/// text of the line above it.
+/// its largest text and as far as its equations reach (`line_math`, one
+/// for each line), then spaced (`spaced_line`). An empty line between two
+/// (`spans`) is as high as the text of the line above it.
 fn set_lines(
-  lines : Array[Line],
+  lines : Array[LineMath],
   spans : Array[Int32],
   pitch : Double,
   percent : Double?,
-  math : Array[(Double, Double)?],
 ) -> SetLines {
   // Above the baseline, below it, and the height of an empty line.
-  let extents = lines.mapi((i, line) => {
+  let extents = lines.map(line => {
     match percent {
       None => {
         let above = exact_above(pitch)
@@ -1670,11 +1709,8 @@ fn set_lines(
       }
       Some(percent) => {
         let m = percent / 100.0
-        let largest = line.items.fold(init=0.0, (m, i) => {
-          @cmp.maximum(m, i.size.abs())
-        })
-        let single = single_line_em * largest
-        let (above, below) = match math[i] {
+        let single = single_line_em * line.largest
+        let (above, below) = match line.reach {
           Some((above, below)) =>
             (
               @cmp.maximum((1.0 - line_descent) * single, above),

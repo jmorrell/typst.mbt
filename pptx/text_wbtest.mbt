@@ -2093,3 +2093,48 @@ test "a piece set apart keeps the reach of its fraction" {
     ),
   )
 }
+
+///|
+test "a display fraction set apart from its number keeps its height" {
+  let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
+  let numbered = boxes(page + "#set math.equation(numbering: \"(1)\")\n$ a/b $")
+  inspect(
+    numbered,
+    content=(
+      #|box 11.9,8.39 176.19x21.59
+      #|  par center spacing 21.59 as 100%
+      #|    display "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|box 175.94,11.31 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(1)" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+  // As tall as without a number.
+  inspect(
+    boxes(page + "$ a/b $"),
+    content=(
+      #|box 11.9,8.39 176.19x21.59
+      #|  par center spacing 21.59 as 100%
+      #|    display "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a line holding only an inline fraction is as high as its text" {
+  // The fraction's parts are smaller; PowerPoint sets the equation at the
+  // size of the text, and the line with it.
+  inspect(
+    boxes("#set page(width: 200pt, height: 100pt, margin: 10pt)\nText \\ $a/b$"),
+    content=(
+      #|box 10,5.9 180x31.31
+      #|  par left spacing 10.33 as 100% margin 1.1 indent -1.1
+      #|    "Text" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
