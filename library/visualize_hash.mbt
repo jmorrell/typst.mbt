@@ -690,10 +690,11 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
           state.write_size(size)
           state.write_abs(baseline)
         }
-        InlineEquation(size, baseline) => {
+        InlineEquation(size, baseline, after) => {
           state.write_discriminant(3)
           state.write_size(size)
           state.write_abs(baseline)
+          state.write_abs(after)
         }
       }
     }

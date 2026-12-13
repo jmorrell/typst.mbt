@@ -64,7 +64,7 @@ the inference relies on. Only layout knows for sure, so layout states it.
 | `Start(EquationNumber)` … `End(EquationNumber)` | `add_equation_number`, around the number's frame | the items of a numbered equation's number, in each region |
 | `Start(EquationPart(first~, end~, rows~))` … `End(..)` | `layout_equation_block`, around each region's frame of an equation broken across regions | the rows `first..end` of the `rows` that layout breaks the equation into; an empty region holds none |
 | `Hidden(size, baseline)` | `modify_frame`, after `Frame::hide` | content of that size and baseline was laid out here and hidden; its top left corner is at the mark |
-| `InlineEquation(size, baseline)` | `layout_equation_inline`, in each frame it gives the paragraph | the room of that piece of the equation on its line, with the spacing at its ends; its top left corner is at the mark |
+| `InlineEquation(size, baseline, after)` | `layout_equation_inline`, in each frame it gives the paragraph | the room of that piece of the equation on its line, with the spacing at its ends; its top left corner is at the mark. `after`: the spacing after it that layout gives the paragraph as items of their own (after an operator), which a line's end trims |
 
 ## Adding a mark
 

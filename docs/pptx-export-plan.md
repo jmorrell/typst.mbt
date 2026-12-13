@@ -977,14 +977,14 @@ XML.
     each region holds of all its rows (`Mark::Start(EquationPart(..))`),
     and each part is the formula of those lines, with its number if it
     has one, in a heading too. The lines are the reader's only if they are
-    as many as layout's rows (line breaks in `limits`, `scripts` and
-    `stretch` are their own lines, as layout's; a line break at the end
-    makes none, after spaces and weak spacing, and an element that is no
-    piece of the formula keeps its row), and no glyph a region draws is
-    the text of another row only (a fence around a line break is rows of
-    its own in layout): otherwise the equation is text. What a part cannot
-    show leaves the others equations, and a part that draws nothing but
-    what PowerPoint cannot hold is told. A tag that spans a line break
+    as many as layout's rows (a line break at the end makes none, after
+    spaces, weak spacing and what layout ignores, and an element that is
+    no piece of the formula keeps its row), no line break is one that
+    layout may make rows of its own of (in a fence, `limits`, `scripts` or
+    `stretch`), and no glyph a region draws is the text of another row
+    only: otherwise the equation is text. What a part cannot show leaves
+    the others equations; a part that draws nothing but what PowerPoint
+    cannot hold is told, and what draws nothing (hidden) tells nothing. A tag that spans a line break
     (touying's `#hide`) goes on in the next part, and the number takes
     nothing from it, nor from an equation in it.
   - `hide` in an equation is a phantom (`m:phant` with `m:show` off),
@@ -1014,8 +1014,9 @@ XML.
     hidden, and the operators and separators of hidden scripts, indices
     and lines. Spacing at an inline equation's ends, shown or hidden, is
     in the equation: layout marks each piece it gives a line, with that
-    spacing (`Mark::InlineEquation`), and no space beside it, nor one for
-    a picture beside it, stands for it again. The piece bounds the line
+    spacing and the spacing after it that the paragraph holds as an item
+    of its own (after an operator; `Mark::InlineEquation`), and no space
+    beside it, nor one for a picture beside it, stands for it again. The piece bounds the line
     too, so spacing at a paragraph's start is no indent, with or without
     a glyph on the baseline (a fraction alone). Known limit: the boxes take the room's width, not yet
     its height, which the marks also give.

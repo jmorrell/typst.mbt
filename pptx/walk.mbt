@@ -271,7 +271,7 @@ fn Walker::visit_frame(
           }
         }
       // Room has no place in the drawing order.
-      Mark(Hidden(_, _) | InlineEquation(_, _)) =>
+      Mark(Hidden(_, _) | InlineEquation(_, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         self.current().children.push(

@@ -199,6 +199,8 @@ priv struct EquationDrawing {
   /// Its font's script scales (`EquationPlan::scales`), once a glyph is
   /// drawn.
   mut scales : (Double, Double)?
+  /// Whether it draws a shape or a picture.
+  mut graphics : Bool
 }
 
 ///|
@@ -555,6 +557,7 @@ fn Collector::walk(
 ) -> Unit {
   self.marked_room(block, ctx)
   for i, child in block.children {
+    self.note_drawn(child, ctx)
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
         let item = self.item(text, pos, region, order, ctx)
@@ -730,8 +733,25 @@ priv struct Room {
   y : Double
   top : Double
   bottom : Double
+  /// The spacing after it that layout gives the paragraph as an item of
+  /// its own (`@library.Mark::InlineEquation`).
+  after : Double
   /// Whether it is a hidden piece.
   hidden : Bool
+}
+
+///|
+/// Note that an equation draws a shape or a picture.
+fn Collector::note_drawn(
+  self : Collector,
+  child : Child,
+  ctx : Context,
+) -> Unit {
+  if ctx.equation != 0 &&
+    child is Leaf({ item: Shape(_, _) | Image(_, _, _), .. }) &&
+    self.drawings[ctx.equation - 1] is Some(drawing) {
+    drawing.graphics = true
+  }
 }
 
 ///|
@@ -747,9 +767,11 @@ fn Collector::marked_room(
 ) -> Unit {
   guard ctx.equation != 0 else { return }
   for placed in block.marks {
-    let (size, baseline, hidden) = match placed.item {
-      Mark(Hidden(size, baseline)) => (size, baseline, true)
-      Mark(InlineEquation(size, baseline)) => (size, baseline, false)
+    let (size, baseline, after, hidden) = match placed.item {
+      Mark(Hidden(size, baseline)) =>
+        (size, baseline, @library.Abs::zero(), true)
+      Mark(InlineEquation(size, baseline, after)) =>
+        (size, baseline, after, false)
       _ => continue
     }
     let region = placed.region
@@ -765,6 +787,7 @@ fn Collector::marked_room(
     }
     let (a, y) = at(@library.Abs::zero(), baseline)
     let (b, _) = at(size.x, baseline)
+    let (c, _) = at(size.x + after, baseline)
     let (_, top) = at(@library.Abs::zero(), @library.Abs::zero())
     let (_, bottom) = at(@library.Abs::zero(), size.y)
     self.rooms.push({
@@ -774,6 +797,7 @@ fn Collector::marked_room(
       y,
       top: @cmp.minimum(top, bottom),
       bottom: @cmp.maximum(top, bottom),
+      after: (c - b).abs(),
       hidden,
     })
   }
@@ -877,6 +901,7 @@ fn frame_of(items : ArrayView[Item]) -> Region? {
 fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
   self.marked_room(block, ctx)
   for child in block.children {
+    self.note_drawn(child, ctx)
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
         let item = self.item(text, pos, region, order, ctx)
@@ -1171,6 +1196,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           glyphs: {},
           space: None,
           scales: None,
+          graphics: false,
         }),
       )
       { ..ctx, equation: self.equations.length(), display, }
@@ -1191,6 +1217,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           glyphs: {},
           space: None,
           scales: None,
+          graphics: false,
         }),
       )
       { ..ctx, equation: self.equations.length(), }
@@ -1454,6 +1481,9 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
   guard self.drawings[equation - 1] is Some(drawing) else { return }
   self.drawings[equation - 1] = None
   let drawn = drawing.drawn.to_string()
+  // What draws nothing (it is hidden, or its parts draw it) is no equation,
+  // and tells nothing.
+  guard drawn != "" || drawing.graphics else { return }
   let span = drawing.span
   let layout = (span : @syntax.Span) => drawing.glyphs.get(span)
   let space = drawing.space.unwrap_or(4.0 / 18.0)

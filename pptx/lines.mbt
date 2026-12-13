@@ -71,6 +71,10 @@ priv struct Line {
   /// hidden pieces, and the pieces of inline equations with the spacing at
   /// their ends.
   marks : Array[(Int32, Extent)]
+  /// The spacing after pieces of inline equations that layout gives the
+  /// paragraph as items of their own, by equation: it is the equation's
+  /// (`Line::gap`), and in no extent, as a line's end trims it.
+  spacing : Array[(Int32, Extent)]
 }
 
 ///|
@@ -103,6 +107,7 @@ fn split_lines(
           x1: item.x + item.width,
           y: item.y,
           marks: [],
+          spacing: [],
         })
     }
   }
@@ -115,8 +120,9 @@ fn split_lines(
   // whose baseline it spans (a fraction, a matrix), or else the row whose
   // baseline is near its own: within half an em, as a script's are, while
   // rows are more than an em apart. A row that is all hidden has no line,
-  // and its pieces are on none. A piece of an inline equation is on the
-  // line whose baseline it spans, nearest its own.
+  // and its pieces are on none. So is a piece of an inline equation, whose
+  // bottom may be its baseline (`layout_equation_inline` trims its
+  // descent).
   for room in rooms {
     let holding = lines.filter(line => {
       line.items.iter().any(i => i.ctx.equation == room.equation)
@@ -137,14 +143,7 @@ fn split_lines(
           (y - room.y).abs()
         }
       }
-      // A piece's bottom is its baseline where its text has no descent
-      // below the line's bottom edge (`layout_equation_inline`).
-      let near = if !room.hidden {
-        room.top - position_tolerance <= line.y &&
-        line.y <= room.bottom + position_tolerance
-      } else {
-        holding.length() == 1 || distance(line.y) <= size / 2.0
-      }
+      let near = holding.length() == 1 || distance(line.y) <= size / 2.0
       if near &&
         (match best {
           Some(b) => distance(line.y) < distance(b.y)
@@ -157,6 +156,19 @@ fn split_lines(
     line.marks.push((room.equation, { left: room.x0, right: room.x1, }))
     line.x0 = @cmp.minimum(line.x0, room.x0)
     line.x1 = @cmp.maximum(line.x1, room.x1)
+    // After the piece in the paragraph's direction.
+    if room.after > 0.0 {
+      line.spacing.push(
+        (
+          room.equation,
+          if base_rtl {
+            { left: room.x0 - room.after, right: room.x0, }
+          } else {
+            { left: room.x1, right: room.x1 + room.after, }
+          },
+        ),
+      )
+    }
   }
   for line in lines {
     linear_stacks(line, rules)
@@ -571,7 +583,7 @@ fn Line::gap(
   let mut right = right
   let mut left = left
   if a.ctx.equation != b.ctx.equation {
-    for mark in self.marks {
+    for mark in [..self.marks, ..self.spacing] {
       let (equation, extent) = mark
       if equation == a.ctx.equation &&
         extent.right > right &&

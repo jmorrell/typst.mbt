@@ -487,7 +487,7 @@ pub fn Frame::hide(self : Frame) -> Unit {
         group.frame.hide()
         !group.frame.is_empty()
       }
-      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _)) => true
+      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _)) => true
       _ => false
     }
   })
@@ -523,7 +523,7 @@ fn Frame::transform_marks(self : Frame, ts : Transform) -> Unit {
   for i, entry in items {
     let (pos, item) = entry
     items[i] = match item {
-      Mark(Hidden(size, baseline) | InlineEquation(size, baseline) as mark) => {
+      Mark(Hidden(size, baseline) | InlineEquation(size, baseline, _) as mark) => {
         let corners = [
           pos,
           pos + Point::with_x(size.x),
@@ -540,8 +540,12 @@ fn Frame::transform_marks(self : Frame, ts : Transform) -> Unit {
           box.y
         }
         let mark : Mark = match mark {
-          Hidden(_, _) => Hidden(box, baseline)
-          _ => InlineEquation(box, baseline)
+          InlineEquation(_, _, after) => {
+            // Spacing runs along the x-axis.
+            let scale = (ts.sx.get() * ts.sx.get() + ts.ky.get() * ts.ky.get()).sqrt()
+            InlineEquation(box, baseline, after.times(scale))
+          }
+          _ => Hidden(box, baseline)
         }
         (min, Mark(mark))
       }
@@ -789,8 +793,10 @@ pub(all) enum Mark {
   /// A piece of an inline equation that layout gives its line, of this
   /// size and baseline (from its top), with its top left corner at the
   /// mark (`layout_equation_inline`): the room the equation takes there,
-  /// with the spacing at its ends, which draws nothing.
-  InlineEquation(Axes[Abs], Abs)
+  /// with the spacing at its ends, which draws nothing. Then the spacing
+  /// after it that layout gives the paragraph as an item of its own (after
+  /// an operator, where a line may break), which a line's end trims.
+  InlineEquation(Axes[Abs], Abs, Abs)
 }
 
 ///|

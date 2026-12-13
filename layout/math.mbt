@@ -34,7 +34,7 @@ pub fn layout_equation_inline(
   if items.is_empty() {
     items.push(Frame(@library.Frame::soft(@library.Axes::zero_size())))
   }
-  for item in items {
+  for i, item in items {
     guard item is Frame(frame) else { continue }
     let slack = @library.ParElem::leading_in(styles).resolve(styles).times(0.7)
     let { top: t, bottom: b, } = font.edges(
@@ -48,9 +48,14 @@ pub fn layout_equation_inline(
     frame.translate(@library.Point::with_y(ascent - frame.baseline()))
     frame.set_size({ ..frame.size(), y: ascent + descent, })
     // The equation's room on its line (not upstream; see `@library.Mark`).
+    let mut after = @library.Abs::zero()
+    for space in items[i + 1:] {
+      guard space is Space(width, _) else { break }
+      after = after + width
+    }
     frame.push(
       @library.Point::zero(),
-      Mark(InlineEquation(frame.size(), frame.baseline())),
+      Mark(InlineEquation(frame.size(), frame.baseline(), after)),
     )
   }
   items

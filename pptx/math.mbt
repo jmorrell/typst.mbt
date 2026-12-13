@@ -265,6 +265,10 @@ priv enum Flag {
   Lost(String)
   /// Text from this source, which layout draws in the row.
   Text(@syntax.Span)
+  /// A line break that layout may make rows of its own of (in a fence,
+  /// `limits`, `scripts` or `stretch`): which rows the reader's lines are
+  /// is unsure.
+  Unsure
 }
 
 ///|
@@ -325,10 +329,12 @@ fn read_equation(
   )
   let lines = reader.lines(equation.body(), chain, top=true)
   // The rows that a region holds of an equation broken across regions, if
-  // they are layout's: what is noted elsewhere is another part's.
+  // they are surely layout's: what is noted elsewhere is another part's.
+  let unsure = reader.flags.iter().any(entry => entry.1 is Unsure)
   let (first, end) = match rows {
     None => (0, lines.length())
-    Some((first, end, all)) if all == lines.length() &&
+    Some((first, end, all)) if !unsure &&
+      all == lines.length() &&
       0 <= first &&
       first < end &&
       end <= all => (first, end)
@@ -349,11 +355,11 @@ fn read_equation(
       Unsupported(name) => return Err(Unsupported(name))
       Lost(what) => if !lost.contains(what) { lost.push(what) }
       Text(span) => texts.insert(span)
+      Unsure => ()
     }
   }
-  // As many lines as rows may still be other rows (a fence around a line
-  // break is rows of its own in layout): no glyph that the region draws
-  // may be the text of another row only.
+  // And no glyph that the region draws is the text of another row only
+  // (text that several rows share, from one `let`, tells nothing).
   for entry in reader.flags {
     if entry.1 is Text(span) && !texts.contains(span) && layout(span) is Some(_) {
       return Err(Rows)
@@ -384,11 +390,15 @@ fn MathReader::lines(
   let lines = formula_lines(atoms)
   if top {
     self.top = None
+    // The line breaks before each piece.
+    let before = [0]
+    for atom in atoms {
+      before.push(
+        before[before.length() - 1] + (if atom.head is Break { 1 } else { 0 }),
+      )
+    }
     for i, entry in self.flags {
-      let row = atoms[:@cmp.minimum(entry.0, atoms.length())]
-        .iter()
-        .filter(atom => atom.head is Break)
-        .count()
+      let row = before[@cmp.minimum(entry.0, atoms.length())]
       self.flags[i] = (row, entry.1)
       // An element that is no atom (`box`) is in a row of its own after a
       // line break at the end, as in layout.
@@ -402,16 +412,8 @@ fn MathReader::lines(
 
 ///|
 /// Atoms split at their line breaks.
-fn formula_lines(atoms : Array[Atom]) -> Array[Formula] {
-  let mut atoms = atoms[:]
-  // As Typst does (`preprocess`): a line break at the end makes no line,
-  // after spaces and weak spacing, which are dropped at the end.
-  while atoms is [.. rest, { head: SourceSpace(_) | WeakSpace, .. }] {
-    atoms = rest
-  }
-  if atoms is [.. rest, { head: Break, .. }] {
-    atoms = rest
-  }
+fn formula_lines(atoms : ArrayView[Atom]) -> Array[Formula] {
+  let atoms = trim_end(atoms)
   let lines = []
   let line = []
   for atom in atoms {
@@ -424,6 +426,24 @@ fn formula_lines(atoms : Array[Atom]) -> Array[Formula] {
   }
   lines.push(assemble(line))
   lines
+}
+
+///|
+/// Atoms without a line break at the end, which makes no line, as in
+/// Typst (`preprocess`): spaces and weak spacing at the end go first, and
+/// a space before it, which no spaced piece follows, goes with it.
+fn trim_end(atoms : ArrayView[Atom]) -> ArrayView[Atom] {
+  let mut atoms = atoms
+  while atoms is [.. rest, { head: SourceSpace(_) | WeakSpace, .. }] {
+    atoms = rest
+  }
+  if atoms is [.. rest, { head: Break, .. }] {
+    atoms = rest
+    while atoms is [.. rest, { head: SourceSpace(_), .. }] {
+      atoms = rest
+    }
+  }
+  atoms
 }
 
 ///|
@@ -805,14 +825,17 @@ fn MathReader::wrapped(
   let start = out.length()
   self.atoms(body, chain, out)
   guard out[start:].iter().any(atom => atom.head is Break) else { return }
-  let lines = formula_lines(out[start:].to_owned())
+  let kept = trim_end(out[start:])
+  // A line break at the end leaves the pieces as they are.
+  guard kept.iter().any(atom => atom.head is Break) else {
+    out.truncate(start + kept.length())
+    return
+  }
+  self.note(Unsure)
+  let lines = formula_lines(kept)
   out.truncate(start)
   self.regroup(out, start)
-  let node = match lines {
-    [line] => line
-    lines => Aligned(lines)
-  }
-  out.push({ node, class: None, head: NoHead, spaced: false, })
+  out.push({ node: Aligned(lines), class: None, head: NoHead, spaced: false, })
 }
 
 ///|
@@ -854,8 +877,7 @@ fn MathReader::atoms(
   } else if @library.EquationElem::of(content) is Some(equation) {
     self.atoms(equation.body(), chain, out)
   } else if @library.SymbolElem::of(content) is Some(symbol) {
-    self.text_from(content.span())
-    self.symbol(symbol.text(), chain, out)
+    self.symbol(symbol.text(), chain, out, span=content.span())
   } else if @library.TextElem::of(content) is Some(text) {
     self.text_from(content.span())
     let lines = text_lines(text.text())
@@ -1082,8 +1104,8 @@ fn MathReader::symbol(
   text : String,
   chain : @library.StyleChain,
   out : Array[Atom],
+  span~ : @syntax.Span = @syntax.Span::detached(),
 ) -> Unit {
-  ignore(self)
   let variant = @library.EquationElem::variant_in(chain)
   let bold = @library.EquationElem::bold_in(chain)
   let italic = @library.EquationElem::italic_in(chain)
@@ -1093,6 +1115,8 @@ fn MathReader::symbol(
       continue
     }
     guard first_char(cluster) is Some(c) else { continue }
+    // What layout ignores draws nothing (`resolve_symbol`).
+    self.text_from(span)
     let class = @unicode.default_math_class(c)
     let style = @library.MathStyle::select(c, variant, bold, italic)
     // A styled operator (`bb(sum)`, drawn as ⅀) has no `m:nary` form.
@@ -1377,6 +1401,11 @@ fn MathReader::lr(
   }
   let children = []
   flatten(body, chain, children)
+  // Layout makes rows of a fence around a line break
+  // (`expand_multiline_fence`).
+  if children.iter().any(entry => entry.0.is_(@library.linebreak_elem())) {
+    self.note(Unsure)
+  }
   // Spaces between the pieces are resolved with them (`resolve_spaces`);
   // at the ends, they are not between pieces.
   let space = (entry : (@library.Content, @library.StyleChain)) => {
