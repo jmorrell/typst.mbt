@@ -454,10 +454,11 @@ XML.
     100%: its text lines keep their places, and a line with a taller
     equation grows instead of running into the line above. Each line
     grows as a display equation's does, to its equations' ink and
-    headroom (`set_lines`), which places the paragraphs after it; an
-    inline fraction PowerPoint draws larger than Typst (about 1.15em
-    above the baseline against Typst's 0.72em at 16pt), which no model
-    of Typst's ink sees.
+    headroom (`set_lines`), which places the paragraphs after it. An
+    inline fraction's line PowerPoint grows beyond its ink and that
+    headroom: its line box follows Cambria Math's metrics, not the ink
+    (tests/pptx/README.md), which this model of Typst's ink does not
+    see.
   - Viewers put the first baseline at `box top + line height − descent`,
     where the descent is their own, not the font's. PowerPoint 16.115 puts
     it a quarter of the line's height above its bottom, with exact and
@@ -908,8 +909,13 @@ XML.
     - sizes are Typst's. Where Typst sets a part at another size than
       what is around it (a fraction's or binomial's parts, scripts and
       limits, a brace's label, cells, a root's index, `script(..)` and
-      the like), the reader marks it with that size from Typst's style
-      chain (`Formula::Sized`). The writer tracks the level PowerPoint
+      the like), the reader marks each of its pieces with that size from
+      Typst's style chain (`Formula::Sized`, `MathReader::sized_atoms`),
+      as Typst's styles are on each item: its line breaks, alignment
+      points and operators stay pieces of the row, inside delimiters too,
+      and neighbours of one size are one piece (`join_runs`). A size is
+      Typst's, not a step: a part set inside another keeps its own
+      (`at_size`). The writer tracks the level PowerPoint
       sets each argument at and, where Typst's differs, writes `m:argSz`
       on the argument (`MathText::enter`), or puts a piece of a row in an
       `m:box` that does. PowerPoint's own levels, measured in PowerPoint
@@ -926,11 +932,15 @@ XML.
       equation's nested fractions and its fractions in scripts, an inline
       matrix's cells and cases' rows are written a level smaller, a
       bottom accent (a limit to PowerPoint) and an inline `display(..)`
-      fraction's parts a level larger. A large operator or an operator's
-      name given a size of its own keeps the size around it, as it takes
-      what follows it. PowerPoint never scales `m:nor` text, under
-      `m:argSz` neither, so text is written at its size in Typst
-      (`MathText::scaled`);
+      fraction's parts a level larger. An operator's name given a size of
+      its own keeps it (`m:fName`'s `m:argSz`); a large operator keeps the
+      size around it, as `m:nary` gives its sign none of its own.
+      PowerPoint never scales `m:nor` text, under `m:argSz` neither, so
+      text is written at its size in Typst (`MathText::scaled`), by
+      Typst's math font's factors (New Computer Modern Math's 70% and
+      50%, `EquationPlan::scales`). So levels match Typst's, and math
+      glyphs' sizes match within Cambria Math's factors against the
+      font's, while text matches in points;
     - a box holding a display equation alone is its line as PowerPoint
       sets it (`math_line`), anchored at the middle: PowerPoint sets the
       equation to heights of its own, and centred it stays beside its
@@ -976,8 +986,9 @@ XML.
   - Known limits: cancel lines at an angle, matrix augmentation lines and
     `lr(size:)` are not kept. Other `set math.*` rules from outside the
     equation that keep its characters (`cancel(cross:)`, `mat(align:)`,
-    `cases(gap:)`) are not seen, and a display style on an inline equation
-    only moves its limits (OMML has no display style inline). A display
+    `cases(gap:)`) are not seen, and a display style set on an inline
+    equation from outside it only moves its limits (OMML has no display
+    style inline; `display(..)` inside it sets its parts' sizes). A display
     equation kept as text is its runs in drawing order (a matrix reads by
     column). An absolute `h` in an equation is in em of the equation's own
     `text` size.

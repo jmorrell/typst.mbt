@@ -20,26 +20,36 @@ priv struct MathText {
   /// Whether the equation is a display one, where PowerPoint keeps
   /// fractions at the size around them (`MathText::fraction`).
   display : Bool
+  /// How much smaller Typst sets text in scripts and in scripts of
+  /// scripts: its math font's `ScriptPercentScaleDown` and
+  /// `ScriptScriptPercentScaleDown` (`EquationPlan::scales`). PowerPoint
+  /// scales math by Cambria Math's own, but not normal text.
+  scales : (Double, Double)
+}
+
+///|
+/// The text of an equation at its size, colour and language, at the level
+/// of its text.
+fn MathText::new(
+  size~ : Double,
+  color~ : Rgba,
+  lang~ : String,
+  display~ : Bool,
+  scales~ : (Double, Double),
+) -> MathText {
+  { size, color, lang, level: TextLevel, display, scales, }
 }
 
 ///|
 /// The OMML of an equation: `m:oMath`, or for a display equation
-/// `m:oMathPara`, each of its lines an `m:oMath` unless they align.
+/// (`MathText::display`) `m:oMathPara`, each of its lines an `m:oMath`
+/// unless they align.
 fn omml_of(
   formula : Formula,
   text : MathText,
-  display~ : Bool,
   align~ : ParAlign,
 ) -> @xml.XmlElement {
-  let text = {
-    ..text,
-    level: if display {
-      DisplayLevel
-    } else {
-      TextLevel
-    },
-    display,
-  }
+  let display = text.display
   guard display else { return element("oMath", omml_nodes(formula, text)) }
   let lines = match formula {
     Aligned(lines) if !lines.iter().any(has_align_point) => lines
@@ -59,6 +69,18 @@ fn omml_of(
       ..lines.map(line => node("oMath", omml_nodes(line, text))),
     ],
   )
+}
+
+///|
+/// The size Typst sets a formula marked with sizes at, and the formula:
+/// the innermost (`at_size` keeps only one, but a size is Typst's, not a
+/// step).
+fn innermost(formula : Formula) -> (@library.MathSize, Formula) {
+  match formula {
+    Sized(_, Sized(_, _) as inner) => innermost(inner)
+    Sized(size, inner) => (size, inner)
+    formula => (Text, formula)
+  }
 }
 
 ///|
@@ -191,7 +213,8 @@ fn omml_nodes(
       }
       out
     }
-    Sized(size, formula) => {
+    Sized(_, _) => {
+      let (size, formula) = innermost(formula)
       let level = MathLevel::of(size)
       if level.depth() == text.level.depth() {
         omml_nodes(formula, { ..text, level, }, aligned~)
@@ -290,7 +313,7 @@ fn omml_nodes(
         // over the label (measured in PowerPoint 16.115). An empty row
         // above the label, as Enter in PowerPoint's own editor makes, sets
         // it clear of the brace.
-        let lim = if base is Brace(_, _, top=false) && over is None {
+        let lim = if unsized(base) is Brace(_, _, top=false) && over is None {
           let (props, small, under) = text.enter(under, text.script())
           node(
             "lim",
@@ -506,12 +529,12 @@ fn MathText::enter(
   guard formula is Some(f) && !(unsized(f) is Row([])) else {
     return ([], { ..self, level: natural, }, None)
   }
-  let mut level = self.level
-  let mut formula = formula
-  // The innermost size is the formula's.
-  while formula is Some(Sized(size, inner)) {
-    level = MathLevel::of(size)
-    formula = Some(inner)
+  let (level, formula) = match f {
+    Sized(_, _) => {
+      let (size, inner) = innermost(f)
+      (MathLevel::of(size), Some(inner))
+    }
+    f => (self.level, Some(f))
   }
   let steps = natural.depth() - level.depth()
   let props = if steps == 0 {
@@ -571,9 +594,10 @@ fn omml_run(run : MathRun, text : MathText) -> @xml.XmlNode {
 /// The style PowerPoint sets math in (TeX's, measured in PowerPoint
 /// 16.115): display and text at the equation's size, script and
 /// script-script at Cambria Math's `scriptPercentScaleDown` and
-/// `scriptScriptPercentScaleDown`.
+/// `scriptScriptPercentScaleDown`. Display and text differ only in where
+/// limits go, which the formula says (`Formula::Nary`), so they are one
+/// level.
 priv enum MathLevel {
-  DisplayLevel
   TextLevel
   ScriptLevel
   ScriptScriptLevel
@@ -584,7 +608,7 @@ priv enum MathLevel {
 /// most script-script.
 fn MathText::script(self : MathText) -> MathLevel {
   match self.level {
-    DisplayLevel | TextLevel => ScriptLevel
+    TextLevel => ScriptLevel
     ScriptLevel | ScriptScriptLevel => ScriptScriptLevel
   }
 }
@@ -607,8 +631,7 @@ fn MathText::fraction(self : MathText) -> MathLevel {
 /// The level Typst's size is set at.
 fn MathLevel::of(size : @library.MathSize) -> MathLevel {
   match size {
-    Display => DisplayLevel
-    Text => TextLevel
+    Display | Text => TextLevel
     Script => ScriptLevel
     ScriptScript => ScriptScriptLevel
   }
@@ -618,19 +641,21 @@ fn MathLevel::of(size : @library.MathSize) -> MathLevel {
 /// The steps a level is smaller than the equation's text.
 fn MathLevel::depth(self : MathLevel) -> Int32 {
   match self {
-    DisplayLevel | TextLevel => 0
+    TextLevel => 0
     ScriptLevel => 1
     ScriptScriptLevel => 2
   }
 }
 
 ///|
-/// The text at the size PowerPoint sets math at its level.
+/// The text at the size Typst sets it at its level, at its own math
+/// font's scales (`MathText::scales`), which PowerPoint does not apply to
+/// normal text.
 fn MathText::scaled(self : MathText) -> MathText {
   let scale = match self.level {
-    DisplayLevel | TextLevel => 1.0
-    ScriptLevel => 0.73
-    ScriptScriptLevel => 0.6
+    TextLevel => 1.0
+    ScriptLevel => self.scales.0
+    ScriptScriptLevel => self.scales.1
   }
   { ..self, size: self.size * scale, }
 }

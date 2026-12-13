@@ -174,6 +174,10 @@ priv struct EquationPlan {
   /// Whether a paragraph holds it already: the rest of its items are in
   /// it.
   mut placed : Bool
+  /// How much smaller Typst sets text in its scripts and in scripts of
+  /// scripts: its math font's `ScriptPercentScaleDown` and
+  /// `ScriptScriptPercentScaleDown` (upstream's `style_for_script_scale`).
+  scales : (Double, Double)
 }
 
 ///|
@@ -191,6 +195,9 @@ priv struct EquationDrawing {
   glyphs : Map[@syntax.Span, DrawnExtent]
   /// Its font's space (Typst's math space), in em, once a glyph is drawn.
   mut space : Double?
+  /// Its font's script scales (`EquationPlan::scales`), once a glyph is
+  /// drawn.
+  mut scales : (Double, Double)?
 }
 
 ///|
@@ -1011,6 +1018,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           drawn: StringBuilder(),
           glyphs: {},
           space: None,
+          scales: None,
         }),
       )
       { ..ctx, equation: self.equations.length(), display, }
@@ -1241,7 +1249,14 @@ fn Collector::draw(self : Collector, item : Item) -> Unit {
   let text = item.source
   drawing.drawn.write_string(text.text)
   if drawing.space is None {
-    drawing.space = Some(text.font.math().space_width.get())
+    let math = text.font.math()
+    drawing.space = Some(math.space_width.get())
+    drawing.scales = Some(
+      (
+        math.script_percent_scale_down.to_double() / 100.0,
+        math.script_script_percent_scale_down.to_double() / 100.0,
+      ),
+    )
   }
   let to_pt = text.size.to_pt() * item.scale
   let seen : Set[@syntax.Span] = Set([])
@@ -1300,6 +1315,8 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
             formula,
             display: drawing.display,
             placed: false,
+            // A drawn equation has a glyph; Typst's defaults otherwise.
+            scales: drawing.scales.unwrap_or((0.7, 0.5)),
           })
         }
         None =>

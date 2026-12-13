@@ -1353,9 +1353,11 @@ test "the space above a display equation is the space after the paragraph above"
 ///|
 test "text in an equation's scripts is set at their size" {
   // Normal text is written at the size Typst sets it, which PowerPoint
-  // keeps (it scales only math, Cambria Math: 73% and 60%): smaller in
-  // scripts, inline fractions, a root's degree and an inline matrix's
-  // cells; not in a display fraction.
+  // keeps: smaller in scripts, inline fractions, a root's degree and an
+  // inline matrix's cells; not in a display fraction. Typst scales by its
+  // math font's factors, New Computer Modern Math's 70% and 50%;
+  // PowerPoint scales math, not text, by Cambria Math's 73% and 60%, so
+  // levels match Typst's, not point sizes.
   let (deck, _, _) = export_markup(
     (
       #|#set text(size: 20pt)
@@ -1382,12 +1384,12 @@ test "text in an equation's scripts is set at their size" {
     sizes.join("\n"),
     content=(
       #|x 2000
-      #|max 1460
+      #|max 1400
       #|x 2000
-      #|max 1200
-      #|p 1460
-      #|r 1200
-      #|m 1460
+      #|max 1000
+      #|p 1400
+      #|r 1000
+      #|m 1400
       #|q 2000
     ),
   )

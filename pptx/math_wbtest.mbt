@@ -24,15 +24,14 @@ fn equations(markup : String, fallback~ : Bool = false) -> String raise {
       for par in text.paragraphs {
         for piece in par.pieces {
           guard piece is Math(equation, style) else { continue }
-          let text = {
-            size: style.size,
-            color: style.color,
-            lang: style.lang,
-            level: TextLevel,
-            display: false,
-          }
-          let display = equation.display && par.pieces.length() == 1
-          let omml = omml_of(equation.formula, text, display~, align=par.align)
+          let text = MathText::new(
+            size=style.size,
+            color=style.color,
+            lang=style.lang,
+            display=equation.display && par.pieces.length() == 1,
+            scales=equation.scales,
+          )
+          let omml = omml_of(equation.formula, text, align=par.align)
           out.write_string(
             if fallback {
               linear(equation.formula)
@@ -722,6 +721,34 @@ test "spaces in an equation stay beside text, as Typst keeps them" {
       #|oMath("a" sSub(e([nor]"if") sub("2")) "b")
       #|oMath("a " [nor]"if" " b")
       #|oMath("a" [nor]"x y" "b")
+      #|
+    ),
+  )
+}
+
+///|
+test "a size given to a part keeps its lines, operators and delimiters" {
+  // Each piece is marked with its size (`MathReader::sized_atoms`): line
+  // breaks and alignment points stay, a sum's operand stops at a binary
+  // operator inside `script(..)`, parentheses keep sizes set inside them,
+  // an operator's name takes its own, and nested sizes keep the innermost.
+  inspect(
+    equations(
+      (
+        #|$ script(a \ b) $ $ inline(a &= b \ &= c) $
+        #|$sum script(x + y)$ $x + (script(y))$ $(sscript(a) + b)$
+        #|$script(sin) x$ $ script(display(a)) + b $ $ x script("if" y) $
+      ),
+    ),
+    content=(
+      #|oMathPara(oMathParaPr(jc=center) oMath(box(e(argPr(argSz=-1) "a"))) oMath(box(e(argPr(argSz=-1) "b"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(eqArr(e("a" "&" "=b") e("&" "=c"))))
+      #|oMath(nary(naryPr(chr=∑ limLoc=subSup subHide=1 supHide=1) sub sup e(argPr(argSz=-1) "x")) box(e(argPr(argSz=-1) "+y")))
+      #|oMath("x+" d(e(argPr(argSz=-1) "y")))
+      #|oMath(d(e(box(e(argPr(argSz=-2) "a")) "+b")))
+      #|oMath(func(fName(argPr(argSz=-1) [sty=p]"sin") e("x")))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a+b"))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x " box(e(argPr(argSz=-1) [nor]"if" " y"))))
       #|
     ),
   )
