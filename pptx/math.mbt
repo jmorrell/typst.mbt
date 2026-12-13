@@ -463,11 +463,22 @@ fn keeps_space(
 }
 
 ///|
-/// Nodes as a row, with neighbouring runs of one colour and look joined.
+/// Nodes as a row, with neighbouring runs of one colour and look joined,
+/// and neighbouring hidden pieces one phantom: PowerPoint spaces an
+/// operator by its neighbours in the phantom, as Typst does in the row.
 fn join_runs(nodes : Array[Formula]) -> Formula {
   let row = []
   for node in nodes {
     match (row.last(), node) {
+      (Some(Hidden(a)), Hidden(b)) =>
+        row[row.length() - 1] = Hidden(
+          join_runs(
+            match a {
+              Row(nodes) => [..nodes, b]
+              a => [a, b]
+            },
+          ),
+        )
       (Some(Chars(a)), Chars(b)) if a.color == b.color &&
         a.look.merge(b.look) is Some(look) =>
         row[row.length() - 1] = Chars({
@@ -520,7 +531,13 @@ fn assemble_from(
           Some({ node, class, head: NoHead, .. }) if !(class
             is Some(Relation | Binary | Vary | Punctuation | Closing)) &&
             !(node is AlignPoint) => {
-            nodes.push(Func(atom.node, node))
+            // A function hidden with its argument is one hidden piece.
+            nodes.push(
+              match (atom.node, node) {
+                (Hidden(name), Hidden(arg)) => Hidden(Func(name, arg))
+                (name, arg) => Func(name, arg)
+              },
+            )
             i += 2
           }
           _ => {
@@ -1503,14 +1520,16 @@ fn MathReader::drawn_limits(
     }
     out
   }
-  // What is hidden is not drawn: the glyphs do not show where it is.
+  // What is hidden is not drawn: the glyphs do not show where it is. An
+  // attachment that is all shown tells.
   let hidden = (c : @library.Content) => {
     !c.traverse(c => @library.HideElem::of(c) is None)
   }
+  let shown = attachments.filter(a => !hidden(a))
   guard !hidden(base) &&
-    !attachments.iter().any(hidden) &&
+    !shown.is_empty() &&
     extent([base], true) is Some((left, right)) &&
-    extent(attachments, false) is Some((a_left, a_right)) else {
+    extent(shown, false) is Some((a_left, a_right)) else {
     return None
   }
   let centre = (left + right) / 2.0
@@ -1596,6 +1615,12 @@ fn match_drawn(formula : Formula, drawn : String) -> Formula? {
           }
         }
         let class = (c : Char) => @unicode.default_math_class(c)
+        // Typst takes only these as delimiters (`MathDelimiter::char`).
+        guard distinct
+          .iter()
+          .all(c => class(c) is Some(Opening | Closing | Fence)) else {
+          continue
+        }
         match distinct {
           [fence] if open != "" && close != "" =>
             (fence.to_string(), fence.to_string())
@@ -1624,12 +1649,6 @@ fn match_drawn(formula : Formula, drawn : String) -> Formula? {
     }
   }
   None
-}
-
-///|
-/// Whether Typst draws none of a formula: all of it is hidden.
-fn draws_nothing(formula : Formula) -> Bool {
-  drawn_chars(chars_of(formula)).is_empty()
 }
 
 ///|

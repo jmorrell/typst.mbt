@@ -687,11 +687,11 @@ fn linear_in(formula : Formula, top~ : Bool) -> String {
   let script = (f : Formula?, up : Bool) => {
     match f {
       None => ""
-      // A script Typst draws none of (it is hidden) shows nothing.
-      Some(f) if draws_nothing(f) => ""
       Some(f) =>
         match unicode_script(unsized(f), up) {
           Some(s) => s
+          // A script that shows nothing (it is hidden) has no marker.
+          None if wrap(f) is "" => ""
           None => (if up { "^" } else { "_" }) + wrap(f)
         }
     }
@@ -736,21 +736,18 @@ fn linear_in(formula : Formula, top~ : Bool) -> String {
       parts.map(p => linear_in(p, top~)).join(if sep == "" { "," } else { sep }) +
       close
     Radical(None, body) => "√" + wrap(body)
-    // An index Typst draws none of shows nothing.
-    Radical(Some(index), body) if draws_nothing(index) => "√" + wrap(body)
     Radical(Some(index), body) =>
-      match inner(index) {
+      match inner(index).trim() {
+        // An index that shows nothing (it is hidden).
+        "" => "√" + wrap(body)
         "3" => "∛" + wrap(body)
         "4" => "∜" + wrap(body)
-        index => "√(" + index + "&" + inner(body) + ")"
+        index => "√(" + index.to_owned() + "&" + inner(body) + ")"
       }
     Matrix(rows, _) => rows.map(row => row.map(inner).join(", ")).join("; ")
-    // A line Typst draws none of shows nothing.
+    // A line that shows nothing (it is hidden) is left out.
     Aligned(lines) =>
-      lines
-      .filter(l => !draws_nothing(l))
-      .map(l => linear_in(l, top~))
-      .join("; ")
+      lines.map(l => linear_in(l, top~)).filter(l => l.trim() != "").join("; ")
     Accent(c, base) => inner(base) + c
     Bar(base, top~) => {
       // A combining line over or under each character.

@@ -109,13 +109,25 @@ fn split_lines(
     drawing_order(line.items)
     line.y = baseline(line)
   }
-  // A hidden piece is on the line of its equation nearest to it.
+  // A hidden piece is on a line of its equation if its tags are near the
+  // line's baseline: within half an em, as a script's are, while the rows
+  // of an equation are more than an em apart. A row that is all hidden has
+  // no line, and its pieces are on none.
   for phantom in phantoms {
     let mut best : Line? = None
     for line in lines {
-      if line.items.iter().any(i => i.ctx.equation == phantom.equation) &&
+      let size = line.items.fold(init=0.0, (m, i) => {
+        if i.ctx.equation == phantom.equation {
+          @cmp.maximum(m, i.size)
+        } else {
+          m
+        }
+      })
+      let distance = (line.y - phantom.y).abs()
+      if size > 0.0 &&
+        distance <= size / 2.0 &&
         (match best {
-          Some(b) => (line.y - phantom.y).abs() < (b.y - phantom.y).abs()
+          Some(b) => distance < (b.y - phantom.y).abs()
           None => true
         }) {
         best = Some(line)
@@ -567,12 +579,24 @@ fn Line::extent_without(self : Line, skip : (Item) -> Bool) -> Extent {
   guard kept.length() < self.items.length() && !kept.is_empty() else {
     return self.extent()
   }
-  kept.fold(init={ left: @double.infinity, right: -@double.infinity, }, (
-    e,
-    item,
-  ) => {
-    left: @cmp.minimum(e.left, item.x),
-    right: @cmp.maximum(e.right, item.x + item.width),
+  let extent = kept.fold(
+    init=Extent::{ left: @double.infinity, right: -@double.infinity, },
+    (e, item) => {
+      left: @cmp.minimum(e.left, item.x),
+      right: @cmp.maximum(e.right, item.x + item.width),
+    },
+  )
+  // The room of the hidden pieces of the equations kept.
+  self.marks.fold(init=extent, (e, mark) => {
+    let (equation, room) = mark
+    if kept.iter().any(i => i.ctx.equation == equation) {
+      {
+        left: @cmp.minimum(e.left, room.left),
+        right: @cmp.maximum(e.right, room.right),
+      }
+    } else {
+      e
+    }
   })
 }
 

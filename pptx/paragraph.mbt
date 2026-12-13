@@ -419,9 +419,10 @@ fn assign_columns(
         match unit.cell {
           Some(cell) if !unit.hug =>
             (
+              // An equation's number hugs its text (`number_unit`).
               extent_of(
                 units.filter(other => {
-                  other.cell is Some(c) && physical_equal(c, cell)
+                  !other.hug && other.cell is Some(c) && physical_equal(c, cell)
                 }),
               ),
               false,
@@ -683,16 +684,25 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       }
     })
   })
-  let starts = extents.map(e => {
+  let start_of = (e : Extent) => {
     snap(if rtl { right - e.right } else { e.left - left })
-  })
-  let ends = extents.map(e => {
+  }
+  let end_of = (e : Extent) => {
     snap(if rtl { e.left - left } else { right - e.right })
-  })
+  }
+  let starts = extents.map(start_of)
+  let ends = extents.map(end_of)
   let shown = lines.map(Line::shows_break)
   let stretched = lines[:n - 1].iter().any(Line::stretched)
   let centred = if lines[0].items[0].ctx.display {
-    centred_margin(starts, ends, size)
+    // Layout centres an equation with all it hides, in rows that are all
+    // hidden too, which have no line.
+    let hidden = unit.phantoms.map(p => Extent::{ left: p.x0, right: p.x1, })
+    centred_margin(
+      [..starts, ..hidden.map(start_of)],
+      [..ends, ..hidden.map(end_of)],
+      size,
+    )
   } else {
     None
   }

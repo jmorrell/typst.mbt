@@ -386,6 +386,12 @@ priv struct Collector {
   /// What Typst drew for the page's equations, by number, until they are
   /// checked.
   drawings : Array[EquationDrawing?]
+  /// The numbers of the equations being collected, innermost last.
+  within_equations : Array[Int32]
+  /// The lines drawn in the page's equations, and their hidden pieces:
+  /// they are the equations', whichever paragraph their text goes to.
+  rules : Array[Rule]
+  phantoms : Array[Phantom]
   /// A list item's label, which goes into the item's first paragraph if
   /// that is in the list's box; otherwise it is a paragraph of its own
   /// (`flush_label`).
@@ -413,6 +419,9 @@ fn plan_text(
     last_par: None,
     equations: [],
     drawings: [],
+    within_equations: [],
+    rules: [],
+    phantoms: [],
     label: None,
   }
   let ctx = {
@@ -445,6 +454,19 @@ fn plan_text(
   for entry in collector.entries {
     match entry {
       Unit(unit) if !unit.items.is_empty() => {
+        // Its equations' lines, and the room of their hidden pieces where
+        // PowerPoint shows them as equations (`m:phant`).
+        let equations = Set([])
+        unit.items.each(item => equations.insert(item.ctx.equation))
+        unit.rules.append(
+          collector.rules.filter(r => equations.contains(r.equation)),
+        )
+        unit.phantoms.append(
+          collector.phantoms.filter(p => {
+            equations.contains(p.equation) &&
+            collector.equations[p.equation - 1] is Some(_)
+          }),
+        )
         unit.rtl = base_rtl(unit.items)
         unit.lines = split_lines(
           unit.items,
@@ -529,9 +551,7 @@ fn Collector::walk(
   for i, child in block.children {
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
-        let number = self.number(ctx)
-        let apart = ctx.equation != 0 && number.equation == 0
-        let ctx = number
+        let (ctx, apart) = self.number(ctx)
         let item = self.item(text, pos, region, order, ctx)
         self.draw(item)
         // Text outside paragraphs goes on while it stays in the frame it
@@ -689,10 +709,11 @@ priv struct Phantom {
 }
 
 ///|
-/// Note where a hidden piece of an equation is.
+/// Note where a hidden piece of an equation is. A piece that a line break
+/// splits is a point on each line, where it starts and where it ends: the
+/// tags do not tell where the lines end.
 fn Collector::phantom(self : Collector, block : Block, ctx : Context) -> Unit {
   guard ctx.equation != 0 &&
-    self.open is Some(unit) &&
     block.elem.bind(@library.HideElem::of) is Some(_) &&
     block.start is Some(start) &&
     block.end is Some((end, end_at)) else {
@@ -701,13 +722,19 @@ fn Collector::phantom(self : Collector, block : Block, ctx : Context) -> Unit {
   // Text in the equation is turned like the tags; `to_box` undoes that.
   let angle = @math.atan2(start.ts.ky.get(), start.ts.sx.get())
   let (a, y) = to_box(start, block.start_at, self.fit, angle)
-  let (b, _) = to_box(end, end_at, self.fit, angle)
-  unit.phantoms.push({
-    equation: ctx.equation,
-    x0: @cmp.minimum(a, b),
-    x1: @cmp.maximum(a, b),
-    y,
-  })
+  let (b, y_end) = to_box(end, end_at, self.fit, angle)
+  let equation = ctx.equation
+  if (y - y_end).abs() <= position_tolerance {
+    self.phantoms.push({
+      equation,
+      x0: @cmp.minimum(a, b),
+      x1: @cmp.maximum(a, b),
+      y,
+    })
+  } else {
+    self.phantoms.push({ equation, x0: a, x1: a, y, })
+    self.phantoms.push({ equation, x0: b, x1: b, y: y_end, })
+  }
 }
 
 ///|
@@ -719,11 +746,7 @@ fn Collector::rule(
   region : Region,
   ctx : Context,
 ) -> Unit {
-  guard self.open is Some(unit) &&
-    shape.geometry is Line(end) &&
-    end.y.to_pt() == 0.0 else {
-    return
-  }
+  guard shape.geometry is Line(end) && end.y.to_pt() == 0.0 else { return }
   // Text in the equation is turned like the rule; `to_box` undoes that.
   let angle = @math.atan2(region.ts.ky.get(), region.ts.sx.get())
   let (a, y) = to_box(region, pos, self.fit, angle)
@@ -733,7 +756,7 @@ fn Collector::rule(
     self.fit,
     angle,
   )
-  unit.rules.push({
+  self.rules.push({
     equation: ctx.equation,
     x0: @cmp.minimum(a, b),
     x1: @cmp.maximum(a, b),
@@ -813,11 +836,11 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
   for child in block.children {
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
-        let number = self.number(ctx)
-        let item = self.item(text, pos, region, order, number)
+        let (ctx, apart) = self.number(ctx)
+        let item = self.item(text, pos, region, order, ctx)
         self.draw(item)
-        if ctx.equation != 0 && number.equation == 0 && self.open is Some(unit) {
-          self.number_unit(unit.container, number)
+        if apart && self.open is Some(unit) {
+          self.number_unit(unit.container, ctx)
         }
         self.add(item)
       }
@@ -835,11 +858,12 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
         let inner = self.within(sub, ctx)
         self.gather(sub, inner)
         self.check(inner.equation)
-        if outer is Some(par) &&
+        if sub.kind is Equation(true) &&
+          outer is Some(par) &&
           self.open is Some(unit) &&
           !physical_equal(unit, par) {
           self.close()
-          self.start(par.container, ctx, par.role, None)
+          self.start(par.container, ctx, par.role, par.par)
         }
       }
       Sub(sub) => {
@@ -1090,6 +1114,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           space: None,
         }),
       )
+      self.within_equations.push(self.equations.length())
       { ..ctx, equation: self.equations.length(), display, }
     }
     TableCell(_) | GridCell(_) => { ..ctx, cell: Some(block), }
@@ -1290,51 +1315,104 @@ fn Collector::paint(
 
 ///|
 /// An equation's number, which is not part of it. Layout lays the number
-/// out in a frame of its own and adds it after all of the content
-/// (`add_equation_number` in `layout/math`), so its text is drawn last, in
-/// text items of its own. The formula tells which: the texts before the
-/// number show its characters, and the number's do not. (Spans cannot
-/// tell: the number's glyphs have the equation's span, and so does the
-/// content of an equation that a package rebuilt at one call site, as
-/// touying does.)
+/// out in a frame of its own and adds it after the content
+/// (`add_equation_number` in `layout/math`), in each region the equation
+/// is in, so on a page the number is the last texts of the equation's, in
+/// text items of its own. Which texts:
+///
+/// - The spans tell: none of the number's glyphs comes from the content,
+///   and those without a span of their own get the equation's
+///   (`.spanned(span)` in `layout_equation_block`). They tell also for
+///   content PowerPoint cannot show as an equation, and for the part of an
+///   equation on a page.
+/// - Unless a package rebuilt the equation and its content at one call
+///   site (touying): the content then has the equation's span too. The
+///   formula tells then: the texts before the number show its characters.
 priv struct EquationNumber {
-  /// How many of the equation's texts, in drawing order, are its
-  /// formula's; the rest are the number's.
-  formula : Int32
+  /// How many of the equation's texts on the page, in drawing order, are
+  /// its content's; the rest are the number's.
+  content : Int32
   /// How many of the equation's texts were collected.
   mut seen : Int32
 }
 
 ///|
-/// The number of a numbered display equation, if its formula shows what
-/// its texts but the last few do: those are the number's, or none (a
-/// numbering that shows nothing).
+/// The number of a numbered display equation, if its texts tell it from
+/// the content.
 fn EquationNumber::new(
   equation : @library.EquationElem,
   block : Block,
 ) -> EquationNumber? {
-  // Layout's placement does not change the characters, nor do spaces.
-  guard read_equation(equation, true, _ => None, space=0.0) is Ok((formula, _)) else {
-    return None
-  }
+  let span = block.span()
+  let spans = Set([])
+  equation
+  .body()
+  .traverse(c => {
+    spans.insert(c.span())
+    true
+  })
+  |> ignore
   let texts = []
   texts_of(block, texts)
-  let prefixes = [""]
-  for text in texts {
-    prefixes.push(prefixes[prefixes.length() - 1] + text.text)
+  let content = if spans.contains(span) {
+    // Layout's placement does not change the characters, nor do spaces.
+    match read_equation(equation, true, _ => None, space=0.0) {
+      Ok((formula, _)) => formula_texts(formula, texts)
+      Err(_) => None
+    }
+  } else {
+    let mut k = texts.length()
+    while k > 0 &&
+          !texts[k - 1].glyphs.is_empty() &&
+          texts[k - 1].glyphs
+          .iter()
+          .all(g => !g.span.is_detached() && !spans.contains(g.span)) {
+      k -= 1
+    }
+    Some(k)
   }
-  let expected = drawn_chars(chars_of(formula))
-  // The longest run of texts that shows the formula: a text that shows
-  // nothing is the formula's. A set rule from outside the equation may
-  // have changed its delimiters (`match_drawn`).
-  for k = texts.length(); k >= 0; k = k - 1 {
-    if drawn_chars(prefixes[k]) == expected {
-      return Some({ formula: k, seen: 0, })
+  content.map(content => { content, seen: 0, })
+}
+
+///|
+/// How many of the first texts show the characters of a formula, if some
+/// do: the most, as a text that shows nothing is the formula's. A set rule
+/// from outside the equation may have changed its delimiters
+/// (`match_drawn`).
+fn formula_texts(formula : Formula, texts : Array[@library.TextItem]) -> Int32? {
+  // How many of each character the texts so far lack (negative: have too
+  // many), and how many characters are off.
+  let lack : Map[Char, Int32] = Map([])
+  for c in drawn_chars(chars_of(formula)) {
+    lack[c] = lack.get(c).unwrap_or(0) + 1
+  }
+  let mut off = lack.length()
+  let mut found = if off == 0 { Some(0) } else { None }
+  for k, text in texts {
+    for c in drawn_chars(text.text) {
+      let before = lack.get(c).unwrap_or(0)
+      lack[c] = before - 1
+      if before == 0 {
+        off += 1
+      } else if before == 1 {
+        off -= 1
+      }
+    }
+    if off == 0 {
+      found = Some(k + 1)
     }
   }
+  guard found is None else { return found }
+  let drawn = StringBuilder()
+  let ends = [0]
+  for text in texts {
+    drawn.write_string(text.text)
+    ends.push(ends[ends.length() - 1] + text.text.length())
+  }
+  let drawn = drawn.to_string()
   for k = texts.length(); k >= 0; k = k - 1 {
-    if match_drawn(formula, prefixes[k]) is Some(_) {
-      return Some({ formula: k, seen: 0, })
+    if match_drawn(formula, drawn[:ends[k]].to_owned()) is Some(_) {
+      return Some(k)
     }
   }
   None
@@ -1353,23 +1431,26 @@ fn texts_of(block : Block, out : Array[@library.TextItem]) -> Unit {
 }
 
 ///|
-/// The context of a text item of an equation: in none if it is a number's
-/// (of an equation it is in: a numbering may be an equation itself). Texts
-/// are collected in drawing order, so each counts towards the numbers of
-/// the equations it is in.
-fn Collector::number(self : Collector, ctx : Context) -> Context {
-  guard ctx.equation != 0 else { return ctx }
-  let mut number = false
-  for e in 0..<ctx.equation {
-    if self.drawings[e] is Some({ numbered: Some(n), .. }) {
-      number = number || n.seen >= n.formula
+/// The context of a text item of an equation, and whether it is the
+/// number of an equation it is in. A number is not in its equation; an
+/// equation in a number (a numbering may give one) stays one, inline.
+/// Texts are collected in drawing order, so each counts towards the
+/// numbers of the equations it is in.
+fn Collector::number(self : Collector, ctx : Context) -> (Context, Bool) {
+  let mut number : Int32? = None
+  for e in self.within_equations {
+    if self.drawings[e - 1] is Some({ numbered: Some(n), .. }) {
+      if n.seen >= n.content && number is None {
+        number = Some(e)
+      }
       n.seen += 1
     }
   }
-  if number {
-    { ..ctx, equation: 0, display: false, }
-  } else {
-    ctx
+  match number {
+    Some(e) if e == ctx.equation =>
+      ({ ..ctx, equation: 0, display: false, }, true)
+    Some(_) => (ctx, true)
+    None => (ctx, false)
   }
 }
 
@@ -1421,6 +1502,9 @@ fn Collector::draw(self : Collector, item : Item) -> Unit {
 /// cannot show what Typst drew: set rules from outside the equation and
 /// show rules reach only the layout. Then it stays text, with a warning.
 fn Collector::check(self : Collector, equation : Int32) -> Unit {
+  if self.within_equations.last() == Some(equation) {
+    self.within_equations.pop() |> ignore
+  }
   guard self.drawings[equation - 1] is Some(drawing) else { return }
   self.drawings[equation - 1] = None
   guard drawing.drawn.to_string() is drawn && drawn != "" else { return }

@@ -2213,15 +2213,54 @@ test "numbers on the left, right to left, or as equations stay apart" {
       #|box 19.05,41.11 181.9x12.93
       #|  par center spacing 14.66 as 100%
       #|    display "𝑐 = 𝑑" NewComputerModernMath 11 #000000 en
-      #|box 195.94,40.11 14.06x15 nowrap
-      #|  par left spacing 15
-      #|    "(2)" NewComputerModernMath 11 #000000 en
+      #|box 195.94,40.11 14.06x14.66 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "(2)" NewComputerModernMath 11 #000000 en
       #|box 19.05,62.78 181.9x21.8
       #|  par center spacing 21.8 as 100% rtl
       #|    display "(e¦f)" NewComputerModernMath 11 #000000 ar
       #|box 195.94,66.03 14.06x15 nowrap
       #|  par right spacing 15 rtl
       #|    "(3)" NewComputerModernMath 11 #000000 ar
+      #|
+    ),
+  )
+}
+
+///|
+test "the number of an equation that stays text has a box of its own" {
+  // PowerPoint's equations cannot hold a box: the spans tell the number.
+  // A numbering is not taken for delimiters a set rule left out.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 120pt, margin: 10pt)
+        #|#set math.equation(numbering: "(1)")
+        #|$ a + #box[b] $
+        #|#set math.equation(numbering: "1")
+        #|#set math.cases(delim: none)
+        #|#let call(f, ..args) = f(..args)
+        #|#call(math.equation, block: true, call(math.cases, [a], [b]))
+      ),
+    ),
+    content=(
+      #|box 14.29,7.51 191.43x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    "𝑎" NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking -1.21
+      #|    "+" NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking -1.21
+      #|    "b" NewComputerModernMath 11 #000000 en
+      #|box 195.94,6.51 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(1)" NewComputerModernMath 11 #000000 en
+      #|box 14.29,33.28 191.43x19.86
+      #|  par center spacing 19.86 as 100%
+      #|    display "a ; b" NewComputerModernMath 11 #000000 en
+      #|box 204.5,35.43 5.5x15 nowrap
+      #|  par left spacing 15
+      #|    "2" NewComputerModernMath 11 #000000 en
+      #|warning: PowerPoint's equations cannot hold `box` (the equation is text)
       #|
     ),
   )
@@ -2286,7 +2325,7 @@ test "the number of an equation in a grid cell hugs it" {
       ),
     ),
     content=(
-      #|box 47.32,7.63 62.68x12.93
+      #|box 47.32,7.63 25.36x12.93 nowrap
       #|  par left spacing 14.66 as 100%
       #|    display "𝑎 = 𝑏" NewComputerModernMath 11 #000000 en
       #|box 95.94,6.63 14.06x15 nowrap
@@ -2303,18 +2342,20 @@ test "the number of an equation in a grid cell hugs it" {
 ///|
 test "hidden pieces of an equation take their room" {
   // A display equation is centred with what it hides, and an inline one
-  // is as wide: no space stands for what it hides.
+  // is as wide: no space stands for what it hides. A row that is all
+  // hidden widens none of the others.
   inspect(
     boxes(
       (
-        #|#set page(width: 220pt, height: 120pt, margin: 10pt)
+        #|#set page(width: 220pt, height: 200pt, margin: 10pt)
         #|$ #hide[$a = b$] + c^2 $
         #|$ a = b #hide[$+ c^2$] $
         #|A$x#hide[$1 + 2 + 3 + 4 + 5 + 6$]$B
+        #|$ a &= b \ c &= d \ #hide[$e e e e e e e e e e$] &#hide[$= f$] $
       ),
     ),
     content=(
-      #|box 10,8.11 200x59.25
+      #|box 10,8.11 200x91.56
       #|  par center spacing 14.66 as 100%
       #|    display "+ 𝑐²" NewComputerModernMath 11 #000000 en
       #|  par center spacing 14.66 as 100% before 10
@@ -2323,6 +2364,8 @@ test "hidden pieces of an equation take their room" {
       #|    "A" Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
       #|    "B" Libertinus Serif 11 #000000 en
+      #|  par center spacing 24.31 as 100% before 8
+      #|    display "𝑎 = 𝑏; 𝑐 = 𝑑" NewComputerModernMath 11 #000000 en
       #|
     ),
   )
