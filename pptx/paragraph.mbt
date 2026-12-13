@@ -1005,7 +1005,8 @@ fn analyse(
     // the percentages up to it, the one that sets the lines nearest
     // Typst's baselines.
     let most = @cmp.maximum(100.0, spacing / (single_line_em * size) * 100.0)
-    Some(nearest_percent(lines, math, spans, spacing, most))
+    let typst = lines.map(line => line.y - lines[0].y)
+    Some(nearest_percent(typst, math, spans, spacing, most))
   } else {
     None
   }
@@ -1797,7 +1798,7 @@ fn item_ink(item : Item) -> (Double, Double)? {
 ///|
 /// The percentage of single spacing, from 100 to `most`, at which
 /// PowerPoint sets a paragraph's lines (`set_lines`) nearest Typst's
-/// baselines: where the spread of their errors is least, and of as near,
+/// baselines (`typst`, below the first's): where the spread of their errors is least, and of as near,
 /// the largest, Typst's pitch where the lines are alike. Percentages are
 /// those DrawingML holds, in thousandths (`ST_Percentage`).
 ///
@@ -1805,75 +1806,80 @@ fn item_ink(item : Item) -> (Double, Double)? {
 /// `spaced_line` changes how it spaces a line: 100%, and where a line's
 /// part below its baseline stops being a quarter of it or more. There
 /// each error is linear, so their spread (the largest less the least) is
-/// convex: a search in each such interval finds its least, and the ends
-/// of the intervals are tried on both sides of each jump.
+/// convex: a search in each such interval finds its least, and the
+/// thousandths beside each jump are tried on both sides of it.
 fn nearest_percent(
-  lines : Array[Line],
+  typst : Array[Double],
   math : Array[LineMath],
   spans : Array[Int32],
   pitch : Double,
   most : Double,
 ) -> Double {
-  let grid = (percent : Double) => (percent * 1000.0).round() / 1000.0
-  let most = grid(most)
-  guard lines.length() > 1 && most > 100.0 else { return most }
-  let spread = (percent : Double) => {
-    let set = set_lines(math, spans, pitch, Some(percent))
+  // In thousandths of a percent, as DrawingML holds them.
+  let most = (most * 1000.0).round().to_int()
+  guard typst.length() > 1 && most > 100_000 else {
+    return most.to_double() / 1000.0
+  }
+  let spread = (k : Int32) => {
+    let set = set_lines(math, spans, pitch, Some(k.to_double() / 1000.0))
     let mut least = @double.infinity
     let mut largest = -@double.infinity
-    for i, line in lines {
-      let error = line.y - lines[0].y - set.baselines[i]
+    for i, y in typst {
+      let error = y - set.baselines[i]
       least = @cmp.minimum(least, error)
       largest = @cmp.maximum(largest, error)
     }
     largest - least
   }
-  // Where `spaced_line` changes: a line's part below its baseline is a
-  // quarter of the line at `m` times its single height.
-  let jumps = [100.0, most]
+  let mut best = most
+  let mut best_spread = spread(most)
+  let consider = (k : Int32) => {
+    if k >= 100_000 && k <= most {
+      let s = spread(k)
+      if s < best_spread - 1.0e-6 || (s <= best_spread + 1.0e-6 && k > best) {
+        best = k
+        best_spread = s
+      }
+    }
+  }
+  // Where `spaced_line` changes: above 100%, and where a line's part
+  // below its baseline is a quarter of the line at `m` times its single
+  // height. The last thousandth at or before each.
+  let jumps = [100_000, most]
   for line in math {
     let (above, below) = line_extent(line)
     let m = below / (line_descent * (above + below))
-    if m > 1.0 && m * 100.0 < most {
-      jumps.push(m * 100.0)
+    if m > 1.0 && m * 100.0 < most.to_double() / 1000.0 {
+      jumps.push((m * 100_000.0).floor().to_int())
     }
   }
   jumps.sort()
-  let mut best = most
-  let mut best_spread = spread(most)
-  let consider = (percent : Double) => {
-    let s = spread(percent)
-    if s < best_spread - 1.0e-6 || (s <= best_spread + 1.0e-6 && percent > best) {
-      best = percent
-      best_spread = s
+  // The thousandths beside a jump, on both sides: the model's own
+  // comparison puts each where it is, whatever the rounding above.
+  for jump in jumps {
+    for k in (jump - 1)..<=(jump + 2) {
+      consider(k)
     }
   }
-  consider(100.0)
-  for k in 1..<jumps.length() {
-    // The interval's own percentages: past the jump at its start, up to
-    // the one at its end.
-    let mut low = grid(jumps[k - 1]) + 0.001
-    let mut high = grid(jumps[k])
-    if jumps[k] < most && high >= jumps[k] {
-      high = high - 0.001
-    }
-    guard low <= high else { continue }
-    consider(low)
-    consider(high)
-    while high - low > 0.002 {
-      let a = grid(low + (high - low) / 3.0)
-      let b = grid(high - (high - low) / 3.0)
+  // Within each interval, the spread is convex: a ternary search finds
+  // its least.
+  for n in 1..<jumps.length() {
+    let mut low = jumps[n - 1] + 1
+    let mut high = jumps[n]
+    while high - low > 2 {
+      let a = low + (high - low) / 3
+      let b = high - (high - low) / 3
       if spread(a) <= spread(b) {
         high = b
       } else {
         low = a
       }
     }
-    consider(low)
-    consider(grid((low + high) / 2.0))
-    consider(high)
+    for k in low..<=high {
+      consider(k)
+    }
   }
-  best
+  best.to_double() / 1000.0
 }
 
 ///|

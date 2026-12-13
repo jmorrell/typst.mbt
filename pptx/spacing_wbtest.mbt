@@ -252,3 +252,69 @@ test "a long paragraph just under a heading leaves it the title" {
     ),
   )
 }
+
+///|
+test "the spacing search finds what trying every percentage finds" {
+  // Lines of text and of tall equations, against every thousandth from
+  // 100% to the most: the search is exact, ties going to the larger.
+  let cases : Array[(Array[LineMath], Array[Double], Double)] = [
+    (
+      [
+        { largest: 20.0, reach: Some((40.0, 6.0)), },
+        { largest: 20.0, reach: None, },
+      ],
+      [0.0, 24.1],
+      105.0,
+    ),
+    (
+      [
+        { largest: 11.0, reach: None, },
+        { largest: 11.0, reach: Some((20.0, 14.0)), },
+        { largest: 11.0, reach: None, },
+      ],
+      [0.0, 30.0, 44.0],
+      112.0,
+    ),
+    (
+      [
+        { largest: 11.0, reach: Some((9.0, 2.5)), },
+        { largest: 11.0, reach: Some((9.0, 2.5)), },
+      ],
+      [0.0, 14.66],
+      111.06,
+    ),
+    (
+      [
+        { largest: 12.0, reach: Some((30.0, 30.0)), },
+        { largest: 12.0, reach: None, },
+        { largest: 12.0, reach: Some((8.0, 12.0)), },
+      ],
+      [0.0, 50.0, 70.0],
+      130.0,
+    ),
+  ]
+  for case in cases {
+    let (math, typst, most) = case
+    let spans = math.map(_ => 1)
+    let pitch = typst[1] - typst[0]
+    let spread = (k : Int32) => {
+      let set = set_lines(math, spans, pitch, Some(k.to_double() / 1000.0))
+      let errors = typst.mapi((i, y) => y - set.baselines[i])
+      errors.fold(init=-@double.infinity, @cmp.maximum) -
+      errors.fold(init=@double.infinity, @cmp.minimum)
+    }
+    let last = (most * 1000.0).round().to_int()
+    let mut best = last
+    for k in 100_000..<=last {
+      let s = spread(k)
+      if s < spread(best) - 1.0e-6 || (s <= spread(best) + 1.0e-6 && k > best) {
+        best = k
+      }
+    }
+    let found = nearest_percent(typst, math, spans, pitch, most)
+    assert_true(
+      (spread((found * 1000.0).round().to_int()) - spread(best)).abs() <= 1.0e-6,
+      msg="\{found} against \{best.to_double() / 1000.0}",
+    )
+  }
+}
