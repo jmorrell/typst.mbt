@@ -1805,3 +1805,50 @@ fn formula_chars(formula : Formula, out : StringBuilder) -> Unit {
     Bar(base, ..) | Cancel(base, ..) => formula_chars(base, out)
   }
 }
+
+///|
+/// Whether PowerPoint stacks parts of a formula one over another: a
+/// fraction's or a binomial's, a matrix's or an equation array's rows, a
+/// subscript and a superscript together, a limit or a brace over or under
+/// its base, an accent or a bar over or under it, a root's sign over its
+/// radicand, and in a display equation a large operator's limits over
+/// and under it. Its math layout leaves `math_leading` above such a
+/// formula's ink, and the line grows to fit it. It leaves none above a
+/// lone script, a linear fraction or an operator's limits beside it,
+/// which inline it sets beside the operator even as `undOvr` (measured in
+/// PowerPoint 16.115 at 16 to 40pt). Over a limit, a brace's label or an
+/// accent it leaves about half (0.07em at 40pt), and over a subscript and
+/// a superscript together up to 1.7pt less at 16 and 32pt, which the
+/// whole leading overestimates. A skewed fraction and the forms under a
+/// base were not measured: they are taken as their measured kin.
+fn Formula::stacks(self : Formula, display~ : Bool) -> Bool {
+  let any = (formulas : Array[Formula]) => {
+    formulas.iter().any(f => f.stacks(display~))
+  }
+  let opt = (f : Formula?) => f is Some(f) && f.stacks(display~)
+  match self {
+    Chars(_) | AlignPoint => false
+    Frac(num, den, Linear) => num.stacks(display~) || den.stacks(display~)
+    Frac(_, _, Bar | NoBar | Skewed)
+    | Matrix(_, _)
+    | Aligned(_)
+    | Limits(_, ..)
+    | Brace(_, _, ..)
+    | Accent(_, _)
+    | Bar(_, ..)
+    | Radical(_, _)
+    | Scripts(_, sub=Some(_), sup=Some(_))
+    | PreScripts(_, sub=Some(_), sup=Some(_)) => true
+    Nary(_, sub~, sup~, limits~, body) =>
+      (display && limits && (sub is Some(_) || sup is Some(_))) ||
+      opt(sub) ||
+      opt(sup) ||
+      body.stacks(display~)
+    Row(nodes) => any(nodes)
+    Delim(parts, ..) => any(parts)
+    Scripts(base, sub~, sup~) | PreScripts(base, sub~, sup~) =>
+      base.stacks(display~) || opt(sub) || opt(sup)
+    Func(name, body) => name.stacks(display~) || body.stacks(display~)
+    Cancel(base, ..) | Sized(_, base) => base.stacks(display~)
+  }
+}

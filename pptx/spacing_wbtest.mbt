@@ -57,7 +57,7 @@ test "PowerPoint rounds an exact line and the distance to its baseline to whole 
 }
 
 ///|
-test "a display equation's line is its font's about its baseline, or its ink's" {
+test "a display equation's line is its font's about its baseline, or its extent's" {
   let size = 20.0
   let near = (a : (Double, Double), b : (Double, Double)) => {
     (a.0 - b.0).abs() < 1.0e-9 && (a.1 - b.1).abs() < 1.0e-9
@@ -70,17 +70,46 @@ test "a display equation's line is its font's about its baseline, or its ink's" 
       (81.0, 100.0 + math_descent * size),
     ),
   )
-  // A script that reaches higher grows the line to its ink and headroom
-  // (3pt).
+  // A script that reaches higher grows the line to its ink: PowerPoint
+  // leaves no leading above scripts.
   assert_true(
     near(
       math_line(100.0, 100.0, (80.5, 100.0), size),
-      (77.0, 100.0 + math_descent * size),
+      (80.0, 100.0 + math_descent * size),
     ),
   )
-  // `1/2`: the ink is taller than a line about any baseline in it, and the
-  // baseline that a stacked numerator gives the line does not count.
-  assert_true(near(math_line(78.0, 78.0, (65.0, 107.0), size), (62.0, 107.0)))
+  // `1/2`, with its leading: the extent is taller than a line about any
+  // baseline in it, and the baseline that a stacked numerator gives the
+  // line does not count.
+  assert_true(near(math_line(78.0, 78.0, (62.0, 107.0), size), (62.0, 107.0)))
+}
+
+///|
+test "a line spaced by percentage grows above until its part below is a quarter" {
+  // Measured in PowerPoint 16.115 with Aptos at 32pt (whole points apart,
+  // so within 0.5pt): above and below the baseline of a line single
+  // spaced, the line at 109% or 120%, and PowerPoint's.
+  let cases = [
+    // Text: 0.9 and 0.3em; below is a quarter of the line.
+    (28.8, 9.6, 1.2, 35.12, 11.32),
+    // `1/2`: its denominator reaches below a quarter of the line single
+    // spaced, and keeps a quarter of the growth.
+    (37.94, 16.0, 1.2, 46.12, 19.44),
+    // `1/(1 + 1/x)`: its denominator reaches below a quarter of the line
+    // spaced, which grows above alone.
+    (37.94, 31.25, 1.09, 44.0, 31.73),
+    (37.94, 31.25, 1.2, 52.12, 31.44),
+  ]
+  for case in cases {
+    let (above, below, m, powerpoint_above, powerpoint_below) = case
+    let (a, b) = spaced_line(above, below, m)
+    assert_true((a + b - m * (above + below)).abs() < 1.0e-9)
+    assert_true((a - powerpoint_above).abs() < 0.6)
+    assert_true((b - powerpoint_below).abs() < 0.8)
+  }
+  // Single spaced, a line is as it is, even when its part below is less
+  // than a quarter.
+  debug_inspect(spaced_line(40.0, 5.0, 1.0), content="(40, 5)")
 }
 
 ///|

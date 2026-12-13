@@ -634,12 +634,12 @@ test "equations are PowerPoint's: inline in their paragraph, display ones centre
       ),
     ),
     content=(
-      #|box 10,6.72 180x52.14
+      #|box 10,5.81 180x52.61
       #|  par left spacing 14.39 as 109%
       #|    "Inline " Libertinus Serif 11 #000000 en
       #|    inline "𝑥² + 𝑎/𝑏" NewComputerModernMath 11 #000000 en
       #|    " math." Libertinus Serif 11 #000000 en
-      #|  par center spacing 29.75 as 100% before 8
+      #|  par center spacing 29.71 as 100% before 7
       #|    display "∑ᵢ₌₁ⁿ 𝑖 = (𝑛(𝑛+1))/2" NewComputerModernMath 11 #000000 en
       #|
     ),
@@ -863,7 +863,7 @@ test "a label without a paragraph in its list's box stays text" {
       #|box 10,92.81 200x14
       #|  par left spacing 14 indent -13.03 no-marker
       #|    "5." Libertinus Serif 11 #000000 en
-      #|box 10,92.81 200x28.93
+      #|box 10,93.81 200x27.93
       #|  par center spacing 14.66 as 100% margin 12.42 no-marker
       #|    display "𝑥²" NewComputerModernMath 11 #000000 en
       #|  par left spacing 14 before 1 margin 13.03 indent -13.03 number ArabicPeriod from 6
@@ -1182,19 +1182,19 @@ test "stacked pieces of an equation read in a line" {
       ),
     ),
     content=(
-      #|box 10,8.04 180x50.07
+      #|box 10,1.23 180x57.71
       #|  par left spacing 14.39 as 109%
       #|    "A half is " Libertinus Serif 11 #000000 en
       #|    inline "1/2" NewComputerModernMath 11 #000000 en
       #|    " of it." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14.39 as 109% before 5
+      #|  par left spacing 14.39 as 109% before 1
       #|    "Sum " Libertinus Serif 11 #000000 en
       #|    inline "∑ᵢ₌₁ⁿ 𝑥" NewComputerModernMath 11 #000000 en
       #|    " here." Libertinus Serif 11 #000000 en
-      #|box 11.1,63.31 35.47x14.66 nowrap
+      #|box 11.1,61.76 35.47x16.84 nowrap
       #|  par left spacing 14.66 as 111.08%
       #|    inline "(𝑎+𝑏)/𝑐 + 𝑥" NewComputerModernMath 11 #000000 en
-      #|box 10,84.03 39.6x14.66 nowrap
+      #|box 10,83.03 39.6x16.05 nowrap
       #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑥ᵢ² + √𝑦" NewComputerModernMath 11 #000000 en
       #|
@@ -1962,7 +1962,7 @@ test "a display equation's number stays text beside it" {
       #|box 10,6.24 200x35.93
       #|  par left spacing 14
       #|    "Before." Libertinus Serif 11 #000000 en
-      #|  par center spacing 14.66 as 100% before 8
+      #|  par center spacing 14.66 as 100% before 9
       #|    display "𝐸 = 𝑚𝑐²" NewComputerModernMath 11 #000000 en
       #|box 195.94,28.54 14.06x15 nowrap
       #|  par left spacing 15
@@ -1986,12 +1986,12 @@ test "an inline fraction has its text's size; tall delimiters keep a display equ
       ),
     ),
     content=(
-      #|box 10,6.72 200x65.03
+      #|box 10,5.45 200x65.8
       #|  par left spacing 14.39 as 109%
       #|    "Half is " Libertinus Serif 11 #000000 en
       #|    inline "1/2" NewComputerModernMath 11 #000000 en
       #|    " here." Libertinus Serif 11 #000000 en
-      #|  par center spacing 42.64 as 100% before 8
+      #|  par center spacing 42.61 as 100% before 7
       #|    display "𝑥 = (𝑎; 𝑏; 𝑐)" NewComputerModernMath 11 #000000 en
       #|
     ),
@@ -2067,6 +2067,29 @@ test "a line of code that Typst wrapped wraps in PowerPoint too" {
       #|rect 10,10 180x35.09 fill #f0f0f0
       #|  text "let x = 1 // a comment that is far too long for one line" inset 8 5.89 5.8 5.2
       #|
+    ),
+  )
+}
+
+///|
+test "a piece set apart keeps the reach of its fraction" {
+  let first_box = (markup : String) => {
+    let dump = boxes(
+      "#set page(width: 200pt, height: 100pt, margin: 10pt)\n" + markup,
+    )
+    dump.split("\n").next().unwrap().to_owned()
+  }
+  // The piece's line is as high as the paragraph's, which is not split.
+  inspect(
+    first_box("Half $a/b$ #h(1fr) end"),
+    content=(
+      #|box 10,6.37 27.99x15.01 nowrap
+    ),
+  )
+  inspect(
+    first_box("Half $a/b$ end"),
+    content=(
+      #|box 10,6.37 180x15.01
     ),
   )
 }

@@ -67,6 +67,10 @@ priv struct Line {
   mut x1 : Double
   /// The baseline: that of the line's text, not of raised or lowered parts.
   mut y : Double
+  /// The top and the bottom of each inline equation's glyphs in the line,
+  /// by its equation (`Context::equation`), as Typst drew them: the items
+  /// of a stacked part move to its line (`linear_stacks`).
+  mut equations : Array[(Int32, Double, Double)]
 }
 
 ///|
@@ -94,6 +98,7 @@ fn split_lines(
           items: [item],
           rtl: [],
           logical: [],
+          equations: [],
           x0: item.x,
           x1: item.x + item.width,
           y: item.y,
@@ -103,6 +108,7 @@ fn split_lines(
   for line in lines {
     drawing_order(line.items)
     line.y = baseline(line)
+    line.equations = equation_ink(line.items)
     linear_stacks(line, rules)
     equation_scripts(line)
     restore_script_sizes(line)
@@ -215,6 +221,25 @@ fn baseline(line : Line) -> Double {
       m
     }
   }).y
+}
+
+///|
+/// The top and the bottom of the glyphs of each equation among some items.
+fn equation_ink(items : Array[Item]) -> Array[(Int32, Double, Double)] {
+  let out : Array[(Int32, Double, Double)] = []
+  for item in items {
+    guard item.ctx.equation != 0 && item_ink(item) is Some((top, bottom)) else {
+      continue
+    }
+    match out.search_by(e => e.0 == item.ctx.equation) {
+      Some(i) => {
+        let (equation, a, b) = out[i]
+        out[i] = (equation, @cmp.minimum(a, top), @cmp.maximum(b, bottom))
+      }
+      None => out.push((item.ctx.equation, top, bottom))
+    }
+  }
+  out
 }
 
 ///|
@@ -688,12 +713,22 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   }
   guard pieces.length() > 1 else { return [unit] }
   pieces.map(items => {
-    ..unit,
-    items,
-    lines: split_lines(items, unit.rtl, unit.rules),
-    par: None,
-    // A display equation keeps its column; its number hugs its text.
-    hug: !items.iter().all(i => i.ctx.display),
+    let lines = split_lines(items, unit.rtl, unit.rules)
+    // The line's items have a fraction's parts at its bar
+    // (`linear_stacks`): its equations' ink is the line's.
+    for piece in lines {
+      piece.equations = line.equations.filter(ink => {
+        piece.items.iter().any(item => item.ctx.equation == ink.0)
+      })
+    }
+    {
+      ..unit,
+      items,
+      lines,
+      par: None,
+      // A display equation keeps its column; its number hugs its text.
+      hug: !items.iter().all(i => i.ctx.display),
+    }
   })
 }
 

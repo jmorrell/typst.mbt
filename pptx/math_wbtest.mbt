@@ -726,3 +726,48 @@ test "spaces in an equation stay beside text, as Typst keeps them" {
     ),
   )
 }
+
+///|
+test "PowerPoint leaves leading above stacked parts, not beside them" {
+  let stacks = (markup : String) => {
+    let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
+      @doc.DocWorld::in_memory(),
+    )
+    let document = report.unwrap()
+    let plan = plan_deck(
+      document.info(),
+      walk(document),
+      PptxOptions::default(),
+      Warnings::new(),
+    )
+    let out : Array[Bool] = []
+    for slide in plan.slides {
+      for shape in slide.shapes {
+        guard shape.text() is Some(text) else { continue }
+        for par in text.paragraphs {
+          for piece in par.pieces {
+            if piece is Math(equation, _) {
+              out.push(equation.formula.stacks(display=equation.display))
+            }
+          }
+        }
+      }
+    }
+    out
+  }
+  debug_inspect(
+    stacks(
+      (
+        #|$a/b$ $binom(n, k)$ $mat(1; 2)$ $sqrt(x)$ $overline(x)$ $x_i^2$
+        #|$(1 + a/b)$ $x^(a/b)$
+      ),
+    ),
+    content="[true, true, true, true, true, true, true, true]",
+  )
+  debug_inspect(
+    stacks("$x^2$ $x_i$ $a slash b$ $x y$ $sum_(i=1)^n x$ $f(x)$"),
+    content="[false, false, false, false, false, false]",
+  )
+  // A display operator's limits stack over and under it.
+  debug_inspect(stacks("$ sum_(i=1)^n x $"), content="[true]")
+}

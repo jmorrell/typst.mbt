@@ -437,27 +437,62 @@ XML.
     - a display equation's line is 1.2em of Cambria Math at its size,
       its baseline 0.933em down, rounded to whole points: below it is
       Cambria Math's descent (0.222em) scaled to the line (measured from
-      10 to 72pt). Ink higher than that grows the line to about 0.15em
-      above the ink (0.13 to 0.17em for fractions, limits and matrices),
-      and ink lower grows it to the ink (`math_line`). The ink is that of
-      Typst's layout, whose glyphs are in the paragraph's items: the
-      paragraph's line holds the equation's fallback text, side by side.
-      Ink taller than a line about any baseline in it sets the line
-      alone, since stacked pieces (`1/2`) have no text on the equation's
-      baseline. With it, equations between lines of text land within
-      1pt, where taking the line to start at the ink left a lone `x`
-      9pt low.
+      10 to 72pt). A formula that reaches higher grows the line to its
+      extent, and one that reaches lower grows it to its ink
+      (`math_line`). The extent is the ink, and above a formula whose
+      parts PowerPoint stacks (fractions, binomials, matrices, cases,
+      roots, bars, a subscript and a superscript together, a display
+      operator's limits; `Formula::stacks`) Cambria Math's `MathLeading`
+      (300 of 2048 units, 0.146em; `math_leading`): its math layout sets
+      that much aside above a stack, and the line grows to fit it. The
+      line's top is that far above the ink within 0.5pt, at 20 and 40pt
+      inline and from 10 to 72pt for display equations. It leaves none
+      above a lone script, a linear fraction or an inline operator's
+      limits (set beside the operator even as `undOvr`), and about half
+      above a limit, a brace's label or an accent, which the export
+      overestimates by 0.07em. The ink is that of Typst's layout, whose
+      glyphs are in the paragraph's items: the paragraph's line holds
+      the equation's fallback text, side by side. An extent taller than a
+      line about any baseline in it sets the line alone, since stacked
+      pieces (`1/2`) have no text on the equation's baseline. With it,
+      equations between lines of text land within 1pt, where taking the
+      line to start at the ink left a lone `x` 9pt low;
+    - a line spaced at `m` times single spacing (`spcPct`, `m` over 1)
+      is `m` times as high as the line single spaced, which reaches as
+      far as its text (0.9em above the baseline and 0.3em below) and its
+      equations' extents. Its part below the baseline stays as it is
+      while that is at least a quarter of the line, and the line grows
+      above alone (a fraction with a deep denominator). Otherwise the
+      part is a quarter of the line, or what it was and a quarter of the
+      growth, if that is more (`spaced_line`). Measured with Aptos and
+      Calibri lines holding fractions, binomials, scripts, matrices,
+      cases, limits, roots and accents, at 16, 20, 32 and 40pt, spaced
+      100 to 200%: within 1pt, but for a subscript and a superscript
+      together, whose line reaches up to 1.7pt less above its baseline at
+      16 and 32pt. Two cases are left out. At exactly 100% PowerPoint
+      keeps the line as it is: 101% can set a line higher above its
+      baseline. A line of text alone at 100% takes its font's own split
+      (Calibri at 40pt: 37 and 11pt, not 36 and 12). PowerPoint puts
+      baselines whole points apart (within 0.12pt); the model does not
+      round. Rounding its lines fits PowerPoint worse (0.57pt rms
+      against 0.38pt, at 16 and 32pt), because its extents are up to 1pt
+      off at 16pt;
+    - an exact line doesn't hold a fraction either way: PowerPoint
+      pushes the line above it down (6pt in one probe), so a paragraph
+      with equations stays relative.
 
     So a display equation is single spaced; the emitter writes the space
     above it as the space after the paragraph above. A paragraph with
     inline equations gets Typst's pitch as a percentage of 1.2em, at least
-    100%: its text lines keep their places, and a line with a taller
-    equation grows instead of running into the line above. Each line
-    grows as a display equation's does, to its equations' ink and
-    headroom (`set_lines`), which places the paragraphs after it; an
-    inline fraction PowerPoint draws larger than Typst (about 1.15em
-    above the baseline against Typst's 0.72em at 16pt), which no model
-    of Typst's ink sees.
+    100%: its text lines keep their places. Each line holding an equation
+    is set single spaced to its equations' extents, then spaced
+    (`set_lines`, `math_reach`), which places the paragraphs after it.
+    The ink is read from the line's items before a fraction's parts are
+    read into the line (`Line.equations`), where they take the bar's
+    place. What is left is Typst's own: Typst lets a fraction reach into
+    the leading, where PowerPoint grows the line, so a paragraph's lines
+    cannot all keep their places. The export puts the error as much at
+    its first line as at its last (`spacing` p11).
   - Viewers put the first baseline at `box top + line height − descent`,
     where the descent is their own, not the font's. PowerPoint 16.115 puts
     it a quarter of the line's height above its bottom, with exact and
@@ -934,7 +969,9 @@ XML.
     - a box holding a display equation alone is its line as PowerPoint
       sets it (`math_line`), anchored at the middle: PowerPoint sets the
       equation to heights of its own, and centred it stays beside its
-      number, a box of its own;
+      number, a box of its own. Its line, like a line of text holding an
+      inline equation, leaves Cambria Math's `MathLeading` above a
+      formula whose parts PowerPoint stacks (§3.2, `Formula::stacks`);
     - a display equation's lines with alignment points are one `m:eqArr`
       (`&` in a run, Word's form); without, each line is an `m:oMath`.
   - The tag holds no style chain, so set rules from outside the equation
