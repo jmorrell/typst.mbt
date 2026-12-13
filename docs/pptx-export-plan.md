@@ -968,11 +968,15 @@ XML.
       and text style and the font's `ScriptPercentScaleDown` or
       `ScriptScriptPercentScaleDown` of it in scripts
       (`MathReader::drawn_size`), so the size is the one most of them
-      say (of as many, the one said first). The scales are those of the equation's math font, the first
-      glyph drawn in a font with a MATH table, as Typst's `ctx.font()`.
-      A part with a text size of its own (`text(size: ..)`), which OMML
-      has not, is at the equation's size, with a warning, in display
-      equations too. Without
+      say (of as many, the one said first). The scales are those of the
+      equation's math font, the first glyph drawn in a font with a MATH
+      table, as Typst's `ctx.font()`, else Typst's fallback constants; a
+      part in another math font (`text(font: ..)`), which Typst lays out
+      with that font's, is read with the first one's. A part with a text
+      size of its own set in the equation (`text(size: ..)`), which OMML
+      has not, says nothing of the equation's size and is at it, with a
+      warning, in display equations too; where neither style holds for
+      all the rest, the one more of it agrees with is taken. Without
       sources (`eval`), the largest glyphs that draw something give it,
       scaled up by their level (`Formula::glyph_level`). That needs no
       text beside the equation, which a fraction alone in its paragraph,
@@ -1065,19 +1069,30 @@ XML.
     the space around its fractions), else aligned to the margin it is at.
     An equation's lines follow its structure, as its glyphs' sources say
     (`equation_shape`): Typst breaks an inline equation only between the
-    pieces of its top-level row, a fenced body's pieces among them
-    (`math/fenced.rs`), so a piece (a fraction, a matrix, an operator
-    with its limits) is on one line, at one baseline (`piece_baselines`):
-    a fraction's is `AxisHeight` below its bar; another piece's, whose
-    glyphs may be off it (a matrix's assembled delimiters have theirs at
-    their bottom pieces), is that of what follows it, as Typst breaks only
-    after a piece, else the equation's end tag's. A display equation's
-    rows are lines of their own. Content drawn twice (`#let`) has one
-    source in two places and says nothing; nor does an equation not read
-    into a formula, whose limits and stacked parts are told by where they
-    are (`over_equation`), and a tall delimiter that is further right
-    goes on its line. Text after an equation goes on from its end tag's
-    baseline, as does an equation that ends on the line's.
+    pieces of its top-level row (`MathRun::into_par_items`), a fenced
+    body's pieces among them (`math/fenced.rs`) and a horizontal
+    fraction's numerator, slash and denominator, so a piece (a fraction,
+    a matrix, an operator with its limits) is on one line, at one
+    baseline (`item_places`): a fraction's is `AxisHeight` below its bar;
+    a piece with a letter or symbol for its base has its base's; another
+    piece, or a glyph that may be off the baseline (a fence's delimiter,
+    stretched about the axis; a large operator, centred on it), is at
+    the baseline of the piece after it in its row, as Typst breaks only
+    after a piece, else at the equation's end tag's. A line's baseline is
+    the one most of its pieces say, where no text and no end tag gives
+    it. Content drawn twice (`#let`) has one source in several places:
+    its glyphs are in them in the order they are drawn, each place
+    drawing as many. An inline equation of several rows is one frame,
+    one line, as is a display equation's equation array; other display
+    rows are lines of their own. An equation not read into a formula has
+    its limits and stacked parts told by where they are
+    (`over_equation`), and a tall delimiter that is further right goes
+    on its line. Text after an equation goes on from its end tag's
+    baseline, as does an equation that ends on the line's. Where Typst
+    breaks an inline equation, PowerPoint breaks it too, after the same
+    operator, when the box is as narrow as keeps the next piece up to a
+    break (`equation_segment`) off the line (`equations` p7, within
+    1pt).
     A delimiter assembled from
     pieces is as wide as its widest piece. Its line is as tall as the
     equation above its baseline, so that the box holds it.
@@ -1451,7 +1466,7 @@ repository.
   Cambria, Arial and Verdana, display equations sat 3 to 9pt low, and
   table rows grew. Measured there, whole-point layout (§3.2), the
   equation line (§3.4) and the row rule (tables) bring it to 15 of the
-  24, and the `lines` fixture records them: 21 of 35 pages pass. The
+  24, and the `lines` fixture records them: 22 of 36 pages pass. The
   rest are PowerPoint's own math layout and the limits of whole points;
   `tests/pptx/README.md` lists them.
 - **Merged subslides:** the merged slide must match the last page of its run,

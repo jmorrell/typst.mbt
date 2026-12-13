@@ -203,8 +203,15 @@ priv struct EquationDrawing {
   /// Its font's space (Typst's math space), in em, once a glyph is drawn.
   mut space : Double?
   /// Its math font's constants, once a glyph in a font with a MATH table
-  /// is drawn: upstream's `ctx.font()`, not a fallback font's.
+  /// is drawn: upstream's `ctx.font()`, not a fallback font's. That is
+  /// the first such font drawn: a part in another math font
+  /// (`text(font: ..)`), which upstream lays out with its own, is read
+  /// with it.
   mut math : @library.MathConstants?
+  /// The constants of the font of its first glyph, for an equation with
+  /// no glyph in a font with a MATH table: Typst's fallback ones
+  /// (`MathConstants::fallback`).
+  mut plain : @library.MathConstants?
   /// The rules it draws (`Rule`): fractions' bars among them.
   rules : Array[Rule]
   /// Whether a group turns or scales a glyph of it from where its end tag
@@ -331,7 +338,8 @@ priv struct Item {
 priv struct TextUnit {
   /// The items in the order they are drawn.
   items : Array[Item]
-  /// The bars of the fractions in its inline equations.
+  /// The horizontal lines its equations draw (`Rule`), fractions' bars
+  /// among them.
   rules : Array[Rule]
   /// The items' lines, once they are all collected.
   mut lines : Array[Line]
@@ -401,11 +409,11 @@ priv struct Collector {
   mut last_par : TextUnit?
   /// The page's equations, by number, if PowerPoint can show them.
   equations : Array[EquationPlan?]
-  /// What Typst drew for the page's equations, by number, until they are
-  /// checked.
   /// Where the sources of each equation PowerPoint shows are in its
   /// structure, by equation (`equation_shape`).
   shapes : Map[Int32, EquationShape]
+  /// What Typst drew for the page's equations, by number, until they are
+  /// checked.
   drawings : Array[EquationDrawing?]
   /// Where each inline equation's end tag is, by number (`EquationEnd`).
   ends : Map[Int32, EquationEnd]
@@ -1108,6 +1116,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           glyphs: {},
           space: None,
           math: None,
+          plain: None,
           rules: [],
           moved: false,
         }),
@@ -1354,6 +1363,7 @@ fn Collector::draw(self : Collector, item : Item, region : Region) -> Unit {
   drawing.drawn.write_string(text.text)
   if drawing.space is None {
     drawing.space = Some(text.font.math().space_width.get())
+    drawing.plain = Some(text.font.math())
   }
   // The equation's math font, not a fallback font's glyph drawn first.
   if drawing.math is None &&
@@ -1417,7 +1427,11 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
   let space = drawing.space.unwrap_or(4.0 / 18.0)
   // Typst's own where no glyph is in a math font
   // (`MathConstants::fallback`).
-  let scales = match drawing.math {
+  let math = match drawing.math {
+    Some(_) => drawing.math
+    None => drawing.plain
+  }
+  let scales = match math {
     Some(math) =>
       (
         math.script_percent_scale_down.to_double() / 100.0,
@@ -1431,7 +1445,7 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
   // A fraction drawn twice at different sizes (content reused) says
   // nothing.
   let fractions : Map[@syntax.Span, (Double, Double)] = Map([])
-  let (rule, axis) = match drawing.math {
+  let (rule, axis) = match math {
     Some(math) => (math.fraction_rule_thickness.get(), math.axis_height.get())
     None => (0.0, 0.0)
   }
@@ -1486,7 +1500,8 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
           })
           self.shapes[equation] = equation_shape(
             drawing.equation.body(),
-            whole=drawing.display && display_lines(formula) is [Aligned(_)],
+            whole=formula is Aligned(_) &&
+              (!drawing.display || display_lines(formula) is [_]),
           )
         }
         None =>

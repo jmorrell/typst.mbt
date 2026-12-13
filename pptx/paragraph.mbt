@@ -935,11 +935,22 @@ fn analyse(
       }
     }
     guard i < n - 1 else { break }
-    // PowerPoint breaks an equation's lines itself.
+    // PowerPoint breaks an equation's lines itself, where the box wraps.
     let end = line.logical[line.logical.length() - 1]
     if equation_of(equations, end) is Some(_) &&
       next_start(lines, i + 1) is [first, ..] &&
       first.ctx.equation == end.ctx.equation {
+      // An inline one only where the box wraps, so as narrow as keeps
+      // the next of its pieces off the line, as for words; a display
+      // equation's lines are its own.
+      if !end.ctx.display {
+        wraps = true
+        let next = line.x1 -
+          line.x0 +
+          shrunk[i] +
+          equation_segment(next_start(lines, i + 1), sized(end))
+        slack = @cmp.minimum(slack, next - available(i))
+      }
       continue
     }
     // At the size of an equation's text, as the empty lines are set.
@@ -1203,6 +1214,29 @@ fn first_segment(items : ArrayView[Item]) -> Double {
     width += item.width
   }
   width
+}
+
+///|
+/// The width an inline equation's next line starts with up to where Typst
+/// may break it again, after a binary operator or a relation
+/// (`MathRun::into_par_items`; `+` and `-` are binary after an operand), with the medium math space (4/18 em) that
+/// sets it off from the operator ending the line before: what the line
+/// would need to hold it.
+fn equation_segment(items : ArrayView[Item], size : Double) -> Double {
+  guard items is [first, ..] else { return 0.0 }
+  let mut x0 = first.x
+  let mut x1 = first.x + first.width
+  for item in items {
+    guard item.ctx.equation == first.ctx.equation else { break }
+    x0 = @cmp.minimum(x0, item.x)
+    x1 = @cmp.maximum(x1, item.x + item.width)
+    if item.text
+      .iter()
+      .any(c => @unicode.default_math_class(c) is Some(Binary | Relation | Vary)) {
+      break
+    }
+  }
+  4.0 / 18.0 * size + x1 - x0
 }
 
 ///|
@@ -1601,16 +1635,21 @@ fn equation_sizes(
   let sizes : Map[Int32, Double] = Map([])
   for equation, item in largest {
     guard equations[equation - 1] is Some(plan) else { continue }
-    let scale = match plan.formula.glyph_level(plan.style) {
-      Some(1) => plan.scales.0
-      Some(2) => plan.scales.1
-      _ => 1.0
-    }
     sizes[equation] = match plan.size {
       Some(size) => size
-      // Typst draws at no size a font scales scripts to nothing.
-      None if scale > 0.0 => typst(item) / scale
-      None => typst(item)
+      None => {
+        let scale = match plan.formula.glyph_level(plan.style) {
+          Some(1) => plan.scales.0
+          Some(2) => plan.scales.1
+          _ => 1.0
+        }
+        // Typst draws at no size a font scales scripts to nothing.
+        if scale > 0.0 {
+          typst(item) / scale
+        } else {
+          typst(item)
+        }
+      }
     }
   }
   sizes

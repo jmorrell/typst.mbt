@@ -243,9 +243,10 @@ priv struct MathReader {
   /// its bar is the math font's `FractionRuleThickness` of it.
   fraction : (@syntax.Span) -> Double?
   /// The text, symbols, delimiters and fractions read, by their source,
-  /// each with the size the formula sets it at, and whether it is a
-  /// fraction's bar: what `MathReader::drawn_size` reads.
-  read : Array[(@syntax.Span, @library.MathSize, Bool)]
+  /// each with the size the formula sets it at, whether it is a
+  /// fraction's bar, and whether a text size of its own is set on it in
+  /// the equation (`text(size: ..)`): what `MathReader::drawn_size` reads.
+  read : Array[(@syntax.Span, @library.MathSize, Bool, Bool)]
 }
 
 ///|
@@ -335,6 +336,12 @@ fn read_equation(
     }
     chosen
   }
+  // A part with a text size of its own says nothing of the equation's
+  // (`MathReader::drawn_size`), and OMML has none.
+  if reader.read.iter().any(r => r.3) &&
+    !reader.lost.contains("text sizes of their own") {
+    reader.lost.push("text sizes of their own")
+  }
   guard reader.unsupported is None else { Err(reader.unsupported.unwrap()) }
   let fractions = Set::from_iter(
     reader.read.iter().filter_map(r => if r.2 { Some(r.0) } else { None }),
@@ -350,14 +357,16 @@ fn read_equation(
 /// text style, `scales` of it in scripts and scripts of scripts
 /// (upstream's `scaled_font_size`). A fraction is at the size of its bar
 /// (`MathReader::fraction`); what is drawn at more than one size, or not
-/// drawn, says nothing.
+/// drawn, or has a text size of its own set in the equation, says
+/// nothing.
 fn MathReader::drawn_size(
   self : MathReader,
   scales : (Double, Double),
 ) -> (Double?, Int32, Int32) {
   let sizes : Array[Double] = []
   for read in self.read {
-    let (span, size, bar) = read
+    let (span, size, bar, own) = read
+    guard !own else { continue }
     let drawn = if bar {
       (self.fraction)(span)
     } else {
@@ -411,7 +420,8 @@ fn MathReader::note(
   bar~ : Bool = false,
 ) -> Unit {
   if !span.is_detached() {
-    self.read.push((span, size_in(chain), bar))
+    let own = chain.has(@library.text_elem(), @library.text_elem_size)
+    self.read.push((span, size_in(chain), bar, own))
   }
 }
 
@@ -1378,8 +1388,8 @@ fn MathReader::lr(
     [s, ..] as all if all.iter().all(m => m == s) && s.char_length() == 1 => s
     _ => ""
   }
-  // A separator of one symbol or letter, not styled, is drawn at the size
-  // around it; others are read with the parts.
+  // A separator of one symbol or letter is drawn at the size around it;
+  // one with a style of its own (`mid(script(|))`) says nothing of it.
   if sep != "" {
     for entry in children[first:end] {
       if @library.MidElem::of(entry.0) is Some(mid) &&
@@ -2144,64 +2154,151 @@ fn Formula::glyph_level(self : Formula, size : @library.MathSize) -> Int32? {
 ///|
 /// Where an equation's sources are in its structure, for finding its
 /// lines (`split_lines`). Typst breaks an inline equation only between the
-/// pieces of its top-level row (`MathRun::into_par_items`; a fenced body's
-/// pieces are in the row, `math/fenced.rs`), so a piece is on one line.
-/// A display equation's rows are lines of their own in PowerPoint
-/// (`display_lines`), unless they align: an equation array is one line.
-/// Content drawn twice (reused) has one source in two places, so it says
-/// nothing.
+/// pieces of its top-level row (`MathRun::into_par_items`: a fenced body's
+/// pieces are in the row, `math/fenced.rs`, and a horizontal fraction is
+/// its numerator, a slash and its denominator), so a piece is on one line.
+/// An inline equation of several rows is one frame, and a display
+/// equation's rows are lines of their own in PowerPoint (`display_lines`)
+/// unless they align: an equation array is one line.
 priv struct EquationShape {
-  /// The piece each source is in, by the piece's source.
-  pieces : Map[@syntax.Span, @syntax.Span]
-  /// The row (between top-level line breaks) each source is in.
-  rows : Map[@syntax.Span, Int32]
-  /// Whether it is one line, its rows an equation array.
+  /// The pieces each source is in, in the order they are drawn: content
+  /// drawn twice (`#let`) has one source in two places.
+  places : Map[@syntax.Span, Array[Int32]]
+  /// The pieces, by number.
+  pieces : Array[RowPiece]
+  /// Whether it is one line, as an inline equation or an equation array.
   whole : Bool
+}
+
+///|
+/// A piece of an equation's top-level row (`EquationShape`).
+priv struct RowPiece {
+  /// Its source, which a fraction's bar has.
+  span : @syntax.Span
+  /// The row (between top-level line breaks) it is in.
+  row : Int32
+  /// Whether its glyph may be off the line's baseline: a fence's
+  /// delimiter or separator, which Typst may stretch about the axis, or a
+  /// large operator, centred on it.
+  off : Bool
+  /// The source of its base, if that is text on its baseline (a letter
+  /// or a symbol, not a large operator, under scripts or limits).
+  base : @syntax.Span?
 }
 
 ///|
 /// Where the sources of an equation's body are (`EquationShape`).
 fn equation_shape(body : @library.Content, whole~ : Bool) -> EquationShape {
-  let pieces : Map[@syntax.Span, @syntax.Span] = Map([])
-  let rows : Map[@syntax.Span, Int32] = Map([])
-  let count : Map[@syntax.Span, Int32] = Map([])
-  body.traverse(c => {
-    if !c.span().is_detached() {
-      count[c.span()] = count.get(c.span()).unwrap_or(0) + 1
-    }
-    true
-  })
-  |> ignore
+  let places : Map[@syntax.Span, Array[Int32]] = Map([])
+  let pieces : Array[RowPiece] = []
   let mut row = 0
-  fn visit(content : @library.Content) -> Unit {
-    if content.is_(@library.sequence_elem()) {
-      @library.SequenceElem::children(content).each(visit)
-    } else if content.is_(@library.styled_elem()) {
-      visit(@library.StyledElem::child(content))
-    } else if @library.EquationElem::of(content) is Some(equation) {
-      visit(equation.body())
-    } else if @library.LrElem::of(content) is Some(lr) {
-      visit(lr.body())
-    } else if content.is_(@library.linebreak_elem()) {
-      row += 1
-    } else {
-      let piece = content.span()
-      content.traverse(c => {
-        if !c.span().is_detached() {
-          pieces[c.span()] = piece
-          rows[c.span()] = row
+  let piece = (
+    content : @library.Content,
+    off : Bool,
+    base : @syntax.Span?,
+    deep : Bool,
+  ) => {
+    let id = pieces.length()
+    pieces.push({ span: content.span(), row, off, base, })
+    let place = (span : @syntax.Span) => {
+      if !span.is_detached() {
+        match places.get(span) {
+          Some(ids) => ids.push(id)
+          None => places[span] = [id]
         }
+      }
+    }
+    if deep {
+      content.traverse(c => {
+        place(c.span())
         true
       })
       |> ignore
+    } else {
+      place(content.span())
     }
   }
-  visit(body)
-  for span, n in count {
-    if n > 1 {
-      pieces.remove(span)
-      rows.remove(span)
+  fn visit(content : @library.Content, fence : Bool) -> Unit {
+    if content.is_(@library.sequence_elem()) {
+      @library.SequenceElem::children(content).each(c => visit(c, fence))
+    } else if content.is_(@library.styled_elem()) {
+      visit(@library.StyledElem::child(content), fence)
+    } else if @library.EquationElem::of(content) is Some(equation) {
+      visit(equation.body(), fence)
+    } else if @library.LrElem::of(content) is Some(lr) {
+      let children = []
+      flatten_row(lr.body(), children)
+      for k, child in children {
+        let edge = k == 0 || k == children.length() - 1
+        if @library.MidElem::of(child) is Some(_) {
+          piece(child, true, None, true)
+        } else {
+          visit(child, edge && children.length() > 1)
+        }
+      }
+    } else if content.is_(@library.linebreak_elem()) {
+      row += 1
+    } else if @library.FracElem::of(content) is Some(frac) &&
+      frac.style(@library.StyleChain::empty()) is Horizontal {
+      piece(frac.num(), false, None, true)
+      piece(content, false, None, false)
+      piece(frac.denom(), false, None, true)
+    } else {
+      let large = @library.SymbolElem::of(content) is Some(symbol) &&
+        symbol
+        .text()
+        .iter()
+        .any(c => @unicode.default_math_class(c) is Some(Large))
+      piece(content, fence || large, piece_base(content), true)
     }
   }
-  { pieces, rows, whole, }
+  visit(body, false)
+  { places, pieces, whole, }
+}
+
+///|
+/// The children of a row, through sequences and styles.
+fn flatten_row(
+  content : @library.Content,
+  out : Array[@library.Content],
+) -> Unit {
+  if content.is_(@library.sequence_elem()) {
+    @library.SequenceElem::children(content).each(c => flatten_row(c, out))
+  } else if content.is_(@library.styled_elem()) {
+    flatten_row(@library.StyledElem::child(content), out)
+  } else {
+    out.push(content)
+  }
+}
+
+///|
+/// The source of a piece's base, if it is a letter or a symbol on the
+/// baseline under scripts or limits (`RowPiece::base`).
+fn piece_base(content : @library.Content) -> @syntax.Span? {
+  guard @library.MathAttachElem::of(content) is Some(attach) else {
+    return None
+  }
+  let mut base = attach.base()
+  while true {
+    if base.is_(@library.styled_elem()) {
+      base = @library.StyledElem::child(base)
+    } else if @library.LimitsElem::of(base) is Some(limits) {
+      base = limits.body()
+    } else if @library.ScriptsElem::of(base) is Some(scripts) {
+      base = scripts.body()
+    } else {
+      break
+    }
+  }
+  if @library.TextElem::of(base) is Some(_) {
+    return Some(base.span())
+  }
+  guard @library.SymbolElem::of(base) is Some(symbol) &&
+    symbol
+    .text()
+    .iter()
+    .all(c => !(@unicode.default_math_class(c) is Some(Large))) else {
+    return None
+  }
+  Some(base.span())
 }

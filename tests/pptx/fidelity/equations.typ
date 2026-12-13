@@ -36,3 +36,9 @@ Numbered and aligned:
 $ E = m c^2 $
 $ (a + b)^2 &= a^2 + 2 a b + b^2 \
             &= a^2 + b^2 + 2 a b $
+
+#pagebreak()
+#set math.equation(numbering: none)
+An inline equation that Typst breaks across lines, which PowerPoint must
+break too:
+#block(width: 7cm)[Before $a + b + c + d + e + f + g + h + i + j + k + l$ after.]

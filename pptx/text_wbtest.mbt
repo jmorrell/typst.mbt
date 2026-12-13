@@ -1705,7 +1705,7 @@ test "an inline equation that layout breaks stays in order" {
       ),
     ),
     content=(
-      #|box 10,6.52 180x29.32
+      #|box 10,6.52 182.75x29.32
       #|  par left spacing 14.66 as 111.06% indent 11
       #|    "Some words before " Libertinus Serif 11 #000000 en
       #|    inline "𝑎 + 𝑏 + 𝑐 + 𝑑 + 𝑒 + 𝑓 + 𝑔 = ℎ" NewComputerModernMath 11 #000000 en
@@ -2474,7 +2474,7 @@ test "an inline equation broken across wrapped lines keeps its end tag" {
       "#set page(width: 75pt, height: 100pt, margin: 10pt)\n$a + b + c + sqrt(1/2) sqrt(3/4)$",
     ),
     content=(
-      #|box 10,4.97 53.63x33.57 nowrap
+      #|box 10,4.97 56.38x33.57
       #|  par left spacing 14.66 as 111.06%
       #|    inline "𝑎 + 𝑏 + 𝑐 + √(1/2)√(3/4)" NewComputerModernMath 11 #000000 en
       #|
@@ -2511,7 +2511,8 @@ test "an equation's lines are found from its structure" {
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
   inspect(
     boxes(page + "#set par(leading: 0.5em)\nI \\ $1/(a+b+c+d+e+f)$") +
-    boxes(page + "#let f(t) = $1 + t$\n$ f(a) \\ f(b) $") +
+    boxes(page + "#let f(t) = $1 + #t$\n$ #f($a$) \\ #f($b$) $") +
+    boxes(page + "#let r = $x + y$\n$ #r \\ #r $") +
     boxes(narrow + "$(a+b+c+d+e+f+g+h+i+j)$") +
     boxes(narrow + "Z $display((1/2)/3) + a + b + c + d$") +
     boxes(narrow + "Z $mat(a; b; c; d) + a + b + c + d$") +
@@ -2522,17 +2523,20 @@ test "an equation's lines are found from its structure" {
       #|    "I" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    inline "1/(𝑎+𝑏+𝑐+𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
-      #|box 23.81,8.23 152.38x31.04
-      #|  par center spacing 18.11 as 100%
-      #|    display "𝑓(𝑎); 𝑓(𝑏)" NewComputerModernMath 11 #000000 en
-      #|box 10,6.52 57.91x58.64 nowrap
+      #|box 23.81,7.33 152.38x28.63
+      #|  par center spacing 15.7 as 100%
+      #|    display "1 + 𝑎; 1 + 𝑏" NewComputerModernMath 11 #000000 en
+      #|box 23.81,6.41 152.38x28.75
+      #|  par center spacing 15.82 as 100%
+      #|    display "𝑥 + 𝑦; 𝑥 + 𝑦" NewComputerModernMath 11 #000000 en
+      #|box 10,6.52 60.66x58.64
       #|  par left spacing 14.66 as 111.06%
       #|    inline "(𝑎 + 𝑏 + 𝑐 + 𝑑 + 𝑒 + 𝑓 + 𝑔 + ℎ + 𝑖 + 𝑗)" NewComputerModernMath 11 #000000 en
-      #|box 10,-5.93 60x53.11
+      #|box 10,-5.93 62.75x53.11
       #|  par left spacing 17.45 as 132.2%
       #|    "Z " Libertinus Serif 11 #000000 en
       #|    inline "(1/2)/3 + 𝑎 + 𝑏 + 𝑐 + 𝑑" NewComputerModernMath 11 #000000 en
-      #|box 10,-2 60x76.65
+      #|box 10,-2 61.55x76.65
       #|  par left spacing 14.66 as 111.06%
       #|    "Z " Libertinus Serif 11 #000000 en
       #|    inline "(𝑎; 𝑏; 𝑐; 𝑑) + 𝑎 + 𝑏 + 𝑐 + 𝑑" NewComputerModernMath 11 #000000 en
@@ -2586,7 +2590,102 @@ test "a display equation's rows are its lines" {
       #|  par center spacing 21.5 as 100%
       #|    display "𝑎 = 𝑏; = 𝑐" NewComputerModernMath 11 #000000 en
       #|
+    ),
+  )
+}
 
+///|
+test "reused content is told apart by where it is drawn" {
+  // A fraction drawn on two lines, in one equation or two; a function's
+  // fractions, whose element has one source; content reused in an
+  // equation's rows (above).
+  let narrow = "#set page(width: 80pt, height: 200pt, margin: 10pt)\n"
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "#let half = $1/2$\n#half \\ #half") +
+    boxes(page + "#let f = $1/2$\n#f A \\ #f B") +
+    boxes(
+      narrow +
+      "#let half(a, b) = math.frac(a, b)\n$half(1, a + b + c) + half(2, d + e + f)$",
+    ),
+    content=(
+      #|box 11.1,4.31 4.38x32.99 nowrap
+      #|  par left spacing 14.66 as 111.06%
+      #|    inline "1/2" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    inline "1/2" NewComputerModernMath 11 #000000 en
+      #|box 11.1,4.31 177.8x32.99
+      #|  par left spacing 14.66 as 111.06%
+      #|    inline "1/2" NewComputerModernMath 11 #000000 en
+      #|    " A" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    inline "1/2" NewComputerModernMath 11 #000000 en
+      #|    " B" Libertinus Serif 11 #000000 en
+      #|box 11.1,3.42 39.5x35.45
+      #|  par left spacing 14.66 as 111.06%
+      #|    inline "1/(𝑎+𝑏+𝑐) + 2/(𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "an equation breaks where Typst may break it" {
+  // An inline equation of several rows is one frame; a horizontal
+  // fraction breaks after its slash; a fence's delimiters and a large
+  // operator are off the baseline, which the pieces after them give.
+  let narrow = "#set page(width: 80pt, height: 200pt, margin: 10pt)\n"
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "A $a + b \\ c + d$ B") +
+    boxes(narrow + "$frac(a + b + c, d + e + f, style: \"horizontal\")$") +
+    boxes(narrow + "Z $(mat(a; b; c; d)) + e + f + g$") +
+    boxes(narrow + "Z $mat(a; b; c; d) limits(=)^\"def\" x + y$") +
+    boxes(page + "$ mat(a; b) \\ x $") +
+    boxes(page + "Z#box(inset: 5pt)[$a/b$]"),
+    content=(
+      #|box 10,5.4 180x31.78
+      #|  par left spacing 14.39 as 109%
+      #|    "A " Libertinus Serif 11 #000000 en
+      #|    inline "𝑎 + 𝑏; 𝑐 + 𝑑" NewComputerModernMath 11 #000000 en
+      #|    " B" Libertinus Serif 11 #000000 en
+      #|box 10,6.52 50.87x29.32
+      #|  par left spacing 14.66 as 111.06%
+      #|    inline "(𝑎+𝑏+𝑐)/(𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
+      #|box 10,-29.11 62.75x132.8
+      #|  par left spacing 25.4 as 192.42%
+      #|    "Z " Libertinus Serif 11 #000000 en
+      #|    inline "((𝑎; 𝑏; 𝑐; 𝑑)) + 𝑒 + 𝑓 + 𝑔" NewComputerModernMath 11 #000000 en
+      #|box 10,-42.21 62.75x115.9
+      #|  par left spacing 27.41 as 207.65%
+      #|    "Z " Libertinus Serif 11 #000000 en
+      #|    inline "(𝑎; 𝑏; 𝑐; 𝑑)=^def𝑥 + 𝑦" NewComputerModernMath 11 #000000 en
+      #|box 23.81,7.91 152.38x43.35
+      #|  par center spacing 22.42 as 100%
+      #|    display "(𝑎; 𝑏); 𝑥" NewComputerModernMath 11 #000000 en
+      #|box 10,11.37 180x15.01
+      #|  par left spacing 14.39 as 109%
+      #|    "Z" Libertinus Serif 11 #000000 en
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a part's own text size does not size the equation" {
+  // Three parts at 30pt in a 20pt equation: the bar and the denominator
+  // say 20pt.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 100pt, margin: 10pt)\n#set text(size: 20pt)\n$(#text(size: 30pt)[1] #text(size: 30pt)[2] #text(size: 30pt)[3])/4$",
+    ),
+    content=(
+      #|box 12,-2.71 35.85x35.16 nowrap
+      #|  par left spacing 26.66 as 111.08%
+      #|    inline "123/4" NewComputerModernMath 20 #000000 en
+      #|warning: PowerPoint's equations have no text sizes of their own (the equation leaves them out)
+      #|
     ),
   )
 }

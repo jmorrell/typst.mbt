@@ -70,6 +70,9 @@ priv struct Line {
   /// The baselines of the inline equations that end in the line, where
   /// their end tags are their glyphs' (`EquationEnd`).
   ends : Map[Int32, Double]
+  /// The baseline of each equation in the line, as its structure says
+  /// (`item_places`): the one most of its pieces in the line say.
+  bases : Map[Int32, Double]
   /// The top and the bottom of each equation's glyphs in the line, by its
   /// equation (`Context::equation`), inline or display, as Typst drew
   /// them: the items of a stacked part move to its line (`linear_stacks`).
@@ -94,9 +97,11 @@ fn split_lines(
   sizes : Map[Int32, Double],
 ) -> Array[Line] {
   let lines : Array[Line] = []
-  let pieces = piece_baselines(items, rules, ends, shapes)
-  // The pieces of equations the last line has.
-  let held : Set[(Int32, @syntax.Span)] = Set([])
+  let places = item_places(items, rules, ends, shapes)
+  // The pieces of equations the last line has, and the baselines its
+  // items' pieces say, by line.
+  let held : Set[(Int32, Int32)] = Set([])
+  let found : Array[Array[(Int32, Double)]] = []
   for i, item in items {
     // Text after an equation goes on from the equation's baseline, where
     // its end tag is: its first glyph, a line's start, may be far above
@@ -110,7 +115,7 @@ fn split_lines(
     }
     match lines.last() {
       Some(line) if continues_line(
-          line, items, i, pieces, held, ends, shapes, sizes,
+          line, items, i, places, held, ends, shapes, sizes,
         ) => {
         line.items.push(item)
         line.x0 = @cmp.minimum(line.x0, item.x)
@@ -118,20 +123,25 @@ fn split_lines(
       }
       _ => {
         held.clear()
+        found.push([])
         lines.push({
           items: [item],
           rtl: [],
           logical: [],
           equations: [],
           ends: Map([]),
+          bases: Map([]),
           x0: item.x,
           x1: item.x + item.width,
-          y: pieces[i].bind(p => p.1).unwrap_or(item.y),
+          y: places[i].bind(p => p.baseline).unwrap_or(item.y),
         })
       }
     }
-    if pieces[i] is Some((piece, _)) {
-      held.insert((item.ctx.equation, piece))
+    if places[i] is Some(place) {
+      if place.baseline is Some(y) {
+        found[lines.length() - 1].push((item.ctx.equation, y))
+      }
+      held.insert((item.ctx.equation, place.piece))
     }
   }
   // The line each equation ends in, whose baseline Typst marked.
@@ -142,6 +152,20 @@ fn split_lines(
     }
   }
   for i, line in lines {
+    // Of an equation's pieces' baselines, the one most say.
+    let count = (equation : Int32, y : Double) => {
+      found[i]
+      .iter()
+      .filter(o => o.0 == equation && (o.1 - y).abs() <= 1.0e-3 * y.abs())
+      .count()
+    }
+    for said in found[i] {
+      let (equation, y) = said
+      match line.bases.get(equation) {
+        Some(best) if count(equation, best) >= count(equation, y) => ()
+        _ => line.bases[equation] = y
+      }
+    }
     drawing_order(line.items)
     line.equations = equation_ink(line.items)
     for ink in line.equations {
@@ -210,8 +234,8 @@ fn continues_line(
   line : Line,
   items : Array[Item],
   i : Int32,
-  pieces : Array[(@syntax.Span, Double?)?],
-  held : Set[(Int32, @syntax.Span)],
+  places : Array[ItemPlace?],
+  held : Set[(Int32, Int32)],
   ends : Map[Int32, EquationEnd],
   shapes : Map[Int32, EquationShape],
   sizes : Map[Int32, Double],
@@ -219,36 +243,27 @@ fn continues_line(
   let item = items[i]
   let size = line.items.fold(init=item.size, (m, i) => @cmp.maximum(m, i.size))
   let equation = item.ctx.equation
-  // A display equation's rows are lines of their own, unless they are an
-  // equation array, one line. (The item before is on the line.)
-  let previous = items[i - 1]
-  if previous.ctx.equation == equation && shapes.get(equation) is Some(shape) {
+  // An inline equation of several rows or an equation array is one line;
+  // a display equation's rows are lines of their own. (The item before
+  // is on the line.)
+  if items[i - 1].ctx.equation == equation &&
+    shapes.get(equation) is Some(shape) {
     if shape.whole {
       return true
     }
-    let row_of = (item : Item) => {
-      for glyph in item.source.glyphs {
-        if shape.rows.get(glyph.span) is Some(row) {
-          return Some(row)
-        }
-      }
-      None
-    }
-    if row_of(item) is Some(row) &&
-      row_of(previous) is Some(other) &&
-      other != row {
+    if places[i] is Some(place) &&
+      places[i - 1] is Some(before) &&
+      place.row != before.row {
       return false
     }
   }
   // A piece of the equation's row is on one line, at its baseline
-  // (`piece_baselines`).
-  let (y, piece) = match pieces[i] {
-    Some((piece, baseline)) => (baseline.unwrap_or(item.y), Some(piece))
-    None => (item.y, None)
-  }
-  if piece is Some(piece) && held.contains((equation, piece)) {
+  // (`item_places`).
+  let place = places[i]
+  if place is Some(place) && held.contains((equation, place.piece)) {
     return true
   }
+  let y = place.bind(p => p.baseline).unwrap_or(item.y)
   let dy = y - line.y
   if equation != 0 && items[i - 1].ctx.equation == equation {
     // A limit or a part under the equation's other parts (in a piece the
@@ -257,7 +272,7 @@ fn continues_line(
     // its bottom piece's; a broken equation goes on at the start of the
     // next line.
     if dy < line_down * size ||
-      (piece is None && over_equation(line, item)) ||
+      (place is None && over_equation(line, item)) ||
       item.x >= line.x1 - line_back * size {
       return true
     }
@@ -274,70 +289,147 @@ fn continues_line(
 }
 
 ///|
+/// Where an item is in its equation's structure (`item_places`).
+priv struct ItemPlace {
+  /// The piece of the row it is in (`EquationShape::pieces`).
+  piece : Int32
+  row : Int32
+  /// The piece's baseline, where its glyphs may be off it.
+  baseline : Double?
+}
+
+///|
 /// The piece of its equation's top-level row each item is in
-/// (`EquationShape`), as its glyphs' sources say, and the piece's
-/// baseline where its glyphs are not on it: a fraction's is `AxisHeight`
-/// below its bar (`Rule::below`); another piece of more than one item (a
-/// matrix, whose assembled delimiters have their baselines at their
-/// bottom pieces) is on the line of what follows it, as Typst breaks only
-/// after a piece of the row, so on the baseline of the next item of a
-/// piece of its own, or the equation's end tag's.
-fn piece_baselines(
+/// (`EquationShape`), as its glyphs' sources say (of a source drawn in
+/// several places, the place its glyphs are drawn at, in order), and the
+/// piece's baseline where its glyphs may be off it: a fraction's is
+/// `AxisHeight` below its bar (`Rule::below`); a piece with a base on the
+/// baseline has its base's; another piece of more than one item (a
+/// matrix, whose assembled delimiters have their baselines at their bottom
+/// pieces) or a fence's delimiter is on the line of the piece after it in
+/// its row, as Typst breaks only after a piece, so at that piece's
+/// baseline, else at the equation's end tag's.
+fn item_places(
   items : Array[Item],
   rules : Array[Rule],
   ends : Map[Int32, EquationEnd],
   shapes : Map[Int32, EquationShape],
-) -> Array[(@syntax.Span, Double?)?] {
-  let piece_of = (item : Item) => {
-    guard shapes.get(item.ctx.equation) is Some(shape) else { return None }
+) -> Array[ItemPlace?] {
+  // How many glyphs each source has, to tell its places apart: each
+  // place draws as many.
+  let total : Map[(Int32, @syntax.Span), Int32] = Map([])
+  for item in items {
+    guard shapes.get(item.ctx.equation) is Some(shape) else { continue }
     for glyph in item.source.glyphs {
-      if shape.pieces.get(glyph.span) is Some(piece) {
-        return Some(piece)
+      if shape.places.contains(glyph.span) {
+        let key = (item.ctx.equation, glyph.span)
+        total[key] = total.get(key).unwrap_or(0) + 1
       }
     }
-    None
   }
-  let pieces = items.map(piece_of)
-  // How many items each piece has, and its last.
-  let count : Map[(Int32, @syntax.Span), Int32] = Map([])
-  let last : Map[(Int32, @syntax.Span), Int32] = Map([])
+  let seen : Map[(Int32, @syntax.Span), Int32] = Map([])
+  let pieces : Array[Int32?] = items.map(item => {
+    guard shapes.get(item.ctx.equation) is Some(shape) else { return None }
+    let mut piece = None
+    for glyph in item.source.glyphs {
+      guard shape.places.get(glyph.span) is Some(ids) else { continue }
+      let key = (item.ctx.equation, glyph.span)
+      let k = seen.get(key).unwrap_or(0)
+      seen[key] = k + 1
+      if piece is None {
+        let n = total.get(key).unwrap_or(1)
+        piece = Some(ids[@cmp.minimum(k * ids.length() / n, ids.length() - 1)])
+      }
+    }
+    piece
+  })
+  // How many items each piece has.
+  let count : Map[(Int32, Int32), Int32] = Map([])
   for i, piece in pieces {
     if piece is Some(piece) {
       let key = (items[i].ctx.equation, piece)
       count[key] = count.get(key).unwrap_or(0) + 1
-      last[key] = i
     }
   }
-  let baselines : Map[(Int32, @syntax.Span), Double?] = Map([])
-  pieces.mapi((i, piece) => {
-    guard piece is Some(piece) else { return None }
+  // A piece's baseline from its own glyphs or its bar, if they tell it,
+  // or its first item's y for a piece of one item on its baseline.
+  let direct : Map[(Int32, Int32), Double] = Map([])
+  for i, piece in pieces {
+    guard piece is Some(id) else { continue }
     let equation = items[i].ctx.equation
-    let key = (equation, piece)
-    guard count.get(key).unwrap_or(0) > 1 else { return Some((piece, None)) }
-    if baselines.get(key) is Some(baseline) {
-      return Some((piece, baseline))
+    let key = (equation, id)
+    guard !direct.contains(key) && shapes.get(equation) is Some(shape) else {
+      continue
     }
-    let bar = rules.search_by(r => r.span == piece && r.below is Some(_))
-    let baseline = match bar {
-      Some(k) => Some(rules[k].y + rules[k].below.unwrap())
-      None => {
-        let mut next = None
-        for k in (last[key] + 1)..<items.length() {
-          guard items[k].ctx.equation == equation else { break }
-          if pieces[k] is Some(other) &&
-            count.get((equation, other)).unwrap_or(0) == 1 {
-            next = Some(items[k].y)
-            break
-          }
-        }
-        match next {
-          Some(_) => next
-          None => ends.get(equation).map(end => end.y)
+    let piece = shape.pieces[id]
+    if count.get(key).unwrap_or(0) == 1 && !piece.off {
+      direct[key] = items[i].y
+      continue
+    }
+    // Its bar: of the pieces with its source, the one it is, in order.
+    if !piece.span.is_detached() {
+      let bars = rules.filter(r => {
+        r.equation == equation && r.span == piece.span && r.below is Some(_)
+      })
+      let nth = shape.pieces[:id]
+        .iter()
+        .filter(p => p.span == piece.span)
+        .count()
+      if bars.get(nth) is Some(bar) {
+        direct[key] = bar.y + bar.below.unwrap()
+        continue
+      }
+    }
+    if piece.base is Some(base) {
+      for k in i..<items.length() {
+        if pieces[k] == Some(id) &&
+          items[k].source.glyphs.iter().any(g => g.span == base) {
+          direct[key] = items[k].y
+          break
         }
       }
     }
-    baselines[key] = baseline
-    Some((piece, baseline))
+  }
+  // The rest: at the piece after it in its row.
+  let baselines : Map[(Int32, Int32), Double?] = Map([])
+  pieces.mapi((i, piece) => {
+    guard piece is Some(id) else { return None }
+    let equation = items[i].ctx.equation
+    guard shapes.get(equation) is Some(shape) else { return None }
+    let key = (equation, id)
+    let row = shape.pieces[id].row
+    let baseline = match baselines.get(key) {
+      Some(baseline) => baseline
+      None => {
+        let baseline = if count.get(key).unwrap_or(0) == 1 &&
+          !shape.pieces[id].off {
+          Some(items[i].y)
+        } else {
+          match direct.get(key) {
+            Some(y) => Some(y)
+            None => {
+              let mut after = None
+              for k in (i + 1)..<items.length() {
+                guard items[k].ctx.equation == equation else { break }
+                guard pieces[k] is Some(other) && other != id else { continue }
+                guard shape.pieces[other].row == row else { break }
+                if direct.get((equation, other)) is Some(y) {
+                  after = Some(y)
+                  break
+                }
+              }
+              match after {
+                Some(_) => after
+                None => ends.get(equation).map(end => end.y)
+              }
+            }
+          }
+        }
+        baselines[key] = baseline
+        baseline
+      }
+    }
+    Some({ piece: id, row, baseline, })
   })
 }
 
@@ -386,6 +478,11 @@ fn baseline(line : Line, rules : Array[Rule]) -> Double {
   }
   for item in line.items {
     if line.ends.get(item.ctx.equation) is Some(y) {
+      return y
+    }
+  }
+  for item in line.items {
+    if line.bases.get(item.ctx.equation) is Some(y) {
       return y
     }
   }
@@ -937,6 +1034,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       }),
       y: 0.0,
       ends: Map([]),
+      bases: Map([]),
       equations: line.equations.filter(ink => {
         items.iter().any(item => item.ctx.equation == ink.0)
       }),
@@ -944,6 +1042,9 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
     for item in items {
       if line.ends.get(item.ctx.equation) is Some(y) {
         piece.ends[item.ctx.equation] = y
+      }
+      if line.bases.get(item.ctx.equation) is Some(y) {
+        piece.bases[item.ctx.equation] = y
       }
     }
     piece.y = baseline(piece, unit.rules)
@@ -1107,21 +1208,21 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
       k >= 0 && k + 1 < n && items[k].text == items[k + 1].text
     }
     let (fa, fb) = (a.region.frame(), b.region.frame())
-    // An equation is as wide as all of it.
+    // Where the items' frames end, or an equation's whole width where
+    // its ink reaches further (a fraction's narrow numerator in a frame
+    // of its own), not into a box around it.
     let apart = a.ctx.equation != b.ctx.equation
+    let right = if fb.within(fa) { a.x + a.width } else { a.frame_x.right }
     let right = if apart && a.ctx.equation != 0 {
-      reach_right(a)
-    } else if fb.within(fa) {
-      a.x + a.width
+      @cmp.maximum(right, reach_right(a))
     } else {
-      a.frame_x.right
+      right
     }
+    let left = if fa.within(fb) { b.x } else { b.frame_x.left }
     let left = if apart && b.ctx.equation != 0 {
-      reach_left(b)
-    } else if fa.within(fb) {
-      b.x
+      @cmp.minimum(left, reach_left(b))
     } else {
-      b.frame_x.left
+      left
     }
     let spaced = left - right > space_gap * @cmp.maximum(a.size, b.size) &&
       !(repeated(i) && (repeated(i - 1) || repeated(i + 1))) &&
