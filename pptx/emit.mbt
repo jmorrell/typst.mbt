@@ -801,19 +801,14 @@ fn paragraph(
         RunContent({ properties: run(style), text, extension: [], })
       LineBreak(style) => Break(run(style))
       Math(equation, style) => {
-        let text = {
-          size: style.size,
-          color: style.color,
-          lang: style.lang,
-          level: TextLevel,
-          display: false,
-        }
-        let omml = omml_of(
-          equation.formula,
-          text,
+        let text = MathText::new(
+          size=style.size,
+          color=style.color,
+          lang=style.lang,
           display=plan.display_math(),
-          align=plan.align,
+          scales=equation.scales,
         )
+        let omml = omml_of(equation.formula, text, align=plan.align)
         MathContent(
           @slide.MathZone::new(
             omml,

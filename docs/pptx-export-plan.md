@@ -946,8 +946,13 @@ XML.
     - sizes are Typst's. Where Typst sets a part at another size than
       what is around it (a fraction's or binomial's parts, scripts and
       limits, a brace's label, cells, a root's index, `script(..)` and
-      the like), the reader marks it with that size from Typst's style
-      chain (`Formula::Sized`). The equation is written at the size of
+      the like), the reader marks each of its pieces with that size from
+      Typst's style chain (`Formula::Sized`, `MathReader::sized_atoms`),
+      as Typst's styles are on each item: its line breaks, alignment
+      points and operators stay pieces of the row, inside delimiters too,
+      and neighbours of one size are one piece (`join_runs`). A size is
+      Typst's, not a step: a part set inside another keeps its own
+      (`at_size`). The equation is written at the size of
       its text, which its largest glyphs give: where all of them are a
       level or two smaller (an inline fraction alone, `script(x)`), Typst
       drew them at the font's `ScriptPercentScaleDown` or
@@ -958,7 +963,8 @@ XML.
       text beside the equation, which a fraction alone in its paragraph,
       or in a piece of a line set apart, does not have. Paragraph
       spacing, leaps between lines and a cell's descent all take the
-      equation at that size (`equation_sizes`, computed once). The writer tracks the level PowerPoint
+      equation at that size (`equation_sizes`, computed once).
+      The writer tracks the level PowerPoint
       sets each argument at and, where Typst's differs, writes `m:argSz`
       on the argument (`MathText::enter`), or puts a piece of a row in an
       `m:box` that does. PowerPoint's own levels, measured in PowerPoint
@@ -975,11 +981,15 @@ XML.
       equation's nested fractions and its fractions in scripts, an inline
       matrix's cells and cases' rows are written a level smaller, a
       bottom accent (a limit to PowerPoint) and an inline `display(..)`
-      fraction's parts a level larger. A large operator or an operator's
-      name given a size of its own keeps the size around it, as it takes
-      what follows it. PowerPoint never scales `m:nor` text, under
-      `m:argSz` neither, so text is written at its size in Typst
-      (`MathText::scaled`);
+      fraction's parts a level larger. An operator's name given a size of
+      its own keeps it (`m:fName`'s `m:argSz`); a large operator keeps the
+      size around it, as `m:nary` gives its sign none of its own.
+      PowerPoint never scales `m:nor` text, under `m:argSz` neither, so
+      text is written at its size in Typst (`MathText::scaled`), by
+      Typst's math font's factors (New Computer Modern Math's 70% and
+      50%, `EquationPlan::scales`). So levels match Typst's, and math
+      glyphs' sizes match within Cambria Math's factors against the
+      font's, while text matches in points;
     - a paragraph is a display equation when it is one alone, as
       PowerPoint shows it (`display_equation`, `ParPlan::display_math`);
       a display equation beside its number or set as text is the
@@ -1034,8 +1044,9 @@ XML.
   - Known limits: cancel lines at an angle, matrix augmentation lines and
     `lr(size:)` are not kept. Other `set math.*` rules from outside the
     equation that keep its characters (`cancel(cross:)`, `mat(align:)`,
-    `cases(gap:)`) are not seen, and a display style on an inline equation
-    only moves its limits (OMML has no display style inline). A display
+    `cases(gap:)`) are not seen, and a display style set on an inline
+    equation from outside it only moves its limits (OMML has no display
+    style inline; `display(..)` inside it sets its parts' sizes). A display
     equation kept as text is its runs in drawing order (a matrix reads by
     column). An absolute `h` in an equation is in em of the equation's own
     `text` size.
