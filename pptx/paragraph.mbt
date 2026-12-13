@@ -1568,12 +1568,14 @@ fn display_equation(
 
 ///|
 /// The size of the text of each equation on a page that PowerPoint shows,
-/// by equation; one it doesn't is text. Typst scaled its glyphs down from
-/// it by their level (`Formula::glyph_level`), in the style it set the
-/// equation in (`EquationPlan::style`): its largest glyphs, those that
-/// draw something, give it, scaled up as far, at its math font's
-/// `ScriptPercentScaleDown` or `ScriptScriptPercentScaleDown`
-/// (`EquationPlan::scales`). Item sizes are Typst's.
+/// by equation; one it doesn't is text: what most of what it draws says
+/// (`EquationPlan::size`). Without that (content without a source), Typst
+/// scaled its glyphs down from it by their level (`Formula::glyph_level`),
+/// in the style it set the equation in (`EquationPlan::style`): its
+/// largest glyphs, those that draw something, give it, scaled up as far,
+/// at its math font's `ScriptPercentScaleDown` or
+/// `ScriptScriptPercentScaleDown` (`EquationPlan::scales`). Item sizes are
+/// Typst's.
 fn equation_sizes(
   units : Array[TextUnit],
   equations : Array[EquationPlan?],
@@ -1603,11 +1605,11 @@ fn equation_sizes(
       Some(2) => plan.scales.1
       _ => 1.0
     }
-    // Typst draws at no size a font scales scripts to nothing.
-    sizes[equation] = if scale > 0.0 {
-      typst(item) / scale
-    } else {
-      typst(item)
+    sizes[equation] = match plan.size {
+      Some(size) => size
+      // Typst draws at no size a font scales scripts to nothing.
+      None if scale > 0.0 => typst(item) / scale
+      None => typst(item)
     }
   }
   sizes

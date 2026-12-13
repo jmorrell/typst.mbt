@@ -928,3 +928,26 @@ test "a display style from outside sets an inline equation's parts" {
   )
   inspect(outside == equations(page + "$display((\"p\")/2)$"), content="true")
 }
+
+///|
+test "a display style from outside shows in delimiters and radicals" {
+  // A matrix's, a binomial's and a vector's delimiters and a radical's
+  // sign are drawn at the size around them, their parts smaller.
+  let page = "#set text(size: 20pt)\n"
+  let body = "$mat(a; b)$ $binom(n, k)$ $vec(a, b)$ $root(3, x)$"
+  let outside = equations(
+    page + "#show math.equation.where(block: false): math.display\n" + body,
+  )
+  inspect(
+    outside,
+    content=(
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("a")) mr(e("b"))))))
+      #|oMath(d(e(f(fPr(type=noBar) num(argPr(argSz=1) "n") den(argPr(argSz=1) "k")))))
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("a")) mr(e("b"))))))
+      #|oMath(rad(deg("3") e("x")))
+      #|
+    ),
+  )
+  let inside = "$display(mat(a; b))$ $display(binom(n, k))$ $display(vec(a, b))$ $display(root(3, x))$"
+  inspect(outside == equations(page + inside), content="true")
+}

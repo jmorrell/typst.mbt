@@ -90,11 +90,12 @@ fn split_lines(
   base_rtl : Bool,
   rules : Array[Rule],
   ends : Map[Int32, EquationEnd],
+  sizes : Map[Int32, Double],
 ) -> Array[Line] {
   let lines : Array[Line] = []
   for i, item in items {
     match lines.last() {
-      Some(line) if continues_line(line, items, i) => {
+      Some(line) if continues_line(line, items, i, rules, sizes) => {
         line.items.push(item)
         line.x0 = @cmp.minimum(line.x0, item.x)
         line.x1 = @cmp.maximum(line.x1, item.x + item.width)
@@ -123,21 +124,8 @@ fn split_lines(
     drawing_order(line.items)
     line.equations = equation_ink(line.items)
     for ink in line.equations {
-      let (equation, top, bottom) = ink
-      guard last.get(equation) == Some(i) && ends.get(equation) is Some(end) else {
-        continue
-      }
-      let glyphs = line.items.filter(item => item.ctx.equation == equation)
-      let size = glyphs.fold(init=0.0, (m, item) => @cmp.maximum(m, item.size))
-      if glyphs
-        .iter()
-        .any(item => {
-          (item.angle - end.angle).abs() <= 1.0e-6 &&
-          (item.scale - end.scale).abs() <= 1.0e-6 * end.scale
-        }) &&
-        end.y >= top - size &&
-        end.y <= bottom + size {
-        line.ends[equation] = end.y
+      if last.get(ink.0) == Some(i) && ends.get(ink.0) is Some(end) {
+        line.ends[ink.0] = end.y
       }
     }
     line.y = baseline(line, rules)
@@ -197,7 +185,13 @@ fn drawing_order(items : Array[Item]) -> Unit {
 
 ///|
 /// Whether item `i` continues the line before it.
-fn continues_line(line : Line, items : Array[Item], i : Int32) -> Bool {
+fn continues_line(
+  line : Line,
+  items : Array[Item],
+  i : Int32,
+  rules : Array[Rule],
+  sizes : Map[Int32, Double],
+) -> Bool {
   let item = items[i]
   let size = line.items.fold(init=item.size, (m, i) => @cmp.maximum(m, i.size))
   let dy = item.y - line.y
@@ -208,6 +202,7 @@ fn continues_line(line : Line, items : Array[Item], i : Int32) -> Bool {
     // equation goes on at the start of the next line.
     if dy < line_down * size ||
       over_equation(line, item) ||
+      fraction_part(line, item, rules, text_size(sizes, item)) ||
       item.x >= line.x1 - line_back * size {
       return true
     }
@@ -215,6 +210,28 @@ fn continues_line(line : Line, items : Array[Item], i : Int32) -> Bool {
   dy < line_down * size &&
   dy > -line_up * size &&
   !(item.x < line.x1 - line_back * size && dy > line_step * size)
+}
+
+///|
+/// Whether an item is a fraction's part across its bar from the line's
+/// other part of it (a narrow numerator over a wide denominator overlaps
+/// none of it): within the bar's width, its ink starting within a line's
+/// drop of the bar, at `size`, its equation's.
+fn fraction_part(
+  line : Line,
+  item : Item,
+  rules : Array[Rule],
+  size : Double,
+) -> Bool {
+  guard item_ink(item) is Some((top, bottom)) else { return false }
+  rules
+  .iter()
+  .any(rule => {
+    let below = item.y > rule.y
+    rule.holds(item, size) &&
+    (if below { top - rule.y } else { rule.y - bottom }) < line_down * size &&
+    line.items.iter().any(p => rule.holds(p, size) && (p.y > rule.y) != below)
+  })
 }
 
 ///|
@@ -267,12 +284,7 @@ fn baseline(line : Line, rules : Array[Rule]) -> Double {
   }
   let size = line.items.fold(init=0.0, (m, i) => @cmp.maximum(m, i.size))
   let largest = line.items.filter(i => i.size >= size - 1.0e-6)
-  let tol = 0.1 * size
-  let inside = (rule : Rule, i : Item) => {
-    i.ctx.equation == rule.equation &&
-    i.x >= rule.x0 - tol &&
-    i.x + i.width <= rule.x1 + tol
-  }
+  let inside = (rule : Rule, i : Item) => rule.holds(i, size)
   let bars = rules.filter(rule => {
     rule.below is Some(_) &&
     line.items.iter().any(i => inside(rule, i) && i.y < rule.y) &&
@@ -283,7 +295,7 @@ fn baseline(line : Line, rules : Array[Rule]) -> Double {
     // Of bars as wide, the last drawn: a fraction's bar is drawn after
     // its parts, an overline of a whole part among them.
     let bar = bars.fold(init=bars[0], (m, r) => {
-      if r.x1 - r.x0 >= m.x1 - m.x0 {
+      if r.x1 - r.x0 >= m.x1 - m.x0 - 1.0e-6 * size {
         r
       } else {
         m
@@ -350,12 +362,7 @@ fn linear_stacks(line : Line, rules : Array[Rule]) -> Unit {
   ordered.sort_by((a, b) => (a.x1 - a.x0).compare(b.x1 - b.x0))
   for rule in ordered {
     let size = base(rule.equation)
-    let tol = 0.1 * size
-    let inside = (p : Item) => {
-      p.ctx.equation == rule.equation &&
-      p.x >= rule.x0 - tol &&
-      p.x + p.width <= rule.x1 + tol
-    }
+    let inside = (p : Item) => rule.holds(p, size)
     let above = line.items.filter(p => inside(p) && p.y < rule.y)
     let below = line.items.filter(p => inside(p) && p.y > rule.y)
     guard !above.is_empty() && !below.is_empty() else { continue }

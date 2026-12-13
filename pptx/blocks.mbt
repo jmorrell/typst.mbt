@@ -74,7 +74,8 @@ priv struct Region {
   /// frame around them, and only when they are small, so a soft frame says
   /// nothing reliable about the text's column.
   hard : Bool
-  /// Whether the group turns or scales its frame.
+  /// Whether the group transforms its frame: moves (`move`), turns or
+  /// scales it.
   turned : Bool
   /// The outline the group clips its frame to, in the region's
   /// coordinates.
@@ -107,6 +108,16 @@ fn Region::common(self : Region, other : Region) -> Region {
 
 ///|
 /// Whether a region is `other` or inside it.
+fn Region::moved_from(self : Region, other : Region) -> Bool {
+  let mut region = self
+  while !physical_equal(region, other) {
+    guard !region.turned && region.parent is Some(parent) else { return true }
+    region = parent
+  }
+  false
+}
+
+///|
 fn Region::within(self : Region, other : Region) -> Bool {
   let mut region = Some(self)
   while region is Some(r) {

@@ -2347,9 +2347,10 @@ test "a fraction's bar is read in the equation's math font" {
 
 ///|
 test "a turned fraction is placed by its bar, not an overline as wide" {
-  // The overline over the whole denominator, or the underline under the
-  // whole numerator, has parts above and below it too; the fraction's bar
-  // is drawn after its parts.
+  // A fraction's parts are one line, a narrow numerator over a wide
+  // denominator too. The overline over the whole denominator, or the
+  // underline under the whole numerator, has parts above and below it
+  // too; the fraction's bar is drawn after its parts.
   let rule = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#show math.equation.where(block: false): it => box(rotate(90deg, reflow: true, it))\n"
   inspect(
     [
@@ -2358,11 +2359,11 @@ test "a turned fraction is placed by its bar, not an overline as wide" {
     .map(eq => boxes(rule + eq))
     .join(""),
     content=(
-      #|box 6.18,5.65 15.51x26.4 rot 90 nowrap
-      #|  par center spacing 8.13 as 100%
+      #|box 6.36,9.73 15.51x18.24 rot 90 nowrap
+      #|  par left spacing 14.66 as 111.08%
       #|    inline "1/(𝑥+𝑦)" NewComputerModernMath 11 #000000 en
-      #|box 6.38,5.65 15.51x26.4 rot 90 nowrap
-      #|  par center spacing 8.53 as 100%
+      #|box 6.59,9.51 15.51x18.69 rot 90 nowrap
+      #|  par left spacing 14.66 as 111.08%
       #|    inline "1/(𝑥̅+̅𝑦̅)" NewComputerModernMath 11 #000000 en
       #|box 6.37,10.52 15.51x16.67 rot 90 nowrap
       #|  par left spacing 14.66 as 111.08%
@@ -2379,19 +2380,38 @@ test "a turned fraction is placed by its bar, not an overline as wide" {
 test "lines split far apart and set apart keep a fraction's bar" {
   // The pieces are split as Typst drew them, before a fraction's parts are
   // read side by side.
-  let rule = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#show math.equation.where(block: false): it => box(rotate(90deg, reflow: true, it))\n"
   inspect(
-    boxes(rule + "A #v(60pt) \\ Left #h(1fr) $a/b$"),
+    boxes(
+      "#set page(width: 200pt, height: 200pt, margin: 10pt)\nA #v(60pt) \\ Left #h(1fr) $a/b$",
+    ),
     content=(
       #|box 10,6.24 180x14
       #|  par left spacing 14
       #|    "A" Libertinus Serif 11 #000000 en
-      #|box 10,101.06 180x14
+      #|box 10,101.34 17.28x14 nowrap
       #|  par left spacing 14
       #|    "Left" Libertinus Serif 11 #000000 en
-      #|box 183.88,100.93 4.77x15.3 rot 90 nowrap
+      #|box 184.13,100.91 4.77x15.3 nowrap
       #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a part with a text size of its own keeps the equation's size" {
+  // The bar and the denominator say 20pt; the numerator's own 30pt is
+  // left out, with a warning.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 100pt, margin: 10pt)\n#set text(size: 20pt)\n$#text(size: 30pt)[1]/2$",
+    ),
+    content=(
+      #|box 12,-2.71 11.95x35.16 nowrap
+      #|  par left spacing 26.66 as 111.08%
+      #|    inline "1/2" NewComputerModernMath 20 #000000 en
+      #|warning: PowerPoint's equations have no text sizes of their own (the equation leaves them out)
       #|
     ),
   )

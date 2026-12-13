@@ -242,8 +242,9 @@ priv struct MathReader {
   /// The size of a fraction's text, in points on the slide, by its source:
   /// its bar is the math font's `FractionRuleThickness` of it.
   fraction : (@syntax.Span) -> Double?
-  /// The text, symbols and fractions read, by their source, each with the
-  /// size the formula sets it at: what `MathReader::agrees` checks.
+  /// The text, symbols, delimiters and fractions read, by their source,
+  /// each with the size the formula sets it at, and whether it is a
+  /// fraction's bar: what `MathReader::drawn_size` reads.
   read : Array[(@syntax.Span, @library.MathSize, Bool)]
 }
 
@@ -260,16 +261,33 @@ priv struct DrawnExtent {
 }
 
 ///|
-/// The formula of an equation, the style it is set in, and what it
-/// leaves out; or the name of an element that PowerPoint's equations have
-/// no structure for.
+/// An equation as read for PowerPoint (`read_equation`).
+priv struct EquationRead {
+  formula : Formula
+  /// The style Typst set it in (`EquationPlan::style`).
+  style : @library.MathSize
+  /// The size of its text, in points on the slide, as most of what it
+  /// draws says (`MathReader::drawn_size`).
+  size : Double?
+  /// What OMML cannot show and the equation leaves out, for a warning.
+  lost : Array[String]
+  /// The sources of its fractions with a bar.
+  fractions : Set[@syntax.Span]
+}
+
+///|
+/// The formula of an equation, the style it is set in, the size of its
+/// text and what it leaves out; or the name of an element that
+/// PowerPoint's equations have no structure for.
 ///
 /// An equation is set in its own style, display or text, unless a style
 /// from outside it set an inline one in display style (`#show
 /// math.equation: math.display`), which the equation does not hold: then
-/// its glyphs and fractions' bars are at the sizes display style sets,
-/// not text style (`MathReader::agrees`). `scales` are its math font's
-/// script scales (`EquationPlan::scales`).
+/// what it draws is at the sizes display style sets, not text style's
+/// (`MathReader::drawn_size`). Where neither holds, a part has a text size
+/// of its own (`text(size: ..)`), which OMML has not: the equation keeps
+/// its own style, at the size most of it says. `scales` are its math
+/// font's script scales (`EquationPlan::scales`).
 fn read_equation(
   equation : @library.EquationElem,
   display : Bool,
@@ -277,7 +295,7 @@ fn read_equation(
   space~ : Double,
   fraction~ : (@syntax.Span) -> Double?,
   scales~ : (Double, Double),
-) -> Result[(Formula, @library.MathSize, Array[String]), String] {
+) -> Result[EquationRead, String] {
   let read = (size : @library.MathSize) => {
     let reader = {
       unsupported: None,
@@ -295,33 +313,41 @@ fn read_equation(
       [line] => line
       lines => Aligned(lines)
     }
-    (reader, formula)
+    (reader, formula, reader.drawn_size(scales))
   }
   let own : @library.MathSize = if display { Display } else { Text }
-  let (reader, formula) = read(own)
-  let (reader, formula, style) = if display || reader.agrees(scales) {
-    (reader, formula, own)
+  let (reader, formula, (size, agrees)) = read(own)
+  let (reader, formula, size, style) = if display || agrees {
+    (reader, formula, size, own)
   } else {
     match read(Display) {
-      (outside, other) if outside.agrees(scales) => (outside, other, Display)
-      _ => (reader, formula, own)
+      (outside, other, (size, true)) => (outside, other, size, Display)
+      _ => {
+        reader.lost.push("text sizes of their own")
+        (reader, formula, size, own)
+      }
     }
   }
-  match reader.unsupported {
-    Some(name) => Err(name)
-    None => Ok((formula, style, reader.lost))
-  }
+  guard reader.unsupported is None else { Err(reader.unsupported.unwrap()) }
+  let fractions = Set::from_iter(
+    reader.read.iter().filter_map(r => if r.2 { Some(r.0) } else { None }),
+  )
+  Ok({ formula, style, size, lost: reader.lost, fractions, })
 }
 
 ///|
-/// Whether Typst drew the text, symbols and fractions read at the sizes
-/// the formula sets them at, relative to one another: at one size in
-/// display and text style, `scales` of it in scripts and scripts of
-/// scripts (upstream's `scaled_font_size`). A fraction is at the size of
-/// its bar (`MathReader::fraction`); text drawn at more than one size, or
-/// not drawn, says nothing.
-fn MathReader::agrees(self : MathReader, scales : (Double, Double)) -> Bool {
-  let mut base : Double? = None
+/// The size of the text that Typst drew the text, symbols, delimiters and
+/// fractions read at, as most of them say, and whether all do: each is at
+/// the formula's size for it (`MathReader::note`), one size in display and
+/// text style, `scales` of it in scripts and scripts of scripts
+/// (upstream's `scaled_font_size`). A fraction is at the size of its bar
+/// (`MathReader::fraction`); what is drawn at more than one size, or not
+/// drawn, says nothing.
+fn MathReader::drawn_size(
+  self : MathReader,
+  scales : (Double, Double),
+) -> (Double?, Bool) {
+  let sizes : Array[Double] = []
   for read in self.read {
     let (span, size, bar) = read
     let drawn = if bar {
@@ -333,24 +359,34 @@ fn MathReader::agrees(self : MathReader, scales : (Double, Double)) -> Bool {
         _ => None
       }
     }
-    guard drawn is Some(drawn) else { continue }
     let factor = match size {
       Display | Text => 1.0
       Script => scales.0
       ScriptScript => scales.1
     }
-    guard factor > 0.0 else { continue }
-    match base {
-      None => base = Some(drawn / factor)
-      Some(b) => if (drawn / factor - b).abs() > 1.0e-3 * b { return false }
+    if drawn is Some(drawn) && factor > 0.0 {
+      sizes.push(drawn / factor)
     }
   }
-  true
+  let same = (a : Double, b : Double) => (a - b).abs() <= 1.0e-3 * a
+  let mut best : (Double, Int32)? = None
+  for a in sizes {
+    let count = sizes.iter().filter(b => same(a, b)).count()
+    match best {
+      Some((_, n)) if n >= count => ()
+      _ => best = Some((a, count))
+    }
+  }
+  match best {
+    Some((size, count)) => (Some(size), count == sizes.length())
+    None => (None, true)
+  }
 }
 
 ///|
-/// Note text, a symbol or a fraction's bar read at `chain`'s size, which
-/// Typst drew with `span` (`MathReader::agrees`).
+/// Note text, a symbol, the delimiters or slash of an element or a
+/// fraction's bar read at `chain`'s size, which Typst drew with `span`
+/// (`MathReader::drawn_size`).
 fn MathReader::note(
   self : MathReader,
   span : @syntax.Span,
@@ -783,11 +819,13 @@ fn MathReader::atoms(
   } else if @library.PrimesElem::of(content) is Some(primes) {
     atom(primes_run(primes.count().0.to_int(), chain), Some(Normal))
   } else if @library.FracElem::of(content) is Some(frac) {
-    if frac.style(chain) is Vertical {
-      self.note(content.span(), chain, bar=true)
-    }
+    // A vertical fraction draws its bar with its source, the others
+    // their slash.
+    self.note(content.span(), chain, bar=frac.style(chain) is Vertical)
     atom(self.frac(frac, chain), Some(Normal))
   } else if @library.BinomElem::of(content) is Some(binom) {
+    // Its delimiters (radical sign) have its source.
+    self.note(content.span(), chain)
     let lower = binom.lower().map(c => self.formula(c, denominator(chain)))
     let lower = match lower {
       [one] => one
@@ -822,6 +860,8 @@ fn MathReader::atoms(
     // A separator in `lr` (see `MathReader::lr`), elsewhere its body.
     self.atoms(mid.body(), chain, out)
   } else if @library.RootElem::of(content) is Some(root) {
+    // Its delimiters (radical sign) have its source.
+    self.note(content.span(), chain)
     let index = root
       .index(chain)
       .map(i => {
@@ -886,6 +926,8 @@ fn MathReader::atoms(
     }
     atom(Cancel(body, up~, down~), Some(Normal))
   } else if @library.MatElem::of(content) is Some(mat) {
+    // Its delimiters (radical sign) have its source.
+    self.note(content.span(), chain)
     let cells = denominator(chain)
     let rows = mat
       .rows()
@@ -903,6 +945,8 @@ fn MathReader::atoms(
       Some(Normal),
     )
   } else if @library.VecElem::of(content) is Some(vec) {
+    // Its delimiters (radical sign) have its source.
+    self.note(content.span(), chain)
     let cells = denominator(chain)
     let rows = vec
       .children()
@@ -917,6 +961,8 @@ fn MathReader::atoms(
       Some(Normal),
     )
   } else if @library.CasesElem::of(content) is Some(cases) {
+    // Its delimiters (radical sign) have its source.
+    self.note(content.span(), chain)
     let cells = denominator(chain)
     let lines = cases.children().map(c => self.cell(c, cells))
     // Typst starts the rows at the left; OMML centres an equation array's

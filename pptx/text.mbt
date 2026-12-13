@@ -181,6 +181,9 @@ priv struct EquationPlan {
   /// The style Typst set it in: its own, display or text, or display for
   /// an inline one that a style from outside set so (`read_equation`).
   style : @library.MathSize
+  /// The size of its text, in points on the slide, as most of what it
+  /// draws says (`MathReader::drawn_size`), if anything does.
+  size : Double?
 }
 
 ///|
@@ -201,8 +204,11 @@ priv struct EquationDrawing {
   /// Its math font's constants, once a glyph in a font with a MATH table
   /// is drawn: upstream's `ctx.font()`, not a fallback font's.
   mut math : @library.MathConstants?
-  /// Its fractions' bars.
+  /// The rules it draws (`Rule`): fractions' bars among them.
   rules : Array[Rule]
+  /// Whether a group moves, turns or scales a glyph of it from where its
+  /// end tag is (`EquationEnd`).
+  mut moved : Bool
 }
 
 ///|
@@ -476,6 +482,7 @@ fn plan_text(
           unit.rtl,
           unit.rules,
           collector.ends,
+          sizes,
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
@@ -560,7 +567,7 @@ fn Collector::walk(
         // started in (an inline box is in it, another block is not), or
         // goes on the same line out of the inline box it started in.
         let item = self.item(text, pos, region, order, ctx)
-        self.draw(item)
+        self.draw(item, region)
         if self.open is Some(unit) &&
           physical_equal(unit.container, container) &&
           (unit.items.is_empty() || goes_on(unit.items, item)) {
@@ -685,8 +692,20 @@ fn Collector::walk(
 }
 
 ///|
-/// A horizontal line in an inline equation: a fraction's bar, a radical's
-/// or an overline. Pieces above and below it are a fraction's parts.
+/// Whether an item is a piece of the rule's equation within the rule's
+/// width (by a tenth of `size`, the equation's): above or below it, a
+/// part of the fraction whose bar it would be (`split_lines`, `baseline`,
+/// `linear_stacks`).
+fn Rule::holds(self : Rule, item : Item, size : Double) -> Bool {
+  item.ctx.equation == self.equation &&
+  item.x >= self.x0 - 0.1 * size &&
+  item.x + item.width <= self.x1 + 0.1 * size
+}
+
+///|
+/// A horizontal line in an equation: a fraction's bar (a rectangle with a
+/// text stroke), a radical's, an overline or an underline. Pieces above
+/// and below it are a fraction's parts.
 priv struct Rule {
   equation : Int32
   /// The source of the element that drew it (a fraction's).
@@ -708,18 +727,17 @@ priv struct Rule {
 
 ///|
 /// Where an inline equation's end tag is: the baseline of the line it ends
-/// in (`Block::end`), and how text there is turned and scaled. A show rule
-/// can move, turn or scale the equation inside its tags, so the baseline is
-/// its glyphs' only where they are turned and scaled alike and it is
-/// among them (`split_lines`).
+/// in (`Block::end`), in the region the tag is in. A show rule can move,
+/// turn or scale the equation inside its tags (`box(move(dy: 2pt, it))`):
+/// the tag then says nothing of its glyphs' baseline, and is dropped
+/// (`Collector::check`).
 priv struct EquationEnd {
   y : Double
-  angle : Double
-  scale : Double
+  region : Region
 }
 
 ///|
-/// Note a horizontal line drawn in an inline equation.
+/// Note a horizontal line drawn in an equation (`Rule`).
 fn Collector::rule(
   self : Collector,
   shape : @library.Shape,
@@ -734,7 +752,8 @@ fn Collector::rule(
   let (width, thick) = match shape.geometry {
     Line(end) if end.y.to_pt() == 0.0 =>
       (end.x, shape.stroke.map(s => s.thickness.to_pt()).unwrap_or(0.0))
-    Rect(size) => (size.x, size.y.to_pt())
+    Rect(size) if shape.fill is Some(_) && shape.stroke is Some(_) =>
+      (size.x, size.y.to_pt())
     _ => return
   }
   // Text in the equation is turned like the rule; `to_box` undoes that.
@@ -836,7 +855,7 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
         let item = self.item(text, pos, region, order, self.number(text, ctx))
-        self.draw(item)
+        self.draw(item, region)
         self.add(item)
       }
       Leaf({ item: Shape(shape, span), pos, region, .. }) if ctx.equation != 0 =>
@@ -1083,17 +1102,16 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           space: None,
           math: None,
           rules: [],
+          moved: false,
         }),
       )
       let equation = self.equations.length()
       if !display && block.end is Some((region, at)) {
         let ts = region.ts
         let angle = @math.atan2(ts.ky.get(), ts.sx.get())
-        let det = ts.sx.get() * ts.sy.get() - ts.kx.get() * ts.ky.get()
         self.ends[equation] = {
           y: to_box(region, at, self.fit, angle).1,
-          angle,
-          scale: det.abs().sqrt() * self.fit.scale,
+          region,
         }
       }
       { ..ctx, equation, display, }
@@ -1316,10 +1334,14 @@ fn Collector::number(
 
 ///|
 /// Note an equation's item: its characters, and where its glyphs are.
-fn Collector::draw(self : Collector, item : Item) -> Unit {
+fn Collector::draw(self : Collector, item : Item, region : Region) -> Unit {
   guard item.ctx.equation != 0 &&
     self.drawings[item.ctx.equation - 1] is Some(drawing) else {
     return
+  }
+  if self.ends.get(item.ctx.equation) is Some(end) &&
+    region.moved_from(end.region) {
+    drawing.moved = true
   }
   let text = item.source
   drawing.drawn.write_string(text.text)
@@ -1379,6 +1401,9 @@ fn Collector::draw(self : Collector, item : Item) -> Unit {
 fn Collector::check(self : Collector, equation : Int32) -> Unit {
   guard self.drawings[equation - 1] is Some(drawing) else { return }
   self.drawings[equation - 1] = None
+  if drawing.moved {
+    self.ends.remove(equation)
+  }
   guard drawing.drawn.to_string() is drawn && drawn != "" else { return }
   let span = drawing.span
   let layout = (span : @syntax.Span) => drawing.glyphs.get(span)
@@ -1396,18 +1421,29 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
   // The size of each fraction's text, which its bar is the math font's
   // `FractionRuleThickness` of, and where its baseline is: `AxisHeight`
   // below the bar (`layout_fraction`).
-  let fractions : Map[@syntax.Span, Double] = Map([])
-  if drawing.math is Some(math) && math.fraction_rule_thickness.get() > 0.0 {
-    let rule = math.fraction_rule_thickness.get()
+  // A fraction drawn twice at different sizes (content reused) says
+  // nothing.
+  let fractions : Map[@syntax.Span, (Double, Double)] = Map([])
+  let (rule, axis) = match drawing.math {
+    Some(math) => (math.fraction_rule_thickness.get(), math.axis_height.get())
+    None => (0.0, 0.0)
+  }
+  if rule > 0.0 {
     for bar in drawing.rules {
-      guard bar.thickness > 0.0 else { continue }
-      bar.below = Some(math.axis_height.get() * bar.thickness / rule)
-      if !bar.span.is_detached() {
-        fractions[bar.span] = bar.thickness / rule
+      guard bar.thickness > 0.0 && !bar.span.is_detached() else { continue }
+      let size = bar.thickness / rule
+      fractions[bar.span] = match fractions.get(bar.span) {
+        Some((low, high)) => (@cmp.minimum(low, size), @cmp.maximum(high, size))
+        None => (size, size)
       }
     }
   }
-  let fraction = (span : @syntax.Span) => fractions.get(span)
+  let fraction = (span : @syntax.Span) => {
+    match fractions.get(span) {
+      Some((low, high)) if high - low <= 1.0e-6 * high => Some(high)
+      _ => None
+    }
+  }
   match
     read_equation(
       drawing.equation,
@@ -1417,10 +1453,16 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
       fraction~,
       scales~,
     ) {
-    Ok((formula, style, lost)) =>
-      match match_drawn(formula, drawn) {
+    Ok(read) =>
+      match match_drawn(read.formula, drawn) {
         Some(formula) => {
-          for what in lost {
+          // Only a fraction's bar places a baseline.
+          for bar in drawing.rules {
+            if rule > 0.0 && read.fractions.contains(bar.span) {
+              bar.below = Some(axis * bar.thickness / rule)
+            }
+          }
+          for what in read.lost {
             self.warnings.once(
               span,
               "PowerPoint's equations have no \{what}",
@@ -1432,7 +1474,8 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
             display: drawing.display,
             placed: false,
             scales,
-            style,
+            style: read.style,
+            size: read.size,
           })
         }
         None =>
