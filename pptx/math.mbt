@@ -60,6 +60,9 @@ priv enum Formula {
   /// fraction's parts, scripts, cells, `script(..)`): an argument says so
   /// (`m:argSz`), a piece of a row is a box that does (`m:box`).
   Sized(@library.MathSize, Formula)
+  /// A formula Typst lays out and does not draw (`hide`): a phantom, which
+  /// takes its room (`m:phant` with `m:show` off).
+  Hidden(Formula)
 }
 
 ///|
@@ -231,14 +234,60 @@ priv enum Head {
 ///|
 /// Reads an equation's body.
 priv struct MathReader {
-  /// The first element without a structure in OMML, by name.
-  mut unsupported : String?
-  /// What OMML cannot show and the equation leaves out, for a warning.
-  lost : Array[String]
+  /// The elements without a structure in OMML, by name, and what OMML
+  /// cannot show and the equation leaves out, for a warning; each where it
+  /// is in the equation (`MathReader::here`).
+  flags : Array[(Int32, Flag)]
+  /// The pieces of the equation's own row, while they are read.
+  mut top : Array[Atom]?
   /// Where layout drew the glyphs of a source span, across the slide.
   layout : (@syntax.Span) -> DrawnExtent?
   /// A space in the source, in em: the math font's (`space_width`).
   space : Double
+}
+
+///|
+/// Why an equation has no formula.
+priv enum Unread {
+  /// It holds an element without a structure in OMML, by name.
+  Unsupported(String)
+  /// Its lines are not the rows layout breaks it into across regions
+  /// (`@library.MarkKind::EquationPart`).
+  Rows
+}
+
+///|
+/// What the reader notes of an equation.
+priv enum Flag {
+  /// An element without a structure in OMML, by name.
+  Unsupported(String)
+  /// What OMML cannot show and the equation leaves out.
+  Lost(String)
+}
+
+///|
+/// Note `flag` where the reader is: before the piece of the equation's
+/// row that is being read. `lines` turns that into the row.
+fn MathReader::note(self : MathReader, flag : Flag) -> Unit {
+  self.flags.push((self.top.map(top => top.length()).unwrap_or(0), flag))
+}
+
+///|
+/// The pieces of `out` from `start` on became one piece: what was noted in
+/// them is in it.
+fn MathReader::regroup(
+  self : MathReader,
+  out : Array[Atom],
+  start : Int32,
+) -> Unit {
+  guard self.top is Some(top) && physical_equal(top, out) else { return }
+  // Notes are in the order of where they are: those in the pieces are the
+  // last.
+  let mut i = self.flags.length() - 1
+  while i >= 0 && self.flags[i].0 > start {
+    self.flags[i] = (start, self.flags[i].1)
+    i -= 1
+  }
 }
 
 ///|
@@ -258,38 +307,106 @@ fn read_equation(
   display : Bool,
   layout : (@syntax.Span) -> DrawnExtent?,
   space~ : Double,
-) -> Result[(Formula, Array[String]), String] {
-  let reader = { unsupported: None, lost: [], layout, space, }
+  rows~ : (Int32, Int32, Int32)? = None,
+  drawn_rows~ : Array[String]? = None,
+) -> Result[(Formula, Array[String]), Unread] {
+  let reader = { flags: [], top: None, layout, space, }
   let size : @library.MathSize = if display { Display } else { Text }
   let chain = @library.StyleChain::empty().chain_one(
     @library.EquationElem::set_size(size),
   )
-  let lines = reader.lines(equation.body(), chain)
-  match reader.unsupported {
-    Some(name) => Err(name)
-    None => {
-      let formula = match lines {
-        [line] => line
-        lines => Aligned(lines)
-      }
-      Ok((formula, reader.lost))
+  let lines = reader.lines(equation.body(), chain, top=true)
+  // The rows that a region holds of an equation broken across regions, if
+  // they are layout's: what is noted elsewhere is another part's.
+  let (first, end) = match rows {
+    None => (0, lines.length())
+    Some((first, end, all)) if all == lines.length() &&
+      rows_drawn(lines, drawn_rows) &&
+      0 <= first &&
+      first < end &&
+      end <= all => (first, end)
+    // An element without a structure leaves out rows of its own.
+    Some(_) =>
+      return Err(
+        match reader.flags.search_by(entry => entry.1 is Unsupported(_)) {
+          Some(i) if reader.flags[i].1 is Unsupported(name) => Unsupported(name)
+          _ => Rows
+        },
+      )
+  }
+  let lost = []
+  for entry in reader.flags {
+    guard first <= entry.0 && entry.0 < end else { continue }
+    match entry.1 {
+      Unsupported(name) => return Err(Unsupported(name))
+      Lost(what) => if !lost.contains(what) { lost.push(what) }
     }
   }
+  let formula = match lines[first:end] {
+    [line] => line
+    lines => Aligned(lines.to_owned())
+  }
+  Ok((formula, lost))
+}
+
+///|
+/// Whether the reader's lines are layout's rows, as what each row draws
+/// tells, on every page (`equation_rows`): the count of rows is not
+/// enough, as layout may break where the reader does not (a fence around a
+/// line break, an equation in it), and with as many rows one region could
+/// show another's. Every line must tell: one that holds what the reader
+/// cannot read (`context`) may hold breaks of its own.
+fn rows_drawn(lines : Array[Formula], drawn : Array[String]?) -> Bool {
+  guard drawn is Some(drawn) && drawn.length() == lines.length() else {
+    return false
+  }
+  lines
+  .mapi((i, line) => match_drawn(line, drawn[i]) is Some(_))
+  .iter()
+  .all(ok => ok)
 }
 
 ///|
 /// The lines of content, at its line breaks.
+/// `top`: the content is the equation's, whose notes (`MathReader::note`)
+/// become the rows they are in.
 fn MathReader::lines(
   self : MathReader,
   content : @library.Content,
   chain : @library.StyleChain,
+  top~ : Bool = false,
 ) -> Array[Formula] {
   let atoms = []
-  self.atoms(content, chain, atoms)
-  // As Typst does: a line break at the end makes no line.
-  if atoms.last() is Some({ head: Break, .. }) {
-    atoms.pop() |> ignore
+  if top {
+    self.top = Some(atoms)
   }
+  self.atoms(content, chain, atoms)
+  let lines = formula_lines(trim_end(atoms))
+  if top {
+    self.top = None
+    // The line breaks before each piece.
+    let before = [0]
+    for atom in atoms {
+      before.push(
+        before[before.length() - 1] + (if atom.head is Break { 1 } else { 0 }),
+      )
+    }
+    for i, entry in self.flags {
+      let row = before[@cmp.minimum(entry.0, atoms.length())]
+      self.flags[i] = (row, entry.1)
+      // An element that is no atom (`box`) is in a row of its own after a
+      // line break at the end, as in layout.
+      while row >= lines.length() {
+        lines.push(Row([]))
+      }
+    }
+  }
+  lines
+}
+
+///|
+/// Atoms split at their line breaks.
+fn formula_lines(atoms : ArrayView[Atom]) -> Array[Formula] {
   let lines = []
   let line = []
   for atom in atoms {
@@ -302,6 +419,24 @@ fn MathReader::lines(
   }
   lines.push(assemble(line))
   lines
+}
+
+///|
+/// Atoms without a line break at the end, which makes no line, as in
+/// Typst (`preprocess`): spaces and weak spacing at the end go first, and
+/// a space before it, which no spaced piece follows, goes with it.
+fn trim_end(atoms : ArrayView[Atom]) -> ArrayView[Atom] {
+  let mut atoms = atoms
+  while atoms is [.. rest, { head: SourceSpace(_) | WeakSpace, .. }] {
+    atoms = rest
+  }
+  if atoms is [.. rest, { head: Break, .. }] {
+    atoms = rest
+    while atoms is [.. rest, { head: SourceSpace(_), .. }] {
+      atoms = rest
+    }
+  }
+  atoms
 }
 
 ///|
@@ -367,6 +502,10 @@ fn sized(
 fn at_size(size : @library.MathSize, formula : Formula) -> Formula {
   match formula {
     Sized(_, _) => formula
+    // What is hidden stays a hidden piece of the row: a phantom has the
+    // size inside, so neighbouring pieces join (`join_runs`) and an
+    // operator takes its operand (`with_operand`) whatever their sizes.
+    Hidden(inner) => Hidden(at_size(size, inner))
     formula => Sized(size, formula)
   }
 }
@@ -498,22 +637,35 @@ fn keeps_space(
 
 ///|
 /// Nodes as a row, with neighbouring runs of one colour and look joined,
-/// and neighbours at one size one piece at it (`MathReader::sized_atoms`).
+/// neighbours at one size one piece at it (`MathReader::sized_atoms`), and
+/// neighbouring hidden pieces one phantom: PowerPoint spaces an operator by
+/// its neighbours in the phantom, as Typst does in the row.
 fn join_runs(nodes : Array[Formula]) -> Formula {
   let grouped : Array[Formula] = []
   let mut i = 0
   while i < nodes.length() {
-    guard nodes[i] is Sized(size, _) else {
-      grouped.push(nodes[i])
-      i += 1
-      continue
+    match nodes[i] {
+      Sized(size, _) => {
+        let inner = []
+        while nodes.get(i) is Some(Sized(s, f)) && s == size {
+          inner.push(f)
+          i += 1
+        }
+        grouped.push(Sized(size, join_runs(inner)))
+      }
+      Hidden(_) => {
+        let inner = []
+        while nodes.get(i) is Some(Hidden(f)) {
+          inner.push(f)
+          i += 1
+        }
+        grouped.push(Hidden(join_runs(inner)))
+      }
+      node => {
+        grouped.push(node)
+        i += 1
+      }
     }
-    let inner = []
-    while nodes.get(i) is Some(Sized(s, f)) && s == size {
-      inner.push(f)
-      i += 1
-    }
-    grouped.push(Sized(size, join_runs(inner)))
   }
   let row = []
   for node in grouped {
@@ -562,8 +714,7 @@ fn assemble_from(
       Break => i += 1
       NaryHead => {
         let (body, next) = assemble_from(atoms, i + 1, true)
-        let body = join_runs(body)
-        nodes.push(with_operand(atom.node, body))
+        nodes.append(with_operand(atom.node, body))
         i = next
       }
       FuncHead =>
@@ -571,7 +722,13 @@ fn assemble_from(
           Some({ node, class, head: NoHead, .. }) if !(class
             is Some(Relation | Binary | Vary | Punctuation | Closing)) &&
             !(node is AlignPoint) => {
-            nodes.push(Func(atom.node, node))
+            // A function hidden with its argument is one hidden piece.
+            nodes.push(
+              match (atom.node, node) {
+                (Hidden(name), Hidden(arg)) => Hidden(Func(name, arg))
+                (name, arg) => Func(name, arg)
+              },
+            )
             i += 2
           }
           _ => {
@@ -593,22 +750,85 @@ fn assemble_from(
 /// (`MathReader::sized_atoms`) is set at it with an operand at that size
 /// (`script(sum x)`, or none); else it keeps the size around it, as
 /// `m:nary` gives its sign no size apart from its operand's, and its
-/// limits keep theirs.
-fn with_operand(head : Formula, body : Formula) -> Formula {
+/// limits keep theirs. A hidden operator takes the hidden start of its
+/// operand; what is shown of it follows.
+fn with_operand(head : Formula, body : Array[Formula]) -> Array[Formula] {
+  guard head is Hidden(head) else { return [operand_of(head, join_runs(body))] }
+  let mut n = 0
+  while n < body.length() && body[n] is Hidden(_) {
+    n += 1
+  }
+  let hidden = body[:n].map(f => if f is Hidden(f) { f } else { f })
+  [Hidden(operand_of(head, join_runs(hidden))), ..body[n:]]
+}
+
+///|
+/// A large operator with an operand (`with_operand`).
+fn operand_of(head : Formula, body : Formula) -> Formula {
   match head {
     Nary(op, sub~, sup~, limits~, _) => Nary(op, sub~, sup~, limits~, body)
     Sized(size, Nary(op, sub~, sup~, limits~, _)) =>
-      match body {
-        Sized(s, inner) if s == size =>
-          Sized(size, Nary(op, sub~, sup~, limits~, inner))
-        Row([]) => Sized(size, Nary(op, sub~, sup~, limits~, body))
-        body => {
+      match at_one_size(size, body) {
+        Some(body) => Sized(size, Nary(op, sub~, sup~, limits~, body))
+        None => {
           let mark = (f : Formula?) => f.map(f => at_size(size, f))
           Nary(op, sub=mark(sub), sup=mark(sup), limits~, body)
         }
       }
     head => Row([head, body])
   }
+}
+
+///|
+/// A formula all of whose pieces are at `size`, without it: a hidden piece
+/// has its size inside (`at_size`), and `join_runs` keeps hidden pieces
+/// apart from shown ones. `None` if a piece is at another size.
+fn at_one_size(size : @library.MathSize, formula : Formula) -> Formula? {
+  match formula {
+    Sized(s, inner) if s == size => Some(inner)
+    Hidden(inner) => at_one_size(size, inner).map(f => Formula::Hidden(f))
+    Row(nodes) => {
+      let inner = []
+      for node in nodes {
+        guard at_one_size(size, node) is Some(node) else { return None }
+        inner.push(node)
+      }
+      Some(Row(inner))
+    }
+    // An operator's name and its argument, pieces of the row joined.
+    Func(name, arg) =>
+      match (at_one_size(size, name), at_one_size(size, arg)) {
+        (Some(name), Some(arg)) => Some(Func(name, arg))
+        _ => None
+      }
+    _ => None
+  }
+}
+
+///|
+/// The atoms of the body of an element that layout resolves into one item
+/// (`limits`, `scripts`, `stretch`), appended to `out`: its pieces are of
+/// the row, but its line breaks are its own lines, not the row's.
+fn MathReader::wrapped(
+  self : MathReader,
+  body : @library.Content,
+  chain : @library.StyleChain,
+  out : Array[Atom],
+) -> Unit {
+  let start = out.length()
+  self.atoms(body, chain, out)
+  guard out[start:].iter().any(atom => atom.head is Break) else { return }
+  let kept = trim_end(out[start:])
+  // A line break at the end leaves the pieces as they are.
+  guard kept.iter().any(atom => atom.head is Break) else {
+    out.truncate(start + kept.length())
+    self.regroup(out, out.length())
+    return
+  }
+  let lines = formula_lines(kept)
+  out.truncate(start)
+  self.regroup(out, start)
+  out.push({ node: Aligned(lines), class: None, head: NoHead, spaced: false, })
 }
 
 ///|
@@ -634,6 +854,19 @@ fn MathReader::atoms(
       around=chain,
       out,
     )
+  } else if @library.HideElem::of(content) is Some(hide) {
+    // Typst lays the body out as ever, spaced by its classes, and draws
+    // none of it (`HideElem`'s show rule styles it hidden).
+    let start = out.length()
+    self.atoms(hide.body(), chain, out)
+    // Its items stay in the row: an alignment point or a line break draws
+    // nothing, and still aligns and breaks. What is hidden already stays
+    // as it is.
+    for i in start..<out.length() {
+      if !(out[i].node is (AlignPoint | Hidden(_))) && !(out[i].head is Break) {
+        out[i] = { ..out[i], node: Hidden(out[i].node), }
+      }
+    }
   } else if @library.EquationElem::of(content) is Some(equation) {
     self.atoms(equation.body(), chain, out)
   } else if @library.SymbolElem::of(content) is Some(symbol) {
@@ -753,14 +986,15 @@ fn MathReader::atoms(
       let spaced = out[start:] is [one] && one.spaced
       let body = assemble(out[start:].to_owned())
       out.truncate(start)
+      self.regroup(out, start)
       out.push({ node: body, class: Some(class.class()), head: NoHead, spaced, })
     }
   } else if @library.LimitsElem::of(content) is Some(limits) {
-    self.atoms(limits.body(), chain, out)
+    self.wrapped(limits.body(), chain, out)
   } else if @library.ScriptsElem::of(content) is Some(scripts) {
-    self.atoms(scripts.body(), chain, out)
+    self.wrapped(scripts.body(), chain, out)
   } else if @library.StretchElem::of(content) is Some(stretch) {
-    self.atoms(stretch.body(), chain, out)
+    self.wrapped(stretch.body(), chain, out)
   } else if @library.AccentElem::of(content) is Some(accent) {
     let base = self.formula(accent.base(), chain)
     let c = accent.accent().0.to_string()
@@ -792,7 +1026,7 @@ fn MathReader::atoms(
       (true, false)
     }
     if cancel.angle(chain) is Custom(_) {
-      self.lost.push("cancel lines at an angle")
+      self.note(Lost("cancel lines at an angle"))
     }
     atom(Cancel(body, up~, down~), Some(Normal))
   } else if @library.MatElem::of(content) is Some(mat) {
@@ -801,7 +1035,7 @@ fn MathReader::atoms(
       .rows()
       .map(row => row.map(c => sized(self.cell(c, cells), cells, around=chain)))
     if mat.augment(chain) is Some(_) {
-      self.lost.push("augmentation lines")
+      self.note(Lost("augmentation lines"))
     }
     let settable = if mat.delim_local() is None { Mat } else { Fixed }
     atom(
@@ -850,8 +1084,8 @@ fn MathReader::atoms(
       Delim(open~, close="", sep="", [lines], settable~)
     }
     atom(node, Some(Normal))
-  } else if self.unsupported is None {
-    self.unsupported = Some(content.func().name())
+  } else {
+    self.note(Unsupported(content.func().name()))
   }
 }
 
@@ -1372,8 +1606,21 @@ fn MathReader::attach(
   let atoms = atoms.filter(a => !(a.head is Break))
   let (atom, limits) = match atoms {
     [one] => {
-      // Layout shows what styles from outside the equation decided.
-      let attachments = [t, b, tr, br].filter_map(a => a)
+      // Layout shows what styles from outside the equation decided, where
+      // it put the top and bottom attachments. The corner ones are beside
+      // the base either way, and a top or bottom one stays over or under
+      // it when its corner is taken, unless a top one joins primes there
+      // (`resolve_attach`).
+      let attachments = []
+      match (t, tr) {
+        (Some(a), None) => attachments.push(a)
+        (Some(a), Some(c)) if c.is_(@library.primes_elem()) =>
+          attachments.push(a)
+        _ => ()
+      }
+      if (b, br) is (Some(a), None) {
+        attachments.push(a)
+      }
       let limits = match self.drawn_limits(base, attachments) {
         Some(limits) => limits
         None => limits_of(base, one, chain)
@@ -1497,6 +1744,8 @@ fn limits_of(
   } else if @library.ClassElem::of(base) is Some(class) {
     @library.MathLimits::for_class(class.class())
   } else {
+    // A hidden base is a group (its tags are items of their own), which
+    // has no limits (`MathItem::wrap`).
     match unsized(atom.node) {
       Chars({ text, .. }) | Nary(text, _, ..) if text.char_length() == 1 =>
         @library.MathLimits::for_char(first_char(text).unwrap())
@@ -1533,8 +1782,16 @@ fn MathReader::drawn_limits(
     }
     out
   }
-  guard extent([base], true) is Some((left, right)) &&
-    extent(attachments, false) is Some((a_left, a_right)) else {
+  // What is hidden is not drawn: the glyphs do not show where it is. An
+  // attachment that is all shown tells.
+  let hidden = (c : @library.Content) => {
+    !c.traverse(c => @library.HideElem::of(c) is None)
+  }
+  let shown = attachments.filter(a => !hidden(a))
+  guard !hidden(base) &&
+    !shown.is_empty() &&
+    extent([base], true) is Some((left, right)) &&
+    extent(shown, false) is Some((a_left, a_right)) else {
     return None
   }
   let centre = (left + right) / 2.0
@@ -1583,6 +1840,7 @@ fn upright(name : Formula) -> Formula {
       Chars({ ..run, look: Styled(Roman, bold=false, italic=false), })
     Row(nodes) => Row(nodes.map(upright))
     Sized(size, name) => Sized(size, upright(name))
+    Hidden(name) => Hidden(upright(name))
     other => other
   }
 }
@@ -1619,6 +1877,12 @@ fn match_drawn(formula : Formula, drawn : String) -> Formula? {
           }
         }
         let class = (c : Char) => @unicode.default_math_class(c)
+        // Typst takes only these as delimiters (`MathDelimiter::char`).
+        guard distinct
+          .iter()
+          .all(c => class(c) is Some(Opening | Closing | Fence)) else {
+          continue
+        }
         match distinct {
           [fence] if open != "" && close != "" =>
             (fence.to_string(), fence.to_string())
@@ -1720,6 +1984,8 @@ fn settable_pairs(
     }
     Row(nodes) | Aligned(nodes) => nodes.each(n => settable_pairs(n, out))
     Sized(_, formula) => settable_pairs(formula, out)
+    // Typst draws none of its delimiters.
+    Hidden(_) => ()
     Matrix(rows, _) => rows.each(row => row.each(c => settable_pairs(c, out)))
     Chars(_) | AlignPoint => ()
     Frac(a, b, _) | Func(a, b) => {
@@ -1776,6 +2042,7 @@ fn with_delims(
     Row(nodes) => Row(nodes.map(go))
     Aligned(nodes) => Aligned(nodes.map(go))
     Sized(size, formula) => Sized(size, go(formula))
+    Hidden(formula) => Hidden(go(formula))
     Matrix(rows, align) => Matrix(rows.map(row => row.map(go)), align)
     Chars(_) | AlignPoint => formula
     Frac(a, b, kind) => Frac(go(a), go(b), kind)
@@ -1809,7 +2076,7 @@ fn formula_chars(formula : Formula, out : StringBuilder) -> Unit {
     Row(nodes) => nodes.each(n => formula_chars(n, out))
     Chars(run) => out.write_string(run.drawn)
     Sized(_, formula) => formula_chars(formula, out)
-    AlignPoint => ()
+    Hidden(_) | AlignPoint => ()
     Frac(num, den, kind) => {
       formula_chars(num, out)
       formula_chars(den, out)

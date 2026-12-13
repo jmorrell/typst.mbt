@@ -1369,8 +1369,9 @@ fn FrameLinter::frame(
         }
       }
       Tag(tag) => self.tag(tag)
-      // A link is an area of the page, not something that is drawn.
-      Link(_, _) => ()
+      // A link is an area of the page, not something that is drawn; a mark
+      // draws nothing.
+      Link(_, _) | Mark(_) => ()
     }
   }
 }

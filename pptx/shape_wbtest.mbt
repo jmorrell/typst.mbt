@@ -608,3 +608,23 @@ test "corners of different radii are a freeform, a thick stroke a ring" {
     ),
   )
 }
+
+///|
+test "what an equation's number draws is drawn" {
+  // The number is not part of the equation (`Block::numbers`).
+  inspect(
+    shapes(
+      (
+        #|#set page(width: 220pt, height: 80pt, margin: 10pt)
+        #|#set math.equation(numbering: n => box(fill: red, inset: 2pt)[(#n)])
+        #|$ a = b $
+      ),
+    ),
+    content=(
+      #|text "$𝑎 = 𝑏$"
+      #|rect 191.94,10 18.06x11.51 fill #ff4136
+      #|text "(1)"
+      #|
+    ),
+  )
+}

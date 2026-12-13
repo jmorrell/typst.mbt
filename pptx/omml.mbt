@@ -90,7 +90,7 @@ fn has_align_point(formula : Formula) -> Bool {
   match formula {
     AlignPoint => true
     Row(nodes) => nodes.iter().any(has_align_point)
-    Sized(_, formula) => has_align_point(formula)
+    Sized(_, formula) | Hidden(formula) => has_align_point(formula)
     _ => false
   }
 }
@@ -471,6 +471,13 @@ fn omml_nodes(
         ]),
       ]
     }
+    Hidden(formula) =>
+      [
+        node("phant", [
+          properties("phantPr", [m_val("show", "0")], text),
+          text.argument("e", Some(formula), aligned~),
+        ]),
+      ]
     Cancel(base, up~, down~) => {
       let props = [
         m_val("hideTop", "1"),
@@ -534,6 +541,12 @@ fn MathText::enter(
     Sized(size, inner) => {
       let (size, inner) = innermost(size, inner)
       (MathLevel::of(size), Some(inner))
+    }
+    // A hidden piece has its size inside (`at_size`); the phantom is as
+    // big as what it hides.
+    Hidden(Sized(size, inner)) => {
+      let (size, inner) = innermost(size, inner)
+      (MathLevel::of(size), Some(Hidden(inner)))
     }
     f => (self.level, Some(f))
   }
@@ -710,7 +723,12 @@ fn linear_in(formula : Formula, top~ : Bool) -> String {
       Some(f) =>
         match unicode_script(unsized(f), up) {
           Some(s) => s
-          None => (if up { "^" } else { "_" }) + wrap(f)
+          None =>
+            match wrap(f) {
+              // A script that shows nothing (it is hidden) has no marker.
+              "" => ""
+              script => (if up { "^" } else { "_" }) + script
+            }
         }
     }
   }
@@ -734,6 +752,7 @@ fn linear_in(formula : Formula, top~ : Bool) -> String {
     Chars(run) => run.drawn
     AlignPoint => ""
     Sized(_, formula) => linear_in(formula, top~)
+    Hidden(_) => ""
     Frac(num, den, NoBar) => wrap(num) + "¦" + wrap(den)
     Frac(num, den, _) => wrap(num) + "/" + wrap(den)
     Scripts(base, sub~, sup~) => wrap(base) + scripts(sub, sup)
@@ -755,13 +774,17 @@ fn linear_in(formula : Formula, top~ : Bool) -> String {
       close
     Radical(None, body) => "√" + wrap(body)
     Radical(Some(index), body) =>
-      match inner(index) {
+      match inner(index).trim() {
+        // An index that shows nothing (it is hidden).
+        "" => "√" + wrap(body)
         "3" => "∛" + wrap(body)
         "4" => "∜" + wrap(body)
-        index => "√(" + index + "&" + inner(body) + ")"
+        index => "√(" + index.to_owned() + "&" + inner(body) + ")"
       }
     Matrix(rows, _) => rows.map(row => row.map(inner).join(", ")).join("; ")
-    Aligned(lines) => lines.map(l => linear_in(l, top~)).join("; ")
+    // A line that shows nothing (it is hidden) is left out.
+    Aligned(lines) =>
+      lines.map(l => linear_in(l, top~)).filter(l => l.trim() != "").join("; ")
     Accent(c, base) => inner(base) + c
     Bar(base, top~) => {
       // A combining line over or under each character.

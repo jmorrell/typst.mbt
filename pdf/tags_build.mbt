@@ -203,7 +203,7 @@ fn visit_frame(
       Group(group) => visit_group_frame(tree, group)
       Tag(Start(elem, flags)) => if flags.tagged { visit_start_tag(tree, elem) }
       Tag(End(loc, _, flags)) => if flags.tagged { visit_end_tag(tree, loc) }
-      Text(_) => ()
+      Text(_) | Mark(_) => ()
       Shape(_, _) => ()
       Image(_, _, _) => ()
       Link(_, _) => ()

@@ -1221,6 +1221,26 @@ test "a link to a page after the selection goes nowhere" {
 }
 
 ///|
+test "an equation broken across pages is told by all its rows" {
+  // Its rows on pages left out still tell which lines the selected page
+  // holds: the part there is an equation.
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 200pt, height: 40pt, margin: 10pt)
+      #|#show math.equation: set block(breakable: true)
+      #|$ a + b \ c + d $
+    ),
+    options=@pptx.PptxOptions::new(
+      pages=@library.PageRanges([{ start: Some(1), end: Some(1), }]),
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  inspect(deck.slide_count(), content="1")
+  inspect(slide_xml(deck, 0).contains("m:oMath"), content="true")
+  inspect(warnings.iter().any(w => w.contains("which lines")), content="false")
+}
+
+///|
 test "a selection of no pages" {
   // A deck without slides, which PowerPoint opens, as `--pages` past the
   // end exports no images for PNG.

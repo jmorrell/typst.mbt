@@ -135,3 +135,37 @@ rest differ in these ways:
 
 PowerPoint doesn't hyphenate, a known limit (§3.2). The fixtures leave
 hyphenation off (no justified text), so it doesn't show here.
+
+### Real decks
+
+The harness also takes any document. The touying decks of the `packages`
+stage (`tests/packages/docs/touying/`, after `scripts/packages.sh`) run
+through it unchanged except for their fonts: a wrapper per deck sets the
+text, code and math fonts to ones PowerPoint has, then includes the deck.
+
+```sh
+mkdir -p target/pptx-real/src
+for f in tests/packages/docs/touying/*.typ; do
+  n=$(basename "$f" .typ); [ "$n" = error-heading-level ] && continue
+  printf '#set text(font: "Calibri")\n#show raw: set text(font: "Consolas")\n#show math.equation: set text(font: "Cambria Math")\n#include "/%s"\n' \
+    "$f" >"target/pptx-real/src/$n.typ"
+done
+TYPST_ROOT=$PWD TYPST_PACKAGE_PATH=$PWD/.repos/typst-packages \
+  scripts/pptx_powerpoint.sh target/pptx-real/src/*.typ
+```
+
+The decks aren't in the reference, so the run ends in "new fixture" lines
+and exit status 1. The first run (12 decks, 354 pages) passed 186 pages.
+Two causes seen on the failing pages were fixed since (the pages weren't
+counted by cause): a numbered equation in touying, which rebuilds
+equations at one call site, fell back to text, and so did every equation
+with `#pause` on its earlier subslides (`hide`, now a phantom). What
+remains:
+
+- **Link colour**, the largest by far: touying's outlines, navigation bars
+  and sidebars (`long-generated`, `theme-dewdrop`, `theme-aqua`) are
+  internal links, which PowerPoint draws blue and underlined (§3.4).
+- **Outline entries:** fewer leader dots, and PowerPoint wraps the entries
+  elsewhere (`long-generated` p3).
+- **Aligned equations:** rows 1–2pt closer each, as in `equations` p6.
+- **Small offsets** of 1 to 3pt: lines with inline math, title baselines.

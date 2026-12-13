@@ -1,0 +1,80 @@
+# Export marks
+
+Frames may carry marks (`@library.Mark`, the frame item `Mark`), which are
+not upstream. A mark states structure that layout builds, where it builds
+it, for an exporter that needs that structure and could otherwise only
+infer it from the glyphs. The PPTX exporter is the first such exporter.
+
+## Why
+
+An editable export needs more than what is drawn. It must know which items
+are an equation's number, or how much room a hidden piece takes. Typst's
+frames do not record this, and upstream's exporters do not need it. The
+PDF exporter's tagging, for example, keeps the number inside the formula.
+Inferring such structure from spans, characters or geometry fails whenever
+a show rule, a captured value, a rebuilt equation or a font changes what
+the inference relies on. Only layout knows for sure, so layout states it.
+
+## The contract
+
+- **A mark changes nothing upstream does.**
+  - It draws nothing. It is not introspectable: the introspector, queries
+    and counters do not see it.
+  - Renderers and PDF tagging skip it.
+  - `Frame::hide` keeps it, as it keeps tags, but a `Hidden` mark: what
+    is hidden takes the room of the whole frame now, which `modify_frame`
+    marks. An `InlineEquation` mark stays: the piece still takes its room.
+  - A transform that layout skips on a frame with nothing else to group
+    still moves its marks (`Frame::transform_marks`).
+- **Layout decides as if there were no marks.**
+  - `Frame::is_empty` and `Frame::content_len` leave marks out.
+  - Inlining (`should_inline`), the empty-frame checks of grid and list
+    layout, and the migratable flow items do the same.
+  - So a frame inlines, groups and tests empty as upstream's does.
+- **The frame dump leaves marks out.** Stages that compare frames with
+  upstream (`paged`, the SVG and PDF stages) compare upstream's frames.
+  Their counts and byte-identical counts must not change when a mark is
+  added.
+- **Marks are frame data.** They are cached and replayed with their
+  frames, so incremental compilation needs nothing new. A frame's
+  fingerprint and its equality leave them out: identities derived from it
+  (the location of an element that holds a tiling) are upstream's, and so
+  are the paints and strokes layout compares. So nothing that caches by a
+  frame's fingerprint may depend on its marks.
+- **A pair is balanced in its frame.**
+  - `Start(kind)` and `End(kind)` come in pairs within one frame, and
+    the marks between them are balanced too. An `End` ends the last open
+    `Start` of its kind.
+  - Tags between them need not be: a tag in an equation may span its line
+    breaks, and so the regions it is broken across. An exporter takes the
+    blocks open at a part's end on into the next part, and those open at
+    a number's start on past it, one list for each number open (a
+    numbering may hold a numbered equation; the PPTX walker does).
+  - Inlining moves the items of a frame together, so a pair stays balanced
+    in whatever frame it ends up in. One region's pair never reaches
+    another's.
+- **Marks go where their frame goes.** Where layout drops a frame as
+  empty, its marks go with it. A mark is pushed into the frame whose
+  structure it states, never into one that layout may discard.
+
+## Marks
+
+| Mark | Where | States |
+| --- | --- | --- |
+| `Start(EquationNumber)` … `End(EquationNumber)` | `add_equation_number`, around the number's frame | the items of a numbered equation's number, in each region |
+| `Start(EquationPart(first~, end~, rows~))` … `End(..)` | `layout_equation_block`, around each region's frame of an equation broken across regions | the rows `first..end` of the `rows` that layout breaks the equation into; an empty region holds none |
+| `Start(EquationRow(row))` … `End(..)` | `layout_equation_block`, in each row's frame of an equation broken across regions, before the regions' frames are built | the items of the row with that index among the equation's rows |
+| `Hidden(size, baseline)` | `modify_frame`, after `Frame::hide` | content of that size and baseline was laid out here and hidden; its top left corner is at the mark |
+| `InlineEquation(size, baseline, after)` | `layout_equation_inline`, in each frame it gives the paragraph | the room of that piece of the equation on its line, with the spacing at its ends; its top left corner is at the mark. `after`: the spacing after it that layout gives the paragraph as items of their own (after an operator), merged as the paragraph merges them, which a line's end trims |
+
+## Adding a mark
+
+1. Add the variant or kind to `@library.Mark`, with what it states and
+   where it is pushed.
+2. Push it in layout, in the frame whose structure it states.
+3. Handle it where the compiler asks: every match over frame items must
+   decide. Skip it unless the code is an exporter that reads it.
+4. Check parity: the `paged`, `svg`, `svg-replay`, `pdf-semantic`,
+   `pdf-semantic-replay`, `pdftags`, `render` and `recompile` stages keep
+   their counts.
+5. Add it to the table above.
