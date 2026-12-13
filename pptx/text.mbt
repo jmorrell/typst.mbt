@@ -329,10 +329,11 @@ priv struct Item {
 priv struct TextUnit {
   /// The items in the order they are drawn.
   items : Array[Item]
-  /// The bars of the fractions in its inline equations.
-  rules : Array[Rule]
-  /// The hidden pieces of its equations.
-  rooms : Array[Room]
+  /// The bars of the fractions in its inline equations, once they are
+  /// all collected; units that share arrays get their own then.
+  mut rules : Array[Rule]
+  /// The hidden pieces of its equations, as `rules`.
+  mut rooms : Array[Room]
   /// The items' lines, once they are all collected.
   mut lines : Array[Line]
   /// Whether the paragraph is written right to left, once it is known.
@@ -480,15 +481,19 @@ fn plan_text(
         // PowerPoint shows them as equations (`m:phant`).
         let equations = Set([])
         unit.items.each(item => equations.insert(item.ctx.equation))
-        unit.rules.append(
-          collector.rules.filter(r => equations.contains(r.equation)),
-        )
-        unit.rooms.append(
-          collector.rooms.filter(p => {
+        // Fresh arrays: a unit set apart from another (scaled) shares
+        // them, and takes none of the other's.
+        unit.rules = [
+          ..unit.rules,
+          ..collector.rules.filter(r => equations.contains(r.equation)),
+        ]
+        unit.rooms = [
+          ..unit.rooms,
+          ..collector.rooms.filter(p => {
             equations.contains(p.equation) &&
             collector.equations[p.equation - 1] is Some(_)
           }),
-        )
+        ]
         // Layout's rows are lines of their own where the equation is text;
         // an equation PowerPoint shows is one line.
         for i, item in unit.items {
@@ -649,8 +654,8 @@ fn Collector::walk(
             self.start(container, ctx, Body, None)
           }
           // A row is in its part.
-          Marked(EquationRow(row)) =>
-            self.walk(sub, container, { ..self.within(sub, ctx), row, })
+          Marked(EquationRow(_)) =>
+            self.walk(sub, container, self.within(sub, ctx))
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))
@@ -1288,6 +1293,8 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
       )
       { ..ctx, equation: self.equations.length(), display, row: -1, }
     }
+    // A row of a broken equation.
+    Marked(EquationRow(row)) => { ..ctx, row, }
     // The rows of the equation that a region holds.
     Marked(EquationPart(first~, end~, rows~)) => {
       let drawing = if ctx.equation != 0 {

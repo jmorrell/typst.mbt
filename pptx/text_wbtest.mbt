@@ -3020,7 +3020,8 @@ test "what an equation cannot show is told, wherever it is" {
 
 ///|
 test "a part that draws only what PowerPoint cannot hold is told" {
-  // An equation in a row is what the row draws.
+  // An equation in a row is what the row draws. Rows of an equation that
+  // is text break where layout's do, whatever their text, in a heading too.
   inspect(
     boxes(
       (
@@ -3028,6 +3029,8 @@ test "a part that draws only what PowerPoint cannot hold is told" {
         #|#show math.equation: set block(breakable: true)
         #|$ a \ b \ c \ #box(width: 1em, height: 1em, fill: red) $
         #|$ a \ b \ c \ #box[$d$] $
+        #|$ "A-" \ "B+" \ c \ #box[d] $
+        #|= #v(20pt) $ p \ q \ r \ #box[s] $
       ),
     ),
     content=(
@@ -3046,6 +3049,28 @@ test "a part that draws only what PowerPoint cannot hold is told" {
       #|    "𝑐" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    inline "𝑑" NewComputerModernMath 12.77 #000000 en
+      #|box 11.61,9.7 232.26x43.24
+      #|  par center spacing 15.01 as 100% margin 120.77
+      #|    "A-" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
+      #|    "B+" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
+      #|    "𝑐" NewComputerModernMath 12.77 #000000 en
+      #|slide 3
+      #|box 11.61,8.34 232.26x15.4
+      #|  par left spacing 17.03 as 100% indent 52.19
+      #|    "d" NewComputerModernMath 12.77 #000000 en
+      #|slide 4
+      #|box 11.61,8.93 232.26x37.06 heading
+      #|  par left spacing 23 as 100%
+      #|    "𝑝" NewComputerModernMath 17.88 #000000 en
+      #|    <br>
+      #|    "𝑞" NewComputerModernMath 17.88 #000000 en
+      #|box 11.61,8.93 232.26x34.82 heading
+      #|  par center spacing 24.04 as 100% margin 18.55
+      #|    "𝑟" NewComputerModernMath 17.88 #000000 en
+      #|    <br>
+      #|    "s" NewComputerModernMath 17.88 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|warning: PowerPoint's equations cannot hold `box` (the equation is text)
       #|
@@ -3125,6 +3150,8 @@ test "an inline equation's spacing is its own on any line, in any direction" {
         #|
         #|#pagebreak()
         #|$x$ #h(4em) foo
+        #|
+        #|A $x$ and #box(scale(120%, reflow: true)[$y$])
       ),
     ),
     content=(
@@ -3152,6 +3179,14 @@ test "an inline equation's spacing is its own on any line, in any direction" {
       #|box 63.04,6.51 14.58x14 nowrap
       #|  par left spacing 14
       #|    "foo" Libertinus Serif 11 #000000 en
+      #|box 10,28.94 200x14.39
+      #|  par left spacing 14.39 as 109%
+      #|    "A " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|    " and" Libertinus Serif 11 #000000 en
+      #|box 48.74,26.53 6.84x17.6 nowrap
+      #|  par left spacing 17.6 as 111.08%
+      #|    inline "𝑦" NewComputerModernMath 13.2 #000000 en
       #|
     ),
   )
