@@ -383,10 +383,8 @@ fn at_size(size : @library.MathSize, formula : Formula) -> Formula {
 /// appended to `out`. At another size (`script(..)`, `display(..)`) each
 /// piece is marked with it (`at_size`), as Typst's styles are on each item:
 /// line breaks, alignment points and operators stay pieces of the row,
-/// and `join_runs` joins neighbours of one size. A large operator stays at
-/// the size around it: `m:nary` gives its sign no size of its own, and its
-/// operand need not share the operator's. Its limits keep theirs: they
-/// are marked where they are at the operator's size.
+/// and `join_runs` joins neighbours of one size. A large operator is
+/// marked too; it takes its operand after (`with_operand`).
 fn MathReader::sized_atoms(
   self : MathReader,
   content : @library.Content,
@@ -402,14 +400,6 @@ fn MathReader::sized_atoms(
     let atom = out[i]
     match atom {
       { head: Break, .. } | { node: AlignPoint, .. } => ()
-      { head: NaryHead, node: Nary(op, sub~, sup~, limits~, body), .. } => {
-        let mark = (f : Formula?) => f.map(f => at_size(size, f))
-        out[i] = {
-          ..atom,
-          node: Nary(op, sub=mark(sub), sup=mark(sup), limits~, body),
-        }
-      }
-      { head: NaryHead, .. } => ()
       _ => out[i] = { ..atom, node: at_size(size, atom.node), }
     }
   }
@@ -624,21 +614,38 @@ fn assemble_from(
 }
 
 ///|
+/// A large operator with its operand. One given a size of its own
+/// (`MathReader::sized_atoms`) is set at it with an operand at that size
+/// (`script(sum x)`, or none); else it keeps the size around it, as
+/// `m:nary` gives its sign no size apart from its operand's, and its
+/// limits keep theirs. A hidden operator takes the hidden start of its
+/// operand; what is shown of it follows.
 fn with_operand(head : Formula, body : Array[Formula]) -> Array[Formula] {
+  guard head is Hidden(head) else { return [operand_of(head, join_runs(body))] }
+  let mut n = 0
+  while n < body.length() && body[n] is Hidden(_) {
+    n += 1
+  }
+  let hidden = body[:n].map(f => if f is Hidden(f) { f } else { f })
+  [Hidden(operand_of(head, join_runs(hidden))), ..body[n:]]
+}
+
+///|
+/// A large operator with an operand (`with_operand`).
+fn operand_of(head : Formula, body : Formula) -> Formula {
   match head {
-    Nary(op, sub~, sup~, limits~, _) =>
-      [Nary(op, sub~, sup~, limits~, join_runs(body))]
-    // A hidden operator takes the hidden start of its operand; what is
-    // shown of it follows.
-    Hidden(Nary(op, sub~, sup~, limits~, _)) => {
-      let mut n = 0
-      while n < body.length() && body[n] is Hidden(_) {
-        n += 1
+    Nary(op, sub~, sup~, limits~, _) => Nary(op, sub~, sup~, limits~, body)
+    Sized(size, Nary(op, sub~, sup~, limits~, _)) =>
+      match body {
+        Sized(s, inner) if s == size =>
+          Sized(size, Nary(op, sub~, sup~, limits~, inner))
+        Row([]) => Sized(size, Nary(op, sub~, sup~, limits~, body))
+        body => {
+          let mark = (f : Formula?) => f.map(f => at_size(size, f))
+          Nary(op, sub=mark(sub), sup=mark(sup), limits~, body)
+        }
       }
-      let hidden = body[:n].map(f => if f is Hidden(f) { f } else { f })
-      [Hidden(Nary(op, sub~, sup~, limits~, join_runs(hidden))), ..body[n:]]
-    }
-    head => [head, ..body]
+    head => Row([head, body])
   }
 }
 
