@@ -125,15 +125,16 @@ fn split_lines(
   // baseline (`layout_equation_inline` trims its descent), and the line's
   // baseline a glyph's below it (a fraction alone), while lines are more
   // than an em apart. A piece with no glyph of its own (hidden) is on its
-  // line too, if the equation has items there.
+  // line too, whatever the line holds.
   for room in rooms {
     let holding = lines.filter(line => {
+      !room.hidden ||
       line.items.iter().any(i => i.ctx.equation == room.equation)
     })
     let mut best : Line? = None
     for line in holding {
       let size = line.items.fold(init=0.0, (m, i) => {
-        if i.ctx.equation == room.equation {
+        if i.ctx.equation == room.equation || !room.hidden {
           @cmp.maximum(m, i.size)
         } else {
           m
@@ -215,7 +216,16 @@ fn continues_line(line : Line, items : Array[Item], i : Int32) -> Bool {
   let item = items[i]
   let size = line.items.fold(init=item.size, (m, i) => @cmp.maximum(m, i.size))
   let dy = item.y - line.y
-  if item.ctx.equation != 0 && items[i - 1].ctx.equation == item.ctx.equation {
+  let before = items[i - 1]
+  // Layout's rows of a broken equation are lines of their own.
+  if item.ctx.equation != 0 &&
+    before.ctx.equation == item.ctx.equation &&
+    before.ctx.row >= 0 &&
+    item.ctx.row >= 0 &&
+    before.ctx.row != item.ctx.row {
+    return false
+  }
+  if item.ctx.equation != 0 && before.ctx.equation == item.ctx.equation {
     // A limit or a fraction's part under the equation's other pieces, or
     // a piece further right, such as a tall delimiter that layout
     // assembled with its baseline at its bottom piece's; a broken
@@ -798,12 +808,19 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   }
   guard pieces.length() > 1 else { return [unit] }
   pieces.map(items => {
-    ..unit,
-    items,
-    lines: split_lines(items, unit.rtl, unit.rules, unit.rooms),
-    par: None,
-    // A display equation keeps its column.
-    hug: !items.iter().all(i => i.ctx.display),
+    // A piece of a line takes the rooms of its own equations only.
+    let rooms = unit.rooms.filter(room => {
+      items.iter().any(i => i.ctx.equation == room.equation)
+    })
+    {
+      ..unit,
+      items,
+      rooms,
+      lines: split_lines(items, unit.rtl, unit.rules, rooms),
+      par: None,
+      // A display equation keeps its column.
+      hug: !items.iter().all(i => i.ctx.display),
+    }
   })
 }
 

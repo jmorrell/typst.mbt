@@ -988,7 +988,8 @@ XML.
     equation in it), and with as many rows one region could show another's,
     whatever its source (a `let`, an operator's name). Every line must
     tell: one that holds what the reader cannot read may break where the
-    reader does not (`context`), so the whole equation is text. A part
+    reader does not (`context`), so the whole equation is text; its rows
+    stay lines of their own, as layout marks them. A part
     that draws nothing but what PowerPoint cannot hold is told, and what draws nothing (hidden) tells nothing. An
     equation that draws no text has nothing to be placed by, and is told. A tag that spans a line break
     (touying's `#hide`) goes on in the next part, and the number takes

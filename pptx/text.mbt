@@ -251,6 +251,10 @@ priv struct Context {
   equation : Int32
   /// Whether the equation is a block of its own, which is a paragraph.
   display : Bool
+  /// The row of a broken equation the item is in, as layout marks it
+  /// (`EquationRow`), -1 if none or if PowerPoint shows the equation: the
+  /// rows of an equation that is text are lines of their own.
+  row : Int32
   /// Whether the item is in a display equation's number, whose units hug
   /// their text (`Collector::number_unit`).
   number : Bool
@@ -448,6 +452,7 @@ fn plan_text(
     script: 0,
     equation: 0,
     display: false,
+    row: -1,
     number: false,
     cell: None,
     code: false,
@@ -484,6 +489,14 @@ fn plan_text(
             collector.equations[p.equation - 1] is Some(_)
           }),
         )
+        // Layout's rows are lines of their own where the equation is text;
+        // an equation PowerPoint shows is one line.
+        for i, item in unit.items {
+          if item.ctx.row >= 0 &&
+            collector.equations[item.ctx.equation - 1] is Some(_) {
+            unit.items[i] = { ..item, ctx: { ..item.ctx, row: -1, }, }
+          }
+        }
         unit.rtl = base_rtl(unit.items)
         unit.lines = split_lines(unit.items, unit.rtl, unit.rules, unit.rooms)
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
@@ -636,8 +649,8 @@ fn Collector::walk(
             self.start(container, ctx, Body, None)
           }
           // A row is in its part.
-          Marked(EquationRow(_)) =>
-            self.walk(sub, container, self.within(sub, ctx))
+          Marked(EquationRow(row)) =>
+            self.walk(sub, container, { ..self.within(sub, ctx), row, })
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))
@@ -758,24 +771,25 @@ type EquationRows = Map[@library.Location, Map[Int32, String]]
 ///|
 /// What each row of the pages' broken equations draws.
 fn equation_rows(pages : Array[PageModel]) -> EquationRows {
-  let out : EquationRows = Map([])
+  let built : Map[@library.Location, Map[Int32, StringBuilder]] = Map([])
   fn visit(block : Block, equation : @library.Location?, row : Int32?) -> Unit {
     let rows = (loc : @library.Location) => {
-      match out.get(loc) {
+      match built.get(loc) {
         Some(rows) => rows
         None => {
           let rows = Map([])
-          out[loc] = rows
+          built[loc] = rows
           rows
         }
       }
     }
     let (equation, row) = match block.kind {
-      Equation(_) => (block.elem.bind(e => e.location()), None)
+      // An equation in a row is what the row draws.
+      Equation(_) if row is None => (block.elem.bind(e => e.location()), None)
       Marked(EquationRow(index)) => {
         // A row may draw no text (it is hidden).
         if equation is Some(loc) && !rows(loc).contains(index) {
-          rows(loc)[index] = ""
+          rows(loc)[index] = StringBuilder()
         }
         (equation, Some(index))
       }
@@ -785,9 +799,10 @@ fn equation_rows(pages : Array[PageModel]) -> EquationRows {
       match child {
         Sub(sub) => visit(sub, equation, row)
         Leaf({ item: Text(text), .. }) =>
-          if equation is Some(loc) && row is Some(index) {
-            let rows = rows(loc)
-            rows[index] = rows.get(index).unwrap_or("") + text.text
+          if equation is Some(loc) &&
+            row is Some(index) &&
+            rows(loc).get(index) is Some(drawn) {
+            drawn.write_string(text.text)
           }
         Leaf(_) => ()
       }
@@ -796,6 +811,12 @@ fn equation_rows(pages : Array[PageModel]) -> EquationRows {
 
   for page in pages {
     visit(page.root, None, None)
+  }
+  let out : EquationRows = Map([])
+  for loc, rows in built {
+    out[loc] = Map::from_iter(
+      rows.iter().map(entry => (entry.0, entry.1.to_string())),
+    )
   }
   out
 }
@@ -1265,7 +1286,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           graphics: false,
         }),
       )
-      { ..ctx, equation: self.equations.length(), display, }
+      { ..ctx, equation: self.equations.length(), display, row: -1, }
     }
     // The rows of the equation that a region holds.
     Marked(EquationPart(first~, end~, rows~)) => {

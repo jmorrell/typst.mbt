@@ -2591,7 +2591,8 @@ test "each region's part of a broken equation is an equation of its own" {
   // A tag that spans a line break spans the regions too: it goes on in the
   // next part, and the number takes nothing from it. A line that holds
   // what the reader cannot read tells nothing of its row (`context` may
-  // break it): the whole equation is text. Lines that
+  // break it): the whole equation is text, its rows lines of their own.
+  // Lines that
   // layout does not break at (in `limits`) are no rows of their own. In a
   // heading, each part is a paragraph of its own.
   inspect(
@@ -2618,15 +2619,19 @@ test "each region's part of a broken equation is an equation of its own" {
     content=(
       #|slide 1
       #|box 11.61,9.7 232.26x39.1
-      #|  par left spacing 39.1 as 100% indent 52.36
-      #|    "𝑎𝑏" NewComputerModernMath 12.77 #000000 en
+      #|  par left spacing 14.09 as 100% margin 52.82 indent -0.45
+      #|    "𝑎" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
+      #|    "𝑏" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
       #|    "𝑐" NewComputerModernMath 12.77 #000000 en underline
       #|box 106.77,21.57 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(1)" NewComputerModernMath 12.77 #000000 en
       #|box 11.61,9.7 232.26x25.01
-      #|  par center spacing 25.01 as 100% margin 120.77
+      #|  par center spacing 14.09 as 100% margin 120.77
       #|    "𝑑" NewComputerModernMath 12.77 #000000 en underline
+      #|    <br>
       #|    "𝑒" NewComputerModernMath 12.77 #000000 en
       #|box 227.55,14.52 16.33x17 nowrap
       #|  par left spacing 17
@@ -2646,8 +2651,12 @@ test "each region's part of a broken equation is an equation of its own" {
       #|    "(2)" NewComputerModernMath 12.77 #000000 en
       #|slide 3
       #|box 11.61,9.7 232.26x39.1
-      #|  par left spacing 39.1 as 100% indent 52.36
-      #|    "𝑎𝑏𝑐" NewComputerModernMath 12.77 #000000 en
+      #|  par left spacing 14.09 as 100% margin 52.82 indent -0.45
+      #|    "𝑎" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
+      #|    "𝑏" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
+      #|    "𝑐" NewComputerModernMath 12.77 #000000 en
       #|box 106.77,21.57 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(3)" NewComputerModernMath 12.77 #000000 en
@@ -3011,18 +3020,32 @@ test "what an equation cannot show is told, wherever it is" {
 
 ///|
 test "a part that draws only what PowerPoint cannot hold is told" {
+  // An equation in a row is what the row draws.
   inspect(
     boxes(
       (
         #|#set page(width: 220pt, height: 62pt, margin: 10pt, columns: 2)
         #|#show math.equation: set block(breakable: true)
         #|$ a \ b \ c \ #box(width: 1em, height: 1em, fill: red) $
+        #|$ a \ b \ c \ #box[$d$] $
       ),
     ),
     content=(
+      #|slide 1
       #|box 11.61,9.7 232.26x39.1
       #|  par left spacing 39.1 as 100% indent 52.36
       #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 12.77 #000000 en
+      #|box 11.61,33.36 232.26x15.4
+      #|  par center spacing 17.03 as 100% margin 120.77
+      #|    "𝑎" NewComputerModernMath 12.77 #000000 en
+      #|slide 2
+      #|box 11.61,9.7 232.26x42.18
+      #|  par left spacing 14.09 as 100% margin 52.27 indent 0.65
+      #|    "𝑏" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
+      #|    "𝑐" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
+      #|    inline "𝑑" NewComputerModernMath 12.77 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|warning: PowerPoint's equations cannot hold `box` (the equation is text)
       #|
@@ -3049,11 +3072,15 @@ test "what draws nothing tells nothing" {
       #|slide 1
       #|slide 2
       #|box 11.61,34.03 232.26x25.01
-      #|  par left spacing 25.01 as 100% indent 52.36
-      #|    "𝑎𝑏" NewComputerModernMath 12.77 #000000 en
+      #|  par left spacing 17.31 as 100% margin 52.91 indent -0.55
+      #|    "𝑎" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
+      #|    "𝑏" NewComputerModernMath 12.77 #000000 en
       #|box 11.61,9.7 232.26x24.87
-      #|  par center spacing 24.87 as 100% margin 120.77
-      #|    "𝑐d" NewComputerModernMath 12.77 #000000 en
+      #|  par center spacing 17.17 as 100% margin 120.77
+      #|    "𝑐" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
+      #|    "d" NewComputerModernMath 12.77 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|warning: PowerPoint's equations cannot hold `box` (the equation is text)
       #|
@@ -3095,6 +3122,9 @@ test "an inline equation's spacing is its own on any line, in any direction" {
         #|#block(width: 20pt)[$a + #h(1em) frac(1/2, 3)$]
         #|
         #|#block(width: 40pt)[A#h(5pt)$a + #hide[bbbb]$ foo]
+        #|
+        #|#pagebreak()
+        #|$x$ #h(4em) foo
       ),
     ),
     content=(
@@ -3108,14 +3138,20 @@ test "an inline equation's spacing is its own on any line, in any direction" {
       #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑎 +  (1/2)/3" NewComputerModernMath 11 #000000 en
       #|slide 2
-      #|box 10,6.86 40x43.17
+      #|box 10,6.86 41.29x43.17
       #|  par left spacing 14.39 as 109.02%
       #|    "A" Libertinus Serif 11 #000000 en
       #|    " " NewComputerModernMath 11 #000000 en tracking 1.35
       #|    inline "𝑎 +" NewComputerModernMath 11 #000000 en
       #|    <br>
-      #|    " " Libertinus Serif 11 #000000 en tracking 21.71
       #|    " foo" Libertinus Serif 11 #000000 en
+      #|slide 3
+      #|box 10,6.52 9.04x14.66 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|box 63.04,6.51 14.58x14 nowrap
+      #|  par left spacing 14
+      #|    "foo" Libertinus Serif 11 #000000 en
       #|
     ),
   )
@@ -3135,8 +3171,10 @@ test "what a wrapped piece cannot show is in its row" {
     ),
     content=(
       #|box 11.61,9.7 232.26x46.09
-      #|  par left spacing 46.09 as 100% indent 52.36
-      #|    "𝑎𝑏" NewComputerModernMath 12.77 #000000 en
+      #|  par left spacing 38.39 as 100% margin 52.91 indent -0.55
+      #|    "𝑎" NewComputerModernMath 12.77 #000000 en
+      #|    <br>
+      #|    "𝑏" NewComputerModernMath 12.77 #000000 en
       #|box 11.61,9.7 232.26x25.01
       #|  par center spacing 25.01 as 100% margin 120.77
       #|    display "𝑐; 𝑑" NewComputerModernMath 12.77 #000000 en
