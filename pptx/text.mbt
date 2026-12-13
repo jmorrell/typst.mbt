@@ -828,6 +828,8 @@ fn Collector::marked_room(
   guard ctx.equation != 0 else { return }
   for placed in block.marks {
     let (size, baseline, after, hidden) = match placed.item {
+      // An inline equation's pieces hold what they hide, each on its line.
+      Mark(Hidden(_, _)) if !ctx.display => continue
       Mark(Hidden(size, baseline)) =>
         (size, baseline, @library.Abs::zero(), true)
       Mark(InlineEquation(size, baseline, after)) =>

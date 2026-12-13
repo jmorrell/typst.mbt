@@ -2589,8 +2589,9 @@ test "spacing at an equation's ends is the equation's" {
 ///|
 test "each region's part of a broken equation is an equation of its own" {
   // A tag that spans a line break spans the regions too: it goes on in the
-  // next part, and the number takes nothing from it. What one part holds
-  // that PowerPoint cannot show leaves the other an equation. Lines that
+  // next part, and the number takes nothing from it. A line that holds
+  // what the reader cannot read tells nothing of its row (`context` may
+  // break it): the whole equation is text. Lines that
   // layout does not break at (in `limits`) are no rows of their own. In a
   // heading, each part is a paragraph of its own.
   inspect(
@@ -2646,7 +2647,7 @@ test "each region's part of a broken equation is an equation of its own" {
       #|slide 3
       #|box 11.61,9.7 232.26x39.1
       #|  par left spacing 39.1 as 100% indent 52.36
-      #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 12.77 #000000 en
+      #|    "𝑎𝑏𝑐" NewComputerModernMath 12.77 #000000 en
       #|box 106.77,21.57 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(3)" NewComputerModernMath 12.77 #000000 en
@@ -2855,6 +2856,7 @@ test "a part's rows are layout's, by where their text comes from" {
         #|$ (pair) \ 1/2 \ 2/1 \ #context [] $
         #|$ (a \ b) \ sin/cos \ cos/sin \ #context [] $
         #|$ #math.lr[( \ #hide[a] '] \ ' \ #context [] $
+        #|$ a #context { linebreak() } 1/2 \ 2/1 \ #context [] $
       ),
     ),
     content=(
@@ -2948,6 +2950,18 @@ test "a part's rows are layout's, by where their text comes from" {
       #|    "‘" NewComputerModernMath 18 #000000 en
       #|    <br>
       #|    "′" NewComputerModernMath 18 #000000 en
+      #|slide 23
+      #|box 8.57,7.32 342.86x21.8
+      #|  par center spacing 23.99 as 100%
+      #|    "𝑎" NewComputerModernMath 18 #000000 en
+      #|slide 24
+      #|box 8.57,13.66 342.86x39.22
+      #|  par center spacing 39.22 as 100%
+      #|    "1/2" NewComputerModernMath 18 #000000 en
+      #|slide 25
+      #|box 8.57,13.66 342.86x39.22
+      #|  par center spacing 39.22 as 100%
+      #|    "2/1" NewComputerModernMath 18 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|warning: PPTX export could not tell which lines of an equation are in which column or page (the equation is text)
       #|warning: PowerPoint's equations cannot hold `context` (the equation is text)
@@ -3036,7 +3050,7 @@ test "what draws nothing tells nothing" {
       #|slide 2
       #|box 11.61,34.03 232.26x25.01
       #|  par left spacing 25.01 as 100% indent 52.36
-      #|    display "𝑎; 𝑏" NewComputerModernMath 12.77 #000000 en
+      #|    "𝑎𝑏" NewComputerModernMath 12.77 #000000 en
       #|box 11.61,9.7 232.26x24.87
       #|  par center spacing 24.87 as 100% margin 120.77
       #|    "𝑐d" NewComputerModernMath 12.77 #000000 en
@@ -3080,7 +3094,7 @@ test "an inline equation's spacing is its own on any line, in any direction" {
         #|
         #|#block(width: 20pt)[$a + #h(1em) frac(1/2, 3)$]
         #|
-        #|#block(width: 40pt)[$a + #hide[bbbb]$ foo]
+        #|#block(width: 40pt)[A#h(5pt)$a + #hide[bbbb]$ foo]
       ),
     ),
     content=(
@@ -3096,6 +3110,8 @@ test "an inline equation's spacing is its own on any line, in any direction" {
       #|slide 2
       #|box 10,6.86 40x43.17
       #|  par left spacing 14.39 as 109.02%
+      #|    "A" Libertinus Serif 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking 1.35
       #|    inline "𝑎 +" NewComputerModernMath 11 #000000 en
       #|    <br>
       #|    " " Libertinus Serif 11 #000000 en tracking 21.71

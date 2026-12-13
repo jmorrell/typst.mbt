@@ -155,7 +155,14 @@ pub fn Frame::kind(self : Frame) -> FrameKind {
 /// Whether the frame contains no items. Marks count for nothing
 /// ([Frame::content_len]).
 pub fn Frame::is_empty(self : Frame) -> Bool {
-  self.content_len(limit=1) == 0
+  // From the end: what was pushed last is content more often than not, so
+  // marks before it are not scanned again for each push.
+  for i = self.items.length() - 1; i >= 0; i = i - 1 {
+    if !(self.items[i].1 is Mark(_)) {
+      return false
+    }
+  }
+  true
 }
 
 ///|

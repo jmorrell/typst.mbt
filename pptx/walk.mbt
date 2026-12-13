@@ -295,8 +295,10 @@ fn Walker::equation(self : Walker) -> (Int32, @library.Location?)? {
       (loc, { kind: Equation(_), .. }) => return Some((i, loc))
       (_, { kind: Marked(EquationPart(..) | EquationRow(_)), .. }) =>
         for j = i - 1; j >= 0; j = j - 1 {
-          if self.stack[j] is (loc, { kind: Equation(_), .. }) {
-            return Some((i, loc))
+          match self.stack[j] {
+            (loc, { kind: Equation(_), .. }) => return Some((i, loc))
+            (_, { kind: Detached(_), .. }) => return None
+            _ => ()
           }
         }
       (_, { kind: Detached(_), .. }) => return None

@@ -321,7 +321,7 @@ fn read_equation(
   let (first, end) = match rows {
     None => (0, lines.length())
     Some((first, end, all)) if all == lines.length() &&
-      rows_drawn(lines, reader.flags, drawn_rows) &&
+      rows_drawn(lines, drawn_rows) &&
       0 <= first &&
       first < end &&
       end <= all => (first, end)
@@ -354,21 +354,14 @@ fn read_equation(
 /// tells, on every page (`equation_rows`): the count of rows is not
 /// enough, as layout may break where the reader does not (a fence around a
 /// line break, an equation in it), and with as many rows one region could
-/// show another's. A line that holds what PowerPoint cannot show is text
-/// in any case, and tells nothing.
-fn rows_drawn(
-  lines : Array[Formula],
-  flags : Array[(Int32, Flag)],
-  drawn : Array[String]?,
-) -> Bool {
+/// show another's. Every line must tell: one that holds what the reader
+/// cannot read (`context`) may hold breaks of its own.
+fn rows_drawn(lines : Array[Formula], drawn : Array[String]?) -> Bool {
   guard drawn is Some(drawn) && drawn.length() == lines.length() else {
     return false
   }
   lines
-  .mapi((i, line) => {
-    flags.iter().any(entry => entry.0 == i && entry.1 is Unsupported(_)) ||
-    match_drawn(line, drawn[i]) is Some(_)
-  })
+  .mapi((i, line) => match_drawn(line, drawn[i]) is Some(_))
   .iter()
   .all(ok => ok)
 }
