@@ -1249,8 +1249,13 @@ fn Collector::draw(self : Collector, item : Item) -> Unit {
   let text = item.source
   drawing.drawn.write_string(text.text)
   if drawing.space is None {
+    drawing.space = Some(text.font.math().space_width.get())
+  }
+  // From the equation's math font (upstream's `style_for_script_scale`),
+  // not a fallback font's glyph drawn first.
+  if drawing.scales is None &&
+    text.font.font().info().flags.contains(@library.font_flags_math) {
     let math = text.font.math()
-    drawing.space = Some(math.space_width.get())
     drawing.scales = Some(
       (
         math.script_percent_scale_down.to_double() / 100.0,
@@ -1315,7 +1320,8 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
             formula,
             display: drawing.display,
             placed: false,
-            // A drawn equation has a glyph; Typst's defaults otherwise.
+            // Typst's own where no glyph is in a math font
+            // (`MathConstants::fallback`).
             scales: drawing.scales.unwrap_or((0.7, 0.5)),
           })
         }

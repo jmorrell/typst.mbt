@@ -72,14 +72,16 @@ fn omml_of(
 }
 
 ///|
-/// The size Typst sets a formula marked with sizes at, and the formula:
-/// the innermost (`at_size` keeps only one, but a size is Typst's, not a
-/// step).
-fn innermost(formula : Formula) -> (@library.MathSize, Formula) {
-  match formula {
-    Sized(_, Sized(_, _) as inner) => innermost(inner)
-    Sized(size, inner) => (size, inner)
-    formula => (Text, formula)
+/// The size Typst sets a formula marked `Sized(size, inner)` at, and the
+/// formula: the innermost (`at_size` keeps only one, but a size is
+/// Typst's, not a step).
+fn innermost(
+  size : @library.MathSize,
+  inner : Formula,
+) -> (@library.MathSize, Formula) {
+  match inner {
+    Sized(size, inner) => innermost(size, inner)
+    inner => (size, inner)
   }
 }
 
@@ -213,11 +215,10 @@ fn omml_nodes(
       }
       out
     }
-    Sized(_, _) => {
-      let (size, formula) = innermost(formula)
-      let level = MathLevel::of(size)
-      if level.depth() == text.level.depth() {
-        omml_nodes(formula, { ..text, level, }, aligned~)
+    Sized(size, inner) => {
+      let (size, formula) = innermost(size, inner)
+      if MathLevel::of(size).depth() == text.level.depth() {
+        omml_nodes(formula, text, aligned~)
       } else {
         // A box's argument is at the size around it, where `m:argSz`
         // moves it from (measured in PowerPoint 16.115).
@@ -530,8 +531,8 @@ fn MathText::enter(
     return ([], { ..self, level: natural, }, None)
   }
   let (level, formula) = match f {
-    Sized(_, _) => {
-      let (size, inner) = innermost(f)
+    Sized(size, inner) => {
+      let (size, inner) = innermost(size, inner)
       (MathLevel::of(size), Some(inner))
     }
     f => (self.level, Some(f))
@@ -594,9 +595,10 @@ fn omml_run(run : MathRun, text : MathText) -> @xml.XmlNode {
 /// The style PowerPoint sets math in (TeX's, measured in PowerPoint
 /// 16.115): display and text at the equation's size, script and
 /// script-script at Cambria Math's `scriptPercentScaleDown` and
-/// `scriptScriptPercentScaleDown`. Display and text differ only in where
-/// limits go, which the formula says (`Formula::Nary`), so they are one
-/// level.
+/// `scriptScriptPercentScaleDown`. Display and text style are at one
+/// size, so they are one level; where limits go the formula says
+/// (`Formula::Nary`), and whether a fraction's parts are a level smaller
+/// the equation's mode (`MathText::fraction`).
 priv enum MathLevel {
   TextLevel
   ScriptLevel
@@ -719,7 +721,8 @@ fn linear_in(formula : Formula, top~ : Bool) -> String {
     Row(nodes) =>
       nodes
       .mapi((i, n) => {
-        match n {
+        // Sizes are not text (`unicode_script` neither).
+        match unsized(n) {
           Chars(run) if top && !(run.look is Text) =>
             spaced(run.drawn, after=i > 0)
           n => linear_in(n, top~)
@@ -841,7 +844,7 @@ fn unicode_script(formula : Formula, up : Bool) -> String? {
     Row(nodes) => {
       let buf = StringBuilder()
       for n in nodes {
-        guard n is Chars(run) && run.look is (Any | Default) else {
+        guard unsized(n) is Chars(run) && run.look is (Any | Default) else {
           return None
         }
         buf.write_string(run.text)
