@@ -360,7 +360,45 @@ fn sized(
   if size == size_in(around) {
     formula
   } else {
-    Sized(size, formula)
+    at_size(size, formula)
+  }
+}
+
+///|
+/// A formula at `size`, unless a part of it set inside says its own: the
+/// size is Typst's, not a step from what is around it.
+fn at_size(size : @library.MathSize, formula : Formula) -> Formula {
+  match formula {
+    Sized(_, _) => formula
+    formula => Sized(size, formula)
+  }
+}
+
+///|
+/// The atoms of content set in `chain` inside what is set in `around`,
+/// appended to `out`. At another size (`script(..)`, `display(..)`) each
+/// piece is marked with it (`at_size`), as Typst's styles are on each item:
+/// line breaks, alignment points and operators stay pieces of the row,
+/// and `join_runs` joins neighbours of one size. A large operator stays at
+/// the size around it: `m:nary` gives its sign no size of its own, and its
+/// operand need not share the operator's.
+fn MathReader::sized_atoms(
+  self : MathReader,
+  content : @library.Content,
+  chain : @library.StyleChain,
+  around~ : @library.StyleChain,
+  out : Array[Atom],
+) -> Unit {
+  let start = out.length()
+  self.atoms(content, chain, out)
+  let size = size_in(chain)
+  guard size != size_in(around) else { return }
+  for i in start..<out.length() {
+    let atom = out[i]
+    guard !(atom.head is (Break | NaryHead)) && !(atom.node is AlignPoint) else {
+      continue
+    }
+    out[i] = { ..atom, node: at_size(size, atom.node), }
   }
 }
 
@@ -464,11 +502,27 @@ fn keeps_space(
 
 ///|
 /// Nodes as a row, with neighbouring runs of one colour and look joined,
-/// and neighbouring hidden pieces one phantom: PowerPoint spaces an
-/// operator by its neighbours in the phantom, as Typst does in the row.
+/// neighbours at one size one piece at it (`MathReader::sized_atoms`), and
+/// neighbouring hidden pieces one phantom: PowerPoint spaces an operator by
+/// its neighbours in the phantom, as Typst does in the row.
 fn join_runs(nodes : Array[Formula]) -> Formula {
+  let grouped : Array[Formula] = []
+  let mut i = 0
+  while i < nodes.length() {
+    guard nodes[i] is Sized(size, _) else {
+      grouped.push(nodes[i])
+      i += 1
+      continue
+    }
+    let inner = []
+    while nodes.get(i) is Some(Sized(s, f)) && s == size {
+      inner.push(f)
+      i += 1
+    }
+    grouped.push(Sized(size, join_runs(inner)))
+  }
   let row = []
-  for node in nodes {
+  for node in grouped {
     match (row.last(), node) {
       (Some(Hidden(a)), Hidden(b)) =>
         row[row.length() - 1] = Hidden(
@@ -590,22 +644,12 @@ fn MathReader::atoms(
     }
   } else if content.is_(@library.styled_elem()) {
     let inner = chain.chain(@library.StyledElem::styles(content))
-    let start = out.length()
-    self.atoms(@library.StyledElem::child(content), inner, out)
-    // At another size (`script(..)`, `display(..)`), the pieces are one,
-    // of the size. A large operator or an operator's name stays a piece
-    // that takes what follows it, at the size around it.
-    if size_in(inner) != size_in(chain) && out.length() > start {
-      match out[start:] {
-        [{ head: NaryHead | FuncHead, .. }] => ()
-        [one] => out[start] = { ..one, node: Sized(size_in(inner), one.node), }
-        atoms => {
-          let node = Sized(size_in(inner), assemble(atoms.to_owned()))
-          out.truncate(start)
-          out.push({ node, class: Some(Normal), head: NoHead, spaced: false, })
-        }
-      }
-    }
+    self.sized_atoms(
+      @library.StyledElem::child(content),
+      inner,
+      around=chain,
+      out,
+    )
   } else if @library.HideElem::of(content) is Some(hide) {
     // Typst lays the body out as ever, spaced by its classes, and draws
     // none of it (`HideElem`'s show rule styles it hidden).
@@ -1217,7 +1261,7 @@ fn MathReader::lr(
     parts.map(part => {
       let atoms = []
       for entry in part {
-        self.atoms(entry.0, entry.1, atoms)
+        self.sized_atoms(entry.0, entry.1, around=chain, atoms)
       }
       assemble(atoms)
     }),
@@ -1484,7 +1528,7 @@ fn limits_of(
   } else {
     // A hidden base is a group (its tags are items of their own), which
     // has no limits (`MathItem::wrap`).
-    match atom.node {
+    match unsized(atom.node) {
       Chars({ text, .. }) | Nary(text, _, ..) if text.char_length() == 1 =>
         @library.MathLimits::for_char(first_char(text).unwrap())
       _ => Never
