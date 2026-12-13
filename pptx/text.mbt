@@ -722,6 +722,9 @@ priv struct Phantom {
 fn Collector::phantom(self : Collector, block : Block, ctx : Context) -> Unit {
   guard ctx.equation != 0 &&
     block.elem.bind(@library.HideElem::of) is Some(_) &&
+    // What a number hides is not the equation's.
+    !(self.drawings[ctx.equation - 1] is Some({ numbered: Some(n), .. }) &&
+    n.code.contains(block.span())) &&
     block.start is Some(start) &&
     block.end is Some((end, end_at)) else {
     return
@@ -1110,11 +1113,10 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           equation,
           display,
           span: block.span(),
-          numbered: if display &&
-            equation.numbering(@library.StyleChain::empty()) is Some(_) {
-            Some(EquationNumber::new(equation, block))
-          } else {
-            None
+          numbered: match equation.numbering(@library.StyleChain::empty()) {
+            Some(numbering) if display =>
+              Some(EquationNumber::new(equation, numbering, block))
+            _ => None
           },
           drawn: StringBuilder(),
           glyphs: {},
@@ -1323,44 +1325,45 @@ fn Collector::paint(
 
 ///|
 /// An equation's number, which is not part of it. Layout lays the number
-/// out as a frame of its own, one line, and adds it after the content
+/// out in a frame of its own and adds it after the content
 /// (`add_equation_number` in `layout/math`), so on a page the number is the
-/// equation's last texts. Where it starts:
+/// equation's last texts. Their glyphs tell which: they come from the
+/// numbering's code, a function's (and what it captures), or,
+/// with no span of their own, get the equation's (`.spanned(span)`), as a
+/// pattern's do. What a show rule or `context` made in the equation comes
+/// from neither.
 ///
-/// - None of its glyphs comes from the content: those without a span of
-///   their own get the equation's (`.spanned(span)`), the others come from
-///   a numbering function. So the number is within the texts after the
-///   last that shows a glyph of the content, unless a package rebuilt the
-///   equation and its content at one call site (touying), whose glyphs then
-///   have the equation's span too. What a show rule or `context` made in
-///   the equation has spans of its own, so it may be there too.
-/// - If the texts before one of those show the formula's characters, they
-///   are the content: what PowerPoint shows as an equation.
-/// - Otherwise (the equation stays text, or only part of it is on the
-///   page) the number is the texts at the end that follow one another on
-///   one baseline, as the runs of a line do: layout puts the number apart
-///   from the content.
+/// A package that rebuilds an equation and its content at one call site
+/// (touying) gives the content the equation's span too. A pattern's number
+/// is then told by the formula: the texts before it show its characters.
+/// Failing that (the equation stays text), the number is the texts at the
+/// end that follow one another on one baseline, as the runs of the line
+/// the number is laid out in do.
 priv struct EquationNumber {
   /// How many of the equation's texts on the page, in drawing order, are
   /// its content's; the rest are the number's.
   content : Int32
   /// How many of the equation's texts were collected.
   mut seen : Int32
+  /// The spans of the numbering function's code.
+  code : Set[@syntax.Span]
 }
 
 ///|
-/// A text of an equation, and where it is on the page.
+/// A text of an equation, and where it is in its frame.
 priv struct PlacedText {
   text : @library.TextItem
+  region : Region
   left : Double
   right : Double
   y : Double
 }
 
 ///|
-/// The number of a numbered display equation.
+/// The number of a display equation numbered by `numbering`.
 fn EquationNumber::new(
   equation : @library.EquationElem,
+  numbering : @library.Numbering,
   block : Block,
 ) -> EquationNumber {
   let span = block.span()
@@ -1372,37 +1375,81 @@ fn EquationNumber::new(
     true
   })
   |> ignore
+  let rebuilt = spans.contains(span)
+  let code = Set([])
+  if numbering is Func(f) {
+    code_spans(f, code)
+  }
   let texts = []
   texts_of(block, texts)
-  let of_content = (t : PlacedText) => {
+  let of_number = (t : PlacedText) => {
     t.text.glyphs
     .iter()
-    .any(g => g.span != span && !g.span.is_detached() && spans.contains(g.span))
+    .all(g => code.contains(g.span) || (!rebuilt && g.span == span))
   }
-  let mut start = texts.length()
-  while start > 0 && !of_content(texts[start - 1]) {
-    start -= 1
+  let mut content = texts.length()
+  while content > 0 && of_number(texts[content - 1]) {
+    content -= 1
   }
-  // Layout's placement does not change the characters, nor do spaces.
-  let content = match read_equation(equation, true, _ => None, space=0.0) {
-    Ok((formula, _)) => formula_texts(formula, texts, start)
-    Err(_) => None
-  }
-  let content = content.unwrap_or_else(() => {
-    // The runs of one line.
-    let mut k = texts.length() - 1
-    while k > start && follows(texts[k - 1], texts[k]) {
-      k -= 1
+  if rebuilt && numbering is Pattern(_) {
+    // Layout's placement does not change the characters, nor do spaces.
+    let shown = match read_equation(equation, true, _ => None, space=0.0) {
+      Ok((formula, _)) => formula_texts(formula, texts)
+      Err(_) => None
     }
-    @cmp.maximum(k, start)
-  })
-  { content, seen: 0, }
+    content = match shown {
+      Some(k) => k
+      None => {
+        let mut k = texts.length() - 1
+        while k > 0 && follows(texts[k - 1], texts[k]) {
+          k -= 1
+        }
+        @cmp.maximum(k, 0)
+      }
+    }
+  }
+  { content, seen: 0, code, }
 }
 
 ///|
-/// Whether two texts are next to each other on one baseline, either way
-/// round: a line of text right to left has its runs in either order.
+/// The spans of a function's code, and of the functions and content it
+/// captures.
+fn code_spans(func : @library.Func, out : Set[@syntax.Span]) -> Unit {
+  match func.inner {
+    Closure({ node: Closure(node) | Context(node), captured, .. }) => {
+      guard !out.contains(node.span()) else { return }
+      syntax_spans(node, out)
+      for entry in captured.iter() {
+        match entry.1.value {
+          Func(f) => code_spans(f, out)
+          Content(c) =>
+            c.traverse(c => {
+              out.insert(c.span())
+              true
+            })
+            |> ignore
+          _ => ()
+        }
+      }
+    }
+    With(f, _) => code_spans(f, out)
+    _ => ()
+  }
+}
+
+///|
+fn syntax_spans(node : @syntax.SyntaxNode, out : Set[@syntax.Span]) -> Unit {
+  out.insert(node.span())
+  for child in node.children() {
+    syntax_spans(child, out)
+  }
+}
+
+///|
+/// Whether two texts are next to each other on one baseline of a frame,
+/// either way round: a line right to left has its runs in either order.
 fn follows(a : PlacedText, b : PlacedText) -> Bool {
+  physical_equal(a.region, b.region) &&
   (a.y - b.y).abs() <= position_tolerance &&
   (
     (a.right - b.left).abs() <= position_tolerance ||
@@ -1411,14 +1458,9 @@ fn follows(a : PlacedText, b : PlacedText) -> Bool {
 }
 
 ///|
-/// How many of the first texts show the characters of a formula, from
-/// `start` on, if some do: the most, as a text that shows nothing is the
-/// formula's.
-fn formula_texts(
-  formula : Formula,
-  texts : Array[PlacedText],
-  start : Int32,
-) -> Int32? {
+/// How many of the first texts show the characters of a formula, if some
+/// do: the most, as a text that shows nothing is the formula's.
+fn formula_texts(formula : Formula, texts : Array[PlacedText]) -> Int32? {
   // How many of each character the texts so far lack (negative: have too
   // many), and how many characters are off.
   let lack : Map[Char, Int32] = Map([])
@@ -1426,13 +1468,9 @@ fn formula_texts(
     lack[c] = lack.get(c).unwrap_or(0) + 1
   }
   let mut off = lack.length()
-  let mut found = None
-  for k = 0; k <= texts.length(); k = k + 1 {
-    if off == 0 && k >= start {
-      found = Some(k)
-    }
-    guard k < texts.length() else { break }
-    for c in drawn_chars(texts[k].text.text) {
+  let mut found = if off == 0 { Some(0) } else { None }
+  for k, text in texts {
+    for c in drawn_chars(text.text.text) {
       let before = lack.get(c).unwrap_or(0)
       lack[c] = before - 1
       if before == 0 {
@@ -1440,6 +1478,9 @@ fn formula_texts(
       } else if before == 1 {
         off -= 1
       }
+    }
+    if off == 0 {
+      found = Some(k + 1)
     }
   }
   found
@@ -1451,16 +1492,10 @@ fn texts_of(block : Block, out : Array[PlacedText]) -> Unit {
   for child in block.children {
     match child {
       Leaf({ item: Text(text), pos, region, .. }) => {
-        let ts = region.ts
-        let (sx, kx) = (ts.sx.get(), ts.kx.get())
-        let x = sx * pos.x.to_pt() + kx * pos.y.to_pt() + ts.tx.to_pt()
-        let y = ts.ky.get() * pos.x.to_pt() +
-          ts.sy.get() * pos.y.to_pt() +
-          ts.ty.to_pt()
         let width = text.glyphs.fold(init=0.0, (w, g) => w + g.x_advance.get()) *
-          text.size.to_pt() *
-          sx
-        out.push({ text, left: x, right: x + width, y, })
+          text.size.to_pt()
+        let left = pos.x.to_pt()
+        out.push({ text, region, left, right: left + width, y: pos.y.to_pt(), })
       }
       Leaf(_) => ()
       Sub(sub) => texts_of(sub, out)

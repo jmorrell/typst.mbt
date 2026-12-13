@@ -960,26 +960,24 @@ XML.
     structure for (`box`, `context`, images), keeps the equation as text
     (linearised runs, §3.2) with a warning; so do warnings for what OMML
     leaves out only when the equation is OMML. A numbered equation's
-    number is laid out as a frame of its own, one line, and added after
-    the content (`add_equation_number`), so on a page it is the equation's
-    last texts. None of its glyphs comes from the content (those without a
-    span get the equation's, the others come from a numbering function),
-    so it is within the texts after the last that shows the content's,
-    unless a package rebuilt the equation and its content at one call site
-    (touying); what a show rule or `context` made has spans of its own and
-    may be there too. If the texts before one of those show the formula's
-    characters, they are the content: the equation PowerPoint shows.
-    Otherwise (the equation stays text, or only part of it is on the page)
-    the number is the texts at the end that follow one another on one
-    baseline, as a line's runs do, while layout puts it apart from the
-    content. The number is a paragraph of its own whose box hugs it,
-    beside an equation of several lines, in a heading or in a grid cell
-    too; an equation in it (a numbering may give one) stays an inline
-    equation. Known limits: a number with a gap inside (`h`, a box) that
-    stays text loses its first part to the equation, and so does a
-    rebuilt equation that stays text the number of one that shows nothing;
-    numbers of a breakable equation in two columns of one page are taken
-    for its content but the last.
+    number is laid out in a frame of its own and added after the content
+    (`add_equation_number`), so on a page it is the equation's last texts.
+    Their glyphs tell which: they come from the numbering's code, a
+    function's and what it captures, or, with no span of their
+    own, get the equation's (`.spanned(span)`), as a pattern's do. What a
+    show rule or `context` made in the equation comes from neither, and a
+    numbering that shows nothing leaves all to the equation. A package
+    that rebuilds the equation and its content at one call site (touying)
+    gives the content the equation's span too: a pattern's number is then
+    told by the formula (the texts before it show its characters), or,
+    when the equation stays text, is the texts at the end that follow one
+    another on one baseline of its frame, as the runs of the number's line
+    do. The number is a paragraph of its own whose box hugs it, beside an
+    equation of several lines, in a heading or in a grid cell too; an
+    equation in it (a numbering may give one) stays an inline equation,
+    and what it hides takes no room in the equation. Known limit: numbers
+    of a breakable equation in two columns of one page are taken for its
+    content but the last.
   - `hide` in an equation is a phantom (`m:phant` with `m:show` off),
     which takes the room Typst lays the hidden piece out in and shows
     nothing: touying hides what a later subslide shows this way. Typst

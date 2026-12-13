@@ -2322,6 +2322,92 @@ test "what a show rule or context makes in an equation is not its number" {
 }
 
 ///|
+test "a number's glyphs come from its numbering" {
+  // A numbering that shows nothing leaves all to the equation; one in
+  // several runs, raised, spaced or with an equation, is all number, from
+  // a helper too; what a show rule leaves of the formula stays its; a
+  // hidden number takes no room in the equation.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 300pt, margin: 10pt)
+        #|#set math.equation(numbering: _ => none)
+        #|#show "x": [y]
+        #|$ a = x $
+        #|$ #context [a = b] $
+        #|#let call(f, ..args) = f(..args)
+        #|#set math.cases(delim: none)
+        #|#call(math.equation, block: true, call(math.cases, [a], [b]))
+        #|#set math.equation(numbering: "1")
+        #|#show math.frac: it => it.num
+        #|$ 2/1 $
+        #|#set math.mat(delim: "[")
+        #|#set math.equation(numbering: n => [Eq.#h(0.2em)\(#n#super[a])])
+        #|$ mat(1, 2) $
+        #|#set math.equation(numbering: n => $(#n + 1)$)
+        #|$ mat(3, 4) $
+        #|#let open = [(]
+        #|#let fmt(n) = [#open#n)]
+        #|#set math.equation(numbering: n => fmt(n))
+        #|$ c = d $
+        #|#set math.equation(numbering: n => hide[(#n)])
+        #|$ e = f $
+      ),
+    ),
+    content=(
+      #|box 26.19,4.86 167.62x94.65
+      #|  par center spacing 14.66 as 100%
+      #|    "𝑎" NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking -0.6
+      #|    "=" NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking -0.6
+      #|    "y" NewComputerModernMath 11 #000000 en
+      #|  par center spacing 14.66 as 100% before 10
+      #|    "a" NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking 0
+      #|    "=" NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking 0
+      #|    "b" NewComputerModernMath 11 #000000 en
+      #|  par center spacing 19.85 as 100% before 12
+      #|    display "a ; b" NewComputerModernMath 11 #000000 en
+      #|  par center spacing 14.66 as 100% before 14
+      #|    "2" NewComputerModernMath 11 #000000 en
+      #|box 204.5,85.1 5.5x15 nowrap
+      #|  par left spacing 15
+      #|    "4" NewComputerModernMath 11 #000000 en
+      #|box 26.19,107.55 167.62x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "[1, 2]" NewComputerModernMath 11 #000000 en
+      #|box 173.54,106.55 36.46x15 nowrap
+      #|  par left spacing 15
+      #|    "Eq." NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking -1.45
+      #|    "(5" NewComputerModernMath 11 #000000 en
+      #|    "a" NewComputerModernMath 11 #000000 en baseline 30
+      #|    ")" NewComputerModernMath 11 #000000 en
+      #|box 26.19,131.75 167.62x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "[3, 4]" NewComputerModernMath 11 #000000 en
+      #|box 177,130.75 33x14.66 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "(6 + 1)" NewComputerModernMath 11 #000000 en
+      #|box 26.19,155.33 167.62x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "𝑐 = 𝑑" NewComputerModernMath 11 #000000 en
+      #|box 195.94,154.33 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(7)" NewComputerModernMath 11 #000000 en
+      #|box 26.19,176.41 167.62x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "𝑒 = 𝑓" NewComputerModernMath 11 #000000 en
+      #|warning: PPTX export could not match an equation to its layout (the equation is text; rules from outside it, such as show rules, may change it)
+      #|warning: PowerPoint's equations cannot hold `context` (the equation is text)
+      #|
+    ),
+  )
+}
+
+///|
 test "hidden pieces of a one-line equation are on its line" {
   // A hidden numerator or limit is far from the baseline; the text after
   // the equation stays on the line, at its place.

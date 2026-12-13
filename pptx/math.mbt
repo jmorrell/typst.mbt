@@ -1424,9 +1424,17 @@ fn MathReader::attach(
   let (atom, limits) = match atoms {
     [one] => {
       // Layout shows what styles from outside the equation decided, where
-      // it put the top and bottom attachments: the corner ones are beside
-      // the base either way.
-      let attachments = [t, b].filter_map(a => a)
+      // it put the top and bottom attachments. The corner ones are beside
+      // the base either way, and a top or bottom one stays over or under
+      // it when its corner is taken, unless by primes, which a top one
+      // joins (`resolve_attach`).
+      let attachments = [(t, tr), (b, br)].filter_map(pair => {
+        match pair {
+          (Some(a), None) => Some(a)
+          (Some(a), Some(c)) if c.is_(@library.primes_elem()) => Some(a)
+          _ => None
+        }
+      })
       let limits = match self.drawn_limits(base, attachments) {
         Some(limits) => limits
         None => limits_of(base, one, chain)

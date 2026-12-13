@@ -281,6 +281,8 @@ test "hidden pieces are phantoms that take their room" {
         #|$ #hide[$script(a + b)$] + script(#hide[$c + d$]) $
         #|$ script(#hide[$sum_(k=1)^n sin x$]) + #hide[$a =$] script(#hide[$b$]) $
         #|$ script(#hide[$display(a)$]) + attach(limits(a), b: i #hide[$=1$], tr: v) $
+        #|$ x + sscript(#hide[$sum_i^n y$]) + #hide[$sscript(sum_i^n y)$] $
+        #|$ attach(scripts(0), t: 0, tr: 2, b: i #hide[$+ 1$]) $
         #|#show math.equation.where(block: false): math.display
         #|Text $sum_i^#hide[n] i$.
       ),
@@ -299,6 +301,8 @@ test "hidden pieces are phantoms that take their room" {
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(argPr(argSz=-1) "a+b")) "+" phant(phantPr(show=0) e(argPr(argSz=-1) "c+d"))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=subSup) sub(argPr(argSz=-1) "k=1") sup(argPr(argSz=-1) "n") e(func(fName(argPr(argSz=-1) [sty=p]"sin") e(argPr(argSz=-1) "x")))))) "+" phant(phantPr(show=0) e("a=" box(e(argPr(argSz=-1) "b"))))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e("a")) "+" sSup(e(limLow(e("a") lim("i" phant(phantPr(show=0) e("=1"))))) sup("v"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" phant(phantPr(show=0) e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("y")))) "+" phant(phantPr(show=0) e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("y"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(limUpp(e("0") lim("0"))) sub("i" phant(phantPr(show=0) e("+1"))) sup("2"))))
       #|oMath(nary(naryPr(chr=∑ limLoc=undOvr) sub("i") sup(phant(phantPr(show=0) e([nor]"n"))) e("i")))
       #|
     ),
