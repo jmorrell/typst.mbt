@@ -182,9 +182,8 @@ priv struct EquationDrawing {
   equation : @library.EquationElem
   display : Bool
   span : @syntax.Span
-  /// If it has a number, which is not part of it: the spans of its content,
-  /// which the number's text has none of.
-  numbered : Set[@syntax.Span]?
+  /// If it has a number, which is not part of it: how to tell its text.
+  numbered : EquationNumber?
   /// The characters Typst drew for it, in drawing order.
   drawn : StringBuilder
   /// Where its glyphs are, by their source.
@@ -339,8 +338,8 @@ priv struct TextUnit {
   /// The `Par` element, which a continuation of the paragraph shares.
   par : @library.Content?
   /// Whether the unit is a piece of a line set apart from the rest (see
-  /// `split_at_gaps`), whose box hugs it.
-  hug : Bool
+  /// `split_at_gaps`) or an equation's number, whose box hugs it.
+  mut hug : Bool
   /// The places of the images in its lines.
   holes : Array[Hole]
 }
@@ -523,7 +522,12 @@ fn Collector::walk(
   for i, child in block.children {
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
-        let ctx = self.number(text, ctx)
+        let number = self.number(text, ctx)
+        // A display equation's number, which layout puts in the equation's
+        // frame, is a paragraph of its own whose box hugs it, wherever it
+        // is beside the equation's lines.
+        let apart = ctx.equation != 0 && number.equation == 0
+        let ctx = number
         // Text outside paragraphs goes on while it stays in the frame it
         // started in (an inline box is in it, another block is not), or
         // goes on the same line out of the inline box it started in.
@@ -531,11 +535,15 @@ fn Collector::walk(
         self.draw(item)
         if self.open is Some(unit) &&
           physical_equal(unit.container, container) &&
-          (unit.items.is_empty() || goes_on(unit.items, item)) {
+          (unit.items.is_empty() || goes_on(unit.items, item)) &&
+          !(apart && unit.items.last() is Some(last) && last.ctx.equation != 0) {
           self.drawn_over = false
         } else {
           self.close()
           self.start(container, ctx, Body, None)
+          if apart && self.open is Some(unit) {
+            unit.hug = true
+          }
         }
         self.add(item)
       }
@@ -996,15 +1004,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           span: block.span(),
           numbered: if display &&
             equation.numbering(@library.StyleChain::empty()) is Some(_) {
-            let spans = Set([])
-            equation
-            .body()
-            .traverse(c => {
-              spans.insert(c.span())
-              true
-            })
-            |> ignore
-            Some(spans)
+            Some(EquationNumber::new(equation, block))
           } else {
             None
           },
@@ -1212,8 +1212,81 @@ fn Collector::paint(
 }
 
 ///|
-/// The text of an equation's number is not the equation's: none of its
-/// glyphs comes from the equation's content.
+/// An equation's number, which is not part of it. Layout sets the number
+/// after all of the content, in the equation's frame
+/// (`add_equation_number` in `layout/math`), so its text is drawn last;
+/// none of its glyphs comes from the content, and those that have no span
+/// of their own get the equation's (`.spanned(span)` in
+/// `layout_equation_block`). A package that rebuilds the equation and its
+/// content at one call site (touying) gives the equation's span to the
+/// content too, and to the glyphs the content's elements draw themselves
+/// (a binomial's parentheses): then only the last text with that span can
+/// be the number's.
+priv struct EquationNumber {
+  /// The equation's own span.
+  span : @syntax.Span
+  /// Whether the content has the equation's span too.
+  shared : Bool
+  /// The text the number can be: the run drawn last none of whose glyphs
+  /// comes from the content, in drawing order.
+  run : Array[@library.TextItem]
+}
+
+///|
+fn EquationNumber::new(
+  equation : @library.EquationElem,
+  block : Block,
+) -> EquationNumber {
+  let span = block.span()
+  let spans = Set([])
+  equation
+  .body()
+  .traverse(c => {
+    spans.insert(c.span())
+    true
+  })
+  |> ignore
+  let shared = spans.contains(span)
+  spans.remove(span)
+  let texts = []
+  texts_of(block, texts)
+  let mut start = texts.length()
+  while start > 0 &&
+        texts[start - 1].glyphs
+        .iter()
+        .all(g => !g.span.is_detached() && !spans.contains(g.span)) &&
+        !texts[start - 1].glyphs.is_empty() {
+    start -= 1
+  }
+  { span, shared, run: texts[start:].to_owned(), }
+}
+
+///|
+/// The text items in a block, in drawing order.
+fn texts_of(block : Block, out : Array[@library.TextItem]) -> Unit {
+  for child in block.children {
+    match child {
+      Leaf({ item: Text(text), .. }) => out.push(text)
+      Leaf(_) => ()
+      Sub(sub) => texts_of(sub, out)
+    }
+  }
+}
+
+///|
+/// Whether a text item of the equation is its number's.
+fn EquationNumber::holds(
+  self : EquationNumber,
+  text : @library.TextItem,
+) -> Bool {
+  guard self.run.iter().any(t => physical_equal(t, text)) else { return false }
+  !self.shared ||
+  !text.glyphs.iter().any(g => g.span == self.span) ||
+  physical_equal(self.run[self.run.length() - 1], text)
+}
+
+///|
+/// The text of an equation's number is not the equation's.
 fn Collector::number(
   self : Collector,
   text : @library.TextItem,
@@ -1221,11 +1294,8 @@ fn Collector::number(
 ) -> Context {
   guard ctx.equation != 0 &&
     self.drawings[ctx.equation - 1] is Some(drawing) &&
-    drawing.numbered is Some(spans) &&
-    !text.glyphs.is_empty() &&
-    text.glyphs
-    .iter()
-    .all(g => !g.span.is_detached() && !spans.contains(g.span)) else {
+    drawing.numbered is Some(number) &&
+    number.holds(text) else {
     return ctx
   }
   { ..ctx, equation: 0, display: false, }

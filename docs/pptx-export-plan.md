@@ -947,8 +947,21 @@ XML.
     structure for (`box`, `context`, images), keeps the equation as text
     (linearised runs, §3.2) with a warning; so do warnings for what OMML
     leaves out only when the equation is OMML. A numbered equation's
-    number is the text whose glyphs come from none of the equation's
-    content: it stays text beside the equation.
+    number is the run of text drawn last whose glyphs come from none of
+    the equation's content (layout sets it after the content, in the
+    equation's frame), giving the glyphs without a span of their own the
+    equation's span. A package that rebuilds the equation and its content
+    at one call site (touying) gives that span to the content too, and to
+    what its elements draw themselves (a binomial's parentheses): then of
+    the run, only the last text with the equation's span is the number's.
+    The number is a paragraph of its own whose box hugs it, also beside an
+    equation of several lines. Known limit: an empty number makes a rebuilt
+    equation text.
+  - `hide` in an equation is a phantom of each piece (`m:phant` with
+    `m:show` off), which takes the room Typst lays the piece out in and
+    shows nothing: touying hides what a later subslide shows this way. A
+    hidden base keeps its limits; hidden alignment points and line breaks
+    still align and break; the fallback leaves hidden pieces out.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is
     PowerPoint's to make. Its size is that of its largest text, or of the
@@ -1197,7 +1210,8 @@ cannot hide anything.
   `a:buAutoNum`, rendered per scheme. Numbers continue per level of a text
   body while the scheme and its `startAt` stay the same. A shallower or an
   unnumbered paragraph, an empty one included, restarts them. It skips the
-  `mc:Fallback` of equations, nested or empty ones included. Mathematical
+  `mc:Fallback` of equations, nested or empty ones included, and phantoms
+  with `m:show` off, which show nothing. Mathematical
   alphanumerics count as their plain letters.
 - The lints that are implemented:
   - unique shape ids, the slide tree's own included, outside equation
@@ -1327,6 +1341,10 @@ repository.
   24, and the `lines` fixture records them: 20 of 34 pages pass. The
   rest are PowerPoint's own math layout and the limits of whole points;
   `tests/pptx/README.md` lists them.
+  The touying decks of the corpus run through it too, in fonts PowerPoint
+  has: 186 of 354 pages passed at first. They found numbered and paused
+  equations in touying falling back to text (fixed); what remains is
+  mostly the hyperlink colour of outlines and navigation (§3.4).
 - **Merged subslides:** the merged slide must match the last page of its run,
   and the plan's builds are snapshot-tested (`present_wbtest.mbt`). That
   each click shows what the matching page shows is checked by hand in a

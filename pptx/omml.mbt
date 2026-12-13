@@ -447,6 +447,13 @@ fn omml_nodes(
         ]),
       ]
     }
+    Hidden(formula) =>
+      [
+        node("phant", [
+          properties("phantPr", [m_val("show", "0")], text),
+          text.argument("e", Some(formula), aligned~),
+        ]),
+      ]
     Cancel(base, up~, down~) => {
       let props = [
         m_val("hideTop", "1"),
@@ -680,6 +687,8 @@ fn linear_in(formula : Formula, top~ : Bool) -> String {
   let script = (f : Formula?, up : Bool) => {
     match f {
       None => ""
+      // Typst draws none of a hidden script.
+      Some(f) if unsized(f) is Hidden(_) => ""
       Some(f) =>
         match unicode_script(unsized(f), up) {
           Some(s) => s
@@ -706,6 +715,7 @@ fn linear_in(formula : Formula, top~ : Bool) -> String {
     Chars(run) => run.drawn
     AlignPoint => ""
     Sized(_, formula) => linear_in(formula, top~)
+    Hidden(_) => ""
     Frac(num, den, NoBar) => wrap(num) + "¦" + wrap(den)
     Frac(num, den, _) => wrap(num) + "/" + wrap(den)
     Scripts(base, sub~, sup~) => wrap(base) + scripts(sub, sup)

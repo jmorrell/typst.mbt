@@ -60,6 +60,9 @@ priv enum Formula {
   /// fraction's parts, scripts, cells, `script(..)`): an argument says so
   /// (`m:argSz`), a piece of a row is a box that does (`m:box`).
   Sized(@library.MathSize, Formula)
+  /// A formula Typst lays out and does not draw (`hide`): a phantom, which
+  /// takes its room (`m:phant` with `m:show` off).
+  Hidden(Formula)
 }
 
 ///|
@@ -574,6 +577,18 @@ fn MathReader::atoms(
           out.truncate(start)
           out.push({ node, class: Some(Normal), head: NoHead, spaced: false, })
         }
+      }
+    }
+  } else if @library.HideElem::of(content) is Some(hide) {
+    // Typst lays the body out as ever, spaced by its classes, and draws
+    // none of it (`HideElem`'s show rule styles it hidden).
+    let start = out.length()
+    self.atoms(hide.body(), chain, out)
+    // An alignment point or a line break draws nothing, and still aligns
+    // and breaks.
+    for i in start..<out.length() {
+      if !(out[i].node is AlignPoint) && !(out[i].head is Break) {
+        out[i] = { ..out[i], node: Hidden(out[i].node), }
       }
     }
   } else if @library.EquationElem::of(content) is Some(equation) {
@@ -1412,6 +1427,9 @@ fn limits_of(
       base = equation.body()
     } else if @library.StretchElem::of(base) is Some(stretch) {
       base = stretch.body()
+    } else if @library.HideElem::of(base) is Some(hide) {
+      // Hidden, the base is laid out as ever.
+      base = hide.body()
     } else if base.is_(@library.sequence_elem()) &&
       @library.SequenceElem::children(base).filter(c => {
         !c.is_(@library.space_elem())
@@ -1439,7 +1457,11 @@ fn limits_of(
   } else if @library.ClassElem::of(base) is Some(class) {
     @library.MathLimits::for_class(class.class())
   } else {
-    match atom.node {
+    let node = match atom.node {
+      Hidden(node) => node
+      node => node
+    }
+    match node {
       Chars({ text, .. }) | Nary(text, _, ..) if text.char_length() == 1 =>
         @library.MathLimits::for_char(first_char(text).unwrap())
       _ => Never
@@ -1525,6 +1547,7 @@ fn upright(name : Formula) -> Formula {
       Chars({ ..run, look: Styled(Roman, bold=false, italic=false), })
     Row(nodes) => Row(nodes.map(upright))
     Sized(size, name) => Sized(size, upright(name))
+    Hidden(name) => Hidden(upright(name))
     other => other
   }
 }
@@ -1662,6 +1685,8 @@ fn settable_pairs(
     }
     Row(nodes) | Aligned(nodes) => nodes.each(n => settable_pairs(n, out))
     Sized(_, formula) => settable_pairs(formula, out)
+    // Typst draws none of its delimiters.
+    Hidden(_) => ()
     Matrix(rows, _) => rows.each(row => row.each(c => settable_pairs(c, out)))
     Chars(_) | AlignPoint => ()
     Frac(a, b, _) | Func(a, b) => {
@@ -1718,6 +1743,7 @@ fn with_delims(
     Row(nodes) => Row(nodes.map(go))
     Aligned(nodes) => Aligned(nodes.map(go))
     Sized(size, formula) => Sized(size, go(formula))
+    Hidden(formula) => Hidden(go(formula))
     Matrix(rows, align) => Matrix(rows.map(row => row.map(go)), align)
     Chars(_) | AlignPoint => formula
     Frac(a, b, kind) => Frac(go(a), go(b), kind)
@@ -1751,7 +1777,7 @@ fn formula_chars(formula : Formula, out : StringBuilder) -> Unit {
     Row(nodes) => nodes.each(n => formula_chars(n, out))
     Chars(run) => out.write_string(run.drawn)
     Sized(_, formula) => formula_chars(formula, out)
-    AlignPoint => ()
+    Hidden(_) | AlignPoint => ()
     Frac(num, den, kind) => {
       formula_chars(num, out)
       formula_chars(den, out)
