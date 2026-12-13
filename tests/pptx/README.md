@@ -156,10 +156,11 @@ TYPST_ROOT=$PWD TYPST_PACKAGE_PATH=$PWD/.repos/typst-packages \
 
 The decks aren't in the reference, so the run ends in "new fixture" lines
 and exit status 1. The first run (12 decks, 354 pages) passed 186 pages.
-Most of the rest were two causes, fixed since: a numbered equation in
-touying, which rebuilds equations at one call site, fell back to text,
-and so did every equation with `#pause` on its earlier subslides (`hide`,
-now a phantom). What remains:
+Two causes seen on the failing pages were fixed since (the pages weren't
+counted by cause): a numbered equation in touying, which rebuilds
+equations at one call site, fell back to text, and so did every equation
+with `#pause` on its earlier subslides (`hide`, now a phantom). What
+remains:
 
 - **Link colour**, the largest by far: touying's outlines, navigation bars
   and sidebars (`long-generated`, `theme-dewdrop`, `theme-aqua`) are

@@ -512,8 +512,7 @@ fn assemble_from(
       Break => i += 1
       NaryHead => {
         let (body, next) = assemble_from(atoms, i + 1, true)
-        let body = join_runs(body)
-        nodes.push(with_operand(atom.node, body))
+        nodes.append(with_operand(atom.node, body))
         i = next
       }
       FuncHead =>
@@ -539,10 +538,21 @@ fn assemble_from(
 }
 
 ///|
-fn with_operand(head : Formula, body : Formula) -> Formula {
+fn with_operand(head : Formula, body : Array[Formula]) -> Array[Formula] {
   match head {
-    Nary(op, sub~, sup~, limits~, _) => Nary(op, sub~, sup~, limits~, body)
-    head => Row([head, body])
+    Nary(op, sub~, sup~, limits~, _) =>
+      [Nary(op, sub~, sup~, limits~, join_runs(body))]
+    // A hidden operator takes the hidden start of its operand; what is
+    // shown of it follows.
+    Hidden(Nary(op, sub~, sup~, limits~, _)) => {
+      let mut n = 0
+      while n < body.length() && body[n] is Hidden(_) {
+        n += 1
+      }
+      let hidden = body[:n].map(f => if f is Hidden(f) { f } else { f })
+      [Hidden(Nary(op, sub~, sup~, limits~, join_runs(hidden))), ..body[n:]]
+    }
+    head => [head, ..body]
   }
 }
 
@@ -584,10 +594,11 @@ fn MathReader::atoms(
     // none of it (`HideElem`'s show rule styles it hidden).
     let start = out.length()
     self.atoms(hide.body(), chain, out)
-    // An alignment point or a line break draws nothing, and still aligns
-    // and breaks.
+    // Its items stay in the row: an alignment point or a line break draws
+    // nothing, and still aligns and breaks. What is hidden already stays
+    // as it is.
     for i in start..<out.length() {
-      if !(out[i].node is AlignPoint) && !(out[i].head is Break) {
+      if !(out[i].node is (AlignPoint | Hidden(_))) && !(out[i].head is Break) {
         out[i] = { ..out[i], node: Hidden(out[i].node), }
       }
     }
@@ -1427,9 +1438,6 @@ fn limits_of(
       base = equation.body()
     } else if @library.StretchElem::of(base) is Some(stretch) {
       base = stretch.body()
-    } else if @library.HideElem::of(base) is Some(hide) {
-      // Hidden, the base is laid out as ever.
-      base = hide.body()
     } else if base.is_(@library.sequence_elem()) &&
       @library.SequenceElem::children(base).filter(c => {
         !c.is_(@library.space_elem())
@@ -1457,11 +1465,9 @@ fn limits_of(
   } else if @library.ClassElem::of(base) is Some(class) {
     @library.MathLimits::for_class(class.class())
   } else {
-    let node = match atom.node {
-      Hidden(node) => node
-      node => node
-    }
-    match node {
+    // A hidden base is a group (its tags are items of their own), which
+    // has no limits (`MathItem::wrap`).
+    match atom.node {
       Chars({ text, .. }) | Nary(text, _, ..) if text.char_length() == 1 =>
         @library.MathLimits::for_char(first_char(text).unwrap())
       _ => Never
@@ -1497,7 +1503,13 @@ fn MathReader::drawn_limits(
     }
     out
   }
-  guard extent([base], true) is Some((left, right)) &&
+  // What is hidden is not drawn: the glyphs do not show where it is.
+  let hidden = (c : @library.Content) => {
+    !c.traverse(c => @library.HideElem::of(c) is None)
+  }
+  guard !hidden(base) &&
+    !attachments.iter().any(hidden) &&
+    extent([base], true) is Some((left, right)) &&
     extent(attachments, false) is Some((a_left, a_right)) else {
     return None
   }
@@ -1612,6 +1624,12 @@ fn match_drawn(formula : Formula, drawn : String) -> Formula? {
     }
   }
   None
+}
+
+///|
+/// Whether Typst draws none of a formula: all of it is hidden.
+fn draws_nothing(formula : Formula) -> Bool {
+  drawn_chars(chars_of(formula)).is_empty()
 }
 
 ///|

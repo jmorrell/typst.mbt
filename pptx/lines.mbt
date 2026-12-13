@@ -67,6 +67,9 @@ priv struct Line {
   mut x1 : Double
   /// The baseline: that of the line's text, not of raised or lowered parts.
   mut y : Double
+  /// The room that the line's equations take and draw nothing in: their
+  /// hidden pieces (`Phantom`), by equation.
+  marks : Array[(Int32, Extent)]
 }
 
 ///|
@@ -80,6 +83,7 @@ fn split_lines(
   items : Array[Item],
   base_rtl : Bool,
   rules : Array[Rule],
+  phantoms : Array[Phantom],
 ) -> Array[Line] {
   let lines : Array[Line] = []
   for i, item in items {
@@ -97,12 +101,35 @@ fn split_lines(
           x0: item.x,
           x1: item.x + item.width,
           y: item.y,
+          marks: [],
         })
     }
   }
   for line in lines {
     drawing_order(line.items)
     line.y = baseline(line)
+  }
+  // A hidden piece is on the line of its equation nearest to it.
+  for phantom in phantoms {
+    let mut best : Line? = None
+    for line in lines {
+      if line.items.iter().any(i => i.ctx.equation == phantom.equation) &&
+        (match best {
+          Some(b) => (line.y - phantom.y).abs() < (b.y - phantom.y).abs()
+          None => true
+        }) {
+        best = Some(line)
+      }
+    }
+    if best is Some(line) {
+      line.marks.push(
+        (phantom.equation, { left: phantom.x0, right: phantom.x1, }),
+      )
+      line.x0 = @cmp.minimum(line.x0, phantom.x0)
+      line.x1 = @cmp.maximum(line.x1, phantom.x1)
+    }
+  }
+  for line in lines {
     linear_stacks(line, rules)
     equation_scripts(line)
     restore_script_sizes(line)
@@ -487,17 +514,49 @@ fn Line::extent(self : Line) -> Extent {
   }
   // Right-to-left text hangs at its start, on the left; left-to-right text
   // at its end, on the right.
-  let x0 = if self.rtl[first] {
-    self.x0 + hang(self.items[first], from_end=false)
-  } else {
-    self.x0
-  }
+  let (a, b) = (self.items[first], self.items[last])
+  let x0 = if self.rtl[first] { a.x + hang(a, from_end=false) } else { a.x }
   let x1 = if self.rtl[last] {
-    self.x1
+    b.x + b.width
   } else {
-    self.x1 - hang(self.items[last], from_end=true)
+    b.x + b.width - hang(b, from_end=true)
   }
-  { left: x0, right: x1, }
+  self.marks.fold(init={ left: x0, right: x1, }, (e, mark) => {
+    left: @cmp.minimum(e.left, mark.1.left),
+    right: @cmp.maximum(e.right, mark.1.right),
+  })
+}
+
+///|
+/// The gap between two items next to each other on the line, `a` left of
+/// `b`, from where `a`'s text ends (`right`) to where `b`'s starts
+/// (`left`). The room that an equation takes and draws nothing in is the
+/// equation's.
+fn Line::gap(
+  self : Line,
+  a : Item,
+  right : Double,
+  b : Item,
+  left : Double,
+) -> Double {
+  let mut right = right
+  let mut left = left
+  if a.ctx.equation != b.ctx.equation {
+    for mark in self.marks {
+      let (equation, extent) = mark
+      if equation == a.ctx.equation &&
+        extent.right > right &&
+        extent.left < left {
+        right = extent.right
+      }
+      if equation == b.ctx.equation &&
+        extent.left < left &&
+        extent.right > right {
+        left = extent.left
+      }
+    }
+  }
+  left - right
 }
 
 ///|
@@ -676,7 +735,8 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
     let (a, b) = (line.items[i - 1], line.items[i])
     // A list item's label stays with its text, whatever the indent.
     // An image between them is in the text (see `image_gap`).
-    let apart = b.x - (a.x + a.width) > gap_apart * @cmp.maximum(a.size, b.size) &&
+    let apart = line.gap(a, a.x + a.width, b, b.x) >
+      gap_apart * @cmp.maximum(a.size, b.size) &&
       image_gap(unit.holes, line, a, b) is None &&
       (b.ctx.equation == 0 || b.ctx.equation != a.ctx.equation) &&
       !(a.ctx.label || b.ctx.label)
@@ -690,9 +750,9 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   pieces.map(items => {
     ..unit,
     items,
-    lines: split_lines(items, unit.rtl, unit.rules),
+    lines: split_lines(items, unit.rtl, unit.rules, unit.phantoms),
     par: None,
-    // A display equation keeps its column; its number hugs its text.
+    // A display equation keeps its column.
     hug: !items.iter().all(i => i.ctx.display),
   })
 }
@@ -820,12 +880,13 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
     let (fa, fb) = (a.region.frame(), b.region.frame())
     let right = if fb.within(fa) { a.x + a.width } else { a.frame_x.right }
     let left = if fa.within(fb) { b.x } else { b.frame_x.left }
-    let spaced = left - right > space_gap * @cmp.maximum(a.size, b.size) &&
+    let gap = self.gap(a, right, b, left)
+    let spaced = gap > space_gap * @cmp.maximum(a.size, b.size) &&
       !(repeated(i) && (repeated(i - 1) || repeated(i + 1))) &&
       !a.text.has_suffix(" ") &&
       !b.text.has_prefix(" ")
     if spaced {
-      Some(left - right)
+      Some(gap)
     } else {
       None
     }

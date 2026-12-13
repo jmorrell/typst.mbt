@@ -286,6 +286,27 @@ test "letter bullets count, and fallbacks do not" {
 }
 
 ///|
+test "phantoms count only where they show their content" {
+  // A phantom shows its content unless `m:show` is off; one inside a hidden
+  // one shows nothing either.
+  inspect(
+    shown_text(
+      (
+        #|<m:oMath><m:r><m:t>a</m:t></m:r>
+        #|<m:phant><m:phantPr><m:show m:val="0"/></m:phantPr><m:e><m:r><m:t>b</m:t></m:r>
+        #|<m:phant><m:e><m:r><m:t>c</m:t></m:r></m:e></m:phant></m:e></m:phant>
+        #|<m:phant><m:phantPr><m:show m:val="on"/><m:zeroWid/></m:phantPr><m:e><m:r><m:t>d</m:t></m:r></m:e></m:phant>
+        #|<m:phant><m:e><m:phant><m:phantPr><m:show m:val="off"/></m:phantPr><m:e><m:r><m:t>e</m:t></m:r></m:e></m:phant>
+        #|<m:r><m:t>f</m:t></m:r></m:e></m:phant></m:oMath>
+      ),
+    ),
+    content=(
+      #|text added "adf"
+    ),
+  )
+}
+
+///|
 test "the lints see the root group's id taken, and missing parts" {
   let docs = @doc.DocWorld::in_memory()
   let world : SourceWorld = {

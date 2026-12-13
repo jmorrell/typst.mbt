@@ -219,7 +219,10 @@ fn Walker::visit_frame(
           }
         }
       }
-      Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
+      Tag(End(loc, _, flags)) =>
+        if flags.tagged {
+          self.close(loc, end=Some((region, pos)))
+        }
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         self.current().children.push(
           Leaf({ item, pos, region, order: self.drawn, }),
@@ -268,8 +271,12 @@ fn Walker::visit_detached(
 }
 
 ///|
-/// Close the block with the location.
-fn Walker::close(self : Walker, loc : @library.Location) -> Unit {
+/// Close the block with the location. `end`: where its end tag is.
+fn Walker::close(
+  self : Walker,
+  loc : @library.Location,
+  end~ : (Region, @library.Point)? = None,
+) -> Unit {
   let mut index = -1
   for i = self.stack.length() - 1; i >= 0; i = i - 1 {
     match self.stack[i] {
@@ -291,6 +298,7 @@ fn Walker::close(self : Walker, loc : @library.Location) -> Unit {
   // An end tag whose start is not open (it was in content that is not on
   // a page) is ignored, as upstream does.
   guard index >= 0 else { return }
+  self.stack[index].1.end = end
   // Close the blocks inside it too and reopen them after it.
   let inner = self.stack[index + 1:].to_owned()
   self.stack.truncate(index)

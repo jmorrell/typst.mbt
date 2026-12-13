@@ -947,21 +947,29 @@ XML.
     structure for (`box`, `context`, images), keeps the equation as text
     (linearised runs, §3.2) with a warning; so do warnings for what OMML
     leaves out only when the equation is OMML. A numbered equation's
-    number is the run of text drawn last whose glyphs come from none of
-    the equation's content (layout sets it after the content, in the
-    equation's frame), giving the glyphs without a span of their own the
-    equation's span. A package that rebuilds the equation and its content
-    at one call site (touying) gives that span to the content too, and to
-    what its elements draw themselves (a binomial's parentheses): then of
-    the run, only the last text with the equation's span is the number's.
-    The number is a paragraph of its own whose box hugs it, also beside an
-    equation of several lines. Known limit: an empty number makes a rebuilt
-    equation text.
-  - `hide` in an equation is a phantom of each piece (`m:phant` with
-    `m:show` off), which takes the room Typst lays the piece out in and
-    shows nothing: touying hides what a later subslide shows this way. A
-    hidden base keeps its limits; hidden alignment points and line breaks
-    still align and break; the fallback leaves hidden pieces out.
+    number is laid out in a frame of its own and added after the content
+    (`add_equation_number`), so it is the equation's last texts; the
+    formula tells how many: the texts before them show its characters
+    (`match_drawn`), none for a numbering that shows nothing. Spans cannot
+    tell, since the number's glyphs have the equation's span, and so does
+    the content of an equation that a package rebuilt at one call site
+    (touying). The number is a paragraph of its own whose box hugs it,
+    beside an equation of several lines, in a heading or in a grid cell
+    too.
+  - `hide` in an equation is a phantom (`m:phant` with `m:show` off),
+    which takes the room Typst lays the hidden piece out in and shows
+    nothing: touying hides what a later subslide shows this way. Typst
+    keeps a hidden piece's items in their row, so each is a phantom of its
+    own, spaced by its class; alignment points and line breaks in it still
+    align and break, and a hidden operator takes the hidden start of its
+    operand. A hidden base is a group (its tags are items too), which has
+    no limits: its attachments are scripts. Hidden glyphs are not in the
+    frame, but the `hide` element's tags are at the piece's sides: the
+    room is the line's (`Line::marks`), so a display equation is centred
+    with it and no space stands for it beside an inline one. The fallback
+    leaves out what is hidden, and the operators and separators of hidden
+    scripts, indices and lines. Known limit: the room is only as high as
+    what is drawn, as the tags have no height.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is
     PowerPoint's to make. Its size is that of its largest text, or of the

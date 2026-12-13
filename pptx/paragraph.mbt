@@ -417,7 +417,7 @@ fn assign_columns(
       Page => (page, true)
       Lines =>
         match unit.cell {
-          Some(cell) =>
+          Some(cell) if !unit.hug =>
             (
               extent_of(
                 units.filter(other => {
@@ -426,7 +426,7 @@ fn assign_columns(
               ),
               false,
             )
-          None => (extent_of([unit]), false)
+          _ => (extent_of([unit]), false)
         }
     }
     unit.column = column

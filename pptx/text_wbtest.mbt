@@ -1978,9 +1978,10 @@ test "a display equation's number stays text beside it" {
 ///|
 test "a display equation rebuilt at one call site keeps its number apart" {
   // A package that rebuilds the equation and its content (touying) gives
-  // the content the equation's span, which layout gives the number: the
-  // number is then the text drawn last. Binomial parentheses are drawn
-  // with their element's span too, the closing one just before the number.
+  // the content the equation's span, which layout gives the number too:
+  // the formula tells the number's text, drawn last, from the content's.
+  // Binomial parentheses are drawn with their element's span, the closing
+  // one just before the number.
   inspect(
     boxes(
       (
@@ -2100,8 +2101,8 @@ test "a line of code that Typst wrapped wraps in PowerPoint too" {
 
 ///|
 test "a rebuilt equation's number of several pieces stays apart" {
-  // A numbering function's pieces keep their own spans; only the glyphs
-  // without one get the equation's.
+  // A numbering function's pieces are texts of their own, after the
+  // content's.
   inspect(
     boxes(
       (
@@ -2149,6 +2150,179 @@ test "the number of an equation of several lines has a box of its own" {
       #|box 10,56.66 200x14
       #|  par left spacing 14
       #|    "After." Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a rebuilt equation's number of several runs stays apart" {
+  // Latin and Greek are shaped apart, and so are scripts a font lacks: each
+  // run has the equation's span.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 120pt, margin: 10pt)
+        #|#let call(f, ..args) = f(..args)
+        #|#call(math.equation, block: true, numbering: "Eq. α1",
+        #|  call(math.binom, [a], [b]))
+        #|#call(math.equation, block: true, numbering: n => none,
+        #|  call(math.binom, [c], [d]))
+      ),
+    ),
+    content=(
+      #|box 14.29,8.35 191.43x21.92
+      #|  par center spacing 21.92 as 100%
+      #|    display "(a¦b)" NewComputerModernMath 11 #000000 en
+      #|box 182.94,11.61 27.06x15 nowrap
+      #|  par left spacing 15
+      #|    "Eq. α" NewComputerModernMath 11 #000000 en
+      #|box 14.29,41.82 191.43x21.92
+      #|  par center spacing 21.92 as 100%
+      #|    display "(c¦d)" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "numbers on the left, right to left, or as equations stay apart" {
+  // Layout adds the number after the content wherever it puts it; right
+  // to left, the bidi algorithm splits "(1)" into three runs.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 160pt, margin: 10pt)
+        #|#let call(f, ..args) = f(..args)
+        #|#set math.equation(numbering: "(1)", number-align: left + top)
+        #|#call(math.equation, block: true, call(math.binom, [a], [b]))
+        #|#set math.equation(numbering: n => $(#n)$, number-align: right)
+        #|$ c = d $
+        #|#set text(lang: "ar")
+        #|#set math.equation(numbering: "(1)")
+        #|#call(math.equation, block: true, call(math.binom, [e], [f]))
+      ),
+    ),
+    content=(
+      #|box 19.05,8.35 181.9x21.92
+      #|  par center spacing 21.92 as 100%
+      #|    display "(a¦b)" NewComputerModernMath 11 #000000 en
+      #|box 10,11.61 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(1)" NewComputerModernMath 11 #000000 en
+      #|box 19.05,41.11 181.9x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "𝑐 = 𝑑" NewComputerModernMath 11 #000000 en
+      #|box 195.94,40.11 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(2)" NewComputerModernMath 11 #000000 en
+      #|box 19.05,62.78 181.9x21.8
+      #|  par center spacing 21.8 as 100% rtl
+      #|    display "(e¦f)" NewComputerModernMath 11 #000000 ar
+      #|box 195.94,66.03 14.06x15 nowrap
+      #|  par right spacing 15 rtl
+      #|    "(3)" NewComputerModernMath 11 #000000 ar
+      #|
+    ),
+  )
+}
+
+///|
+test "the number of an equation that shows nothing has a box of its own" {
+  // A subslide before the equation's (touying's `#pause`) hides all of it.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 120pt, margin: 10pt)
+        #|#set math.equation(numbering: "(1)")
+        #|$ #hide[$a = b$] $
+      ),
+    ),
+    content=(
+      #|box 195.94,6.63 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(1)" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "the number of an equation in a heading has a box of its own" {
+  // The heading goes on after it.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 120pt, margin: 10pt)
+        #|#set math.equation(numbering: "(1)", number-align: right)
+        #|= Head $ a = b $ end
+      ),
+    ),
+    content=(
+      #|box 10,-2.94 200x60.98 heading [title]
+      #|  par left spacing 30.49 as 164.99% margin 82.25 indent -82.25
+      #|    "Head" Libertinus Serif 15.4 #000000 en bold
+      #|    <br>
+      #|    display "𝑎 = 𝑏" NewComputerModernMath 15.4 #000000 en
+      #|box 190.32,34.42 19.68x21 nowrap
+      #|  par left spacing 21
+      #|    "(1)" NewComputerModernMath 15.4 #000000 en
+      #|box 10,53.77 200x20 heading
+      #|  par left spacing 20
+      #|    "end" Libertinus Serif 15.4 #000000 en bold
+      #|
+    ),
+  )
+}
+
+///|
+test "the number of an equation in a grid cell hugs it" {
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 120pt, margin: 10pt)
+        #|#set math.equation(numbering: "(1)")
+        #|#grid(columns: (1fr, 1fr), [$ a = b $], [Text.])
+      ),
+    ),
+    content=(
+      #|box 47.32,7.63 62.68x12.93
+      #|  par left spacing 14.66 as 100%
+      #|    display "𝑎 = 𝑏" NewComputerModernMath 11 #000000 en
+      #|box 95.94,6.63 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(1)" NewComputerModernMath 11 #000000 en
+      #|box 110,6.24 22x14 nowrap
+      #|  par left spacing 14
+      #|    "Text." Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "hidden pieces of an equation take their room" {
+  // A display equation is centred with what it hides, and an inline one
+  // is as wide: no space stands for what it hides.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 120pt, margin: 10pt)
+        #|$ #hide[$a = b$] + c^2 $
+        #|$ a = b #hide[$+ c^2$] $
+        #|A$x#hide[$1 + 2 + 3 + 4 + 5 + 6$]$B
+      ),
+    ),
+    content=(
+      #|box 10,8.11 200x59.25
+      #|  par center spacing 14.66 as 100%
+      #|    display "+ 𝑐²" NewComputerModernMath 11 #000000 en
+      #|  par center spacing 14.66 as 100% before 10
+      #|    display "𝑎 = 𝑏" NewComputerModernMath 11 #000000 en
+      #|  par left spacing 14.39 as 109% before 8
+      #|    "A" Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|    "B" Libertinus Serif 11 #000000 en
       #|
     ),
   )

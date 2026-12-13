@@ -264,19 +264,27 @@ test "arguments are set at Typst's size, where PowerPoint's differs" {
 ///|
 test "hidden pieces are phantoms that take their room" {
   // Touying hides what a later subslide shows (`#pause`). Typst lays the
-  // hidden pieces out, spaced by their classes, and draws none of them.
+  // hidden pieces out in their row, spaced by their classes, and draws
+  // none of them. A hidden base is a group, which has no limits; a hidden
+  // operator takes the hidden part of its operand.
   inspect(
     equations(
       (
         #|$ a = b #hide[$+ c^2$] $ $x + #hide[$1/2$]$
         #|$ #hide[$sum$]_(i=1)^n y $ $ a #hide[$&$]= b \ c &= d $
+        #|$ a + #hide[$sum_(k=1)^n 1/k$] $ $ #hide[$sum_(k=1)^n$] 1/k $
+        #|$ #hide[#hide[$sum$]]_(i=1)^n y $ $ lim_(x #hide[$-> 0$]) f(x) $
       ),
     ),
     content=(
-      #|oMathPara(oMathParaPr(jc=left) oMath("a=b" phant(phantPr(show=0) e("+")) phant(phantPr(show=0) e(sSup(e("c") sup("2"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a=b" phant(phantPr(show=0) e("+")) phant(phantPr(show=0) e(sSup(e("c") sup("2"))))))
       #|oMath("x+" phant(phantPr(show=0) e(f(num("1") den("2")))))
-      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(limLow(e(limUpp(e(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr subHide=1 supHide=1) sub sup e)))) lim("n"))) lim("i=1")) "y"))
-      #|oMathPara(oMathParaPr(jc=left) oMath(eqArr(e("a" "&" "=b") e("c" "&" "=d"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr subHide=1 supHide=1) sub sup e)))) sub("i=1") sup("n")) "y"))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(eqArr(e("a" "&" "=b") e("c" "&" "=d"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a+" phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr) sub("k=1") sup("n") e(f(num("1") den("k"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr) sub("k=1") sup("n") e))) f(num("1") den("k"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr subHide=1 supHide=1) sub sup e)))) sub("i=1") sup("n")) "y"))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(func(fName(limLow(e([sty=p]"lim") lim("x" phant(phantPr(show=0) e("→")) phant(phantPr(show=0) e("0"))))) e("f")) d(e("x"))))
       #|
     ),
   )
@@ -287,12 +295,16 @@ test "hidden pieces show nothing in the text for other viewers" {
   inspect(
     equations(
       (
-        #|$x^#hide[2] + y$
+        #|$x^#hide[2] + y$ $x^#hide[$a + b$] + y$
+        #|$root(#hide[$3$], x)$ $ a = b \ #hide[$c = d$] $
       ),
       fallback=true,
     ),
     content=(
       #|𝑥 + 𝑦
+      #|𝑥 + 𝑦
+      #|√𝑥
+      #|𝑎 = 𝑏
       #|
     ),
   )
