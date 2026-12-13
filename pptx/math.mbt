@@ -244,6 +244,8 @@ priv struct MathReader {
   layout : (@syntax.Span) -> DrawnExtent?
   /// A space in the source, in em: the math font's (`space_width`).
   space : Double
+  /// How many `hide`s the reader is in.
+  mut hiding : Int32
 }
 
 ///|
@@ -263,12 +265,9 @@ priv enum Flag {
   Unsupported(String)
   /// What OMML cannot show and the equation leaves out.
   Lost(String)
-  /// Text from this source, which layout draws in the row.
+  /// Text from this source, which layout draws in the row, unless it is
+  /// hidden (then it is not noted).
   Text(@syntax.Span)
-  /// A line break that layout may make rows of its own of (in a fence,
-  /// `limits`, `scripts` or `stretch`): which rows the reader's lines are
-  /// is unsure.
-  Unsure
 }
 
 ///|
@@ -282,7 +281,7 @@ fn MathReader::note(self : MathReader, flag : Flag) -> Unit {
 /// Note text from `span`, which is in the row being read
 /// (`Flag::Text`).
 fn MathReader::text_from(self : MathReader, span : @syntax.Span) -> Unit {
-  if !span.is_detached() {
+  if !span.is_detached() && self.hiding == 0 {
     self.note(Text(span))
   }
 }
@@ -296,10 +295,12 @@ fn MathReader::regroup(
   start : Int32,
 ) -> Unit {
   guard self.top is Some(top) && physical_equal(top, out) else { return }
-  for i, entry in self.flags {
-    if entry.0 > start {
-      self.flags[i] = (start, entry.1)
-    }
+  // Notes are in the order of where they are: those in the pieces are the
+  // last.
+  let mut i = self.flags.length() - 1
+  while i >= 0 && self.flags[i].0 > start {
+    self.flags[i] = (start, self.flags[i].1)
+    i -= 1
   }
 }
 
@@ -322,19 +323,18 @@ fn read_equation(
   space~ : Double,
   rows~ : (Int32, Int32, Int32)? = None,
 ) -> Result[(Formula, Array[String]), Unread] {
-  let reader = { flags: [], top: None, layout, space, }
+  let reader = { flags: [], top: None, layout, space, hiding: 0, }
   let size : @library.MathSize = if display { Display } else { Text }
   let chain = @library.StyleChain::empty().chain_one(
     @library.EquationElem::set_size(size),
   )
   let lines = reader.lines(equation.body(), chain, top=true)
   // The rows that a region holds of an equation broken across regions, if
-  // they are surely layout's: what is noted elsewhere is another part's.
-  let unsure = reader.flags.iter().any(entry => entry.1 is Unsure)
+  // they are layout's: what is noted elsewhere is another part's.
   let (first, end) = match rows {
     None => (0, lines.length())
-    Some((first, end, all)) if !unsure &&
-      all == lines.length() &&
+    Some((first, end, all)) if all == lines.length() &&
+      drawn_rows(reader.flags, first, end, layout) &&
       0 <= first &&
       first < end &&
       end <= all => (first, end)
@@ -348,21 +348,12 @@ fn read_equation(
       )
   }
   let lost = []
-  let texts : Set[@syntax.Span] = Set([])
   for entry in reader.flags {
     guard first <= entry.0 && entry.0 < end else { continue }
     match entry.1 {
       Unsupported(name) => return Err(Unsupported(name))
       Lost(what) => if !lost.contains(what) { lost.push(what) }
-      Text(span) => texts.insert(span)
-      Unsure => ()
-    }
-  }
-  // And no glyph that the region draws is the text of another row only
-  // (text that several rows share, from one `let`, tells nothing).
-  for entry in reader.flags {
-    if entry.1 is Text(span) && !texts.contains(span) && layout(span) is Some(_) {
-      return Err(Rows)
+      Text(_) => ()
     }
   }
   let formula = match lines[first:end] {
@@ -370,6 +361,34 @@ fn read_equation(
     lines => Aligned(lines.to_owned())
   }
   Ok((formula, lost))
+}
+
+///|
+/// Whether the rows `first..end` of the reader's are the region's, as its
+/// glyphs tell: the region draws the text of those rows and of no other.
+/// The count of rows is not enough: layout may break where the reader does
+/// not (a fence around a line break, an equation in it), and where both
+/// are as many, one region could show another's text. Text in more than
+/// one row (from one `let`) tells nothing.
+fn drawn_rows(
+  flags : Array[(Int32, Flag)],
+  first : Int32,
+  end : Int32,
+  layout : (@syntax.Span) -> DrawnExtent?,
+) -> Bool {
+  let rows : Map[@syntax.Span, Int32] = Map([])
+  for entry in flags {
+    guard entry.1 is Text(span) else { continue }
+    match rows.get(span) {
+      Some(row) if row != entry.0 => return false
+      _ => rows[span] = entry.0
+    }
+  }
+  rows
+  .iter()
+  .all(entry => {
+    (layout(entry.0) is Some(_)) == (first <= entry.1 && entry.1 < end)
+  })
 }
 
 ///|
@@ -387,7 +406,7 @@ fn MathReader::lines(
     self.top = Some(atoms)
   }
   self.atoms(content, chain, atoms)
-  let lines = formula_lines(atoms)
+  let lines = formula_lines(trim_end(atoms))
   if top {
     self.top = None
     // The line breaks before each piece.
@@ -413,7 +432,6 @@ fn MathReader::lines(
 ///|
 /// Atoms split at their line breaks.
 fn formula_lines(atoms : ArrayView[Atom]) -> Array[Formula] {
-  let atoms = trim_end(atoms)
   let lines = []
   let line = []
   for atom in atoms {
@@ -829,9 +847,9 @@ fn MathReader::wrapped(
   // A line break at the end leaves the pieces as they are.
   guard kept.iter().any(atom => atom.head is Break) else {
     out.truncate(start + kept.length())
+    self.regroup(out, out.length())
     return
   }
-  self.note(Unsure)
   let lines = formula_lines(kept)
   out.truncate(start)
   self.regroup(out, start)
@@ -865,7 +883,9 @@ fn MathReader::atoms(
     // Typst lays the body out as ever, spaced by its classes, and draws
     // none of it (`HideElem`'s show rule styles it hidden).
     let start = out.length()
+    self.hiding += 1
     self.atoms(hide.body(), chain, out)
+    self.hiding -= 1
     // Its items stay in the row: an alignment point or a line break draws
     // nothing, and still aligns and breaks. What is hidden already stays
     // as it is.
@@ -879,7 +899,10 @@ fn MathReader::atoms(
   } else if @library.SymbolElem::of(content) is Some(symbol) {
     self.symbol(symbol.text(), chain, out, span=content.span())
   } else if @library.TextElem::of(content) is Some(text) {
-    self.text_from(content.span())
+    // Spaces may draw no glyph.
+    if !text.text().iter().all(c => c.is_whitespace()) {
+      self.text_from(content.span())
+    }
     let lines = text_lines(text.text())
     let text = lines.join(" ")
     out.push({
@@ -1401,11 +1424,6 @@ fn MathReader::lr(
   }
   let children = []
   flatten(body, chain, children)
-  // Layout makes rows of a fence around a line break
-  // (`expand_multiline_fence`).
-  if children.iter().any(entry => entry.0.is_(@library.linebreak_elem())) {
-    self.note(Unsure)
-  }
   // Spaces between the pieces are resolved with them (`resolve_spaces`);
   // at the ends, they are not between pieces.
   let space = (entry : (@library.Content, @library.StyleChain)) => {

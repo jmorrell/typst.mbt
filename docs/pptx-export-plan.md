@@ -979,10 +979,12 @@ XML.
     has one, in a heading too. The lines are the reader's only if they are
     as many as layout's rows (a line break at the end makes none, after
     spaces, weak spacing and what layout ignores, and an element that is
-    no piece of the formula keeps its row), no line break is one that
-    layout may make rows of its own of (in a fence, `limits`, `scripts` or
-    `stretch`), and no glyph a region draws is the text of another row
-    only: otherwise the equation is text. What a part cannot show leaves
+    no piece of the formula keeps its row), and the region's glyphs are
+    the text of those lines and of no other, by source (`drawn_rows`):
+    otherwise the equation is text. The count is not enough: layout may
+    break where the reader does not (a fence around a line break, an
+    equation in it), and with as many rows one region could show
+    another's; text in more than one row (one `let`) tells nothing. What a part cannot show leaves
     the others equations; a part that draws nothing but what PowerPoint
     cannot hold is told, and what draws nothing (hidden) tells nothing. A tag that spans a line break
     (touying's `#hide`) goes on in the next part, and the number takes
@@ -1016,7 +1018,9 @@ XML.
     in the equation: layout marks each piece it gives a line, with that
     spacing and the spacing after it that the paragraph holds as an item
     of its own (after an operator; `Mark::InlineEquation`), and no space
-    beside it, nor one for a picture beside it, stands for it again. The piece bounds the line
+    beside it, nor one for a picture beside it, stands for it again.
+    Known limit: the paragraph merges weak spacing after an operator to
+    the widest (`$x=#h(1em)#h(1em)$`), and the formula holds both. The piece bounds the line
     too, so spacing at a paragraph's start is no indent, with or without
     a glyph on the baseline (a fraction alone). Known limit: the boxes take the room's width, not yet
     its height, which the marks also give.

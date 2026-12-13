@@ -171,6 +171,7 @@ test "large operators take what follows them up to a relation" {
         #|$sum_(i=0)^n i^2 = x$ $integral_0^1 f(x) dif x$ $sum a + sum b$
         #|$ sum_(i=0)^n a_i $ $ limits(integral)_0^1 x $ $ scripts(sum)_i x $
         #|$ product = 1 $ $ union.big x $ $ limits(sum \ )_i^n x $
+        #|$ limits(a \ \ ) $
       ),
     ),
     content=(
@@ -183,6 +184,7 @@ test "large operators take what follows them up to a relation" {
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=∏ limLoc=undOvr subHide=1 supHide=1) sub sup e) "=1"))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=⋃ limLoc=undOvr subHide=1 supHide=1) sub sup e("x"))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=∑ limLoc=undOvr) sub("i") sup("n") e("x"))))
+      #|oMathPara(oMathParaPr(jc=center) oMath("a") oMath)
       #|
     ),
   )

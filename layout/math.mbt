@@ -48,11 +48,21 @@ pub fn layout_equation_inline(
     frame.translate(@library.Point::with_y(ascent - frame.baseline()))
     frame.set_size({ ..frame.size(), y: ascent + descent, })
     // The equation's room on its line (not upstream; see `@library.Mark`).
+    // As the paragraph has it: weak spacing next to weak spacing is the
+    // widest of them (`InlineCollector::push_item`).
     let mut after = @library.Abs::zero()
+    let mut weak_run = @library.Abs::zero()
     for space in items[i + 1:] {
-      guard space is Space(width, _) else { break }
-      after = after + width
+      match space {
+        Space(width, true) => weak_run = weak_run.max(width)
+        Space(width, false) => {
+          after = after + weak_run + width
+          weak_run = @library.Abs::zero()
+        }
+        Frame(_) => break
+      }
     }
+    after = after + weak_run
     frame.push(
       @library.Point::zero(),
       Mark(InlineEquation(frame.size(), frame.baseline(), after)),

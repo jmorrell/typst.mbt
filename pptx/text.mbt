@@ -733,9 +733,10 @@ priv struct Room {
   y : Double
   top : Double
   bottom : Double
-  /// The spacing after it that layout gives the paragraph as an item of
-  /// its own (`@library.Mark::InlineEquation`).
-  after : Double
+  /// Where the spacing after it is that layout gives the paragraph as an
+  /// item of its own (`@library.Mark::InlineEquation`): to its right, as
+  /// layout isolates an equation left to right, unless the text is turned.
+  after : Extent?
   /// Whether it is a hidden piece.
   hidden : Bool
 }
@@ -797,7 +798,11 @@ fn Collector::marked_room(
       y,
       top: @cmp.minimum(top, bottom),
       bottom: @cmp.maximum(top, bottom),
-      after: (c - b).abs(),
+      after: if after.to_pt() > 0.0 {
+        Some({ left: @cmp.minimum(b, c), right: @cmp.maximum(b, c), })
+      } else {
+        None
+      },
       hidden,
     })
   }
@@ -1490,8 +1495,6 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
   let rows = drawing.rows
   match
     read_equation(drawing.equation, drawing.display, layout, space~, rows~) {
-    // Nothing drawn (all hidden, or an empty region) is no equation.
-    Ok(_) if drawn == "" => ()
     Ok((formula, lost)) =>
       match match_drawn(formula, drawn) {
         Some(formula) => {
