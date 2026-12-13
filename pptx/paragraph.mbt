@@ -785,8 +785,9 @@ fn analyse(
   // A display equation's line is as high as PowerPoint sets it. Its ink
   // is that of Typst's layout, its lines' (`Line.equations`): its items
   // may be a fraction's parts at its bar.
-  let display = display_equation(unit, equations) is Some(_)
-  let extent = if display {
+  let alone = display_equation(unit, equations)
+  let display = alone is Some(_)
+  let extent = if alone is Some(plan) {
     let union = (ink : (Double, Double)?, glyphs : (Double, Double)?) => {
       match (ink, glyphs) {
         (Some((top, bottom)), Some((above, below))) =>
@@ -802,10 +803,10 @@ fn analyse(
         })
       })
       .unwrap_or((lines[0].y, lines[0].y))
-    let lead = match equation_of(equations, lines[0].items[0]) {
-      Some(plan) if plan.formula.top_stacks(display=true) =>
-        math_leading * sized(lines[0].items[0])
-      _ => 0.0
+    let lead = if plan.formula.top_stacks(display=true) {
+      math_leading * sized(lines[0].items[0])
+    } else {
+      0.0
     }
     Some((top - lead, bottom))
   } else {
@@ -1548,13 +1549,14 @@ fn equation_of(equations : Array[EquationPlan?], item : Item) -> EquationPlan? {
 /// as one (`m:oMathPara`, `ParPlan::display_math`): all its items are a
 /// display equation's that PowerPoint can show. A display equation beside
 /// other text (its number, in a line too narrow to set it apart) or shown
-/// as text is a paragraph's text.
+/// as text is a paragraph's text. So is a list item's label: PowerPoint
+/// draws a marker before text only, so the label stays text before the
+/// equation (`plan_markers`).
 fn display_equation(
   unit : TextUnit,
   equations : Array[EquationPlan?],
 ) -> EquationPlan? {
-  // A list item's label is not its paragraph's text (`ParPlan::pieces`).
-  let items = unit.items.filter(i => !i.ctx.label)
+  let items = unit.items
   guard items is [first, ..] &&
     equation_of(equations, first) is Some(plan) &&
     plan.display &&
@@ -1567,24 +1569,18 @@ fn display_equation(
 ///|
 /// The size of the text of each equation on a page that PowerPoint shows,
 /// by equation; one it doesn't is text. Typst scaled its glyphs down from
-/// it by their level (`Formula::glyph_level`): its largest glyphs, those
-/// that draw something, give it, scaled up as far, at the font's
+/// it by their level (`Formula::glyph_level`), in the style it set the
+/// equation in (`EquationPlan::style`): its largest glyphs, those that
+/// draw something, give it, scaled up as far, at its math font's
 /// `ScriptPercentScaleDown` or `ScriptScriptPercentScaleDown`
-/// (`EquationPlan::scales`). Where they are smaller than its text and it
-/// has a fraction at the size of its text, the fraction's bar gives it,
-/// as Typst drew the bar `FractionRuleThickness` of it (`layout_frac`):
-/// a display style from outside the equation, which the formula does not
-/// see (§3.4), sets a fraction's parts at its size, not its bar. Item
-/// sizes are Typst's: a script's item may have the size of the text
-/// beside it (`restore_script_sizes`).
+/// (`EquationPlan::scales`). Item sizes are Typst's.
 fn equation_sizes(
   units : Array[TextUnit],
   equations : Array[EquationPlan?],
 ) -> Map[Int32, Double] {
   let typst = (item : Item) => (item.source.size.to_pt() * item.scale).abs()
-  // Each equation's largest glyphs, and its thickest fraction bar.
+  // Each equation's largest glyphs.
   let largest : Map[Int32, Item] = Map([])
-  let bars : Map[Int32, (Double, Item)] = Map([])
   for unit in units {
     for item in unit.items {
       let equation = item.ctx.equation
@@ -1599,54 +1595,19 @@ fn equation_sizes(
       }
     }
   }
-  // A fraction's bar has parts above and below it (`linear_stacks`).
-  for unit in units {
-    for rule in unit.rules {
-      guard rule.thickness > 0.0 && largest.get(rule.equation) is Some(big) else {
-        continue
-      }
-      let tol = 0.1 * big.size
-      let parts = unit.items.filter(i => {
-        i.ctx.equation == rule.equation &&
-        i.x >= rule.x0 - tol &&
-        i.x + i.width <= rule.x1 + tol
-      })
-      guard parts.iter().any(i => i.y < rule.y) &&
-        parts.iter().any(i => i.y > rule.y) else {
-        continue
-      }
-      match bars.get(rule.equation) {
-        Some((t, _)) if t >= rule.thickness => ()
-        _ => bars[rule.equation] = (rule.thickness, parts[0])
-      }
-    }
-  }
   let sizes : Map[Int32, Double] = Map([])
   for equation, item in largest {
     guard equations[equation - 1] is Some(plan) else { continue }
-    let size : @library.MathSize = if plan.display { Display } else { Text }
-    let level = plan.formula.glyph_level(size)
-    let bar = match bars.get(equation) {
-      Some((thickness, part)) if plan.formula.text_bar(size) => {
-        let rule = part.source.font.math().fraction_rule_thickness.get()
-        if rule > 0.0 {
-          Some(thickness / rule)
-        } else {
-          None
-        }
-      }
-      _ => None
-    }
-    let scale = match level {
+    let scale = match plan.formula.glyph_level(plan.style) {
       Some(1) => plan.scales.0
       Some(2) => plan.scales.1
       _ => 1.0
     }
-    sizes[equation] = match (level, bar) {
-      (Some(1 | 2), Some(bar)) => bar
-      // Typst draws at no size a font scales scripts to nothing.
-      _ if scale > 0.0 => typst(item) / scale
-      _ => typst(item)
+    // Typst draws at no size a font scales scripts to nothing.
+    sizes[equation] = if scale > 0.0 {
+      typst(item) / scale
+    } else {
+      typst(item)
     }
   }
   sizes
@@ -1663,7 +1624,7 @@ fn text_size(sizes : Map[Int32, Double], item : Item) -> Double {
 /// What PowerPoint sizes a line spaced by percentage by (`set_lines`).
 priv struct LineMath {
   /// The size of its largest text, an equation's at the size of its text
-  /// (`math_size`), whose parts may be smaller.
+  /// (`equation_sizes`), whose parts may be smaller.
   largest : Double
   /// How far the equations that PowerPoint shows in it reach above and
   /// below its baseline, if it holds any.
@@ -1707,7 +1668,7 @@ fn line_math(
 
 ///|
 /// The style of an equation's text: that of its item, at `size`, that of
-/// its text (`math_size`).
+/// its text (`equation_sizes`).
 fn math_style(unit : TextUnit, item : Item, size : Double) -> RunStyle {
   let equation = item.ctx.equation
   // The equation's colour is that of most of its glyphs: a `text` rule in

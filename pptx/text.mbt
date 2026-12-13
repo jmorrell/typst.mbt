@@ -178,6 +178,9 @@ priv struct EquationPlan {
   /// scripts: its math font's `ScriptPercentScaleDown` and
   /// `ScriptScriptPercentScaleDown` (upstream's `style_for_script_scale`).
   scales : (Double, Double)
+  /// The style Typst set it in: its own, display or text, or display for
+  /// an inline one that a style from outside set so (`read_equation`).
+  style : @library.MathSize
 }
 
 ///|
@@ -195,9 +198,11 @@ priv struct EquationDrawing {
   glyphs : Map[@syntax.Span, DrawnExtent]
   /// Its font's space (Typst's math space), in em, once a glyph is drawn.
   mut space : Double?
-  /// Its font's script scales (`EquationPlan::scales`), once a glyph is
-  /// drawn.
-  mut scales : (Double, Double)?
+  /// Its math font's constants, once a glyph in a font with a MATH table
+  /// is drawn: upstream's `ctx.font()`, not a fallback font's.
+  mut math : @library.MathConstants?
+  /// Its fractions' bars.
+  rules : Array[Rule]
 }
 
 ///|
@@ -477,6 +482,7 @@ fn plan_text(
         for part in split_at_leaps(unit, sizes) {
           for held in split_at_surfaces(part, shapes, above) {
             for piece in split_at_gaps(held) {
+              read_lines(piece)
               entries.push(Unit(piece))
             }
           }
@@ -565,8 +571,8 @@ fn Collector::walk(
         }
         self.add(item)
       }
-      Leaf({ item: Shape(shape, _), pos, region, .. }) if ctx.equation != 0 =>
-        self.rule(shape, pos, region, ctx)
+      Leaf({ item: Shape(shape, span), pos, region, .. }) if ctx.equation != 0 =>
+        self.rule(shape, span, pos, region, ctx)
       Leaf({ item: Shape(_, _), .. }) if ctx.deco.draws_at(block.children, i) =>
         ()
       Leaf({ item: Shape(_, _) | Image(_, _, _) as item, pos, region, .. }) =>
@@ -683,14 +689,21 @@ fn Collector::walk(
 /// or an overline. Pieces above and below it are a fraction's parts.
 priv struct Rule {
   equation : Int32
+  /// The source of the element that drew it (a fraction's).
+  span : @syntax.Span
   x0 : Double
   x1 : Double
   /// The middle of the line.
   y : Double
   /// How thick it is drawn, scaled as text is (`Item::size`): a
-  /// fraction's bar is its font's `FractionRuleThickness` at the size of
-  /// the text around the fraction.
+  /// fraction's bar is its math font's `FractionRuleThickness` at the size
+  /// of the text around the fraction.
   thickness : Double
+  /// How far below it a fraction's baseline is, were it a fraction's bar:
+  /// the equation's math font's `AxisHeight` at the size its thickness
+  /// says (`layout_fraction`), once the equation is read
+  /// (`Collector::check`).
+  mut below : Double?
 }
 
 ///|
@@ -710,37 +723,44 @@ priv struct EquationEnd {
 fn Collector::rule(
   self : Collector,
   shape : @library.Shape,
+  span : @syntax.Span,
   pos : @library.Point,
   region : Region,
   ctx : Context,
 ) -> Unit {
-  guard self.open is Some(unit) &&
-    shape.geometry is Line(end) &&
-    end.y.to_pt() == 0.0 else {
-    return
+  guard self.open is Some(unit) else { return }
+  // A fraction's bar is a line; with a text stroke, a rectangle as thick,
+  // from where the line is (`layout_fraction`).
+  let (width, thick) = match shape.geometry {
+    Line(end) if end.y.to_pt() == 0.0 =>
+      (end.x, shape.stroke.map(s => s.thickness.to_pt()).unwrap_or(0.0))
+    Rect(size) => (size.x, size.y.to_pt())
+    _ => return
   }
   // Text in the equation is turned like the rule; `to_box` undoes that.
   let angle = @math.atan2(region.ts.ky.get(), region.ts.sx.get())
   let (a, y) = to_box(region, pos, self.fit, angle)
   let (b, _) = to_box(
     region,
-    @library.Point::new(pos.x + end.x, pos.y),
+    @library.Point::new(pos.x + width, pos.y),
     self.fit,
     angle,
   )
   let ts = region.ts
   let det = ts.sx.get() * ts.sy.get() - ts.kx.get() * ts.ky.get()
-  let thickness = match shape.stroke {
-    Some(stroke) => stroke.thickness.to_pt() * det.abs().sqrt() * self.fit.scale
-    None => 0.0
-  }
-  unit.rules.push({
+  let rule = {
     equation: ctx.equation,
+    span,
     x0: @cmp.minimum(a, b),
     x1: @cmp.maximum(a, b),
     y,
-    thickness,
-  })
+    thickness: thick * det.abs().sqrt() * self.fit.scale,
+    below: None,
+  }
+  unit.rules.push(rule)
+  if self.drawings.get(ctx.equation - 1) is Some(Some(drawing)) {
+    drawing.rules.push(rule)
+  }
 }
 
 ///|
@@ -819,8 +839,8 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
         self.draw(item)
         self.add(item)
       }
-      Leaf({ item: Shape(shape, _), pos, region, .. }) if ctx.equation != 0 =>
-        self.rule(shape, pos, region, ctx)
+      Leaf({ item: Shape(shape, span), pos, region, .. }) if ctx.equation != 0 =>
+        self.rule(shape, span, pos, region, ctx)
       Leaf({ item: Image(_, size, _), pos, region, .. }) if ctx.equation == 0 =>
         self.hole((0.0, 0.0, size.x.to_pt(), size.y.to_pt()), pos, region)
       Leaf({ item: Shape(shape, _), pos, region, .. }) =>
@@ -1061,7 +1081,8 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           drawn: StringBuilder(),
           glyphs: {},
           space: None,
-          scales: None,
+          math: None,
+          rules: [],
         }),
       )
       let equation = self.equations.length()
@@ -1305,17 +1326,10 @@ fn Collector::draw(self : Collector, item : Item) -> Unit {
   if drawing.space is None {
     drawing.space = Some(text.font.math().space_width.get())
   }
-  // From the equation's math font (upstream's `style_for_script_scale`),
-  // not a fallback font's glyph drawn first.
-  if drawing.scales is None &&
+  // The equation's math font, not a fallback font's glyph drawn first.
+  if drawing.math is None &&
     text.font.font().info().flags.contains(@library.font_flags_math) {
-    let math = text.font.math()
-    drawing.scales = Some(
-      (
-        math.script_percent_scale_down.to_double() / 100.0,
-        math.script_script_percent_scale_down.to_double() / 100.0,
-      ),
-    )
+    drawing.math = Some(text.font.math())
   }
   let to_pt = text.size.to_pt() * item.scale
   let seen : Set[@syntax.Span] = Set([])
@@ -1338,11 +1352,21 @@ fn Collector::draw(self : Collector, item : Item) -> Unit {
       Some(extent) => {
         extent.left = @cmp.minimum(extent.left, left)
         extent.right = @cmp.maximum(extent.right, right)
+        extent.sizes = (
+          @cmp.minimum(extent.sizes.0, to_pt),
+          @cmp.maximum(extent.sizes.1, to_pt),
+        )
         if !seen.contains(glyph.span) {
           extent.items += 1
         }
       }
-      None => drawing.glyphs[glyph.span] = { left, right, items: 1, }
+      None =>
+        drawing.glyphs[glyph.span] = {
+          left,
+          right,
+          items: 1,
+          sizes: (to_pt, to_pt),
+        }
     }
     seen.insert(glyph.span)
   }
@@ -1359,8 +1383,41 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
   let span = drawing.span
   let layout = (span : @syntax.Span) => drawing.glyphs.get(span)
   let space = drawing.space.unwrap_or(4.0 / 18.0)
-  match read_equation(drawing.equation, drawing.display, layout, space~) {
-    Ok((formula, lost)) =>
+  // Typst's own where no glyph is in a math font
+  // (`MathConstants::fallback`).
+  let scales = match drawing.math {
+    Some(math) =>
+      (
+        math.script_percent_scale_down.to_double() / 100.0,
+        math.script_script_percent_scale_down.to_double() / 100.0,
+      )
+    None => (0.7, 0.5)
+  }
+  // The size of each fraction's text, which its bar is the math font's
+  // `FractionRuleThickness` of, and where its baseline is: `AxisHeight`
+  // below the bar (`layout_fraction`).
+  let fractions : Map[@syntax.Span, Double] = Map([])
+  if drawing.math is Some(math) && math.fraction_rule_thickness.get() > 0.0 {
+    let rule = math.fraction_rule_thickness.get()
+    for bar in drawing.rules {
+      guard bar.thickness > 0.0 else { continue }
+      bar.below = Some(math.axis_height.get() * bar.thickness / rule)
+      if !bar.span.is_detached() {
+        fractions[bar.span] = bar.thickness / rule
+      }
+    }
+  }
+  let fraction = (span : @syntax.Span) => fractions.get(span)
+  match
+    read_equation(
+      drawing.equation,
+      drawing.display,
+      layout,
+      space~,
+      fraction~,
+      scales~,
+    ) {
+    Ok((formula, style, lost)) =>
       match match_drawn(formula, drawn) {
         Some(formula) => {
           for what in lost {
@@ -1374,9 +1431,8 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
             formula,
             display: drawing.display,
             placed: false,
-            // Typst's own where no glyph is in a math font
-            // (`MathConstants::fallback`).
-            scales: drawing.scales.unwrap_or((0.7, 0.5)),
+            scales,
+            style,
           })
         }
         None =>

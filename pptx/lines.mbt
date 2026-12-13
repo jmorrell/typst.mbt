@@ -77,7 +77,9 @@ priv struct Line {
 }
 
 ///|
-/// Split a paragraph's items into lines.
+/// Split a paragraph's items into lines, as Typst drew them: splitting the
+/// paragraph further reads them so (`split_at_leaps`, `split_at_surfaces`,
+/// `split_at_gaps`); `read_lines` then reads each piece's for runs.
 ///
 /// Items are drawn line by line. An item starts a new line when it is a line
 /// down; the pieces of an equation, placed freely, stay on the line of the
@@ -139,13 +141,26 @@ fn split_lines(
       }
     }
     line.y = baseline(line, rules)
-    linear_stacks(line, rules)
-    equation_scripts(line)
-    restore_script_sizes(line)
     line.rtl = directions(line.items, base_rtl)
     line.logical = reading_order(line.items, line.rtl, base_rtl)
   }
   lines
+}
+
+///|
+/// Read the lines of a paragraph, split as far as it is, as runs show
+/// them: the stacked pieces of equations that stay text side by side
+/// (`linear_stacks`), and synthesized scripts at the size of the text
+/// beside them in their piece (`restore_script_sizes`). Until then the
+/// lines are as Typst drew them (`split_lines`).
+fn read_lines(unit : TextUnit) -> Unit {
+  for line in unit.lines {
+    linear_stacks(line, unit.rules)
+    equation_scripts(line)
+    restore_script_sizes(line)
+    line.rtl = directions(line.items, unit.rtl)
+    line.logical = reading_order(line.items, line.rtl, unit.rtl)
+  }
 }
 
 ///|
@@ -227,9 +242,10 @@ fn overlap(a : Item, b : Item) -> Bool {
 /// that ends in it (`Line::ends`), where no glyph need be: a fraction's
 /// parts are above and below it, a radical's sign is raised. Else, where
 /// all its largest pieces are a fraction's parts, the font's `AxisHeight`
-/// below the widest fraction's bar (Typst's `layout_frac`), at the size
-/// its `FractionRuleThickness` says: a fraction's bar is a rule of `rules`
-/// with parts above and below it, as Typst drew them. Else, the baseline
+/// below the widest fraction's bar (Typst's `layout_fraction`), at the
+/// size its `FractionRuleThickness` says, both the equation's math font's
+/// (`Rule::below`): a fraction's bar is a rule of `rules` with parts above
+/// and below it, as Typst drew them. Else, the baseline
 /// that most of its largest pieces share.
 fn baseline(line : Line, rules : Array[Rule]) -> Double {
   let mut best : Item? = None
@@ -258,23 +274,23 @@ fn baseline(line : Line, rules : Array[Rule]) -> Double {
     i.x + i.width <= rule.x1 + tol
   }
   let bars = rules.filter(rule => {
-    rule.thickness > 0.0 &&
+    rule.below is Some(_) &&
     line.items.iter().any(i => inside(rule, i) && i.y < rule.y) &&
     line.items.iter().any(i => inside(rule, i) && i.y > rule.y)
   })
   if !bars.is_empty() &&
     largest.iter().all(i => bars.iter().any(rule => inside(rule, i))) {
+    // Of bars as wide, the last drawn: a fraction's bar is drawn after
+    // its parts, an overline of a whole part among them.
     let bar = bars.fold(init=bars[0], (m, r) => {
-      if r.x1 - r.x0 > m.x1 - m.x0 {
+      if r.x1 - r.x0 >= m.x1 - m.x0 {
         r
       } else {
         m
       }
     })
-    let math = largest[0].source.font.math()
-    let thickness = math.fraction_rule_thickness.get()
-    if thickness > 0.0 {
-      return bar.y + math.axis_height.get() * bar.thickness / thickness
+    if bar.below is Some(below) {
+      return bar.y + below
     }
   }
   let shared = (y : Double) => {
@@ -789,12 +805,10 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   }
   guard pieces.length() > 1 else { return [unit] }
   pieces.map(items => {
-    // A piece is part of the line as it was read (`split_lines`): its
+    // A piece is part of the line as Typst drew it (`split_lines`): its
     // equations reach as far as the line's ink, and end in it where the
-    // line's do. It is on a baseline of its own (text can be raised, and a
-    // display equation set apart from its number is centred on it), found
-    // from its items as Typst drew them: the line's have a fraction's
-    // parts at its bar (`linear_stacks`).
+    // line's do. It is on a baseline of its own: text can be raised, and a
+    // display equation set apart from its number is centred on it.
     let display = items.iter().all(i => i.ctx.display)
     let piece : Line = {
       items,
@@ -813,11 +827,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
         piece.ends[item.ctx.equation] = y
       }
     }
-    let drawn = Set::from_iter(items.iter().map(i => i.order))
-    piece.y = baseline(
-      { ..piece, items: unit.items.filter(i => drawn.contains(i.order)), },
-      unit.rules,
-    )
+    piece.y = baseline(piece, unit.rules)
     piece.logical = reading_order(items, piece.rtl, unit.rtl)
     {
       ..unit,

@@ -239,6 +239,12 @@ priv struct MathReader {
   layout : (@syntax.Span) -> DrawnExtent?
   /// A space in the source, in em: the math font's (`space_width`).
   space : Double
+  /// The size of a fraction's text, in points on the slide, by its source:
+  /// its bar is the math font's `FractionRuleThickness` of it.
+  fraction : (@syntax.Span) -> Double?
+  /// The text, symbols and fractions read, by their source, each with the
+  /// size the formula sets it at: what `MathReader::agrees` checks.
+  read : Array[(@syntax.Span, @library.MathSize, Bool)]
 }
 
 ///|
@@ -248,32 +254,111 @@ priv struct DrawnExtent {
   mut right : Double
   /// In how many text items.
   mut items : Int32
+  /// The smallest and largest size its glyphs are drawn at, in points on
+  /// the slide.
+  mut sizes : (Double, Double)
 }
 
 ///|
-/// The formula of an equation, or the name of an element that PowerPoint's
-/// equations have no structure for.
+/// The formula of an equation, the style it is set in, and what it
+/// leaves out; or the name of an element that PowerPoint's equations have
+/// no structure for.
+///
+/// An equation is set in its own style, display or text, unless a style
+/// from outside it set an inline one in display style (`#show
+/// math.equation: math.display`), which the equation does not hold: then
+/// its glyphs and fractions' bars are at the sizes display style sets,
+/// not text style (`MathReader::agrees`). `scales` are its math font's
+/// script scales (`EquationPlan::scales`).
 fn read_equation(
   equation : @library.EquationElem,
   display : Bool,
   layout : (@syntax.Span) -> DrawnExtent?,
   space~ : Double,
-) -> Result[(Formula, Array[String]), String] {
-  let reader = { unsupported: None, lost: [], layout, space, }
-  let size : @library.MathSize = if display { Display } else { Text }
-  let chain = @library.StyleChain::empty().chain_one(
-    @library.EquationElem::set_size(size),
-  )
-  let lines = reader.lines(equation.body(), chain)
+  fraction~ : (@syntax.Span) -> Double?,
+  scales~ : (Double, Double),
+) -> Result[(Formula, @library.MathSize, Array[String]), String] {
+  let read = (size : @library.MathSize) => {
+    let reader = {
+      unsupported: None,
+      lost: [],
+      layout,
+      space,
+      fraction,
+      read: [],
+    }
+    let chain = @library.StyleChain::empty().chain_one(
+      @library.EquationElem::set_size(size),
+    )
+    let lines = reader.lines(equation.body(), chain)
+    let formula = match lines {
+      [line] => line
+      lines => Aligned(lines)
+    }
+    (reader, formula)
+  }
+  let own : @library.MathSize = if display { Display } else { Text }
+  let (reader, formula) = read(own)
+  let (reader, formula, style) = if display || reader.agrees(scales) {
+    (reader, formula, own)
+  } else {
+    match read(Display) {
+      (outside, other) if outside.agrees(scales) => (outside, other, Display)
+      _ => (reader, formula, own)
+    }
+  }
   match reader.unsupported {
     Some(name) => Err(name)
-    None => {
-      let formula = match lines {
-        [line] => line
-        lines => Aligned(lines)
+    None => Ok((formula, style, reader.lost))
+  }
+}
+
+///|
+/// Whether Typst drew the text, symbols and fractions read at the sizes
+/// the formula sets them at, relative to one another: at one size in
+/// display and text style, `scales` of it in scripts and scripts of
+/// scripts (upstream's `scaled_font_size`). A fraction is at the size of
+/// its bar (`MathReader::fraction`); text drawn at more than one size, or
+/// not drawn, says nothing.
+fn MathReader::agrees(self : MathReader, scales : (Double, Double)) -> Bool {
+  let mut base : Double? = None
+  for read in self.read {
+    let (span, size, bar) = read
+    let drawn = if bar {
+      (self.fraction)(span)
+    } else {
+      match (self.layout)(span) {
+        Some({ sizes: (low, high), .. }) if high - low <= 1.0e-6 * high =>
+          Some(high)
+        _ => None
       }
-      Ok((formula, reader.lost))
     }
+    guard drawn is Some(drawn) else { continue }
+    let factor = match size {
+      Display | Text => 1.0
+      Script => scales.0
+      ScriptScript => scales.1
+    }
+    guard factor > 0.0 else { continue }
+    match base {
+      None => base = Some(drawn / factor)
+      Some(b) => if (drawn / factor - b).abs() > 1.0e-3 * b { return false }
+    }
+  }
+  true
+}
+
+///|
+/// Note text, a symbol or a fraction's bar read at `chain`'s size, which
+/// Typst drew with `span` (`MathReader::agrees`).
+fn MathReader::note(
+  self : MathReader,
+  span : @syntax.Span,
+  chain : @library.StyleChain,
+  bar~ : Bool = false,
+) -> Unit {
+  if !span.is_detached() {
+    self.read.push((span, size_in(chain), bar))
   }
 }
 
@@ -637,8 +722,10 @@ fn MathReader::atoms(
   } else if @library.EquationElem::of(content) is Some(equation) {
     self.atoms(equation.body(), chain, out)
   } else if @library.SymbolElem::of(content) is Some(symbol) {
+    self.note(content.span(), chain)
     self.symbol(symbol.text(), chain, out)
   } else if @library.TextElem::of(content) is Some(text) {
+    self.note(content.span(), chain)
     let lines = text_lines(text.text())
     let text = lines.join(" ")
     out.push({
@@ -696,6 +783,9 @@ fn MathReader::atoms(
   } else if @library.PrimesElem::of(content) is Some(primes) {
     atom(primes_run(primes.count().0.to_int(), chain), Some(Normal))
   } else if @library.FracElem::of(content) is Some(frac) {
+    if frac.style(chain) is Vertical {
+      self.note(content.span(), chain, bar=true)
+    }
     atom(self.frac(frac, chain), Some(Normal))
   } else if @library.BinomElem::of(content) is Some(binom) {
     let lower = binom.lower().map(c => self.formula(c, denominator(chain)))
@@ -1810,30 +1900,27 @@ fn formula_chars(formula : Formula, out : StringBuilder) -> Unit {
 ///|
 /// The characters that Typst draws for a formula, run by run, each with
 /// the size it draws them at, from `size`, the size around the formula:
-/// a part marked with another (`Formula::Sized`) is drawn at that. `bar`
-/// has the size of each fraction whose bar Typst draws.
+/// a part marked with another (`Formula::Sized`) is drawn at that.
 fn formula_glyphs(
   formula : Formula,
   size : @library.MathSize,
   out : (String, @library.MathSize) -> Unit,
-  bar~ : (@library.MathSize) -> Unit = _ => (),
 ) -> Unit {
-  let go = (f : Formula) => formula_glyphs(f, size, out, bar~)
+  let go = (f : Formula) => formula_glyphs(f, size, out)
   let opt = (f : Formula?) => if f is Some(f) { go(f) }
   match formula {
     Row(nodes) => nodes.each(go)
     Chars(run) => out(run.drawn, size)
-    Sized(inner, formula) => formula_glyphs(formula, inner, out, bar~)
+    Sized(inner, formula) => formula_glyphs(formula, inner, out)
     AlignPoint => ()
     Frac(num, den, kind) => {
       go(num)
       go(den)
-      // The slash and the bar are drawn at the size around the parts.
+      // The slash is drawn at the size around the parts.
       match kind {
         Linear => out("/", size)
         Skewed => out("\u{2044}", size)
-        Bar => bar(size)
-        NoBar => ()
+        Bar | NoBar => ()
       }
     }
     Scripts(base, sub~, sup~) | PreScripts(base, sub~, sup~) => {
@@ -1942,19 +2029,6 @@ fn Formula::stacks(self : Formula, display~ : Bool) -> Bool {
     Func(name, body) => name.stacks(display~) || body.stacks(display~)
     Cancel(base, ..) | Sized(_, base) => base.stacks(display~)
   }
-}
-
-///|
-/// Whether Typst draws a fraction's bar at the size of a formula's text
-/// (display or text style), from `size`, the size around it.
-fn Formula::text_bar(self : Formula, size : @library.MathSize) -> Bool {
-  let found : Ref[Bool] = { val: false, }
-  formula_glyphs(self, size, (_, _) => (), bar=at => {
-    if at is (Display | Text) {
-      found.val = true
-    }
-  })
-  found.val
 }
 
 ///|

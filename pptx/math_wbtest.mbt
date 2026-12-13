@@ -910,3 +910,21 @@ test "sizes reach a large operator's limits, nested parts and fallback text" {
     ),
   )
 }
+
+///|
+test "a display style from outside sets an inline equation's parts" {
+  // Typst sets the fraction's parts at its text's size, as `display(..)`
+  // does: they are a level up from those of an inline fraction.
+  let page = "#set text(size: 20pt)\n"
+  let outside = equations(
+    page + "#show math.equation.where(block: false): math.display\n$(\"p\")/2$",
+  )
+  inspect(
+    outside,
+    content=(
+      #|oMath(f(num(argPr(argSz=1) [nor]"p") den(argPr(argSz=1) "2")))
+      #|
+    ),
+  )
+  inspect(outside == equations(page + "$display((\"p\")/2)$"), content="true")
+}

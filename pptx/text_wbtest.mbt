@@ -2311,3 +2311,88 @@ test "a display style from outside keeps an inline fraction's size" {
     ),
   )
 }
+
+///|
+test "a fraction's bar with a text stroke still gives its size" {
+  // With a text stroke, Typst draws the bar as a rectangle.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 100pt, margin: 10pt)\n#set text(stroke: 0.5pt)\n#show math.equation.where(block: false): math.display\n$a/b$",
+    ),
+    content=(
+      #|box 11.1,1.2 5.82x23.98 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|warning: PPTX export does not support stroked text yet (the text is drawn without its stroke)
+      #|
+    ),
+  )
+}
+
+///|
+test "a fraction's bar is read in the equation's math font" {
+  // The numerator is in a font with no MATH table, whose rule is thicker.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 100pt, margin: 10pt)\n#set text(size: 20pt)\n#show math.equation.where(block: false): math.display\n$text(font: \"DejaVu Sans Mono\", 1)/2$",
+    ),
+    content=(
+      #|box 12,-9.86 12.04x52.6 nowrap
+      #|  par left spacing 28.2 as 117.48%
+      #|    inline "1/2" DejaVu Sans Mono 20 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a turned fraction is placed by its bar, not an overline as wide" {
+  // The overline over the whole denominator, or the underline under the
+  // whole numerator, has parts above and below it too; the fraction's bar
+  // is drawn after its parts.
+  let rule = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#show math.equation.where(block: false): it => box(rotate(90deg, reflow: true, it))\n"
+  inspect(
+    [
+      "$1/(x + y)$", "$1/overline(x + y)$", "$(x + y)/1$", "$underline(x + y)/1$",
+    ]
+    .map(eq => boxes(rule + eq))
+    .join(""),
+    content=(
+      #|box 6.18,5.65 15.51x26.4 rot 90 nowrap
+      #|  par center spacing 8.13 as 100%
+      #|    inline "1/(𝑥+𝑦)" NewComputerModernMath 11 #000000 en
+      #|box 6.38,5.65 15.51x26.4 rot 90 nowrap
+      #|  par center spacing 8.53 as 100%
+      #|    inline "1/(𝑥̅+̅𝑦̅)" NewComputerModernMath 11 #000000 en
+      #|box 6.37,10.52 15.51x16.67 rot 90 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "(𝑥+𝑦)/1" NewComputerModernMath 11 #000000 en
+      #|box 6.88,9.59 15.51x18.52 rot 90 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "(𝑥̲+̲𝑦̲)/1" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "lines split far apart and set apart keep a fraction's bar" {
+  // The pieces are split as Typst drew them, before a fraction's parts are
+  // read side by side.
+  let rule = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#show math.equation.where(block: false): it => box(rotate(90deg, reflow: true, it))\n"
+  inspect(
+    boxes(rule + "A #v(60pt) \\ Left #h(1fr) $a/b$"),
+    content=(
+      #|box 10,6.24 180x14
+      #|  par left spacing 14
+      #|    "A" Libertinus Serif 11 #000000 en
+      #|box 10,101.06 180x14
+      #|  par left spacing 14
+      #|    "Left" Libertinus Serif 11 #000000 en
+      #|box 183.88,100.93 4.77x15.3 rot 90 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}

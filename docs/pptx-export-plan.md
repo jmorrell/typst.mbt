@@ -492,7 +492,9 @@ XML.
     (`set_lines`, `line_math`), which places the paragraphs after it.
     The ink is read from the line's items before a fraction's parts are
     read into the line (`Line.equations`), where they take the bar's
-    place. What is left is Typst's own: Typst lets a fraction reach into
+    place: lines, and the pieces of lines set apart, are split as Typst
+    drew them (`split_lines`), and each piece is read for runs after
+    (`read_lines`). What is left is Typst's own: Typst lets a fraction reach into
     the leading, where PowerPoint grows the line, so a paragraph's lines
     cannot all keep their places. The export puts the error as much at
     its first line as at its last (`spacing` p11).
@@ -959,16 +961,24 @@ XML.
       or `ScriptScriptPercentScaleDown` of it (`equation_sizes`,
       `Formula::glyph_level`). The level is that of the glyphs Typst
       draws (`formula_glyphs`): a skewed or linear fraction's slash is at
-      the size around its parts, and spacing draws none. Where it has a
-      fraction at the size of its text, the fraction's bar gives it
-      instead (Typst draws it `FractionRuleThickness` of the text,
-      `Formula::text_bar`): a display style set from outside an inline
-      equation, which the formula does not see, sets the parts at the
-      text's size but leaves the bar. That needs no text beside the
-      equation, which a fraction alone in its paragraph, or in a piece
-      of a line set apart, does not have. The sizes are found once per
-      page, and paragraph spacing, leaps between lines, a cell's descent,
-      breaks after an equation and its run all take them.
+      the size around its parts, and spacing draws none. The scales are
+      those of the equation's math font, the first glyph drawn in a font
+      with a MATH table, as Typst's `ctx.font()`. That needs no text
+      beside the equation, which a fraction alone in its paragraph, or in
+      a piece of a line set apart, does not have. The sizes are found
+      once per page, and paragraph spacing, leaps between lines, a cell's
+      descent, breaks after an equation and its run all take them.
+    - a display style set on an inline equation from outside it
+      (`#show math.equation: math.display`), which the equation does not
+      hold, is read from what Typst drew (`read_equation`): read in its
+      own style, its text, symbols and fractions must be at the sizes the
+      formula sets them at, relative to one another, a fraction at the
+      size its bar is the math font's `FractionRuleThickness` of
+      (`MathReader::agrees`; a bar drawn with a text stroke is a
+      rectangle). Where they are not and in display style they are, the
+      equation is read in display style (`EquationPlan::style`): its
+      fractions' parts are a level up from an inline fraction's
+      (`m:argSz` 1), as `display(..)` inside it sets them;
       The writer tracks the level PowerPoint
       sets each argument at and, where Typst's differs, writes `m:argSz`
       on the argument (`MathText::enter`), or puts a piece of a row in an
@@ -1033,7 +1043,9 @@ XML.
     raised sign). A show rule can move, turn or scale the equation inside
     its tags: the tag counts only where its glyphs are turned and scaled
     as it is and it is among them (`EquationEnd`); else a fraction's bar
-    places it (its `AxisHeight` below), as it does a display equation's.
+    places it (the equation's math font's `AxisHeight` below, `Rule::below`;
+    of bars as wide, the last drawn, not an overline of a whole part), as
+    it does a display equation's.
     An equation raised with `text(baseline:)` keeps the line's baseline,
     where PowerPoint draws it too. A display equation is a paragraph of
     its own, `m:oMathPara` when nothing else is in it (`jc` `center` for
@@ -1058,9 +1070,11 @@ XML.
   - Known limits: cancel lines at an angle, matrix augmentation lines and
     `lr(size:)` are not kept. Other `set math.*` rules from outside the
     equation that keep its characters (`cancel(cross:)`, `mat(align:)`,
-    `cases(gap:)`) are not seen, and a display style set on an inline
-    equation from outside it only moves its limits (OMML has no display
-    style inline; `display(..)` inside it sets its parts' sizes). A line
+    `cases(gap:)`) are not seen. A display style set on an inline
+    equation from outside it is read only from a fraction or from text at
+    another size (above): one with neither (`$sum_i x$`) only moves its
+    limits, and OMML has no display style inline for its large operators.
+    A line
     break inside delimiters is not kept: Typst sets each line with its own
     part of the fence (`expand_multiline_fence`), which `m:d` cannot. A display
     equation kept as text is its runs in drawing order (a matrix reads by
