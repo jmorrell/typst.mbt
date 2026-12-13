@@ -1,3 +1,7 @@
+<!-- moonhub-migration -->
+
+> This repository is now hosted on [MoonHub](https://moonhub-dev.mooncakes.io/moonbitlang/typst.mbt). Please use MoonHub for development, issues, and merge requests.
+
 # typst.mbt
 
 A port of the [Typst](https://github.com/typst/typst) typesetting engine to
