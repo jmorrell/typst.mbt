@@ -2416,3 +2416,89 @@ test "a part with a text size of its own keeps the equation's size" {
     ),
   )
 }
+
+///|
+test "text beside a tall inline equation is on its line" {
+  // The equation's first glyph is far above its baseline; its end tag is
+  // on it.
+  let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "$display((1/2)/3)$Z") + boxes(page + "Z$display((1/2)/3)$"),
+    content=(
+      #|box 11.64,0.96 176.72x29.4
+      #|  par left spacing 14.39 as 109%
+      #|    inline "(1/2)/3" NewComputerModernMath 11 #000000 en
+      #|    "Z" Libertinus Serif 11 #000000 en
+      #|box 10,0.96 180x29.4
+      #|  par left spacing 14.39 as 109%
+      #|    "Z" Libertinus Serif 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking -1.45
+      #|    inline "(1/2)/3" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a fraction's parts are one piece of its row, however they are drawn" {
+  // Typst breaks an equation only between the pieces of its row: a
+  // denominator whose first glyph is far below the bar is on the line, an
+  // underline's neighbour line is not.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "$1/(x + mat(a; b; c))$") +
+    boxes(page + "Left $1/(a+b+c+d+e+f)$ right") +
+    boxes(page + "$ underline(a quad b) \\ f $"),
+    content=(
+      #|box 11.1,2.89 28.71x35.68 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "1/(𝑥+(𝑎; 𝑏; 𝑐))" NewComputerModernMath 11 #000000 en
+      #|box 10,4.98 180x17.9
+      #|  par left spacing 14.39 as 109%
+      #|    "Left " Libertinus Serif 11 #000000 en
+      #|    inline "1/(𝑎+𝑏+𝑐+𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
+      #|    " right" Libertinus Serif 11 #000000 en
+      #|box 23.81,7.63 152.38x30.33
+      #|  par center spacing 17.4 as 100%
+      #|    display "𝑎̲ ̲𝑏̲; 𝑓" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "an inline equation broken across wrapped lines keeps its end tag" {
+  // Layout wraps a line of more than five items in a group of its own,
+  // which does not transform it.
+  inspect(
+    boxes(
+      "#set page(width: 75pt, height: 100pt, margin: 10pt)\n$a + b + c + sqrt(1/2) sqrt(3/4)$",
+    ),
+    content=(
+      #|box 10,8.64 53.63x31.38 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑎 + 𝑏 + 𝑐 + √(1/2)√(3/4)" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a display equation with a part's own text size keeps its size" {
+  let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n#set text(size: 20pt)\n"
+  inspect(
+    boxes(page + "$ #text(size: 30pt)[1]/2 $") +
+    boxes(page + "$(#text(size: 30pt)[1])$"),
+    content=(
+      #|box 11.9,7.07 176.19x50.17
+      #|  par center spacing 50.17 as 100%
+      #|    display "1/2" NewComputerModernMath 20 #000000 en
+      #|warning: PowerPoint's equations have no text sizes of their own (the equation leaves them out)
+      #|box 10,1.44 33.32x29.9 nowrap
+      #|  par left spacing 26.66 as 111.08%
+      #|    inline "(1)" NewComputerModernMath 20 #000000 en
+      #|warning: PowerPoint's equations have no text sizes of their own (the equation leaves them out)
+      #|
+    ),
+  )
+}

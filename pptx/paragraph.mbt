@@ -118,16 +118,16 @@ let math_leading : Double = 300.0 / 2048.0
 fn math_line(
   first : Double,
   last : Double,
-  extent : (Double, Double),
+  extent : (Double, Double, Int32),
   size : Double,
 ) -> (Double, Double) {
-  let (above, below) = extent
-  // A line whose ink is too tall for a line about any baseline in it is
-  // set to its ink alone: stacked pieces (`1/2`) have no text on the
-  // equation's baseline. That holds with `first` above `last` too: a
-  // display equation of one line whose parts are read as several
-  // (measured: `equations` p1 is 1.9pt further off with its baselines).
-  if above + math_ascent * size <= below - math_descent * size {
+  let (above, below, rows) = extent
+  // A line of one row (`display_lines`) whose ink is too tall for a line
+  // about any baseline in it is set to its ink alone: stacked pieces
+  // (`1/2`) have no text on the equation's baseline, and its parts may
+  // be read as several lines, `first` above `last` (measured: `equations`
+  // p1 is 1.9pt further off with its baselines). Rows have baselines.
+  if rows == 1 && above + math_ascent * size <= below - math_descent * size {
     (above, below)
   } else {
     // The first baseline is whole points below the line's top.
@@ -230,8 +230,9 @@ priv struct Paragraph {
   above : Double
   /// For a display equation, whose line PowerPoint sizes to fit it
   /// (`math_line`): the top and the bottom of its ink, with
-  /// `math_leading` above it if it stacks parts.
-  extent : (Double, Double)?
+  /// `math_leading` above it if it stacks parts, and its rows
+  /// (`display_lines`).
+  extent : (Double, Double, Int32)?
   /// The width of the widest line, hanging punctuation included.
   widest : Double
   /// Whether Typst wrapped any line, so PowerPoint must wrap them too.
@@ -808,7 +809,7 @@ fn analyse(
     } else {
       0.0
     }
-    Some((top - lead, bottom))
+    Some((top - lead, bottom, display_lines(plan.formula).length()))
   } else {
     None
   }

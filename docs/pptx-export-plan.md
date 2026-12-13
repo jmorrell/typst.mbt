@@ -439,7 +439,10 @@ XML.
       Cambria Math's descent (0.222em) scaled to the line (measured from
       10 to 72pt). A formula that reaches higher grows the line to its
       extent, and one that reaches lower grows it to its ink
-      (`math_line`). The extent is the ink, and above a formula whose
+      (`math_line`); an equation of one row (`display_lines`) taller than
+      a line about any baseline in it is set to its ink alone, as its
+      stacked parts have no text on its baseline, while rows keep their
+      baselines. The extent is the ink, and above a formula whose
       parts PowerPoint stacks (fractions, binomials, matrices, cases,
       roots, bars, a subscript and a superscript together, a display
       operator's limits; `Formula::stacks`; for a display equation, its
@@ -959,17 +962,19 @@ XML.
       Typst's, not a step: a part set inside another keeps its own
       (`at_size`). The equation is written at the size of its text, as
       what it draws says: each piece of text, symbol, element's
-      delimiters or radical sign (drawn with the element's source) and
+      delimiters, accent, brace or radical sign (drawn with the element's
+      source; `lr`'s delimiters and separators are symbols) and
       fraction (at the size its bar is the math font's
       `FractionRuleThickness` of; a bar drawn with a text stroke is a
       rectangle) is at the formula's size for it, one size in display
       and text style and the font's `ScriptPercentScaleDown` or
       `ScriptScriptPercentScaleDown` of it in scripts
       (`MathReader::drawn_size`), so the size is the one most of them
-      say. The scales are those of the equation's math font, the first
+      say (of as many, the one said first). The scales are those of the equation's math font, the first
       glyph drawn in a font with a MATH table, as Typst's `ctx.font()`.
       A part with a text size of its own (`text(size: ..)`), which OMML
-      has not, is at the equation's size, with a warning. Without
+      has not, is at the equation's size, with a warning, in display
+      equations too. Without
       sources (`eval`), the largest glyphs that draw something give it,
       scaled up by their level (`Formula::glyph_level`). That needs no
       text beside the equation, which a fraction alone in its paragraph,
@@ -977,13 +982,14 @@ XML.
       found once per page, and paragraph spacing, leaps between lines, a
       cell's descent, breaks after an equation and its run all take them.
     - a display style set on an inline equation from outside it
-      (`#show math.equation: math.display`), which the equation does not
-      hold, is read from what Typst drew (`read_equation`): where what it
-      draws is not at the sizes its own style sets, relative to one
-      another, and is at display style's, the equation is read in display
-      style (`EquationPlan::style`): its fractions' and binomials' parts
-      and a matrix's cells are a level up from an inline equation's
-      (`m:argSz` 1), as `display(..)` inside it sets them;
+      (`#show math.equation: math.display`), or an inline one on a
+      display equation (`math.inline`), which the equation does not hold,
+      is read from what Typst drew (`read_equation`): where what it draws
+      is not at the sizes its own style sets, relative to one another,
+      and is at the other style's, the equation is read in that style
+      (`EquationPlan::style`): an inline equation's fractions' and
+      binomials' parts and a matrix's cells are a level up (`m:argSz` 1),
+      as `display(..)` inside it sets them, a display one's a level down;
       The writer tracks the level PowerPoint
       sets each argument at and, where Typst's differs, writes `m:argSz`
       on the argument (`MathText::enter`), or puts a piece of a row in an
@@ -1060,8 +1066,12 @@ XML.
     block's text does (within 0.25 em: layout centres the equation with
     the space around its fractions), else aligned to the margin it is at.
     An equation's pieces are one line, whatever their baselines (a tall
-    delimiter's is at its bottom piece; a fraction's part across its bar
-    from its other part, `fraction_part`), and a delimiter assembled from
+    delimiter's is at its bottom piece). Typst breaks an inline equation
+    only between the pieces of its top-level row, so the glyphs of one
+    piece (a fraction, a matrix) are one line, as their sources say
+    (`row_pieces`, `same_piece`), and text after an equation goes on from
+    its end tag's baseline, as does an equation that ends on the line's.
+    A delimiter assembled from
     pieces is as wide as its widest piece. Its line is as tall as the
     equation above its baseline, so that the box holds it.
   - Runs and structures carry DrawingML run properties as PowerPoint

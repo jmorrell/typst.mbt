@@ -951,3 +951,16 @@ test "a display style from outside shows in delimiters and radicals" {
   let inside = "$display(mat(a; b))$ $display(binom(n, k))$ $display(vec(a, b))$ $display(root(3, x))$"
   inspect(outside == equations(page + inside), content="true")
 }
+
+///|
+test "an inline style from outside a display equation is read" {
+  // `math.inline` on a display equation sets its fraction's parts a level
+  // down, as an inline fraction's.
+  inspect(
+    equations("#show math.equation.where(block: true): math.inline\n$ a/b $"),
+    content=(
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(f(num(argPr(argSz=-1) "a") den(argPr(argSz=-1) "b"))))
+      #|
+    ),
+  )
+}

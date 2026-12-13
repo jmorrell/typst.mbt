@@ -66,7 +66,7 @@ test "a display equation's line is its font's about its baseline, or its extent'
   // whole points (18.67, so 19) below its top.
   assert_true(
     near(
-      math_line(100.0, 100.0, (90.0, 100.0), size),
+      math_line(100.0, 100.0, (90.0, 100.0, 1), size),
       (81.0, 100.0 + math_descent * size),
     ),
   )
@@ -74,14 +74,24 @@ test "a display equation's line is its font's about its baseline, or its extent'
   // leaves no leading above scripts.
   assert_true(
     near(
-      math_line(100.0, 100.0, (80.5, 100.0), size),
+      math_line(100.0, 100.0, (80.5, 100.0, 1), size),
       (80.0, 100.0 + math_descent * size),
     ),
   )
   // `1/2`, with its leading: the extent is taller than a line about any
   // baseline in it, and the baseline that a stacked numerator gives the
   // line does not count.
-  assert_true(near(math_line(78.0, 78.0, (62.0, 107.0), size), (62.0, 107.0)))
+  assert_true(
+    near(math_line(78.0, 78.0, (62.0, 107.0, 1), size), (62.0, 107.0)),
+  )
+  // Two rows (`$ 1/2 \\ x $`) have baselines: the first is whole points
+  // below the top, the last's descent below.
+  assert_true(
+    near(
+      math_line(78.0, 110.0, (62.0, 112.0, 2), size),
+      (78.0 - 19.0, 110.0 + math_descent * size),
+    ),
+  )
 }
 
 ///|

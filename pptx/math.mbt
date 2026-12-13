@@ -281,9 +281,9 @@ priv struct EquationRead {
 /// PowerPoint's equations have no structure for.
 ///
 /// An equation is set in its own style, display or text, unless a style
-/// from outside it set an inline one in display style (`#show
-/// math.equation: math.display`), which the equation does not hold: then
-/// what it draws is at the sizes display style sets, not text style's
+/// from outside it set the other (`#show math.equation: math.display`,
+/// or `math.inline` on a display one), which the equation does not hold:
+/// then what it draws is at the sizes that style sets, not its own's
 /// (`MathReader::drawn_size`). Where neither holds, a part has a text size
 /// of its own (`text(size: ..)`), which OMML has not: the equation keeps
 /// its own style, at the size most of it says. `scales` are its math
@@ -317,11 +317,12 @@ fn read_equation(
   }
   let own : @library.MathSize = if display { Display } else { Text }
   let (reader, formula, (size, agrees)) = read(own)
-  let (reader, formula, size, style) = if display || agrees {
+  let (reader, formula, size, style) = if agrees {
     (reader, formula, size, own)
   } else {
-    match read(Display) {
-      (outside, other, (size, true)) => (outside, other, size, Display)
+    let other : @library.MathSize = if display { Text } else { Display }
+    match read(other) {
+      (outside, formula, (size, true)) => (outside, formula, size, other)
       _ => {
         reader.lost.push("text sizes of their own")
         (reader, formula, size, own)
@@ -368,19 +369,28 @@ fn MathReader::drawn_size(
       sizes.push(drawn / factor)
     }
   }
+  guard sizes is [first, ..] else { return (None, true) }
   let same = (a : Double, b : Double) => (a - b).abs() <= 1.0e-3 * a
-  let mut best : (Double, Int32)? = None
-  for a in sizes {
-    let count = sizes.iter().filter(b => same(a, b)).count()
-    match best {
-      Some((_, n)) if n >= count => ()
-      _ => best = Some((a, count))
+  if sizes.iter().all(b => same(first, b)) {
+    return (Some(first), true)
+  }
+  // The size most say; of as many, the one said first.
+  let order = Array::makei(sizes.length(), i => i)
+  order.sort_by((i, j) => sizes[i].compare(sizes[j]))
+  let mut best = (order[0], 0)
+  let mut start = 0
+  for k in 1..<=order.length() {
+    if k == order.length() || !same(sizes[order[start]], sizes[order[k]]) {
+      let group = order[start:k]
+      let earliest = group.fold(init=group[0], (m, i) => @cmp.minimum(m, i))
+      let count = k - start
+      if count > best.1 || (count == best.1 && earliest < best.0) {
+        best = (earliest, count)
+      }
+      start = k
     }
   }
-  match best {
-    Some((size, count)) => (Some(size), count == sizes.length())
-    None => (None, true)
-  }
+  (Some(sizes[best.0]), false)
 }
 
 ///|
@@ -824,7 +834,7 @@ fn MathReader::atoms(
     self.note(content.span(), chain, bar=frac.style(chain) is Vertical)
     atom(self.frac(frac, chain), Some(Normal))
   } else if @library.BinomElem::of(content) is Some(binom) {
-    // Its delimiters (radical sign) have its source.
+    // Its parentheses have its source.
     self.note(content.span(), chain)
     let lower = binom.lower().map(c => self.formula(c, denominator(chain)))
     let lower = match lower {
@@ -860,7 +870,7 @@ fn MathReader::atoms(
     // A separator in `lr` (see `MathReader::lr`), elsewhere its body.
     self.atoms(mid.body(), chain, out)
   } else if @library.RootElem::of(content) is Some(root) {
-    // Its delimiters (radical sign) have its source.
+    // Its radical sign has its source.
     self.note(content.span(), chain)
     let index = root
       .index(chain)
@@ -892,6 +902,8 @@ fn MathReader::atoms(
   } else if @library.StretchElem::of(content) is Some(stretch) {
     self.atoms(stretch.body(), chain, out)
   } else if @library.AccentElem::of(content) is Some(accent) {
+    // Its accent has its source.
+    self.note(content.span(), chain)
     let base = self.formula(accent.base(), chain)
     let c = accent.accent().0.to_string()
     atom(
@@ -911,6 +923,8 @@ fn MathReader::atoms(
   } else if @library.MathUnderlineElem::of(content) is Some(line) {
     atom(Bar(self.formula(line.body(), chain), top=false), Some(Normal))
   } else if self.brace(content, chain) is Some(node) {
+    // Its brace has its source.
+    self.note(content.span(), chain)
     atom(node, Some(Normal))
   } else if @library.CancelElem::of(content) is Some(cancel) {
     let body = self.formula(cancel.body(), chain)
@@ -926,7 +940,7 @@ fn MathReader::atoms(
     }
     atom(Cancel(body, up~, down~), Some(Normal))
   } else if @library.MatElem::of(content) is Some(mat) {
-    // Its delimiters (radical sign) have its source.
+    // Its delimiters have its source.
     self.note(content.span(), chain)
     let cells = denominator(chain)
     let rows = mat
@@ -945,7 +959,7 @@ fn MathReader::atoms(
       Some(Normal),
     )
   } else if @library.VecElem::of(content) is Some(vec) {
-    // Its delimiters (radical sign) have its source.
+    // Its delimiters have its source.
     self.note(content.span(), chain)
     let cells = denominator(chain)
     let rows = vec
@@ -961,7 +975,7 @@ fn MathReader::atoms(
       Some(Normal),
     )
   } else if @library.CasesElem::of(content) is Some(cases) {
-    // Its delimiters (radical sign) have its source.
+    // Its brace has its source.
     self.note(content.span(), chain)
     let cells = denominator(chain)
     let lines = cases.children().map(c => self.cell(c, cells))
@@ -1337,6 +1351,20 @@ fn MathReader::lr(
   }
   if open == "" && close == "" {
     return self.formula(body, chain)
+  }
+  // Typst draws them at the size around them.
+  if open != "" {
+    self.note(children[0].0.span(), children[0].1)
+  }
+  if close != "" {
+    self.note(children[end].0.span(), children[end].1)
+  }
+  for entry in children[first:end] {
+    if @library.MidElem::of(entry.0) is Some(mid) {
+      let spans = []
+      leaf_spans(mid.body(), spans)
+      spans.each(span => self.note(span, entry.1))
+    }
   }
   // The separators, if they are all one character.
   let mids = children[first:end]
@@ -2098,4 +2126,34 @@ fn Formula::glyph_level(self : Formula, size : @library.MathSize) -> Int32? {
     level.val = Some(@cmp.minimum(level.val.unwrap_or(here), here))
   })
   level.val
+}
+
+///|
+/// The piece of an equation's top-level row each source in it is in, by
+/// its source: Typst breaks an inline equation only between those pieces
+/// (`MathRun::into_par_items`), so a piece's glyphs are on one line
+/// (`split_lines`). Sequences and styles are not pieces: their children
+/// are in the row.
+fn row_pieces(body : @library.Content) -> Map[@syntax.Span, Int32] {
+  let pieces : Map[@syntax.Span, Int32] = Map([])
+  let mut next = 0
+  fn visit(content : @library.Content) -> Unit {
+    if content.is_(@library.sequence_elem()) {
+      @library.SequenceElem::children(content).each(visit)
+    } else if content.is_(@library.styled_elem()) {
+      visit(@library.StyledElem::child(content))
+    } else {
+      let piece = next
+      next += 1
+      content.traverse(c => {
+        if !c.span().is_detached() {
+          pieces[c.span()] = piece
+        }
+        true
+      })
+      |> ignore
+    }
+  }
+  visit(body)
+  pieces
 }

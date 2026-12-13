@@ -184,6 +184,8 @@ priv struct EquationPlan {
   /// The size of its text, in points on the slide, as most of what it
   /// draws says (`MathReader::drawn_size`), if anything does.
   size : Double?
+  /// The piece of its top-level row each source is in (`row_pieces`).
+  pieces : Map[@syntax.Span, Int32]
 }
 
 ///|
@@ -206,8 +208,8 @@ priv struct EquationDrawing {
   mut math : @library.MathConstants?
   /// The rules it draws (`Rule`): fractions' bars among them.
   rules : Array[Rule]
-  /// Whether a group moves, turns or scales a glyph of it from where its
-  /// end tag is (`EquationEnd`).
+  /// Whether a group turns or scales a glyph of it from where its end tag
+  /// is (`EquationEnd`).
   mut moved : Bool
 }
 
@@ -482,6 +484,7 @@ fn plan_text(
           unit.rtl,
           unit.rules,
           collector.ends,
+          collector.equations,
           sizes,
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
@@ -727,10 +730,11 @@ priv struct Rule {
 
 ///|
 /// Where an inline equation's end tag is: the baseline of the line it ends
-/// in (`Block::end`), in the region the tag is in. A show rule can move,
-/// turn or scale the equation inside its tags (`box(move(dy: 2pt, it))`):
-/// the tag then says nothing of its glyphs' baseline, and is dropped
-/// (`Collector::check`).
+/// in (`Block::end`), in the region the tag is in. A show rule can turn
+/// or scale the equation inside its tags (`box(rotate(90deg, it))`): the
+/// tag then says nothing of its glyphs' baseline, and is dropped
+/// (`Collector::check`). One that moves it (`move`) shifts its glyphs
+/// without a group, which the layout does not tell.
 priv struct EquationEnd {
   y : Double
   region : Region
@@ -1476,6 +1480,7 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
             scales,
             style: read.style,
             size: read.size,
+            pieces: row_pieces(drawing.equation.body()),
           })
         }
         None =>
