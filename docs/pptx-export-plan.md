@@ -952,18 +952,23 @@ XML.
       points and operators stay pieces of the row, inside delimiters too,
       and neighbours of one size are one piece (`join_runs`). A size is
       Typst's, not a step: a part set inside another keeps its own
-      (`at_size`). The equation is written at the size of
-      its text, which its largest glyphs give: where all of them are a
-      level or two smaller (an inline fraction alone, `script(x)`), Typst
-      drew them at the font's `ScriptPercentScaleDown` or
-      `ScriptScriptPercentScaleDown` of it (`math_size`,
+      (`at_size`). The equation is written at the size of its text,
+      which its largest glyphs that draw something give: where all of
+      them are a level or two smaller (an inline fraction alone,
+      `script(x)`), Typst drew them at the font's `ScriptPercentScaleDown`
+      or `ScriptScriptPercentScaleDown` of it (`equation_sizes`,
       `Formula::glyph_level`). The level is that of the glyphs Typst
       draws (`formula_glyphs`): a skewed or linear fraction's slash is at
-      the size around its parts, and spacing draws none. That needs no
-      text beside the equation, which a fraction alone in its paragraph,
-      or in a piece of a line set apart, does not have. Paragraph
-      spacing, leaps between lines and a cell's descent all take the
-      equation at that size (`equation_sizes`, computed once).
+      the size around its parts, and spacing draws none. Where it has a
+      fraction at the size of its text, the fraction's bar gives it
+      instead (Typst draws it `FractionRuleThickness` of the text,
+      `Formula::text_bar`): a display style set from outside an inline
+      equation, which the formula does not see, sets the parts at the
+      text's size but leaves the bar. That needs no text beside the
+      equation, which a fraction alone in its paragraph, or in a piece
+      of a line set apart, does not have. The sizes are found once per
+      page, and paragraph spacing, leaps between lines, a cell's descent,
+      breaks after an equation and its run all take them.
       The writer tracks the level PowerPoint
       sets each argument at and, where Typst's differs, writes `m:argSz`
       on the argument (`MathText::enter`), or puts a piece of a row in an
@@ -1016,12 +1021,18 @@ XML.
     content: it stays text beside the equation.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is
-    PowerPoint's to make. Its size is that of its text (`math_size`, as
-    above), and its colour that of most of its glyphs. A line of
-    equations alone is on the baseline of the equation that ends in it:
-    Typst puts an inline element's end tag there (`Block::end`; its start
-    tag, at the start of a line, is on the line before), where no glyph
-    need be (a fraction's parts, a radical's raised sign). A display equation is a paragraph of
+    PowerPoint's to make. Its size is that of its text
+    (`equation_sizes`, as above), and its colour that of most of its
+    glyphs. A line of equations alone is on the baseline of the equation
+    that ends in it: Typst puts an inline element's end tag there
+    (`Block::end`; its start tag, at the start of a line, is on the line
+    before), where no glyph need be (a fraction's parts, a radical's
+    raised sign). A show rule can move, turn or scale the equation inside
+    its tags: the tag counts only where its glyphs are turned and scaled
+    as it is and it is among them (`EquationEnd`); else a fraction's bar
+    places it (its `AxisHeight` below), as it does a display equation's.
+    An equation raised with `text(baseline:)` keeps the line's baseline,
+    where PowerPoint draws it too. A display equation is a paragraph of
     its own, `m:oMathPara` when nothing else is in it (`jc` `center` for
     several lines, which Typst centres each), centred in the column that
     ends where the box does and starts where a list item's or indented
@@ -1393,7 +1404,7 @@ repository.
   Cambria, Arial and Verdana, display equations sat 3 to 9pt low, and
   table rows grew. Measured there, whole-point layout (§3.2), the
   equation line (§3.4) and the row rule (tables) bring it to 15 of the
-  24, and the `lines` fixture records them: 20 of 34 pages pass. The
+  24, and the `lines` fixture records them: 21 of 35 pages pass. The
   rest are PowerPoint's own math layout and the limits of whole points;
   `tests/pptx/README.md` lists them.
 - **Merged subslides:** the merged slide must match the last page of its run,

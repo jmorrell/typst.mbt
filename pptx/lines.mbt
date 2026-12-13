@@ -67,6 +67,9 @@ priv struct Line {
   mut x1 : Double
   /// The baseline: that of the line's text, not of raised or lowered parts.
   mut y : Double
+  /// The baselines of the inline equations that end in the line, where
+  /// their end tags are their glyphs' (`EquationEnd`).
+  ends : Map[Int32, Double]
   /// The top and the bottom of each equation's glyphs in the line, by its
   /// equation (`Context::equation`), inline or display, as Typst drew
   /// them: the items of a stacked part move to its line (`linear_stacks`).
@@ -84,7 +87,7 @@ fn split_lines(
   items : Array[Item],
   base_rtl : Bool,
   rules : Array[Rule],
-  ends : Map[Int32, Double],
+  ends : Map[Int32, EquationEnd],
 ) -> Array[Line] {
   let lines : Array[Line] = []
   for i, item in items {
@@ -100,6 +103,7 @@ fn split_lines(
           rtl: [],
           logical: [],
           equations: [],
+          ends: Map([]),
           x0: item.x,
           x1: item.x + item.width,
           y: item.y,
@@ -115,14 +119,26 @@ fn split_lines(
   }
   for i, line in lines {
     drawing_order(line.items)
-    let here : Map[Int32, Double] = Map([])
-    for equation, y in ends {
-      if last.get(equation) == Some(i) {
-        here[equation] = y
+    line.equations = equation_ink(line.items)
+    for ink in line.equations {
+      let (equation, top, bottom) = ink
+      guard last.get(equation) == Some(i) && ends.get(equation) is Some(end) else {
+        continue
+      }
+      let glyphs = line.items.filter(item => item.ctx.equation == equation)
+      let size = glyphs.fold(init=0.0, (m, item) => @cmp.maximum(m, item.size))
+      if glyphs
+        .iter()
+        .any(item => {
+          (item.angle - end.angle).abs() <= 1.0e-6 &&
+          (item.scale - end.scale).abs() <= 1.0e-6 * end.scale
+        }) &&
+        end.y >= top - size &&
+        end.y <= bottom + size {
+        line.ends[equation] = end.y
       }
     }
-    line.y = baseline(line, here)
-    line.equations = equation_ink(line.items)
+    line.y = baseline(line, rules)
     linear_stacks(line, rules)
     equation_scripts(line)
     restore_script_sizes(line)
@@ -208,11 +224,14 @@ fn overlap(a : Item, b : Item) -> Bool {
 ///|
 /// The baseline of a line: that of its largest text, leaving out
 /// subscripts, superscripts and equations; else that of an inline equation
-/// that ends in it (`ends`, its end tag's), where no glyph need be: a
-/// fraction's parts are above and below it, and a radical's sign is
-/// raised. Else, the baseline that most of its largest pieces share: its
-/// first piece can be a numerator.
-fn baseline(line : Line, ends : Map[Int32, Double]) -> Double {
+/// that ends in it (`Line::ends`), where no glyph need be: a fraction's
+/// parts are above and below it, a radical's sign is raised. Else, where
+/// all its largest pieces are a fraction's parts, the font's `AxisHeight`
+/// below the widest fraction's bar (Typst's `layout_frac`), at the size
+/// its `FractionRuleThickness` says: a fraction's bar is a rule of `rules`
+/// with parts above and below it, as Typst drew them. Else, the baseline
+/// that most of its largest pieces share.
+fn baseline(line : Line, rules : Array[Rule]) -> Double {
   let mut best : Item? = None
   for item in line.items {
     if item.script == 0 && item.ctx.equation == 0 {
@@ -226,12 +245,38 @@ fn baseline(line : Line, ends : Map[Int32, Double]) -> Double {
     return item.y
   }
   for item in line.items {
-    if ends.get(item.ctx.equation) is Some(y) {
+    if line.ends.get(item.ctx.equation) is Some(y) {
       return y
     }
   }
   let size = line.items.fold(init=0.0, (m, i) => @cmp.maximum(m, i.size))
   let largest = line.items.filter(i => i.size >= size - 1.0e-6)
+  let tol = 0.1 * size
+  let inside = (rule : Rule, i : Item) => {
+    i.ctx.equation == rule.equation &&
+    i.x >= rule.x0 - tol &&
+    i.x + i.width <= rule.x1 + tol
+  }
+  let bars = rules.filter(rule => {
+    rule.thickness > 0.0 &&
+    line.items.iter().any(i => inside(rule, i) && i.y < rule.y) &&
+    line.items.iter().any(i => inside(rule, i) && i.y > rule.y)
+  })
+  if !bars.is_empty() &&
+    largest.iter().all(i => bars.iter().any(rule => inside(rule, i))) {
+    let bar = bars.fold(init=bars[0], (m, r) => {
+      if r.x1 - r.x0 > m.x1 - m.x0 {
+        r
+      } else {
+        m
+      }
+    })
+    let math = largest[0].source.font.math()
+    let thickness = math.fraction_rule_thickness.get()
+    if thickness > 0.0 {
+      return bar.y + math.axis_height.get() * bar.thickness / thickness
+    }
+  }
   let shared = (y : Double) => {
     largest.iter().filter(i => (i.y - y).abs() <= 1.0e-3 * size).count()
   }
@@ -666,7 +711,10 @@ fn single_spacing(items : Array[Item], sizes : Map[Int32, Double]) -> Double {
   let size = (item : Item) => text_size(sizes, item)
   let big = items.fold(init=items[0], (m, i) => {
     let (a, b) = (size(i).abs(), size(m).abs())
-    if a > b || (a == b && i.ctx.equation == 0 && m.ctx.equation != 0) {
+    // An equation's size is scaled down and up again: alike within a
+    // rounding error.
+    let tie = (a - b).abs() <= 1.0e-9 * @cmp.maximum(a, b)
+    if (a > b && !tie) || (tie && i.ctx.equation == 0 && m.ctx.equation != 0) {
       i
     } else {
       m
@@ -688,10 +736,9 @@ let leap_lines = 3.0
 /// sets them (see `leap_lines`).
 fn split_at_leaps(
   unit : TextUnit,
-  equations : Array[EquationPlan?],
+  sizes : Map[Int32, Double],
 ) -> Array[TextUnit] {
   let lines = unit.lines
-  let sizes = equation_sizes(unit, equations)
   let pieces = [[lines[0]]]
   for i in 1..<lines.length() {
     let single = @cmp.maximum(
@@ -722,7 +769,7 @@ fn split_at_leaps(
 /// Split a one-line paragraph where its items are set apart (a footer with
 /// `h(1fr)` between its parts) into pieces whose boxes hug them, so that
 /// each part stays where it is.
-fn split_at_gaps(unit : TextUnit, ends : Map[Int32, Double]) -> Array[TextUnit] {
+fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   // The line's items are in drawing order.
   guard unit.lines is [line] && line.items.length() > 1 else { return [unit] }
   let pieces = [[line.items[0]]]
@@ -743,10 +790,11 @@ fn split_at_gaps(unit : TextUnit, ends : Map[Int32, Double]) -> Array[TextUnit] 
   guard pieces.length() > 1 else { return [unit] }
   pieces.map(items => {
     // A piece is part of the line as it was read (`split_lines`): its
-    // equations reach as far as the line's ink. It is on a baseline of its
-    // own: text can be raised, and a display equation set apart from its
-    // number is centred on it. The line has one, so its inline equations
-    // end in it.
+    // equations reach as far as the line's ink, and end in it where the
+    // line's do. It is on a baseline of its own (text can be raised, and a
+    // display equation set apart from its number is centred on it), found
+    // from its items as Typst drew them: the line's have a fraction's
+    // parts at its bar (`linear_stacks`).
     let display = items.iter().all(i => i.ctx.display)
     let piece : Line = {
       items,
@@ -755,11 +803,21 @@ fn split_at_gaps(unit : TextUnit, ends : Map[Int32, Double]) -> Array[TextUnit] 
       x0: items.fold(init=items[0].x, (m, i) => @cmp.minimum(m, i.x)),
       x1: items.fold(init=items[0].x, (m, i) => @cmp.maximum(m, i.x + i.width)),
       y: 0.0,
+      ends: Map([]),
       equations: line.equations.filter(ink => {
         items.iter().any(item => item.ctx.equation == ink.0)
       }),
     }
-    piece.y = baseline(piece, ends)
+    for item in items {
+      if line.ends.get(item.ctx.equation) is Some(y) {
+        piece.ends[item.ctx.equation] = y
+      }
+    }
+    let drawn = Set::from_iter(items.iter().map(i => i.order))
+    piece.y = baseline(
+      { ..piece, items: unit.items.filter(i => drawn.contains(i.order)), },
+      unit.rules,
+    )
     piece.logical = reading_order(items, piece.rtl, unit.rtl)
     {
       ..unit,

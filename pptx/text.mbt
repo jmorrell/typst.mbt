@@ -392,9 +392,8 @@ priv struct Collector {
   /// What Typst drew for the page's equations, by number, until they are
   /// checked.
   drawings : Array[EquationDrawing?]
-  /// The baseline of the line each inline equation ends in, by number:
-  /// that of its end tag (`Block::end`), where no glyph need be.
-  ends : Map[Int32, Double]
+  /// Where each inline equation's end tag is, by number (`EquationEnd`).
+  ends : Map[Int32, EquationEnd]
   /// A list item's label, which goes into the item's first paragraph if
   /// that is in the list's box; otherwise it is a paragraph of its own
   /// (`flush_label`).
@@ -450,6 +449,17 @@ fn plan_text(
       None => -1
     }
   }
+  // The size of each equation's text, from all of its glyphs.
+  let sizes = equation_sizes(
+    collector.entries.filter_map(entry => {
+      if entry is Unit(unit) {
+        Some(unit)
+      } else {
+        None
+      }
+    }),
+    collector.equations,
+  )
   // Lines, and the pieces of lines that are set apart.
   let entries = []
   for entry in collector.entries {
@@ -464,9 +474,9 @@ fn plan_text(
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
-        for part in split_at_leaps(unit, collector.equations) {
+        for part in split_at_leaps(unit, sizes) {
           for held in split_at_surfaces(part, shapes, above) {
-            for piece in split_at_gaps(held, collector.ends) {
+            for piece in split_at_gaps(held) {
               entries.push(Unit(piece))
             }
           }
@@ -489,7 +499,7 @@ fn plan_text(
   fit_to_surfaces(units, surfaces, shapes)
   let paragraphs = plan_markers(
     units.mapi((i, unit) => {
-      ..analyse(unit, collector.equations),
+      ..analyse(unit, collector.equations, sizes),
       surface: surfaces[i].map(k => shapes[k].order),
       slot: units[i].slot,
     }),
@@ -675,7 +685,24 @@ priv struct Rule {
   equation : Int32
   x0 : Double
   x1 : Double
+  /// The middle of the line.
   y : Double
+  /// How thick it is drawn, scaled as text is (`Item::size`): a
+  /// fraction's bar is its font's `FractionRuleThickness` at the size of
+  /// the text around the fraction.
+  thickness : Double
+}
+
+///|
+/// Where an inline equation's end tag is: the baseline of the line it ends
+/// in (`Block::end`), and how text there is turned and scaled. A show rule
+/// can move, turn or scale the equation inside its tags, so the baseline is
+/// its glyphs' only where they are turned and scaled alike and it is
+/// among them (`split_lines`).
+priv struct EquationEnd {
+  y : Double
+  angle : Double
+  scale : Double
 }
 
 ///|
@@ -701,11 +728,18 @@ fn Collector::rule(
     self.fit,
     angle,
   )
+  let ts = region.ts
+  let det = ts.sx.get() * ts.sy.get() - ts.kx.get() * ts.ky.get()
+  let thickness = match shape.stroke {
+    Some(stroke) => stroke.thickness.to_pt() * det.abs().sqrt() * self.fit.scale
+    None => 0.0
+  }
   unit.rules.push({
     equation: ctx.equation,
     x0: @cmp.minimum(a, b),
     x1: @cmp.maximum(a, b),
     y,
+    thickness,
   })
 }
 
@@ -1032,8 +1066,14 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
       )
       let equation = self.equations.length()
       if !display && block.end is Some((region, at)) {
-        let angle = @math.atan2(region.ts.ky.get(), region.ts.sx.get())
-        self.ends[equation] = to_box(region, at, self.fit, angle).1
+        let ts = region.ts
+        let angle = @math.atan2(ts.ky.get(), ts.sx.get())
+        let det = ts.sx.get() * ts.sy.get() - ts.kx.get() * ts.ky.get()
+        self.ends[equation] = {
+          y: to_box(region, at, self.fit, angle).1,
+          angle,
+          scale: det.abs().sqrt() * self.fit.scale,
+        }
       }
       { ..ctx, equation, display, }
     }

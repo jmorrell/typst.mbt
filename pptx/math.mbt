@@ -1796,27 +1796,30 @@ fn formula_chars(formula : Formula, out : StringBuilder) -> Unit {
 ///|
 /// The characters that Typst draws for a formula, run by run, each with
 /// the size it draws them at, from `size`, the size around the formula:
-/// a part marked with another (`Formula::Sized`) is drawn at that.
+/// a part marked with another (`Formula::Sized`) is drawn at that. `bar`
+/// has the size of each fraction whose bar Typst draws.
 fn formula_glyphs(
   formula : Formula,
   size : @library.MathSize,
   out : (String, @library.MathSize) -> Unit,
+  bar~ : (@library.MathSize) -> Unit = _ => (),
 ) -> Unit {
-  let go = (f : Formula) => formula_glyphs(f, size, out)
+  let go = (f : Formula) => formula_glyphs(f, size, out, bar~)
   let opt = (f : Formula?) => if f is Some(f) { go(f) }
   match formula {
     Row(nodes) => nodes.each(go)
     Chars(run) => out(run.drawn, size)
-    Sized(inner, formula) => formula_glyphs(formula, inner, out)
+    Sized(inner, formula) => formula_glyphs(formula, inner, out, bar~)
     AlignPoint => ()
     Frac(num, den, kind) => {
       go(num)
       go(den)
-      // The slash is drawn at the size around the parts.
+      // The slash and the bar are drawn at the size around the parts.
       match kind {
         Linear => out("/", size)
         Skewed => out("\u{2044}", size)
-        Bar | NoBar => ()
+        Bar => bar(size)
+        NoBar => ()
       }
     }
     Scripts(base, sub~, sup~) | PreScripts(base, sub~, sup~) => {
@@ -1925,6 +1928,19 @@ fn Formula::stacks(self : Formula, display~ : Bool) -> Bool {
     Func(name, body) => name.stacks(display~) || body.stacks(display~)
     Cancel(base, ..) | Sized(_, base) => base.stacks(display~)
   }
+}
+
+///|
+/// Whether Typst draws a fraction's bar at the size of a formula's text
+/// (display or text style), from `size`, the size around it.
+fn Formula::text_bar(self : Formula, size : @library.MathSize) -> Bool {
+  let found : Ref[Bool] = { val: false, }
+  formula_glyphs(self, size, (_, _) => (), bar=at => {
+    if at is (Display | Text) {
+      found.val = true
+    }
+  })
+  found.val
 }
 
 ///|

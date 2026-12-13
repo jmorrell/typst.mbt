@@ -122,8 +122,11 @@ fn math_line(
   size : Double,
 ) -> (Double, Double) {
   let (above, below) = extent
-  // Ink too tall for a line about any baseline in it sets the line alone:
-  // stacked pieces (`1/2`) have no text on the equation's baseline.
+  // A line whose ink is too tall for a line about any baseline in it is
+  // set to its ink alone: stacked pieces (`1/2`) have no text on the
+  // equation's baseline. That holds with `first` above `last` too: a
+  // display equation of one line whose parts are read as several
+  // (measured: `equations` p1 is 1.9pt further off with its baselines).
   if above + math_ascent * size <= below - math_descent * size {
     (above, below)
   } else {
@@ -687,13 +690,17 @@ fn centred_margin(
 
 ///|
 /// The plan of a paragraph, and what box planning needs to know about it.
-fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
+/// `sizes`: the size of each equation's text (`equation_sizes`).
+fn analyse(
+  unit : TextUnit,
+  equations : Array[EquationPlan?],
+  sizes : Map[Int32, Double],
+) -> Paragraph {
   let lines = unit.lines
   let n = lines.length()
   let rtl = unit.rtl
   // Each item's size as PowerPoint sets it: an equation's that of its
   // text, which its glyphs may be smaller than.
-  let sizes = equation_sizes(unit, equations)
   let sized = (item : Item) => text_size(sizes, item)
   let size = unit.items.fold(init=0.0, (m, i) => @cmp.maximum(m, sized(i)))
   let tol = position_tolerance
@@ -776,9 +783,8 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     Center | Right => (centred.unwrap_or(0.0), 0.0)
   }
   // A display equation's line is as high as PowerPoint sets it. Its ink
-  // is that of Typst's layout: its line holds the text PowerPoint shows
-  // without equations, side by side. The equation's ink is its lines'
-  // (`Line.equations`): its items may be a fraction's parts at its bar.
+  // is that of Typst's layout, its lines' (`Line.equations`): its items
+  // may be a fraction's parts at its bar.
   let display = display_equation(unit, equations) is Some(_)
   let extent = if display {
     let union = (ink : (Double, Double)?, glyphs : (Double, Double)?) => {
@@ -789,11 +795,8 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
         (ink, None) => ink
       }
     }
-    let text = unit.items.fold(init=None, (ink, item) => {
-      union(ink, if item.ctx.equation == 0 { item_ink(item) } else { None })
-    })
     let (top, bottom) = lines
-      .fold(init=text, (ink, line) => {
+      .fold(init=None, (ink, line) => {
         line.equations.fold(init=ink, (ink, glyphs) => {
           union(ink, Some((glyphs.1, glyphs.2)))
         })
@@ -937,7 +940,8 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       first.ctx.equation == end.ctx.equation {
       continue
     }
-    let last = run_style(end)
+    // At the size of an equation's text, as the empty lines are set.
+    let last = { ..run_style(end), size: sized(end), }
     // An empty line between: forced breaks.
     if spans[i] > 1 {
       for _ in 0..<spans[i] {
@@ -1549,66 +1553,100 @@ fn display_equation(
   unit : TextUnit,
   equations : Array[EquationPlan?],
 ) -> EquationPlan? {
-  let first = unit.items[0]
-  guard equation_of(equations, first) is Some(plan) &&
+  // A list item's label is not its paragraph's text (`ParPlan::pieces`).
+  let items = unit.items.filter(i => !i.ctx.label)
+  guard items is [first, ..] &&
+    equation_of(equations, first) is Some(plan) &&
     plan.display &&
-    unit.items.iter().all(i => i.ctx.equation == first.ctx.equation) else {
+    items.iter().all(i => i.ctx.equation == first.ctx.equation) else {
     return None
   }
   Some(plan)
 }
 
 ///|
-/// The size of an equation's text, which an item of it is part of: its
-/// largest glyphs' size, scaled up as far as Typst scaled them down. Where
-/// all its glyphs are a level smaller than its text, as in a fraction
-/// alone, Typst drew its largest at the font's `ScriptPercentScaleDown`
-/// of the text (`Formula::glyph_level`). The sizes are Typst's: a script's
-/// item may have the size of the text beside it (`restore_script_sizes`).
-fn math_size(unit : TextUnit, plan : EquationPlan, item : Item) -> Double {
-  let equation = item.ctx.equation
-  let typst = (item : Item) => (item.source.size.to_pt() * item.scale).abs()
-  let largest = unit.items.fold(init=item, (m, other) => {
-    if other.ctx.equation == equation && typst(other) > typst(m) {
-      other
-    } else {
-      m
-    }
-  })
-  let level = plan.formula.glyph_level(
-    if plan.display {
-      Display
-    } else {
-      Text
-    },
-  )
-  let math = largest.source.font.math()
-  let percent = match level {
-    Some(1) => math.script_percent_scale_down.to_double()
-    Some(2) => math.script_script_percent_scale_down.to_double()
-    _ => 100.0
-  }
-  // Typst draws at no size a font scales scripts to nothing.
-  let scale = if percent > 0.0 { percent / 100.0 } else { 1.0 }
-  // In hundredths of a point, as PowerPoint writes sizes: scaled down and
-  // up again, 11pt is 11.000000000000002.
-  (typst(largest) / scale * 100.0).round() / 100.0
-}
-
-///|
-/// The size of the text of each equation of a paragraph that PowerPoint
-/// shows (`math_size`), by equation; one it doesn't is text.
+/// The size of the text of each equation on a page that PowerPoint shows,
+/// by equation; one it doesn't is text. Typst scaled its glyphs down from
+/// it by their level (`Formula::glyph_level`): its largest glyphs, those
+/// that draw something, give it, scaled up as far, at the font's
+/// `ScriptPercentScaleDown` or `ScriptScriptPercentScaleDown`
+/// (`EquationPlan::scales`). Where they are smaller than its text and it
+/// has a fraction at the size of its text, the fraction's bar gives it,
+/// as Typst drew the bar `FractionRuleThickness` of it (`layout_frac`):
+/// a display style from outside the equation, which the formula does not
+/// see (§3.4), sets a fraction's parts at its size, not its bar. Item
+/// sizes are Typst's: a script's item may have the size of the text
+/// beside it (`restore_script_sizes`).
 fn equation_sizes(
-  unit : TextUnit,
+  units : Array[TextUnit],
   equations : Array[EquationPlan?],
 ) -> Map[Int32, Double] {
+  let typst = (item : Item) => (item.source.size.to_pt() * item.scale).abs()
+  // Each equation's largest glyphs, and its thickest fraction bar.
+  let largest : Map[Int32, Item] = Map([])
+  let bars : Map[Int32, (Double, Item)] = Map([])
+  for unit in units {
+    for item in unit.items {
+      let equation = item.ctx.equation
+      guard equation != 0 &&
+        equations[equation - 1] is Some(_) &&
+        item.text.iter().any(c => !math_blank(c)) else {
+        continue
+      }
+      match largest.get(equation) {
+        Some(m) if typst(m) >= typst(item) => ()
+        _ => largest[equation] = item
+      }
+    }
+  }
+  // A fraction's bar has parts above and below it (`linear_stacks`).
+  for unit in units {
+    for rule in unit.rules {
+      guard rule.thickness > 0.0 && largest.get(rule.equation) is Some(big) else {
+        continue
+      }
+      let tol = 0.1 * big.size
+      let parts = unit.items.filter(i => {
+        i.ctx.equation == rule.equation &&
+        i.x >= rule.x0 - tol &&
+        i.x + i.width <= rule.x1 + tol
+      })
+      guard parts.iter().any(i => i.y < rule.y) &&
+        parts.iter().any(i => i.y > rule.y) else {
+        continue
+      }
+      match bars.get(rule.equation) {
+        Some((t, _)) if t >= rule.thickness => ()
+        _ => bars[rule.equation] = (rule.thickness, parts[0])
+      }
+    }
+  }
   let sizes : Map[Int32, Double] = Map([])
-  for item in unit.items {
-    let equation = item.ctx.equation
-    if equation != 0 &&
-      !sizes.contains(equation) &&
-      equations[equation - 1] is Some(plan) {
-      sizes[equation] = math_size(unit, plan, item)
+  for equation, item in largest {
+    guard equations[equation - 1] is Some(plan) else { continue }
+    let size : @library.MathSize = if plan.display { Display } else { Text }
+    let level = plan.formula.glyph_level(size)
+    let bar = match bars.get(equation) {
+      Some((thickness, part)) if plan.formula.text_bar(size) => {
+        let rule = part.source.font.math().fraction_rule_thickness.get()
+        if rule > 0.0 {
+          Some(thickness / rule)
+        } else {
+          None
+        }
+      }
+      _ => None
+    }
+    let scale = match level {
+      Some(1) => plan.scales.0
+      Some(2) => plan.scales.1
+      _ => 1.0
+    }
+    sizes[equation] = match (level, bar) {
+      (Some(1 | 2), Some(bar)) => bar
+      // Typst draws at no size a font scales scripts to nothing.
+      _ if scale > 0.0 => typst(item) / scale
+      _ => typst(item)
     }
   }
   sizes

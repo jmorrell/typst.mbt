@@ -1428,3 +1428,28 @@ test "a display equation alone in its box is centred in it" {
     ),
   )
 }
+
+///|
+test "breaks after an equation alone are at its text's size" {
+  // The fraction's parts are smaller; the empty line between is set at
+  // the equation's size, as the paragraph's spacing counts it.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 20pt)
+      #|$a/b$ \ \ $c/d$
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => between(r.to_owned(), "sz=\"", "\""))
+    .collect()
+  inspect(
+    sizes.join(" "),
+    content=(
+      #|2000 2000 2000 2000
+    ),
+  )
+}

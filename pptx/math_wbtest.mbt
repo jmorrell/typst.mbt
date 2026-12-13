@@ -746,7 +746,7 @@ test "PowerPoint leaves leading above stacked parts, not beside them" {
         for par in text.paragraphs {
           for piece in par.pieces {
             if piece is Math(equation, _) {
-              out.push(equation.formula.top_stacks(display=equation.display))
+              out.push(equation.formula.top_stacks(display=par.display_math()))
             }
           }
         }

@@ -2253,3 +2253,61 @@ test "a skewed fraction's slash and spacing are at its text's size" {
     ),
   )
 }
+
+///|
+test "lines far apart split around an inline fraction at its text's size" {
+  // The fraction alone has its text's size: the gap is measured against
+  // its single spacing, not its parts'.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 200pt, margin: 10pt)\n$a/b$ #v(20pt) \\ $c/d$ #v(60pt) \\ Text",
+    ),
+    content=(
+      #|box 11.1,6.09 4.77x15.3 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|box 11.1,61.19 4.64x15.3 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑐/𝑑" NewComputerModernMath 11 #000000 en
+      #|box 10,156.44 180x14
+      #|  par left spacing 14
+      #|    "Text" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "an equation turned by a show rule is not placed by its tag" {
+  // Its end tag is outside the turned group: it is not its glyphs'.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#show math.equation.where(block: false): it => box(rotate(90deg, reflow: true, it))\nA \\ $a/b$",
+    ),
+    content=(
+      #|box 10,6.24 180x14
+      #|  par left spacing 14
+      #|    "A" Libertinus Serif 11 #000000 en
+      #|box 11.39,20.23 4.77x15.3 rot 90 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a display style from outside keeps an inline fraction's size" {
+  // Its parts are at its text's size; its bar says so.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 100pt, margin: 10pt)\n#show math.equation.where(block: false): math.display\n$a/b$",
+    ),
+    content=(
+      #|box 11.1,1.2 5.82x23.98 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
