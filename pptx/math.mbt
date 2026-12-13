@@ -378,7 +378,8 @@ fn at_size(size : @library.MathSize, formula : Formula) -> Formula {
 /// line breaks, alignment points and operators stay pieces of the row,
 /// and `join_runs` joins neighbours of one size. A large operator stays at
 /// the size around it: `m:nary` gives its sign no size of its own, and its
-/// operand need not share the operator's.
+/// operand need not share the operator's. Its limits keep theirs: they
+/// are marked where they are at the operator's size.
 fn MathReader::sized_atoms(
   self : MathReader,
   content : @library.Content,
@@ -392,10 +393,18 @@ fn MathReader::sized_atoms(
   guard size != size_in(around) else { return }
   for i in start..<out.length() {
     let atom = out[i]
-    guard !(atom.head is (Break | NaryHead)) && !(atom.node is AlignPoint) else {
-      continue
+    match atom {
+      { head: Break, .. } | { node: AlignPoint, .. } => ()
+      { head: NaryHead, node: Nary(op, sub~, sup~, limits~, body), .. } => {
+        let mark = (f : Formula?) => f.map(f => at_size(size, f))
+        out[i] = {
+          ..atom,
+          node: Nary(op, sub=mark(sub), sup=mark(sup), limits~, body),
+        }
+      }
+      { head: NaryHead, .. } => ()
+      _ => out[i] = { ..atom, node: at_size(size, atom.node), }
     }
-    out[i] = { ..atom, node: at_size(size, atom.node), }
   }
 }
 

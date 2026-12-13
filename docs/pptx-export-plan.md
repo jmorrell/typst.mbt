@@ -949,8 +949,10 @@ XML.
       the like), the reader marks each of its pieces with that size from
       Typst's style chain (`Formula::Sized`, `MathReader::sized_atoms`),
       as Typst's styles are on each item: its line breaks, alignment
-      points and operators stay pieces of the row, inside delimiters too,
-      and neighbours of one size are one piece (`join_runs`). A size is
+      points and operators stay pieces of the row, and neighbours of one
+      size are one piece (`join_runs`); sizes set inside delimiters stay.
+      A large operator's limits keep their size where the operator keeps
+      the size around it. A size is
       Typst's, not a step: a part set inside another keeps its own
       (`at_size`). The equation is written at the size of its text,
       which its largest glyphs that draw something give: where all of
@@ -1057,7 +1059,9 @@ XML.
     equation that keep its characters (`cancel(cross:)`, `mat(align:)`,
     `cases(gap:)`) are not seen, and a display style set on an inline
     equation from outside it only moves its limits (OMML has no display
-    style inline; `display(..)` inside it sets its parts' sizes). A display
+    style inline; `display(..)` inside it sets its parts' sizes). A line
+    break inside delimiters is not kept: Typst sets each line with its own
+    part of the fence (`expand_multiline_fence`), which `m:d` cannot. A display
     equation kept as text is its runs in drawing order (a matrix reads by
     column). An absolute `h` in an equation is in em of the equation's own
     `text` size.
