@@ -878,18 +878,22 @@ test "a size given to a part keeps its lines, operators and delimiters" {
 
 ///|
 test "sizes reach a large operator's limits, nested parts and fallback text" {
-  // A large operator in `sscript(..)` keeps the size around it; its limits
-  // keep theirs. A size set in a part set at another (`x^(display(a))`)
+  // A large operator in `sscript(..)` with its operand is set at its size;
+  // one whose operand is outside keeps the size around it, its limits
+  // theirs. A size set in a part set at another (`x^(display(a))`)
   // keeps the innermost; text in a box is at Typst's size.
   inspect(
     equations(
       (
-        #|$x + sscript(sum_i^n y)$ $ x^(display(a)) $ $ script(display(a) + b) $
+        #|$x + sscript(sum_i^n y)$ $script(sum x)$ $script(sum_i^n) x$
+        #|$ x^(display(a)) $ $ script(display(a) + b) $
         #|$ script("max") + x $
       ),
     ),
     content=(
-      #|oMath("x+" nary(naryPr(chr=∑ limLoc=subSup) sub(argPr(argSz=-1) "i") sup(argPr(argSz=-1) "n") e(argPr(argSz=-2) "y")))
+      #|oMath("x+" box(e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("y")))))
+      #|oMath(box(e(argPr(argSz=-1) nary(naryPr(chr=∑ limLoc=subSup subHide=1 supHide=1) sub sup e("x")))))
+      #|oMath(nary(naryPr(chr=∑ limLoc=subSup) sub(argPr(argSz=-1) "i") sup(argPr(argSz=-1) "n") e("x")))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSup(e("x") sup(argPr(argSz=1) "a"))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a" box(e(argPr(argSz=-1) "+b"))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(box(e(argPr(argSz=-1) [nor]"max")) "+x"))

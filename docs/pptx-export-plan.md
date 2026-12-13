@@ -950,9 +950,7 @@ XML.
       Typst's style chain (`Formula::Sized`, `MathReader::sized_atoms`),
       as Typst's styles are on each item: its line breaks, alignment
       points and operators stay pieces of the row, and neighbours of one
-      size are one piece (`join_runs`); sizes set inside delimiters stay.
-      A large operator's limits keep their size where the operator keeps
-      the size around it. A size is
+      size are one piece (`join_runs`); sizes set inside delimiters stay. A size is
       Typst's, not a step: a part set inside another keeps its own
       (`at_size`). The equation is written at the size of its text,
       which its largest glyphs that draw something give: where all of
@@ -989,8 +987,11 @@ XML.
       matrix's cells and cases' rows are written a level smaller, a
       bottom accent (a limit to PowerPoint) and an inline `display(..)`
       fraction's parts a level larger. An operator's name given a size of
-      its own keeps it (`m:fName`'s `m:argSz`); a large operator keeps the
-      size around it, as `m:nary` gives its sign none of its own.
+      its own keeps it (`m:fName`'s `m:argSz`). A large operator given
+      one is set at it with an operand at that size (`script(sum x)`, in
+      an `m:box`); one whose operand is outside it keeps the size around
+      it, as `m:nary` gives its sign no size apart from its operand's,
+      and its limits keep theirs (`with_operand`).
       PowerPoint never scales `m:nor` text, under `m:argSz` neither, so
       text is written at its size in Typst (`MathText::scaled`), by
       Typst's math font's factors (New Computer Modern Math's 70% and
