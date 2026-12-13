@@ -541,6 +541,12 @@ fn MathText::enter(
       let (size, inner) = innermost(f)
       (MathLevel::of(size), Some(inner))
     }
+    // A hidden piece has its size inside (`at_size`); the phantom is as
+    // big as what it hides.
+    Hidden(Sized(_, _) as sized) => {
+      let (size, inner) = innermost(sized)
+      (MathLevel::of(size), Some(Hidden(inner)))
+    }
     f => (self.level, Some(f))
   }
   let steps = natural.depth() - level.depth()
@@ -715,9 +721,12 @@ fn linear_in(formula : Formula, top~ : Bool) -> String {
       Some(f) =>
         match unicode_script(unsized(f), up) {
           Some(s) => s
-          // A script that shows nothing (it is hidden) has no marker.
-          None if wrap(f) is "" => ""
-          None => (if up { "^" } else { "_" }) + wrap(f)
+          None =>
+            match wrap(f) {
+              // A script that shows nothing (it is hidden) has no marker.
+              "" => ""
+              script => (if up { "^" } else { "_" }) + script
+            }
         }
     }
   }

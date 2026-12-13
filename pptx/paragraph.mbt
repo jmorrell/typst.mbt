@@ -697,7 +697,10 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   let centred = if lines[0].items[0].ctx.display {
     // Layout centres an equation with all it hides, in rows that are all
     // hidden too, which have no line.
-    let hidden = unit.phantoms.map(p => Extent::{ left: p.x0, right: p.x1, })
+    let equation = lines[0].items[0].ctx.equation
+    let hidden = unit.phantoms
+      .filter(p => p.equation == equation)
+      .map(p => Extent::{ left: p.x0, right: p.x1, })
     centred_margin(
       [..starts, ..hidden.map(start_of)],
       [..ends, ..hidden.map(end_of)],

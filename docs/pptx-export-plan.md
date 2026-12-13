@@ -957,42 +957,51 @@ XML.
     structure for (`box`, `context`, images), keeps the equation as text
     (linearised runs, §3.2) with a warning; so do warnings for what OMML
     leaves out only when the equation is OMML. A numbered equation's
-    number is laid out in a frame of its own and added after the content
-    (`add_equation_number`), in each region, so on a page it is the
-    equation's last texts. The spans tell how many: none of the number's
-    glyphs comes from the content (those without a span get the
-    equation's). That holds for an equation that stays text and for the
-    part of one on a page. A package that rebuilds the equation and its
-    content at one call site (touying) gives the content the equation's
-    span too; then the formula tells: the texts before the number show its
-    characters (`match_drawn`, whose repaired delimiters must be opening,
-    closing or fence characters, as Typst's are), none for a numbering
-    that shows nothing. The number is a paragraph of its own whose box
-    hugs it, beside an equation of several lines, in a heading or in a
-    grid cell too; an equation in it (a numbering may give one) stays an
-    inline equation.
+    number is laid out as a frame of its own, one line, and added after
+    the content (`add_equation_number`), so on a page it is the equation's
+    last texts. None of its glyphs comes from the content (those without a
+    span get the equation's, the others come from a numbering function),
+    so it is within the texts after the last that shows the content's,
+    unless a package rebuilt the equation and its content at one call site
+    (touying); what a show rule or `context` made has spans of its own and
+    may be there too. If the texts before one of those show the formula's
+    characters, they are the content: the equation PowerPoint shows.
+    Otherwise (the equation stays text, or only part of it is on the page)
+    the number is the texts at the end that follow one another on one
+    baseline, as a line's runs do, while layout puts it apart from the
+    content. The number is a paragraph of its own whose box hugs it,
+    beside an equation of several lines, in a heading or in a grid cell
+    too; an equation in it (a numbering may give one) stays an inline
+    equation. Known limits: a number with a gap inside (`h`, a box) that
+    stays text loses its first part to the equation, and so does a
+    rebuilt equation that stays text the number of one that shows nothing;
+    numbers of a breakable equation in two columns of one page are taken
+    for its content but the last.
   - `hide` in an equation is a phantom (`m:phant` with `m:show` off),
     which takes the room Typst lays the hidden piece out in and shows
     nothing: touying hides what a later subslide shows this way. Typst
     keeps a hidden piece's items in their row, so each is a phantom of its
-    own, spaced by its class, and neighbouring ones are one `m:phant`, in
-    which PowerPoint spaces operators as Typst does in the row (a phantom
-    each, an `=` alone, loses its spacing); alignment points and line
-    breaks in it still
-    align and break, and a hidden operator takes the hidden start of its
-    operand. A hidden base is a group (its tags are items too), which has
-    no limits: its attachments are scripts. Hidden glyphs are not in the
-    frame, but the `hide` element's tags are at the piece's sides, on its
-    baseline: the room is that of the line within half an em of it
-    (`Line::marks`), so no space stands for it beside an inline equation,
-    and a display equation is centred with it, and with rows that are all
-    hidden, which have no line. The room is the equation's whichever
-    paragraph its text goes to, and only where PowerPoint shows it as an
-    equation; a piece that a line break splits counts only where it starts
-    and ends. The fallback
-    leaves out what is hidden, and the operators and separators of hidden
-    scripts, indices and lines. Known limit: the room is only as high as
-    what is drawn, as the tags have no height.
+    own, spaced by its class, with its size inside (`script(#hide[..])`
+    and `#hide[$script(..)$]` are alike). Neighbouring ones are one
+    `m:phant`, in which PowerPoint spaces operators as Typst does in the
+    row (a phantom each, an `=` alone, loses its spacing). Alignment
+    points and line breaks in it still align and break, and a hidden
+    operator takes the hidden start of its operand. A hidden base is a
+    group (its tags are items too), which has no limits: its attachments
+    are scripts. Limits are judged from the top and bottom attachments
+    that are all shown. Hidden glyphs are not in the frame, but the `hide`
+    element's tags are at the piece's sides, on its baseline: the room is
+    that of the equation's line (`Line::marks`), wherever in it the piece
+    is (a numerator, a limit), or, of an equation of several rows, of the
+    row within half an em. So no space stands for it beside an inline
+    equation, and a display equation is centred with it, and with rows
+    that are all hidden, which have no line. The room is the equation's
+    whichever paragraph its text goes to, and only where PowerPoint shows
+    it as an equation; a piece that a line break splits counts only where
+    it starts and ends. The fallback leaves out what is hidden, and the
+    operators and separators of hidden scripts, indices and lines. Known
+    limit: the room is only as high as what is drawn, as the tags have no
+    height.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is
     PowerPoint's to make. Its size is that of its largest text, or of the

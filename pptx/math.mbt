@@ -370,6 +370,10 @@ fn sized(
 fn at_size(size : @library.MathSize, formula : Formula) -> Formula {
   match formula {
     Sized(_, _) => formula
+    // What is hidden stays a hidden piece of the row: a phantom has the
+    // size inside, so neighbouring pieces join (`join_runs`) and an
+    // operator takes its operand (`with_operand`) whatever their sizes.
+    Hidden(inner) => Hidden(at_size(size, inner))
     formula => Sized(size, formula)
   }
 }
@@ -509,30 +513,32 @@ fn join_runs(nodes : Array[Formula]) -> Formula {
   let grouped : Array[Formula] = []
   let mut i = 0
   while i < nodes.length() {
-    guard nodes[i] is Sized(size, _) else {
-      grouped.push(nodes[i])
-      i += 1
-      continue
+    match nodes[i] {
+      Sized(size, _) => {
+        let inner = []
+        while nodes.get(i) is Some(Sized(s, f)) && s == size {
+          inner.push(f)
+          i += 1
+        }
+        grouped.push(Sized(size, join_runs(inner)))
+      }
+      Hidden(_) => {
+        let inner = []
+        while nodes.get(i) is Some(Hidden(f)) {
+          inner.push(f)
+          i += 1
+        }
+        grouped.push(Hidden(join_runs(inner)))
+      }
+      node => {
+        grouped.push(node)
+        i += 1
+      }
     }
-    let inner = []
-    while nodes.get(i) is Some(Sized(s, f)) && s == size {
-      inner.push(f)
-      i += 1
-    }
-    grouped.push(Sized(size, join_runs(inner)))
   }
   let row = []
   for node in grouped {
     match (row.last(), node) {
-      (Some(Hidden(a)), Hidden(b)) =>
-        row[row.length() - 1] = Hidden(
-          join_runs(
-            match a {
-              Row(nodes) => [..nodes, b]
-              a => [a, b]
-            },
-          ),
-        )
       (Some(Chars(a)), Chars(b)) if a.color == b.color &&
         a.look.merge(b.look) is Some(look) =>
         row[row.length() - 1] = Chars({
@@ -1401,8 +1407,10 @@ fn MathReader::attach(
   let atoms = atoms.filter(a => !(a.head is Break))
   let (atom, limits) = match atoms {
     [one] => {
-      // Layout shows what styles from outside the equation decided.
-      let attachments = [t, b, tr, br].filter_map(a => a)
+      // Layout shows what styles from outside the equation decided, where
+      // it put the top and bottom attachments: the corner ones are beside
+      // the base either way.
+      let attachments = [t, b].filter_map(a => a)
       let limits = match self.drawn_limits(base, attachments) {
         Some(limits) => limits
         None => limits_of(base, one, chain)

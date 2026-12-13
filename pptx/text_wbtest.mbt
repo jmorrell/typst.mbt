@@ -2267,6 +2267,85 @@ test "the number of an equation that stays text has a box of its own" {
 }
 
 ///|
+test "what a show rule or context makes in an equation is not its number" {
+  // Their glyphs have spans of their own, as a numbering function's do;
+  // the number is apart, a line of its own. A rebuilt equation's number in
+  // runs of several colours keeps them all, not taken for delimiters.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 160pt, margin: 10pt)
+        #|#set math.equation(numbering: "(1)")
+        #|#show "x": [y]
+        #|$ a = x $
+        #|$ #context [a = b] $
+        #|#set math.equation(numbering: n => [(#text(blue)[#n])])
+        #|#set math.cases(delim: none)
+        #|#let call(f, ..args) = f(..args)
+        #|#call(math.equation, block: true, call(math.cases, [a], [b]))
+      ),
+    ),
+    content=(
+      #|box 19.05,7.51 181.9x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    "𝑎" NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking -0.6
+      #|    "=" NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking -0.6
+      #|    "y" NewComputerModernMath 11 #000000 en
+      #|box 195.94,6.51 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(1)" NewComputerModernMath 11 #000000 en
+      #|box 19.05,30.6 181.9x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    "a" NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking 0
+      #|    "=" NewComputerModernMath 11 #000000 en
+      #|    " " NewComputerModernMath 11 #000000 en tracking 0
+      #|    "b" NewComputerModernMath 11 #000000 en
+      #|box 195.94,29.6 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(2)" NewComputerModernMath 11 #000000 en
+      #|box 19.05,55.57 181.9x19.85
+      #|  par center spacing 19.85 as 100%
+      #|    display "a ; b" NewComputerModernMath 11 #000000 en
+      #|box 195.94,57.73 14.06x15 nowrap
+      #|  par left spacing 15
+      #|    "(" NewComputerModernMath 11 #000000 en
+      #|    "3" NewComputerModernMath 11 #0074d9 en
+      #|    ")" NewComputerModernMath 11 #000000 en
+      #|warning: PPTX export could not match an equation to its layout (the equation is text; rules from outside it, such as show rules, may change it)
+      #|warning: PowerPoint's equations cannot hold `context` (the equation is text)
+      #|
+    ),
+  )
+}
+
+///|
+test "hidden pieces of a one-line equation are on its line" {
+  // A hidden numerator or limit is far from the baseline; the text after
+  // the equation stays on the line, at its place.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 80pt, margin: 10pt)
+        #|A $#hide[$1 + 2 + 3 + 4$]/2$ B $lim_(#hide[$x -> infinity$]) f$ C
+      ),
+    ),
+    content=(
+      #|box 10,6.72 200x14.59
+      #|  par left spacing 14.39 as 109%
+      #|    "A " Libertinus Serif 11 #000000 en
+      #|    inline "/2" NewComputerModernMath 11 #000000 en
+      #|    " B " Libertinus Serif 11 #000000 en
+      #|    inline "lim 𝑓" NewComputerModernMath 11 #000000 en
+      #|    " C" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
 test "the number of an equation that shows nothing has a box of its own" {
   // A subslide before the equation's (touying's `#pause`) hides all of it.
   inspect(
