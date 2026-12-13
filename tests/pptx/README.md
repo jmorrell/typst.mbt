@@ -105,16 +105,25 @@ rest differ in these ways:
   is 2pt higher than Typst's, and the rows keep Typst's heights. They
   grew 1.7pt each before, moving every row below.
 - **Inline fractions** (`spacing` 11): PowerPoint draws an inline
-  fraction larger than Typst (about 1.15em above the baseline against
-  0.72em at 16pt), and grows the line for it: the first line is 4.5pt
-  low, the second 6.9pt.
+  fraction as Typst does (its ink is 23.3pt tall on both sides), but
+  grows the line further than the ink and the headroom the line model
+  gives it: the first line is 4.5pt low, the second 6.9pt. Its line box
+  follows Cambria Math's metrics rather than the ink: at 20pt the
+  fraction `1/2` reaches its numerator's baseline plus the font's ascent
+  (0.778em of the numerator) above the baseline, within 0.3pt.
 - **Display equations** (`equations`, `lines` 4–8) land within 1pt where
   PowerPoint sets the equation as Typst does (`equations` p2–p4, `lines`
   4, 6–8). The rest is PowerPoint's own math layout:
-  - A nested fraction is not shrunk, so p1's equation is taller.
-  - Matrix delimiters hug their entries, and columns are spaced wider:
-    `cGp`/`cSp` are ignored, a known limit (p3).
-  - Inline matrices and cases are not shrunk, a known limit (p3).
+  - Parts that Typst sets smaller than PowerPoint would (a display
+    equation's nested fractions, inline matrices and cases) are written
+    at Typst's size (`m:argSz`), so p1's equation is as tall as Typst's,
+    within 0.5pt, where it was 14pt taller. PowerPoint sets it 12pt
+    narrower than Typst, spacing it tighter around its fractions (6pt
+    each side, 4.8pt before the smaller nested fraction), and the
+    inline fractions below it grow their lines (see above).
+  - Matrix delimiters hug their entries, and columns and rows are
+    spaced PowerPoint's way: `cGp`, `cSp`, `rSp` and their rules are
+    ignored, a known limit (p3, and the cases on p4).
   - Brace labels sit further from the brace (p5, about 12pt).
   - The second aligned equation on p6 is 3.6pt shorter.
   - A superscript in a display equation (`lines` 5) is drawn a little

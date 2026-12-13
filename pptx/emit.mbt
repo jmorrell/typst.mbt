@@ -806,6 +806,7 @@ fn paragraph(
           color: style.color,
           lang: style.lang,
           level: TextLevel,
+          display: false,
         }
         let omml = omml_of(
           equation.formula,

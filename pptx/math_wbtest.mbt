@@ -29,6 +29,7 @@ fn equations(markup : String, fallback~ : Bool = false) -> String raise {
             color: style.color,
             lang: style.lang,
             level: TextLevel,
+            display: false,
           }
           let display = equation.display && par.pieces.length() == 1
           let omml = omml_of(equation.formula, text, display~, align=par.align)
@@ -234,6 +235,33 @@ test "delimiters, separators and roots" {
 }
 
 ///|
+test "arguments are set at Typst's size, where PowerPoint's differs" {
+  // PowerPoint keeps a display equation's fractions at their size, nested
+  // or in a script, and an inline one's a level smaller; it never scales a
+  // matrix's cells. Typst sets fractions and cells a level smaller below
+  // display style: `argSz` gives the difference.
+  inspect(
+    equations(
+      (
+        #|$ 1/(1 + 1/x) quad x^(1/2) quad mat(a; b) quad (mat(a; b))/2 $
+        #|$1/(1 + 1/x) quad x^(1/2) quad mat(a; b)$
+        #|$ ((1/2)/3)/4 $ $mat(1/2)$
+        #|$ 1/(script(a) + b) $ $display(1/2) + sscript(c)$
+      ),
+    ),
+    content=(
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(f(num("1") den("1+" f(num(argPr(argSz=-1) "1") den(argPr(argSz=-1) "x")))) " " sSup(e("x") sup(f(num(argPr(argSz=-1) "1") den(argPr(argSz=-1) "2")))) " " d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("a")) mr(e("b"))))) " " f(num(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "a")) mr(e(argPr(argSz=-1) "b")))))) den("2"))))
+      #|oMath(f(num("1") den("1+" f(num("1") den("x")))) " " sSup(e("x") sup(f(num("1") den("2")))) " " d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "a")) mr(e(argPr(argSz=-1) "b"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(f(num(f(num(argPr(argSz=-1) f(num(argPr(argSz=-1) "1") den(argPr(argSz=-1) "2"))) den(argPr(argSz=-1) "3"))) den("4"))))
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) f(num("1") den("2"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(f(num("1") den(box(e(argPr(argSz=-1) "a")) "+b"))))
+      #|oMath(f(num(argPr(argSz=1) "1") den(argPr(argSz=1) "2")) "+" box(e(argPr(argSz=-2) "c")))
+      #|
+    ),
+  )
+}
+
+///|
 test "matrices, vectors and cases" {
   inspect(
     equations(
@@ -245,13 +273,13 @@ test "matrices, vectors and cases" {
       ),
     ),
     content=(
-      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e("1") e("2")) mr(e("3") e("4"))))))
-      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=left)))) mr(e("a") e("b")) mr(e("c") e)))))
-      #|oMath(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("a"))))
-      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("1")) mr(e("2"))))))
-      #|oMath(d(dPr(begChr={ endChr=) e(eqArr(e("x " "&" [nor]"if" " x>0") e("0 " "&" [nor]"else")))))
-      #|oMath(d(dPr(begChr= endChr=}) e(eqArr(e("&" "a") e("&" "b")))))
-      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e("1") e("2")) mr(e("3") e("4"))))))
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e(argPr(argSz=-1) "1") e(argPr(argSz=-1) "2")) mr(e(argPr(argSz=-1) "3") e(argPr(argSz=-1) "4"))))))
+      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=left)))) mr(e(argPr(argSz=-1) "a") e(argPr(argSz=-1) "b")) mr(e(argPr(argSz=-1) "c") e)))))
+      #|oMath(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "a"))))
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "1")) mr(e(argPr(argSz=-1) "2"))))))
+      #|oMath(d(dPr(begChr={ endChr=) e(eqArr(e(argPr(argSz=-1) "x " "&" [nor]"if" " x>0") e(argPr(argSz=-1) "0 " "&" [nor]"else")))))
+      #|oMath(d(dPr(begChr= endChr=}) e(eqArr(e(argPr(argSz=-1) "&" "a") e(argPr(argSz=-1) "&" "b")))))
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e(argPr(argSz=-1) "1") e(argPr(argSz=-1) "2")) mr(e(argPr(argSz=-1) "3") e(argPr(argSz=-1) "4"))))))
       #|warning: PowerPoint's equations have no augmentation lines
       #|
     ),
@@ -377,9 +405,9 @@ test "set rules from outside an equation reach its delimiters" {
       ),
     ),
     content=(
-      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e("1") e("2"))))) "+" d(e("x")))
-      #|oMath(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("a")) mr(e("b"))))
-      #|oMath(d(dPr(begChr=[ endChr=) e(eqArr(e("&" "a") e("&" "b")))))
+      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e(argPr(argSz=-1) "1") e(argPr(argSz=-1) "2"))))) "+" d(e("x")))
+      #|oMath(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "a")) mr(e(argPr(argSz=-1) "b"))))
+      #|oMath(d(dPr(begChr=[ endChr=) e(eqArr(e(argPr(argSz=-1) "&" "a") e(argPr(argSz=-1) "&" "b")))))
       #|warning: PPTX export could not match an equation to its layout
       #|
     ),
@@ -469,7 +497,7 @@ test "a reversed cases' brace stays on the right" {
       ),
     ),
     content=(
-      #|oMath(d(dPr(begChr= endChr=}) e(eqArr(e("&" "a") e("&" "b")))))
+      #|oMath(d(dPr(begChr= endChr=}) e(eqArr(e(argPr(argSz=-1) "&" "a") e(argPr(argSz=-1) "&" "b")))))
       #|
     ),
   )
@@ -600,8 +628,8 @@ test "set rules repair delimiters per element, not those set in place" {
       ),
     ),
     content=(
-      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e("1") e("2"))))) d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("3")) mr(e("4"))))))
-      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("1"))))) "+" d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("2"))))))
+      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e(argPr(argSz=-1) "1") e(argPr(argSz=-1) "2"))))) d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "3")) mr(e(argPr(argSz=-1) "4"))))))
+      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "1"))))) "+" d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "2"))))))
       #|
     ),
   )

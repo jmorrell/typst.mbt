@@ -56,6 +56,10 @@ priv enum Formula {
   Cancel(Formula, up~ : Bool, down~ : Bool)
   /// Where the lines of `Lines` align.
   AlignPoint
+  /// A formula Typst sets at another size than what is around it (a
+  /// fraction's parts, scripts, cells, `script(..)`): an argument says so
+  /// (`m:argSz`), a piece of a row is a box that does (`m:box`).
+  Sized(@library.MathSize, Formula)
 }
 
 ///|
@@ -315,6 +319,49 @@ fn MathReader::formula(
 }
 
 ///|
+/// The formula of content that Typst sets in `chain` inside a structure
+/// set in `around` (a fraction's part, a script, ...): `Sized` where the
+/// sizes differ.
+fn MathReader::part(
+  self : MathReader,
+  content : @library.Content,
+  chain : @library.StyleChain,
+  around~ : @library.StyleChain,
+) -> Formula {
+  sized(self.formula(content, chain), chain, around~)
+}
+
+///|
+/// The size Typst sets math at in `chain`.
+fn size_in(chain : @library.StyleChain) -> @library.MathSize {
+  @library.EquationElem::size_in(chain)
+}
+
+///|
+/// A formula without the sizes Typst sets it at.
+fn unsized(formula : Formula) -> Formula {
+  match formula {
+    Sized(_, formula) => unsized(formula)
+    formula => formula
+  }
+}
+
+///|
+/// A formula set in `chain`, inside what is set in `around`.
+fn sized(
+  formula : Formula,
+  chain : @library.StyleChain,
+  around~ : @library.StyleChain,
+) -> Formula {
+  let size = size_in(chain)
+  if size == size_in(around) {
+    formula
+  } else {
+    Sized(size, formula)
+  }
+}
+
+///|
 /// The formula of a cell of a matrix, a vector or cases: Typst ignores line
 /// breaks in cells, with a warning of its own.
 fn MathReader::cell(
@@ -512,11 +559,23 @@ fn MathReader::atoms(
       self.atoms(child, chain, out)
     }
   } else if content.is_(@library.styled_elem()) {
-    self.atoms(
-      @library.StyledElem::child(content),
-      chain.chain(@library.StyledElem::styles(content)),
-      out,
-    )
+    let inner = chain.chain(@library.StyledElem::styles(content))
+    let start = out.length()
+    self.atoms(@library.StyledElem::child(content), inner, out)
+    // At another size (`script(..)`, `display(..)`), the pieces are one,
+    // of the size. A large operator or an operator's name stays a piece
+    // that takes what follows it, at the size around it.
+    if size_in(inner) != size_in(chain) && out.length() > start {
+      match out[start:] {
+        [{ head: NaryHead | FuncHead, .. }] => ()
+        [one] => out[start] = { ..one, node: Sized(size_in(inner), one.node), }
+        atoms => {
+          let node = Sized(size_in(inner), assemble(atoms.to_owned()))
+          out.truncate(start)
+          out.push({ node, class: Some(Normal), head: NoHead, spaced: false, })
+        }
+      }
+    }
   } else if @library.EquationElem::of(content) is Some(equation) {
     self.atoms(equation.body(), chain, out)
   } else if @library.SymbolElem::of(content) is Some(symbol) {
@@ -602,7 +661,9 @@ fn MathReader::atoms(
         Row(row)
       }
     }
-    let frac = Frac(self.formula(binom.upper(), numerator(chain)), lower, NoBar)
+    let lower = sized(lower, denominator(chain), around=chain)
+    let upper = self.part(binom.upper(), numerator(chain), around=chain)
+    let frac = Frac(upper, lower, NoBar)
     atom(
       Delim(open="(", close=")", sep="", [frac], settable=Fixed),
       Some(Normal),
@@ -616,9 +677,10 @@ fn MathReader::atoms(
     let index = root
       .index(chain)
       .map(i => {
-        self.formula(
+        self.part(
           i,
           chain.chain_one(@library.EquationElem::set_size(ScriptScript)),
+          around=chain,
         )
       })
     atom(Radical(index, self.formula(root.radicand(), chain)), Some(Normal))
@@ -677,7 +739,9 @@ fn MathReader::atoms(
     atom(Cancel(body, up~, down~), Some(Normal))
   } else if @library.MatElem::of(content) is Some(mat) {
     let cells = denominator(chain)
-    let rows = mat.rows().map(row => row.map(c => self.cell(c, cells)))
+    let rows = mat
+      .rows()
+      .map(row => row.map(c => sized(self.cell(c, cells), cells, around=chain)))
     if mat.augment(chain) is Some(_) {
       self.lost.push("augmentation lines")
     }
@@ -691,7 +755,10 @@ fn MathReader::atoms(
       Some(Normal),
     )
   } else if @library.VecElem::of(content) is Some(vec) {
-    let rows = vec.children().map(c => [self.cell(c, denominator(chain))])
+    let cells = denominator(chain)
+    let rows = vec
+      .children()
+      .map(c => [sized(self.cell(c, cells), cells, around=chain)])
     let settable = if vec.delim_local() is None { Vec } else { Fixed }
     atom(
       delimited(
@@ -708,10 +775,11 @@ fn MathReader::atoms(
     // rows unless they align, so without alignment points of their own,
     // they align at their starts.
     let lines = if lines.iter().any(has_align_point) {
-      Aligned(lines)
+      lines
     } else {
-      Aligned(lines.map(line => Row([AlignPoint, line])))
+      lines.map(line => Row([AlignPoint, line]))
     }
+    let lines = Aligned(lines.map(line => sized(line, cells, around=chain)))
     let delim = cases.delim(chain)
     let (open, close) = (
       delim.open().map(c => c.to_string()).unwrap_or(""),
@@ -985,11 +1053,15 @@ fn MathReader::frac(
   let (num, den) = (numerator(chain), denominator(chain))
   match frac.style(chain) {
     Vertical =>
-      Frac(self.formula(frac.num(), num), self.formula(frac.denom(), den), Bar)
+      Frac(
+        self.part(frac.num(), num, around=chain),
+        self.part(frac.denom(), den, around=chain),
+        Bar,
+      )
     Skewed =>
       Frac(
-        self.formula(frac.num(), num),
-        self.formula(frac.denom(), den),
+        self.part(frac.num(), num, around=chain),
+        self.part(frac.denom(), den, around=chain),
         Skewed,
       )
     Horizontal => {
@@ -1163,7 +1235,15 @@ fn MathReader::brace(
   }
   let brace = Brace(c, self.formula(body, chain), top~)
   let annotation = annotation.map(a => {
-    self.formula(a, if top { superscript(chain) } else { subscript(chain) })
+    self.part(
+      a,
+      if top {
+        superscript(chain)
+      } else {
+        subscript(chain)
+      },
+      around=chain,
+    )
   })
   Some(
     match annotation {
@@ -1272,8 +1352,8 @@ fn MathReader::attach(
       b = None
     }
   }
-  let script = (c : @library.Content?, chain) => {
-    c.map(c => self.formula(c, chain))
+  let script = (c : @library.Content?, part) => {
+    c.map(c => self.part(c, part, around=chain))
   }
   let (t, b) = (script(t, sup_chain), script(b, sub_chain))
   let (tr, br) = (script(tr, sup_chain), script(br, sub_chain))
@@ -1444,6 +1524,7 @@ fn upright(name : Formula) -> Formula {
     Chars({ look: Text, text, .. } as run) if !text.contains(" ") =>
       Chars({ ..run, look: Styled(Roman, bold=false, italic=false), })
     Row(nodes) => Row(nodes.map(upright))
+    Sized(size, name) => Sized(size, upright(name))
     other => other
   }
 }
@@ -1580,6 +1661,7 @@ fn settable_pairs(
       parts.each(p => settable_pairs(p, out))
     }
     Row(nodes) | Aligned(nodes) => nodes.each(n => settable_pairs(n, out))
+    Sized(_, formula) => settable_pairs(formula, out)
     Matrix(rows, _) => rows.each(row => row.each(c => settable_pairs(c, out)))
     Chars(_) | AlignPoint => ()
     Frac(a, b, _) | Func(a, b) => {
@@ -1635,6 +1717,7 @@ fn with_delims(
     }
     Row(nodes) => Row(nodes.map(go))
     Aligned(nodes) => Aligned(nodes.map(go))
+    Sized(size, formula) => Sized(size, go(formula))
     Matrix(rows, align) => Matrix(rows.map(row => row.map(go)), align)
     Chars(_) | AlignPoint => formula
     Frac(a, b, kind) => Frac(go(a), go(b), kind)
@@ -1667,6 +1750,7 @@ fn formula_chars(formula : Formula, out : StringBuilder) -> Unit {
   match formula {
     Row(nodes) => nodes.each(n => formula_chars(n, out))
     Chars(run) => out.write_string(run.drawn)
+    Sized(_, formula) => formula_chars(formula, out)
     AlignPoint => ()
     Frac(num, den, kind) => {
       formula_chars(num, out)

@@ -881,9 +881,11 @@ XML.
       character; matrices and vectors are `m:m` in their delimiters, cases
       an `m:eqArr` after a brace, each row aligned at its start (`&`
       first, as Typst starts the rows at the left) unless the rows align
-      themselves; PowerPoint 16.115 spaces a matrix's columns its own
-      way, ignoring `cGp`, `cGpRule` and `cSp` (measured: wider than
-      Typst's 0.5em, the same with any of them), so none are written;
+      themselves; PowerPoint 16.115 spaces a matrix's columns and the
+      rows of matrices and equation arrays its own way, ignoring `cGp`,
+      `cGpRule`, `cSp`, `rSp` and `rSpRule` (measured: columns wider than
+      Typst's 0.5em, rows 1.17em apart at 24pt, the same with any of
+      them), so none are written;
       fractions are `m:f` (`skw`, `lin` with
       the parentheses layout puts back, `noBar` for a binomial); roots,
       accents, over/underlines (`m:bar`), braces (`m:groupChr`, with the
@@ -903,11 +905,32 @@ XML.
       Typst keeps it:
       beside text or a fence, where neither piece's class spaces them; a
       `text` fill inside the equation colours its runs;
-    - PowerPoint scales math by TeX's styles, at Cambria Math's factors
-      (73%, 60%): scripts, limits and inline fractions a level smaller, a
-      root's degree at script-script, matrices not at all. It never scales
-      `m:nor` text, so text is written at the size of the math at its
-      place (`MathText::scaled`);
+    - sizes are Typst's. Where Typst sets a part at another size than
+      what is around it (a fraction's or binomial's parts, scripts and
+      limits, a brace's label, cells, a root's index, `script(..)` and
+      the like), the reader marks it with that size from Typst's style
+      chain (`Formula::Sized`). The writer tracks the level PowerPoint
+      sets each argument at and, where Typst's differs, writes `m:argSz`
+      on the argument (`MathText::enter`), or puts a piece of a row in an
+      `m:box` that does. PowerPoint's own levels, measured in PowerPoint
+      16.115 at Cambria Math's factors (73%, 60%): scripts, limits and an
+      `m:nary`'s limits a level smaller; a fraction's parts (`m:f` with a
+      bar, `noBar` or `skw`) at the fraction's level in a display
+      equation, nested or in a script, unlike TeX, and a level smaller in
+      an inline one; a linear fraction's parts, matrix cells and
+      equation-array rows at their level; a root's degree at
+      script-script. `m:argSz` moves an argument that many levels from
+      where PowerPoint would set it, up or down, to script-script at the
+      smallest (measured: down on scripts, fractions, matrix cells and
+      boxes, up on scripts, fractions and boxes). So a display
+      equation's nested fractions and its fractions in scripts, an inline
+      matrix's cells and cases' rows are written a level smaller, a
+      bottom accent (a limit to PowerPoint) and an inline `display(..)`
+      fraction's parts a level larger. A large operator or an operator's
+      name given a size of its own keeps the size around it, as it takes
+      what follows it. PowerPoint never scales `m:nor` text, under
+      `m:argSz` neither, so text is written at its size in Typst
+      (`MathText::scaled`);
     - a box holding a display equation alone is its line as PowerPoint
       sets it (`math_line`), anchored at the middle: PowerPoint sets the
       equation to heights of its own, and centred it stays beside its
