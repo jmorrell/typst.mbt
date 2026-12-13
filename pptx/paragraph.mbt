@@ -694,7 +694,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   // Each item's size as PowerPoint sets it: an equation's that of its
   // text, which its glyphs may be smaller than.
   let sizes = equation_sizes(unit, equations)
-  let sized = (item : Item) => sizes.get(item.ctx.equation).unwrap_or(item.size)
+  let sized = (item : Item) => text_size(sizes, item)
   let size = unit.items.fold(init=0.0, (m, i) => @cmp.maximum(m, sized(i)))
   let tol = position_tolerance
   // The column, widened to lines that stick out of it: Typst could not
@@ -779,7 +779,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   // is that of Typst's layout: its line holds the text PowerPoint shows
   // without equations, side by side. The equation's ink is its lines'
   // (`Line.equations`): its items may be a fraction's parts at its bar.
-  let display = lines[0].items[0].ctx.display
+  let display = display_equation(unit, equations) is Some(_)
   let extent = if display {
     let union = (ink : (Double, Double)?, glyphs : (Double, Double)?) => {
       match (ink, glyphs) {
@@ -800,7 +800,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       })
       .unwrap_or((lines[0].y, lines[0].y))
     let lead = match equation_of(equations, lines[0].items[0]) {
-      Some(plan) if plan.formula.stacks(display=true) =>
+      Some(plan) if plan.formula.top_stacks(display=true) =>
         math_leading * sized(lines[0].items[0])
       _ => 0.0
     }
@@ -813,9 +813,9 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   let math = line_math(unit, equations, sizes)
   let single = if extent is Some(extent) {
     let (top, bottom) = math_line(lines[0].y, lines[0].y, extent, size)
-    @cmp.maximum(single_spacing(unit.items, size=sized), bottom - top)
+    @cmp.maximum(single_spacing(unit.items, sizes), bottom - top)
   } else {
-    single_spacing(unit.items, size=sized)
+    single_spacing(unit.items, sizes)
   }
   let (spacing, spans) = line_spacing(lines, single)
   // Spaces that Typst shrank to justify a line; PowerPoint keeps them whole.
@@ -924,7 +924,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       match equation {
         Some(equation) => {
           equation.placed = true
-          pieces.push(Math(equation, math_style(unit, equation, item)))
+          pieces.push(Math(equation, math_style(unit, item, sized(item))))
         }
         None => push_run(pieces, text, style)
       }
@@ -1024,8 +1024,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
         Some(extent) => math_line(first, last, extent, size).1 - last
         None => set.below
       },
-      row_descent: row_descent *
-      lines[n - 1].items.fold(init=0.0, (m, i) => @cmp.maximum(m, i.size.abs())),
+      row_descent: row_descent * math[n - 1].largest,
       rtl,
       level: match unit.list {
         // DrawingML's levels go from 0 to 8.
@@ -1541,6 +1540,25 @@ fn equation_of(equations : Array[EquationPlan?], item : Item) -> EquationPlan? {
 }
 
 ///|
+/// The display equation that a paragraph is alone, which PowerPoint shows
+/// as one (`m:oMathPara`, `ParPlan::display_math`): all its items are a
+/// display equation's that PowerPoint can show. A display equation beside
+/// other text (its number, in a line too narrow to set it apart) or shown
+/// as text is a paragraph's text.
+fn display_equation(
+  unit : TextUnit,
+  equations : Array[EquationPlan?],
+) -> EquationPlan? {
+  let first = unit.items[0]
+  guard equation_of(equations, first) is Some(plan) &&
+    plan.display &&
+    unit.items.iter().all(i => i.ctx.equation == first.ctx.equation) else {
+    return None
+  }
+  Some(plan)
+}
+
+///|
 /// The size of an equation's text, which an item of it is part of: its
 /// largest glyphs' size, scaled up as far as Typst scaled them down. Where
 /// all its glyphs are a level smaller than its text, as in a fraction
@@ -1565,11 +1583,13 @@ fn math_size(unit : TextUnit, plan : EquationPlan, item : Item) -> Double {
     },
   )
   let math = largest.source.font.math()
-  let scale = match level {
-    Some(1) => math.script_percent_scale_down.to_double() / 100.0
-    Some(2) => math.script_script_percent_scale_down.to_double() / 100.0
-    _ => 1.0
+  let percent = match level {
+    Some(1) => math.script_percent_scale_down.to_double()
+    Some(2) => math.script_script_percent_scale_down.to_double()
+    _ => 100.0
   }
+  // Typst draws at no size a font scales scripts to nothing.
+  let scale = if percent > 0.0 { percent / 100.0 } else { 1.0 }
   // In hundredths of a point, as PowerPoint writes sizes: scaled down and
   // up again, 11pt is 11.000000000000002.
   (typst(largest) / scale * 100.0).round() / 100.0
@@ -1592,6 +1612,13 @@ fn equation_sizes(
     }
   }
   sizes
+}
+
+///|
+/// The size of an item's text: an equation's at `sizes`
+/// (`equation_sizes`), whose glyphs may be smaller.
+fn text_size(sizes : Map[Int32, Double], item : Item) -> Double {
+  sizes.get(item.ctx.equation).unwrap_or(item.size)
 }
 
 ///|
@@ -1620,13 +1647,12 @@ fn line_math(
 ) -> Array[LineMath] {
   unit.lines.map(line => {
     let largest = line.items.fold(init=0.0, (m, item) => {
-      let size = sizes.get(item.ctx.equation).unwrap_or(item.size)
-      @cmp.maximum(m, size.abs())
+      @cmp.maximum(m, text_size(sizes, item).abs())
     })
     let reach = line.equations.fold(init=None, (reach : (Double, Double)?, ink) => {
       let (equation, top, bottom) = ink
       guard equations[equation - 1] is Some(plan) else { return reach }
-      let lead = if plan.formula.stacks(display=false) {
+      let lead = if plan.formula.top_stacks(display=false) {
         math_leading * sizes.get(equation).unwrap_or(0.0)
       } else {
         0.0
@@ -1642,11 +1668,10 @@ fn line_math(
 }
 
 ///|
-/// The style of an equation's text: that of its item, at the size of its
-/// text (`math_size`).
-fn math_style(unit : TextUnit, plan : EquationPlan, item : Item) -> RunStyle {
+/// The style of an equation's text: that of its item, at `size`, that of
+/// its text (`math_size`).
+fn math_style(unit : TextUnit, item : Item, size : Double) -> RunStyle {
   let equation = item.ctx.equation
-  let size = math_size(unit, plan, item)
   // The equation's colour is that of most of its glyphs: a `text` rule in
   // it colours a part (its own runs say so).
   let colors : Array[(Int32, Item)] = []

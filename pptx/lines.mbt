@@ -67,9 +67,9 @@ priv struct Line {
   mut x1 : Double
   /// The baseline: that of the line's text, not of raised or lowered parts.
   mut y : Double
-  /// The top and the bottom of each inline equation's glyphs in the line,
-  /// by its equation (`Context::equation`), as Typst drew them: the items
-  /// of a stacked part move to its line (`linear_stacks`).
+  /// The top and the bottom of each equation's glyphs in the line, by its
+  /// equation (`Context::equation`), inline or display, as Typst drew
+  /// them: the items of a stacked part move to its line (`linear_stacks`).
   mut equations : Array[(Int32, Double, Double)]
 }
 
@@ -84,6 +84,7 @@ fn split_lines(
   items : Array[Item],
   base_rtl : Bool,
   rules : Array[Rule],
+  ends : Map[Int32, Double],
 ) -> Array[Line] {
   let lines : Array[Line] = []
   for i, item in items {
@@ -105,9 +106,22 @@ fn split_lines(
         })
     }
   }
-  for line in lines {
+  // The line each equation ends in, whose baseline Typst marked.
+  let last : Map[Int32, Int32] = Map([])
+  for i, line in lines {
+    for item in line.items {
+      last[item.ctx.equation] = i
+    }
+  }
+  for i, line in lines {
     drawing_order(line.items)
-    line.y = baseline(line)
+    let here : Map[Int32, Double] = Map([])
+    for equation, y in ends {
+      if last.get(equation) == Some(i) {
+        here[equation] = y
+      }
+    }
+    line.y = baseline(line, here)
     line.equations = equation_ink(line.items)
     linear_stacks(line, rules)
     equation_scripts(line)
@@ -193,10 +207,12 @@ fn overlap(a : Item, b : Item) -> Bool {
 
 ///|
 /// The baseline of a line: that of its largest text, leaving out
-/// subscripts, superscripts and equations. A line of equations alone has
-/// the baseline that most of its largest pieces share: its first piece can
-/// be a numerator.
-fn baseline(line : Line) -> Double {
+/// subscripts, superscripts and equations; else that of an inline equation
+/// that ends in it (`ends`, its end tag's), where no glyph need be: a
+/// fraction's parts are above and below it, and a radical's sign is
+/// raised. Else, the baseline that most of its largest pieces share: its
+/// first piece can be a numerator.
+fn baseline(line : Line, ends : Map[Int32, Double]) -> Double {
   let mut best : Item? = None
   for item in line.items {
     if item.script == 0 && item.ctx.equation == 0 {
@@ -208,6 +224,11 @@ fn baseline(line : Line) -> Double {
   }
   if best is Some(item) {
     return item.y
+  }
+  for item in line.items {
+    if ends.get(item.ctx.equation) is Some(y) {
+      return y
+    }
   }
   let size = line.items.fold(init=0.0, (m, i) => @cmp.maximum(m, i.size))
   let largest = line.items.filter(i => i.size >= size - 1.0e-6)
@@ -637,14 +658,12 @@ fn line_spacing(lines : Array[Line], single : Double) -> (Double, Array[Int32]) 
 
 ///|
 /// The spacing of a paragraph of one line of the items: Typst's default
-/// leading and top edge for the largest, at its `size` (an equation's
-/// text, whose glyphs may be smaller: `math_size`), text before an
-/// equation as large. A negative font size draws the text turned; its
-/// size is its magnitude.
-fn single_spacing(
-  items : Array[Item],
-  size~ : (Item) -> Double = item => item.size,
-) -> Double {
+/// leading and top edge for the largest, an equation at the size of its
+/// text (`sizes`, from `equation_sizes`; its glyphs may be smaller), text
+/// before an equation as large. A negative font size draws the text
+/// turned; its size is its magnitude.
+fn single_spacing(items : Array[Item], sizes : Map[Int32, Double]) -> Double {
+  let size = (item : Item) => text_size(sizes, item)
   let big = items.fold(init=items[0], (m, i) => {
     let (a, b) = (size(i).abs(), size(m).abs())
     if a > b || (a == b && i.ctx.equation == 0 && m.ctx.equation != 0) {
@@ -667,13 +686,17 @@ let leap_lines = 3.0
 ///|
 /// Split a paragraph where its lines are further apart than a leading
 /// sets them (see `leap_lines`).
-fn split_at_leaps(unit : TextUnit) -> Array[TextUnit] {
+fn split_at_leaps(
+  unit : TextUnit,
+  equations : Array[EquationPlan?],
+) -> Array[TextUnit] {
   let lines = unit.lines
+  let sizes = equation_sizes(unit, equations)
   let pieces = [[lines[0]]]
   for i in 1..<lines.length() {
     let single = @cmp.maximum(
-      single_spacing(lines[i - 1].items),
-      single_spacing(lines[i].items),
+      single_spacing(lines[i - 1].items, sizes),
+      single_spacing(lines[i].items, sizes),
     )
     // The lines of an equation stay together, however tall it is.
     let equation = lines[i].items[0].ctx.equation
@@ -699,7 +722,7 @@ fn split_at_leaps(unit : TextUnit) -> Array[TextUnit] {
 /// Split a one-line paragraph where its items are set apart (a footer with
 /// `h(1fr)` between its parts) into pieces whose boxes hug them, so that
 /// each part stays where it is.
-fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
+fn split_at_gaps(unit : TextUnit, ends : Map[Int32, Double]) -> Array[TextUnit] {
   // The line's items are in drawing order.
   guard unit.lines is [line] && line.items.length() > 1 else { return [unit] }
   let pieces = [[line.items[0]]]
@@ -719,11 +742,11 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   }
   guard pieces.length() > 1 else { return [unit] }
   pieces.map(items => {
-    // A piece is part of the line as it was read (`split_lines`), whose
-    // items have a fraction's parts at its bar (`linear_stacks`): an
-    // inline piece is on the line's baseline, and its equations reach as
-    // far as the line's ink. A display equation set apart from its number
-    // is on a baseline of its own.
+    // A piece is part of the line as it was read (`split_lines`): its
+    // equations reach as far as the line's ink. It is on a baseline of its
+    // own: text can be raised, and a display equation set apart from its
+    // number is centred on it. The line has one, so its inline equations
+    // end in it.
     let display = items.iter().all(i => i.ctx.display)
     let piece : Line = {
       items,
@@ -731,14 +754,12 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       logical: [],
       x0: items.fold(init=items[0].x, (m, i) => @cmp.minimum(m, i.x)),
       x1: items.fold(init=items[0].x, (m, i) => @cmp.maximum(m, i.x + i.width)),
-      y: line.y,
+      y: 0.0,
       equations: line.equations.filter(ink => {
         items.iter().any(item => item.ctx.equation == ink.0)
       }),
     }
-    if display {
-      piece.y = baseline(piece)
-    }
+    piece.y = baseline(piece, ends)
     piece.logical = reading_order(items, piece.rtl, unit.rtl)
     {
       ..unit,

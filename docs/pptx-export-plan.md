@@ -442,7 +442,8 @@ XML.
       (`math_line`). The extent is the ink, and above a formula whose
       parts PowerPoint stacks (fractions, binomials, matrices, cases,
       roots, bars, a subscript and a superscript together, a display
-      operator's limits; `Formula::stacks`) Cambria Math's `MathLeading`
+      operator's limits; `Formula::stacks`; for a display equation, its
+      first line, `Formula::top_stacks`) Cambria Math's `MathLeading`
       (300 of 2048 units, 0.146em; `math_leading`): its math layout sets
       that much aside above a stack, and the line grows to fit it. The
       line's top is that far above the ink within 0.5pt, at 20 and 40pt
@@ -951,9 +952,13 @@ XML.
       level or two smaller (an inline fraction alone, `script(x)`), Typst
       drew them at the font's `ScriptPercentScaleDown` or
       `ScriptScriptPercentScaleDown` of it (`math_size`,
-      `Formula::glyph_level`). That needs no text beside the equation,
-      which a fraction alone in its paragraph, or in a piece of a line
-      set apart, does not have. The writer tracks the level PowerPoint
+      `Formula::glyph_level`). The level is that of the glyphs Typst
+      draws (`formula_glyphs`): a skewed or linear fraction's slash is at
+      the size around its parts, and spacing draws none. That needs no
+      text beside the equation, which a fraction alone in its paragraph,
+      or in a piece of a line set apart, does not have. Paragraph
+      spacing, leaps between lines and a cell's descent all take the
+      equation at that size (`equation_sizes`, computed once). The writer tracks the level PowerPoint
       sets each argument at and, where Typst's differs, writes `m:argSz`
       on the argument (`MathText::enter`), or puts a piece of a row in an
       `m:box` that does. PowerPoint's own levels, measured in PowerPoint
@@ -975,6 +980,10 @@ XML.
       what follows it. PowerPoint never scales `m:nor` text, under
       `m:argSz` neither, so text is written at its size in Typst
       (`MathText::scaled`);
+    - a paragraph is a display equation when it is one alone, as
+      PowerPoint shows it (`display_equation`, `ParPlan::display_math`);
+      a display equation beside its number or set as text is the
+      paragraph's text;
     - a box holding a display equation alone is its line as PowerPoint
       sets it (`math_line`), anchored at the middle: PowerPoint sets the
       equation to heights of its own, and centred it stays beside its
@@ -997,9 +1006,12 @@ XML.
     content: it stays text beside the equation.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is
-    PowerPoint's to make. Its size is that of its largest text, or of the
-    text beside it when all of it is smaller (a fraction alone), and its
-    colour that of most of its glyphs. A display equation is a paragraph of
+    PowerPoint's to make. Its size is that of its text (`math_size`, as
+    above), and its colour that of most of its glyphs. A line of
+    equations alone is on the baseline of the equation that ends in it:
+    Typst puts an inline element's end tag there (`Block::end`; its start
+    tag, at the start of a line, is on the line before), where no glyph
+    need be (a fraction's parts, a radical's raised sign). A display equation is a paragraph of
     its own, `m:oMathPara` when nothing else is in it (`jc` `center` for
     several lines, which Typst centres each), centred in the column that
     ends where the box does and starts where a list item's or indented

@@ -2129,8 +2129,8 @@ test "a line holding only an inline fraction is as high as its text" {
   inspect(
     boxes("#set page(width: 200pt, height: 100pt, margin: 10pt)\nText \\ $a/b$"),
     content=(
-      #|box 10,5.9 180x31.31
-      #|  par left spacing 10.33 as 100% margin 1.1 indent -1.1
+      #|box 10,6.03 180x29.96
+      #|  par left spacing 14.66 as 111.06% margin 1.1 indent -1.1
       #|    "Text" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
@@ -2165,10 +2165,11 @@ test "an inline equation with no text beside it has its text's size" {
   // at the font's script scale, and the equation is written, and its
   // lines spaced, at the size of its text.
   let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
+  // On the baseline Typst set it on, below its bar, as beside text.
   inspect(
     boxes(page + "$a/b$"),
     content=(
-      #|box 11.1,1.27 4.77x20.11 nowrap
+      #|box 11.1,6.09 4.77x15.3 nowrap
       #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
       #|
@@ -2178,7 +2179,7 @@ test "an inline equation with no text beside it has its text's size" {
   inspect(
     boxes(page + "$a/b$ \\ $c/d$"),
     content=(
-      #|box 11.1,-1.45 4.77x40.22 nowrap
+      #|box 11.1,5.77 4.77x30.59 nowrap
       #|  par left spacing 14.66 as 111.06%
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
       #|    <br>
@@ -2190,9 +2191,64 @@ test "an inline equation with no text beside it has its text's size" {
   inspect(
     boxes(page + "#text(size: 20pt)[$a/b$]"),
     content=(
-      #|box 12,-5.87 8.68x36.57 nowrap
+      #|box 12,2.88 8.68x27.82 nowrap
       #|  par left spacing 26.66 as 111.08%
       #|    inline "𝑎/𝑏" NewComputerModernMath 20 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a radical alone is on its letter's baseline, not its sign's" {
+  // Typst raises the sign; the line's pitch is its text's.
+  let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "$overline(x)$ \\ $sqrt(x)$"),
+    content=(
+      #|box 10,6.47 15.45x29.45 nowrap
+      #|  par left spacing 14.66 as 111.06%
+      #|    inline "𝑥̅" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    inline "√𝑥" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a raised piece set apart keeps its own baseline" {
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 100pt, margin: 10pt)\nLeft #h(1fr) #text(baseline: -0.5em)[Right]",
+    ),
+    content=(
+      #|box 10,6.24 17.28x14 nowrap
+      #|  par left spacing 14
+      #|    "Left" Libertinus Serif 11 #000000 en
+      #|box 165.67,0.74 24.33x14 nowrap
+      #|  par left spacing 14
+      #|    "Right" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a skewed fraction's slash and spacing are at its text's size" {
+  // The slash is drawn at the size of the text around the fraction;
+  // spacing draws no glyph.
+  let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
+  inspect(
+    boxes(
+      page + "$frac(a, b, style: \"skewed\")$ \\ $script(x) quad script(y)$",
+    ),
+    content=(
+      #|box 10,6.52 20.52x29.32 nowrap
+      #|  par left spacing 14.66 as 111.06%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    inline "𝑥 𝑦" NewComputerModernMath 11 #000000 en
       #|
     ),
   )

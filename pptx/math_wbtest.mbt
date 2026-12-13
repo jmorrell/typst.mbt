@@ -747,7 +747,7 @@ test "PowerPoint leaves leading above stacked parts, not beside them" {
         for par in text.paragraphs {
           for piece in par.pieces {
             if piece is Math(equation, _) {
-              out.push(equation.formula.stacks(display=equation.display))
+              out.push(equation.formula.top_stacks(display=equation.display))
             }
           }
         }
@@ -775,14 +775,16 @@ test "PowerPoint leaves leading above stacked parts, not beside them" {
     content="[true, false, false]",
   )
   // One row stacks nothing. A display equation's lines without alignment
-  // points are lines of their own: its first is at the top.
+  // points are lines of their own: its first is at the top. Lines inside
+  // it are an equation array.
   debug_inspect(
     stacks(
       (
         #|$mat(1, 2)$ $ x \ a/b $ $ a/b \ x $ $ x &= 1 \ y &= 2 $
+        #|$ x_(a \ b) $
       ),
     ),
-    content="[false, false, true, true]",
+    content="[false, false, true, true, true]",
   )
 }
 
@@ -833,5 +835,16 @@ test "how much smaller than its text an equation's largest glyphs are" {
   debug_inspect(
     levels("$a/b$ $script(x)$ $sscript(x)$ $(a^2)/b$"),
     content="[Some(1), Some(1), Some(2), Some(1)]",
+  )
+  // A skewed or linear fraction's slash is at its text's size; spacing
+  // draws no glyph.
+  debug_inspect(
+    levels(
+      (
+        #|$frac(a, b, style: "skewed")$ $frac(a, b, style: "horizontal")$
+        #|$a/b quad c/d$ $script(x) quad script(y)$
+      ),
+    ),
+    content="[Some(0), Some(0), Some(1), Some(1)]",
   )
 }

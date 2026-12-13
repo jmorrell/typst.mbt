@@ -29,6 +29,11 @@ priv struct Block {
   mut start : Region?
   /// Where the start tag is in its region: a table cell's top left corner.
   mut start_at : @library.Point
+  /// The region the block's end tag is in, and where in it, if it was
+  /// seen. An inline element's end tag is on the baseline of the line it
+  /// ends in (`commit` in `inline/line.rs`); its start tag, at the start of
+  /// a line, is on the line before.
+  mut end : (Region, @library.Point)?
   children : Array[Child]
 }
 
@@ -213,6 +218,7 @@ fn Block::new(kind : BlockKind, elem : @library.Content?) -> Block {
     continued: false,
     start: None,
     start_at: @library.Point::zero(),
+    end: None,
     children: [],
   }
 }
@@ -237,6 +243,7 @@ fn Block::continuation(self : Block, start : Region?) -> Block {
     continued: true,
     start,
     start_at: @library.Point::zero(),
+    end: None,
     children: [],
   }
 }

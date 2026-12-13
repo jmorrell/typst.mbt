@@ -385,6 +385,9 @@ priv struct Collector {
   /// What Typst drew for the page's equations, by number, until they are
   /// checked.
   drawings : Array[EquationDrawing?]
+  /// The baseline of the line each inline equation ends in, by number:
+  /// that of its end tag (`Block::end`), where no glyph need be.
+  ends : Map[Int32, Double]
   /// A list item's label, which goes into the item's first paragraph if
   /// that is in the list's box; otherwise it is a paragraph of its own
   /// (`flush_label`).
@@ -412,6 +415,7 @@ fn plan_text(
     last_par: None,
     equations: [],
     drawings: [],
+    ends: Map([]),
     label: None,
   }
   let ctx = {
@@ -445,12 +449,17 @@ fn plan_text(
     match entry {
       Unit(unit) if !unit.items.is_empty() => {
         unit.rtl = base_rtl(unit.items)
-        unit.lines = split_lines(unit.items, unit.rtl, unit.rules)
+        unit.lines = split_lines(
+          unit.items,
+          unit.rtl,
+          unit.rules,
+          collector.ends,
+        )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
-        for part in split_at_leaps(unit) {
+        for part in split_at_leaps(unit, collector.equations) {
           for held in split_at_surfaces(part, shapes, above) {
-            for piece in split_at_gaps(held) {
+            for piece in split_at_gaps(held, collector.ends) {
               entries.push(Unit(piece))
             }
           }
@@ -1013,7 +1022,12 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           space: None,
         }),
       )
-      { ..ctx, equation: self.equations.length(), display, }
+      let equation = self.equations.length()
+      if !display && block.end is Some((region, at)) {
+        let angle = @math.atan2(region.ts.ky.get(), region.ts.sx.get())
+        self.ends[equation] = to_box(region, at, self.fit, angle).1
+      }
+      { ..ctx, equation, display, }
     }
     TableCell(_) | GridCell(_) => { ..ctx, cell: Some(block), }
     Code(_) => { ..ctx, code: true, }

@@ -1746,63 +1746,89 @@ fn math_blank(c : Char) -> Bool {
 ///|
 /// The characters that Typst draws for a formula.
 fn formula_chars(formula : Formula, out : StringBuilder) -> Unit {
-  let opt = (f : Formula?) => if f is Some(f) { formula_chars(f, out) }
+  formula_glyphs(formula, Text, (chars, _) => out.write_string(chars))
+}
+
+///|
+/// The characters that Typst draws for a formula, run by run, each with
+/// the size it draws them at, from `size`, the size around the formula:
+/// a part marked with another (`Formula::Sized`) is drawn at that.
+fn formula_glyphs(
+  formula : Formula,
+  size : @library.MathSize,
+  out : (String, @library.MathSize) -> Unit,
+) -> Unit {
+  let go = (f : Formula) => formula_glyphs(f, size, out)
+  let opt = (f : Formula?) => if f is Some(f) { go(f) }
   match formula {
-    Row(nodes) => nodes.each(n => formula_chars(n, out))
-    Chars(run) => out.write_string(run.drawn)
-    Sized(_, formula) => formula_chars(formula, out)
+    Row(nodes) => nodes.each(go)
+    Chars(run) => out(run.drawn, size)
+    Sized(inner, formula) => formula_glyphs(formula, inner, out)
     AlignPoint => ()
     Frac(num, den, kind) => {
-      formula_chars(num, out)
-      formula_chars(den, out)
+      go(num)
+      go(den)
+      // The slash is drawn at the size around the parts.
       match kind {
-        Linear => out.write_char('/')
-        Skewed => out.write_char('\u{2044}')
+        Linear => out("/", size)
+        Skewed => out("\u{2044}", size)
         Bar | NoBar => ()
       }
     }
     Scripts(base, sub~, sup~) | PreScripts(base, sub~, sup~) => {
-      formula_chars(base, out)
+      go(base)
       opt(sub)
       opt(sup)
     }
     Limits(base, under~, over~) => {
-      formula_chars(base, out)
+      go(base)
       opt(under)
       opt(over)
     }
     Nary(op, sub~, sup~, body, ..) => {
-      out.write_string(op)
+      out(op, size)
       opt(sub)
       opt(sup)
-      formula_chars(body, out)
+      go(body)
     }
     Func(name, body) => {
-      formula_chars(name, out)
-      formula_chars(body, out)
+      go(name)
+      go(body)
     }
     Delim(open~, close~, sep~, parts, ..) => {
-      out.write_string(open)
-      out.write_string(close)
+      out(open, size)
+      out(close, size)
       for i, part in parts {
         if i > 0 {
-          out.write_string(sep)
+          out(sep, size)
         }
-        formula_chars(part, out)
+        go(part)
       }
     }
     Radical(index, body) => {
-      out.write_char('√')
+      out("√", size)
       opt(index)
-      formula_chars(body, out)
+      go(body)
     }
-    Matrix(rows, _) => rows.each(row => row.each(c => formula_chars(c, out)))
-    Aligned(lines) => lines.each(l => formula_chars(l, out))
+    Matrix(rows, _) => rows.each(row => row.each(go))
+    Aligned(lines) => lines.each(go)
     Accent(c, base) | Brace(c, base, ..) => {
-      out.write_string(c)
-      formula_chars(base, out)
+      out(c, size)
+      go(base)
     }
-    Bar(base, ..) | Cancel(base, ..) => formula_chars(base, out)
+    Bar(base, ..) | Cancel(base, ..) => go(base)
+  }
+}
+
+///|
+/// Whether PowerPoint leaves `MathLeading` above an equation: whether its
+/// top line stacks. A display equation's lines of their own are lines of
+/// its paragraph (`display_lines`), so only its first counts.
+fn Formula::top_stacks(self : Formula, display~ : Bool) -> Bool {
+  if display {
+    display_lines(self)[0].stacks(display=true)
+  } else {
+    self.stacks(display=false)
   }
 }
 
@@ -1832,12 +1858,9 @@ fn Formula::stacks(self : Formula, display~ : Bool) -> Bool {
     Frac(num, den, Linear) => num.stacks(display~) || den.stacks(display~)
     // One row stacks nothing.
     Matrix(rows, _) => rows.length() > 1 || rows.iter().any(any)
-    // A display equation's lines without alignment points are lines of
-    // their own (`omml_of`): the first is at the top.
-    Aligned(lines) =>
-      !display ||
-      lines.iter().any(has_align_point) ||
-      (lines is [first, ..] && first.stacks(display~))
+    // An equation array's rows; a display equation's lines of their own
+    // are its paragraph's (`display_lines`).
+    Aligned(lines) => lines.length() > 1 || any(lines)
     Frac(_, _, Bar | NoBar | Skewed)
     | Limits(_, ..)
     | Brace(_, _, ..)
@@ -1864,63 +1887,21 @@ fn Formula::stacks(self : Formula, display~ : Bool) -> Bool {
 /// How many levels smaller than its text Typst draws a formula's largest
 /// glyphs: 0 at the size of its text (display and text style, which Typst
 /// sets alike), 1 in scripts, 2 in scripts of scripts; `None` if it draws
-/// none. `size` is the size around it. A fraction's parts, scripts and
-/// limits are marked with their size where it differs (`Formula::Sized`),
-/// so an inline fraction alone draws all its glyphs a level smaller.
+/// none (spacing draws no glyph). `size` is the size around it. A
+/// fraction's parts, scripts and limits are marked with their size where
+/// it differs (`Formula::Sized`), so an inline fraction alone draws all its
+/// glyphs a level smaller; the slash of a skewed or linear one is at the
+/// size around it (`formula_glyphs`).
 fn Formula::glyph_level(self : Formula, size : @library.MathSize) -> Int32? {
-  let here = match size {
-    Display | Text => 0
-    Script => 1
-    ScriptScript => 2
-  }
-  let least = (a : Int32?, b : Int32?) => {
-    match (a, b) {
-      (Some(a), Some(b)) => Some(@cmp.minimum(a, b))
-      (None, b) => b
-      (a, None) => a
+  let level : Ref[Int32?] = { val: None, }
+  formula_glyphs(self, size, (chars, at) => {
+    guard chars.iter().any(c => !math_blank(c)) else { return }
+    let here = match at {
+      Display | Text => 0
+      Script => 1
+      ScriptScript => 2
     }
-  }
-  let all = (formulas : Array[Formula]) => {
-    formulas.fold(init=None, (m, f) => least(m, f.glyph_level(size)))
-  }
-  let opt = (f : Formula?) => {
-    match f {
-      Some(f) => f.glyph_level(size)
-      None => None
-    }
-  }
-  match self {
-    AlignPoint => None
-    Chars(run) => if run.text.is_empty() { None } else { Some(here) }
-    Sized(inner, formula) => formula.glyph_level(inner)
-    Row(nodes) | Aligned(nodes) => all(nodes)
-    Frac(num, den, _) => least(num.glyph_level(size), den.glyph_level(size))
-    Scripts(base, sub~, sup~) | PreScripts(base, sub~, sup~) =>
-      least(base.glyph_level(size), least(opt(sub), opt(sup)))
-    Limits(base, under~, over~) =>
-      least(base.glyph_level(size), least(opt(under), opt(over)))
-    Func(name, body) => least(name.glyph_level(size), body.glyph_level(size))
-    Matrix(rows, _) => rows.fold(init=None, (m, row) => least(m, all(row)))
-    Bar(base, ..) | Cancel(base, ..) => base.glyph_level(size)
-    // Glyphs of their own at the size around them: an operator, a
-    // fence, a root's sign, an accent, a brace.
-    Delim(open~, close~, sep~, parts, ..) =>
-      least(
-        if open.is_empty() && close.is_empty() && sep.is_empty() {
-          None
-        } else {
-          Some(here)
-        },
-        all(parts),
-      )
-    Nary(_, sub~, sup~, limits=_, body) =>
-      least(
-        Some(here),
-        least(least(opt(sub), opt(sup)), body.glyph_level(size)),
-      )
-    Radical(index, radicand) =>
-      least(Some(here), least(opt(index), radicand.glyph_level(size)))
-    Accent(_, base) | Brace(_, base, ..) =>
-      least(Some(here), base.glyph_level(size))
-  }
+    level.val = Some(@cmp.minimum(level.val.unwrap_or(here), here))
+  })
+  level.val
 }
