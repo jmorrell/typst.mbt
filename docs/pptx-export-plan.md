@@ -979,14 +979,18 @@ XML.
     has one, in a heading too. The lines are the reader's only if they are
     as many as layout's rows (a line break at the end makes none, after
     spaces, weak spacing and what layout ignores, and an element that is
-    no piece of the formula keeps its row), and the region's glyphs are
-    the text of those lines and of no other, by source (`drawn_rows`):
-    otherwise the equation is text. The count is not enough: layout may
+    no piece of the formula keeps its row), and each line draws what
+    layout's row draws (`rows_drawn`): layout marks each row of a broken
+    equation (`Mark::Start(EquationRow(..))`), and what each draws, on
+    every page, is known before the pages are planned (`equation_rows`).
+    Otherwise the equation is text. The count is not enough: layout may
     break where the reader does not (a fence around a line break, an
-    equation in it), and with as many rows one region could show
-    another's; text in more than one row (one `let`) tells nothing. What a part cannot show leaves
+    equation in it), and with as many rows one region could show another's,
+    whatever its source (a `let`, an operator's name). A line that holds
+    what PowerPoint cannot show is text anyway, and tells nothing. What a part cannot show leaves
     the others equations; a part that draws nothing but what PowerPoint
-    cannot hold is told, and what draws nothing (hidden) tells nothing. A tag that spans a line break
+    cannot hold is told, and what draws nothing (hidden) tells nothing. An
+    equation that draws no text has nothing to be placed by, and is told. A tag that spans a line break
     (touying's `#hide`) goes on in the next part, and the number takes
     nothing from it, nor from an equation in it.
   - `hide` in an equation is a phantom (`m:phant` with `m:show` off),

@@ -102,6 +102,7 @@ fn kind_name(kind : BlockKind) -> String {
     Marked(EquationNumber) => "equation-number"
     Marked(EquationPart(first~, end~, rows~)) =>
       "equation-part \{first}..\{end} of \{rows}"
+    Marked(EquationRow(row)) => "equation-row \{row}"
     Table => "table"
     TableCell(false) => "cell"
     TableCell(true) => "cell(repeated)"
@@ -300,18 +301,22 @@ test "an equation's number and hidden pieces are what layout marks" {
       #|      ")"
       #|  equation
       #|    equation-part 0..2 of 4
-      #|      "𝑥"
-      #|      artifact(other)
-      #|        <room 1>
+      #|      equation-row 0
+      #|        "𝑥"
+      #|      equation-row 1
+      #|        artifact(other)
+      #|          <room 1>
       #|      equation-number
       #|        "(2"
       #|        artifact(other)
       #|          <room 1>
       #|        ")"
       #|    equation-part 2..4 of 4
-      #|      artifact(other) (continued)
-      #|        <room 1>
-      #|      "𝑧"
+      #|      equation-row 2
+      #|        artifact(other) (continued)
+      #|          <room 1>
+      #|      equation-row 3
+      #|        "𝑧"
       #|      equation-number
       #|        "(2"
       #|        artifact(other)
@@ -989,18 +994,24 @@ test "an equation in a number has a number of its own" {
       #|page 1
       #|  equation
       #|    equation-part 0..3 of 5
-      #|      "𝑎𝑏"
-      #|      underline
-      #|        "𝑐"
+      #|      equation-row 0
+      #|        "𝑎"
+      #|      equation-row 1
+      #|        "𝑏"
+      #|      equation-row 2
+      #|        underline
+      #|          "𝑐"
       #|      equation-number
       #|        equation
       #|          "1"
       #|          equation-number
       #|            "[2]"
       #|    equation-part 3..5 of 5
-      #|      underline (continued)
-      #|        "𝑑"
-      #|      "𝑒"
+      #|      equation-row 3
+      #|        underline (continued)
+      #|          "𝑑"
+      #|      equation-row 4
+      #|        "𝑒"
       #|      equation-number
       #|        equation
       #|          "1"

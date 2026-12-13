@@ -365,8 +365,9 @@ pub fn Frame::retain(self : Frame, filter : (FrameItem) -> Bool) -> Unit {
 ///|
 /// Whether the given frame should be inlined.
 fn Frame::should_inline(self : Frame, frame : Frame) -> Bool {
-  // We do not inline big frames and hard frames.
-  frame.kind().is_soft() && (self.is_empty() || frame.content_len(limit=6) <= 5)
+  // We do not inline big frames and hard frames. The small frame is tested
+  // first: a frame of marks only would be scanned whole for each push.
+  frame.kind().is_soft() && (frame.content_len(limit=6) <= 5 || self.is_empty())
 }
 
 ///|
@@ -811,6 +812,9 @@ pub(all) enum MarkKind {
   /// `end`, of `rows` in all, counted from zero where layout breaks the
   /// equation into rows.
   EquationPart(first~ : Int32, end~ : Int32, rows~ : Int32)
+  /// A row of a display equation broken across regions, by its index among
+  /// the equation's rows (`layout_equation_block`).
+  EquationRow(Int32)
 }
 
 ///|

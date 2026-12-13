@@ -132,6 +132,7 @@ fn plan_deck(
   let master_background = if shared { fills[0] } else { None }
   let media = Media::new()
   let columns = table_columns(pages)
+  let rows = equation_rows(pages)
   let marks = pages.map(page => PageMarks::of(page.pdfpc))
   // The hidden heading that the first subslide of a slide shows as its
   // title. Touying hides the heading on that subslide only, and hides what
@@ -142,7 +143,7 @@ fn plan_deck(
     let geoms = plan_shapes(page, fit, warnings)
     let tables = plan_tables(page, fit, columns, geoms, warnings)
     let pictures = plan_pictures(page, fit, media, warnings)
-    let boxes = plan_text(page, fit, geoms, tables.slots, warnings)
+    let boxes = plan_text(page, fit, geoms, tables.slots, rows, warnings)
     let seated = seat_cells(boxes, tables, geoms, pictures)
     let later = continues(marks, i)
     let hidden = if later {

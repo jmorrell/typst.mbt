@@ -63,11 +63,12 @@ priv struct Walker {
   mut drawn : Int32
   /// The current page's `<pdfpc>` metadata, in document order.
   pdfpc : Array[@library.Value]
-  /// The blocks open in a broken equation at the end of one of its parts,
-  /// by the equation's location: they go on in its next part
-  /// (`Mark::Start(EquationPart)`). A tag in an equation may span its
-  /// line breaks, and so the regions it is broken across.
-  between_parts : Map[@library.Location, Array[(@library.Location?, Block)]]
+  /// The blocks open in a broken equation at the end of one of its parts
+  /// or rows, by the equation's location and whether it is a row: they go
+  /// on in its next part or row (`Mark::Start(EquationPart)`,
+  /// `Mark::Start(EquationRow)`). A tag in an equation may span its line
+  /// breaks, and so the regions it is broken across.
+  between : Map[(@library.Location, Bool), Array[(@library.Location?, Block)]]
   /// The blocks open in an equation where its number starts, for each
   /// number open (a numbering may hold a numbered equation): they are not
   /// the number's, and go on after it.
@@ -85,7 +86,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     on_page: Map([]),
     drawn: 0,
     pdfpc: [],
-    between_parts: Map([]),
+    between: Map([]),
     beside_number: [],
   }
   let links = Links::new(document)
@@ -239,11 +240,13 @@ fn Walker::visit_frame(
         block.start = Some(region)
         block.start_at = pos
         self.push(block)
-        if kind is EquationPart(..) &&
-          self.equation() is Some((_, Some(loc))) &&
-          self.between_parts.get(loc) is Some(open) {
-          self.between_parts.remove(loc)
-          open.each(entry => self.reopen(entry))
+        if kind is (EquationPart(..) | EquationRow(_)) &&
+          self.equation() is Some((_, Some(loc))) {
+          let key = (loc, kind is EquationRow(_))
+          if self.between.get(key) is Some(open) {
+            self.between.remove(key)
+            open.each(entry => self.reopen(entry))
+          }
         }
       }
       // Marks are balanced in a frame, so the block is open in the
@@ -259,9 +262,9 @@ fn Walker::visit_frame(
                   if self.beside_number.pop() is Some(beside) {
                     beside.each(entry => self.reopen(entry))
                   }
-                EquationPart(..) =>
+                EquationPart(..) | EquationRow(_) =>
                   if self.equation() is Some((_, Some(loc))) {
-                    self.between_parts[loc] = open
+                    self.between[(loc, kind is EquationRow(_))] = open
                   }
               }
               break
@@ -290,7 +293,7 @@ fn Walker::equation(self : Walker) -> (Int32, @library.Location?)? {
   for i = self.stack.length() - 1; i >= 0; i = i - 1 {
     match self.stack[i] {
       (loc, { kind: Equation(_), .. }) => return Some((i, loc))
-      (_, { kind: Marked(EquationPart(..)), .. }) =>
+      (_, { kind: Marked(EquationPart(..) | EquationRow(_)), .. }) =>
         for j = i - 1; j >= 0; j = j - 1 {
           if self.stack[j] is (loc, { kind: Equation(_), .. }) {
             return Some((i, loc))

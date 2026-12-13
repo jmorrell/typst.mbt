@@ -8321,6 +8321,7 @@ pub(all) enum Mark {
 pub(all) enum MarkKind {
   EquationNumber
   EquationPart(first~ : Int32, end~ : Int32, rows~ : Int32)
+  EquationRow(Int32)
 }
 
 pub struct MatElem(Content)

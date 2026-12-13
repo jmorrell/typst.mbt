@@ -51,18 +51,19 @@ pub fn layout_equation_inline(
     // As the paragraph has it: weak spacing next to weak spacing is the
     // widest of them (`InlineCollector::push_item`).
     let mut after = @library.Abs::zero()
-    let mut weak_run = @library.Abs::zero()
+    let mut weak_run : @library.Abs? = None
     for space in items[i + 1:] {
       match space {
-        Space(width, true) => weak_run = weak_run.max(width)
+        Space(width, true) =>
+          weak_run = Some(weak_run.map(w => w.max(width)).unwrap_or(width))
         Space(width, false) => {
-          after = after + weak_run + width
-          weak_run = @library.Abs::zero()
+          after = after + weak_run.unwrap_or_default() + width
+          weak_run = None
         }
         Frame(_) => break
       }
     }
-    after = after + weak_run
+    after = after + weak_run.unwrap_or_default()
     frame.push(
       @library.Point::zero(),
       Mark(InlineEquation(frame.size(), frame.baseline(), after)),
@@ -168,6 +169,7 @@ pub fn layout_equation_block(
   } else {
     [full_equation_builder]
   }
+  mark_equation_rows(equation_builders)
   guard elem.numbering(styles) is Some(numbering) else {
     let frames = equation_builders.map(b => b.build_aligned())
     mark_equation_parts(frames, equation_builders)
@@ -221,6 +223,25 @@ pub fn layout_equation_block(
   })
   mark_equation_parts(frames, equation_builders)
   @library.Fragment::frames(frames)
+}
+
+///|
+/// Mark each row of an equation broken across regions (not upstream; see
+/// `@library.Mark`), in its own frame, before the regions' frames are built
+/// of them.
+fn mark_equation_rows(builders : Array[MathRunFrameBuilder]) -> Unit {
+  let rows = builders.fold(init=0, (n, b) => n + b.frames.length())
+  guard builders.iter().all(b => b.frames.length() < rows) else { return }
+  let mut row = 0
+  for builder in builders {
+    for entry in builder.frames {
+      let (frame, _) = entry
+      let kind : @library.MarkKind = EquationRow(row)
+      frame.prepend(@library.Point::zero(), Mark(Start(kind)))
+      frame.push(@library.Point::with_x(frame.width()), Mark(End(kind)))
+      row += 1
+    }
+  }
 }
 
 ///|

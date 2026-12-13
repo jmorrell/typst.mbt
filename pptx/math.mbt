@@ -244,8 +244,6 @@ priv struct MathReader {
   layout : (@syntax.Span) -> DrawnExtent?
   /// A space in the source, in em: the math font's (`space_width`).
   space : Double
-  /// How many `hide`s the reader is in.
-  mut hiding : Int32
 }
 
 ///|
@@ -265,9 +263,6 @@ priv enum Flag {
   Unsupported(String)
   /// What OMML cannot show and the equation leaves out.
   Lost(String)
-  /// Text from this source, which layout draws in the row, unless it is
-  /// hidden (then it is not noted).
-  Text(@syntax.Span)
 }
 
 ///|
@@ -275,15 +270,6 @@ priv enum Flag {
 /// row that is being read. `lines` turns that into the row.
 fn MathReader::note(self : MathReader, flag : Flag) -> Unit {
   self.flags.push((self.top.map(top => top.length()).unwrap_or(0), flag))
-}
-
-///|
-/// Note text from `span`, which is in the row being read
-/// (`Flag::Text`).
-fn MathReader::text_from(self : MathReader, span : @syntax.Span) -> Unit {
-  if !span.is_detached() && self.hiding == 0 {
-    self.note(Text(span))
-  }
 }
 
 ///|
@@ -322,8 +308,9 @@ fn read_equation(
   layout : (@syntax.Span) -> DrawnExtent?,
   space~ : Double,
   rows~ : (Int32, Int32, Int32)? = None,
+  drawn_rows~ : Array[String]? = None,
 ) -> Result[(Formula, Array[String]), Unread] {
-  let reader = { flags: [], top: None, layout, space, hiding: 0, }
+  let reader = { flags: [], top: None, layout, space, }
   let size : @library.MathSize = if display { Display } else { Text }
   let chain = @library.StyleChain::empty().chain_one(
     @library.EquationElem::set_size(size),
@@ -334,7 +321,7 @@ fn read_equation(
   let (first, end) = match rows {
     None => (0, lines.length())
     Some((first, end, all)) if all == lines.length() &&
-      drawn_rows(reader.flags, first, end, layout) &&
+      rows_drawn(lines, reader.flags, drawn_rows) &&
       0 <= first &&
       first < end &&
       end <= all => (first, end)
@@ -353,7 +340,6 @@ fn read_equation(
     match entry.1 {
       Unsupported(name) => return Err(Unsupported(name))
       Lost(what) => if !lost.contains(what) { lost.push(what) }
-      Text(_) => ()
     }
   }
   let formula = match lines[first:end] {
@@ -364,31 +350,27 @@ fn read_equation(
 }
 
 ///|
-/// Whether the rows `first..end` of the reader's are the region's, as its
-/// glyphs tell: the region draws the text of those rows and of no other.
-/// The count of rows is not enough: layout may break where the reader does
-/// not (a fence around a line break, an equation in it), and where both
-/// are as many, one region could show another's text. Text in more than
-/// one row (from one `let`) tells nothing.
-fn drawn_rows(
+/// Whether the reader's lines are layout's rows, as what each row draws
+/// tells, on every page (`equation_rows`): the count of rows is not
+/// enough, as layout may break where the reader does not (a fence around a
+/// line break, an equation in it), and with as many rows one region could
+/// show another's. A line that holds what PowerPoint cannot show is text
+/// in any case, and tells nothing.
+fn rows_drawn(
+  lines : Array[Formula],
   flags : Array[(Int32, Flag)],
-  first : Int32,
-  end : Int32,
-  layout : (@syntax.Span) -> DrawnExtent?,
+  drawn : Array[String]?,
 ) -> Bool {
-  let rows : Map[@syntax.Span, Int32] = Map([])
-  for entry in flags {
-    guard entry.1 is Text(span) else { continue }
-    match rows.get(span) {
-      Some(row) if row != entry.0 => return false
-      _ => rows[span] = entry.0
-    }
+  guard drawn is Some(drawn) && drawn.length() == lines.length() else {
+    return false
   }
-  rows
-  .iter()
-  .all(entry => {
-    (layout(entry.0) is Some(_)) == (first <= entry.1 && entry.1 < end)
+  lines
+  .mapi((i, line) => {
+    flags.iter().any(entry => entry.0 == i && entry.1 is Unsupported(_)) ||
+    match_drawn(line, drawn[i]) is Some(_)
   })
+  .iter()
+  .all(ok => ok)
 }
 
 ///|
@@ -883,9 +865,7 @@ fn MathReader::atoms(
     // Typst lays the body out as ever, spaced by its classes, and draws
     // none of it (`HideElem`'s show rule styles it hidden).
     let start = out.length()
-    self.hiding += 1
     self.atoms(hide.body(), chain, out)
-    self.hiding -= 1
     // Its items stay in the row: an alignment point or a line break draws
     // nothing, and still aligns and breaks. What is hidden already stays
     // as it is.
@@ -897,12 +877,8 @@ fn MathReader::atoms(
   } else if @library.EquationElem::of(content) is Some(equation) {
     self.atoms(equation.body(), chain, out)
   } else if @library.SymbolElem::of(content) is Some(symbol) {
-    self.symbol(symbol.text(), chain, out, span=content.span())
+    self.symbol(symbol.text(), chain, out)
   } else if @library.TextElem::of(content) is Some(text) {
-    // Spaces may draw no glyph.
-    if !text.text().iter().all(c => c.is_whitespace()) {
-      self.text_from(content.span())
-    }
     let lines = text_lines(text.text())
     let text = lines.join(" ")
     out.push({
@@ -1127,8 +1103,8 @@ fn MathReader::symbol(
   text : String,
   chain : @library.StyleChain,
   out : Array[Atom],
-  span~ : @syntax.Span = @syntax.Span::detached(),
 ) -> Unit {
+  ignore(self)
   let variant = @library.EquationElem::variant_in(chain)
   let bold = @library.EquationElem::bold_in(chain)
   let italic = @library.EquationElem::italic_in(chain)
@@ -1138,8 +1114,6 @@ fn MathReader::symbol(
       continue
     }
     guard first_char(cluster) is Some(c) else { continue }
-    // What layout ignores draws nothing (`resolve_symbol`).
-    self.text_from(span)
     let class = @unicode.default_math_class(c)
     let style = @library.MathStyle::select(c, variant, bold, italic)
     // A styled operator (`bb(sum)`, drawn as ⅀) has no `m:nary` form.

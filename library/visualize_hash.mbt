@@ -674,6 +674,10 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
             state.write_usize(end)
             state.write_usize(rows)
           }
+          EquationRow(row) => {
+            state.write_discriminant(2)
+            state.write_usize(row)
+          }
         }
       }
       match mark {

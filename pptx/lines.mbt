@@ -121,9 +121,11 @@ fn split_lines(
   // baseline is near its own: within half an em, as a script's are, while
   // rows are more than an em apart. A row that is all hidden has no line,
   // and its pieces are on none. A piece of an inline equation is on the
-  // line of the equation's items in it, the nearest: its bottom may be its
+  // line whose baseline is within an em of its own: its bottom may be its
   // baseline (`layout_equation_inline` trims its descent), and the line's
-  // baseline a glyph's below it (a fraction alone).
+  // baseline a glyph's below it (a fraction alone), while lines are more
+  // than an em apart. A piece with no glyph of its own (hidden) is on its
+  // line too, if the equation has items there.
   for room in rooms {
     let holding = lines.filter(line => {
       line.items.iter().any(i => i.ctx.equation == room.equation)
@@ -147,13 +149,7 @@ fn split_lines(
       let near = if room.hidden {
         holding.length() == 1 || distance(line.y) <= size / 2.0
       } else {
-        line.items
-        .iter()
-        .any(i => {
-          i.ctx.equation == room.equation &&
-          room.x0 - position_tolerance <= i.x &&
-          i.x + i.width <= room.x1 + position_tolerance
-        })
+        distance(line.y) <= size
       }
       if near &&
         (match best {

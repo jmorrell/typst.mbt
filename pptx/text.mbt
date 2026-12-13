@@ -404,6 +404,9 @@ priv struct Collector {
   /// they are the equations', whichever paragraph their text goes to.
   rules : Array[Rule]
   rooms : Array[Room]
+  /// What each row of the document's broken equations draws
+  /// (`equation_rows`).
+  rows : EquationRows
   /// A list item's label, which goes into the item's first paragraph if
   /// that is in the list's box; otherwise it is a paragraph of its own
   /// (`flush_label`).
@@ -417,6 +420,7 @@ fn plan_text(
   fit : PageFit,
   shapes : Array[GeomPlan],
   slots : Array[CellSlot],
+  rows : EquationRows,
   warnings : Warnings,
 ) -> Array[TextBoxPlan] {
   let collector = {
@@ -433,6 +437,7 @@ fn plan_text(
     drawings: [],
     rules: [],
     rooms: [],
+    rows,
     label: None,
   }
   let ctx = {
@@ -630,6 +635,9 @@ fn Collector::walk(
             self.check(part.equation)
             self.start(container, ctx, Body, None)
           }
+          // A row is in its part.
+          Marked(EquationRow(_)) =>
+            self.walk(sub, container, self.within(sub, ctx))
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))
@@ -739,6 +747,57 @@ priv struct Room {
   after : Extent?
   /// Whether it is a hidden piece.
   hidden : Bool
+}
+
+///|
+/// What each row of the broken equations draws, by the equation's location
+/// and the row's index (`@library.MarkKind::EquationRow`): its text, in
+/// drawing order, on every page.
+type EquationRows = Map[@library.Location, Map[Int32, String]]
+
+///|
+/// What each row of the pages' broken equations draws.
+fn equation_rows(pages : Array[PageModel]) -> EquationRows {
+  let out : EquationRows = Map([])
+  fn visit(block : Block, equation : @library.Location?, row : Int32?) -> Unit {
+    let rows = (loc : @library.Location) => {
+      match out.get(loc) {
+        Some(rows) => rows
+        None => {
+          let rows = Map([])
+          out[loc] = rows
+          rows
+        }
+      }
+    }
+    let (equation, row) = match block.kind {
+      Equation(_) => (block.elem.bind(e => e.location()), None)
+      Marked(EquationRow(index)) => {
+        // A row may draw no text (it is hidden).
+        if equation is Some(loc) && !rows(loc).contains(index) {
+          rows(loc)[index] = ""
+        }
+        (equation, Some(index))
+      }
+      _ => (equation, row)
+    }
+    for child in block.children {
+      match child {
+        Sub(sub) => visit(sub, equation, row)
+        Leaf({ item: Text(text), .. }) =>
+          if equation is Some(loc) && row is Some(index) {
+            let rows = rows(loc)
+            rows[index] = rows.get(index).unwrap_or("") + text.text
+          }
+        Leaf(_) => ()
+      }
+    }
+  }
+
+  for page in pages {
+    visit(page.root, None, None)
+  }
+  out
 }
 
 ///|
@@ -1493,10 +1552,41 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
   let layout = (span : @syntax.Span) => drawing.glyphs.get(span)
   let space = drawing.space.unwrap_or(4.0 / 18.0)
   let rows = drawing.rows
+  // What the rows draw, all of them, wherever they are.
+  let drawn_rows = match rows {
+    Some((_, _, all)) =>
+      drawing.equation
+      .pack()
+      .location()
+      .bind(loc => self.rows.get(loc))
+      .bind(rows => {
+        let texts = []
+        for row in 0..<all {
+          guard rows.get(row) is Some(text) else { return None }
+          texts.push(text)
+        }
+        Some(texts)
+      })
+    None => None
+  }
   match
-    read_equation(drawing.equation, drawing.display, layout, space~, rows~) {
+    read_equation(
+      drawing.equation,
+      drawing.display,
+      layout,
+      space~,
+      rows~,
+      drawn_rows~,
+    ) {
     Ok((formula, lost)) =>
       match match_drawn(formula, drawn) {
+        // An equation needs text to be placed by.
+        Some(_) if drawn == "" =>
+          self.warnings.once(
+            span,
+            "PPTX export cannot place an equation that draws no text",
+            hint="what it draws is left out",
+          )
         Some(formula) => {
           for what in lost {
             self.warnings.once(

@@ -2545,6 +2545,7 @@ test "spacing at an equation's ends is the equation's" {
         #|$#h(1em)x$B
         #|
         #|A $x=#h(0.5em)$B $a + #h(2em)$foo $y=#h(0.5em)#h(0.5em)$C
+        #|A$x=#hide[$y$]#h(0.5em)$B
         #|
         #|$#h(1em) frac(1/2, 3)$
       ),
@@ -2574,7 +2575,9 @@ test "spacing at an equation's ends is the equation's" {
       #|    inline "𝑎 +   " NewComputerModernMath 11 #000000 en
       #|    "foo " Libertinus Serif 11 #000000 en
       #|    inline "𝑦 =   " NewComputerModernMath 11 #000000 en
-      #|    "C" Libertinus Serif 11 #000000 en
+      #|    "C A" Libertinus Serif 11 #000000 en
+      #|    inline "𝑥 =  " NewComputerModernMath 11 #000000 en
+      #|    "B" Libertinus Serif 11 #000000 en
       #|box 10,86.35 18.49x20.75 nowrap
       #|  par left spacing 10.26 as 111.08%
       #|    inline " (1/2)/3" NewComputerModernMath 7.7 #000000 en
@@ -2833,10 +2836,11 @@ test "hidden pieces of an equation take their room" {
 
 ///|
 test "a part's rows are layout's, by where their text comes from" {
-  // A fence around a line break is rows of its own in layout: which rows
-  // the reader's lines are is unsure, even when they are as many (what
-  // layout ignores at the end makes no row), and a region could show
-  // another's fraction from the same source. Each shows its text.
+  // A fence around a line break is rows of its own in layout, and what
+  // layout ignores at the end makes no row: the reader's lines may be as
+  // many and still other rows, and a region would show another's
+  // fraction, whatever its source (a `let`, an operator's name). What each
+  // row draws tells. Each shows its text.
   inspect(
     boxes(
       (
@@ -2849,6 +2853,8 @@ test "a part's rows are layout's, by where their text comes from" {
         #|#let pair = $a \ b$
         #|$ (pair) \ one/two \ two/one \ #context [] $
         #|$ (pair) \ 1/2 \ 2/1 \ #context [] $
+        #|$ (a \ b) \ sin/cos \ cos/sin \ #context [] $
+        #|$ #math.lr[( \ #hide[a] '] \ ' \ #context [] $
       ),
     ),
     content=(
@@ -2916,9 +2922,36 @@ test "a part's rows are layout's, by where their text comes from" {
       #|box 8.57,13.66 342.86x39.22
       #|  par center spacing 39.22 as 100%
       #|    "2/1" NewComputerModernMath 18 #000000 en
+      #|slide 17
+      #|box 8.57,12.83 342.86x21.8
+      #|  par center spacing 23.99 as 100%
+      #|    "(𝑎" NewComputerModernMath 18 #000000 en
+      #|slide 18
+      #|box 8.57,12.83 342.86x21.8
+      #|  par center spacing 23.99 as 100%
+      #|    "𝑏)" NewComputerModernMath 18 #000000 en
+      #|slide 19
+      #|box 8.57,13.66 342.86x39.26
+      #|  par center spacing 39.26 as 100%
+      #|    "sin/cos" NewComputerModernMath 18 #000000 en
+      #|slide 20
+      #|box 8.57,13.66 342.86x35.5
+      #|  par center spacing 35.5 as 100%
+      #|    "cos/sin" NewComputerModernMath 18 #000000 en
+      #|slide 21
+      #|box 8.57,12.83 342.86x21.8
+      #|  par center spacing 23.99 as 100%
+      #|    "(" NewComputerModernMath 18 #000000 en
+      #|slide 22
+      #|box 8.57,13.48 342.86x32.8
+      #|  par center spacing 25.36 as 100% margin 7.19
+      #|    "‘" NewComputerModernMath 18 #000000 en
+      #|    <br>
+      #|    "′" NewComputerModernMath 18 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|warning: PPTX export could not tell which lines of an equation are in which column or page (the equation is text)
       #|warning: PowerPoint's equations cannot hold `context` (the equation is text)
+      #|warning: PowerPoint's equations cannot hold `smartquote` (the equation is text)
       #|
     ),
   )
@@ -3023,10 +3056,12 @@ test "an equation drawn as what it does not read is told" {
       (
         #|#show "x": box(width: 1em, height: 1em, fill: red)
         #|$ x $
+        #|$ overline(#hide[$x$]) $
       ),
     ),
     content=(
       #|warning: PPTX export could not match an equation to its layout (the equation is text; rules from outside it, such as show rules, may change it)
+      #|warning: PPTX export cannot place an equation that draws no text (what it draws is left out)
       #|
     ),
   )
@@ -3044,9 +3079,12 @@ test "an inline equation's spacing is its own on any line, in any direction" {
         #|#text(lang: "he", dir: rtl)[א $x=#h(2em)$ב]
         #|
         #|#block(width: 20pt)[$a + #h(1em) frac(1/2, 3)$]
+        #|
+        #|#block(width: 40pt)[$a + #hide[bbbb]$ foo]
       ),
     ),
     content=(
+      #|slide 1
       #|box 10,6.72 200x14.39
       #|  par right spacing 14.39 as 109% rtl
       #|    "א " Libertinus Serif 11 #000000 he
@@ -3055,6 +3093,13 @@ test "an inline equation's spacing is its own on any line, in any direction" {
       #|box 10,27.23 16.82x18.07 nowrap
       #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑎 +  (1/2)/3" NewComputerModernMath 11 #000000 en
+      #|slide 2
+      #|box 10,6.86 40x43.17
+      #|  par left spacing 14.39 as 109.02%
+      #|    inline "𝑎 +" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    " " Libertinus Serif 11 #000000 en tracking 21.71
+      #|    " foo" Libertinus Serif 11 #000000 en
       #|
     ),
   )
