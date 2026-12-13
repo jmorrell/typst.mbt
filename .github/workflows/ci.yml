@@ -6,7 +6,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  merge_group:
   schedule:
     # Nightly: the long EDSL sweep; also keeps the goldens cache alive and
     # notices a new MoonBit toolchain (the latest one is installed) without
