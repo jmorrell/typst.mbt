@@ -328,8 +328,7 @@ fn inner_column(
       // With the next word on it, punctuation at the line's end would not
       // hang: the line is as wide as all of its text.
       if i + 1 < unit.lines.length() && can_break(unit.lines, i) {
-        let next = line.trailing_space() +
-          first_segment(next_start(unit.lines, i + 1))
+        let next = next_segment(unit, i)
         if unit.rtl {
           left_bound = @cmp.maximum(left_bound, line.x0 - next)
         } else {
@@ -633,10 +632,7 @@ fn keeps_breaks(units : Array[TextUnit], column : Extent) -> Bool {
     .until(lines.length() - 1)
     .all(i => {
       !can_break(lines, i) ||
-      lines[i].x1 -
-      lines[i].x0 +
-      lines[i].trailing_space() +
-      first_segment(next_start(lines, i + 1)) >
+      lines[i].x1 - lines[i].x0 + next_segment(unit, i) >
       width - position_tolerance
     })
   })
@@ -948,7 +944,12 @@ fn analyse(
         let next = line.x1 -
           line.x0 +
           shrunk[i] +
-          equation_segment(next_start(lines, i + 1), sized(end))
+          equation_segment(
+            end,
+            next_start(lines, i + 1),
+            unit.shapes.get(end.ctx.equation),
+            sized(end),
+          )
         slack = @cmp.minimum(slack, next - available(i))
       }
       continue
@@ -999,8 +1000,13 @@ fn analyse(
     Some(100.0)
   } else if pieces.iter().any(p => p is Math(_, _)) {
     // Text lines keep Typst's pitch; a line with a taller equation
-    // grows, never shrinks into the line above.
-    Some(@cmp.maximum(100.0, spacing / (single_line_em * size) * 100.0))
+    // grows, never shrinks into the line above. PowerPoint grows a line
+    // to its equations before spacing it (`set_lines`), so Typst's pitch
+    // between lines one of which an equation made taller is too much: of
+    // the percentages up to it, the one that sets the lines nearest
+    // Typst's baselines.
+    let most = @cmp.maximum(100.0, spacing / (single_line_em * size) * 100.0)
+    Some(nearest_percent(lines, math, spans, spacing, most))
   } else {
     None
   }
@@ -1217,26 +1223,59 @@ fn first_segment(items : ArrayView[Item]) -> Double {
 }
 
 ///|
-/// The width an inline equation's next line starts with up to where Typst
-/// may break it again, after a binary operator or a relation
-/// (`MathRun::into_par_items`; `+` and `-` are binary after an operand), with the medium math space (4/18 em) that
-/// sets it off from the operator ending the line before: what the line
-/// would need to hold it.
-fn equation_segment(items : ArrayView[Item], size : Double) -> Double {
+/// The width the start of line `i + 1` of a unit would add to line `i`, up
+/// to where it could break again: its next word with the space before it,
+/// or, where an equation goes on, its pieces up to the next Typst may
+/// break after (`equation_segment`).
+fn next_segment(unit : TextUnit, i : Int32) -> Double {
+  let lines = unit.lines
+  let line = lines[i]
+  let next = next_start(lines, i + 1)
+  let end = line.logical[line.logical.length() - 1]
+  match next {
+    [first, ..] if end.ctx.equation != 0 &&
+      first.ctx.equation == end.ctx.equation =>
+      equation_segment(end, next, unit.shapes.get(end.ctx.equation), end.size)
+    _ => line.trailing_space() + first_segment(next)
+  }
+}
+
+///|
+/// The width an inline equation's next line would add to the line ending
+/// at `end`, up to where Typst may break it again
+/// (`RowPiece::breaks`): the space after the piece ending the line
+/// (`RowPiece::after`), which Typst counts in it and PowerPoint sets
+/// before the next piece, and the pieces up to and with the next it may
+/// break after. Pieces whose sources do not tell them go on to the line's
+/// end.
+fn equation_segment(
+  end : Item,
+  items : ArrayView[Item],
+  shape : EquationShape?,
+  size : Double,
+) -> Double {
   guard items is [first, ..] else { return 0.0 }
+  let piece = (item : Item) => shape.bind(shape => shape.piece_of(item))
+  let after = match (shape, piece(end)) {
+    (Some(shape), Some(id)) => shape.pieces[id].after
+    _ => 4.0 / 18.0
+  }
   let mut x0 = first.x
   let mut x1 = first.x + first.width
+  let mut last : Int32? = None
   for item in items {
     guard item.ctx.equation == first.ctx.equation else { break }
-    x0 = @cmp.minimum(x0, item.x)
-    x1 = @cmp.maximum(x1, item.x + item.width)
-    if item.text
-      .iter()
-      .any(c => @unicode.default_math_class(c) is Some(Binary | Relation | Vary)) {
+    let mine = piece(item)
+    if last is Some(_) && mine != last {
       break
     }
+    x0 = @cmp.minimum(x0, item.x)
+    x1 = @cmp.maximum(x1, item.x + item.width)
+    if shape is Some(shape) && mine is Some(id) && shape.pieces[id].breaks {
+      last = mine
+    }
   }
-  4.0 / 18.0 * size + x1 - x0
+  after * size + x1 - x0
 }
 
 ///|
@@ -1753,6 +1792,53 @@ fn item_ink(item : Item) -> (Double, Double)? {
       item.y + @cmp.minimum(a, b) * item.scale,
       item.y + @cmp.maximum(a, b) * item.scale,
     ),
+  )
+}
+
+///|
+/// The percentage of single spacing, from 100 to `most`, at which
+/// PowerPoint sets a paragraph's lines (`set_lines`) nearest Typst's
+/// baselines: where the spread of their errors is least, and of as near,
+/// the largest, Typst's pitch where the lines are alike.
+fn nearest_percent(
+  lines : Array[Line],
+  math : Array[LineMath],
+  spans : Array[Int32],
+  pitch : Double,
+  most : Double,
+) -> Double {
+  guard lines.length() > 1 && most > 100.0 else { return most }
+  let spread = (percent : Double) => {
+    let set = set_lines(math, spans, pitch, Some(percent))
+    let mut least = @double.infinity
+    let mut largest = -@double.infinity
+    for i, line in lines {
+      let error = line.y - lines[0].y - set.baselines[i]
+      least = @cmp.minimum(least, error)
+      largest = @cmp.maximum(largest, error)
+    }
+    largest - least
+  }
+  // The spread is piecewise linear in the percentage: scan, then refine.
+  let search = (low : Double, high : Double, steps : Int32) => {
+    let mut best = high
+    let mut best_spread = spread(high)
+    for k in 0..<steps {
+      let percent = high - (high - low) * k.to_double() / steps.to_double()
+      let s = spread(percent)
+      if s < best_spread - 1.0e-6 {
+        best = percent
+        best_spread = s
+      }
+    }
+    best
+  }
+  let coarse = search(100.0, most, 64)
+  let step = (most - 100.0) / 64.0
+  search(
+    @cmp.maximum(100.0, coarse - step),
+    @cmp.minimum(most, coarse + step),
+    64,
   )
 }
 

@@ -244,9 +244,10 @@ priv struct MathReader {
   fraction : (@syntax.Span) -> Double?
   /// The text, symbols, delimiters and fractions read, by their source,
   /// each with the size the formula sets it at, whether it is a
-  /// fraction's bar, and whether a text size of its own is set on it in
-  /// the equation (`text(size: ..)`): what `MathReader::drawn_size` reads.
-  read : Array[(@syntax.Span, @library.MathSize, Bool, Bool)]
+  /// fraction's bar, and the text size set on it in the equation, in
+  /// points, if any (`text(size: ..)`): what `MathReader::drawn_size`
+  /// reads.
+  read : Array[(@syntax.Span, @library.MathSize, Bool, Double?)]
 }
 
 ///|
@@ -338,7 +339,7 @@ fn read_equation(
   }
   // A part with a text size of its own says nothing of the equation's
   // (`MathReader::drawn_size`), and OMML has none.
-  if reader.read.iter().any(r => r.3) &&
+  if reader.own_sizes().iter().any(own => own) &&
     !reader.lost.contains("text sizes of their own") {
     reader.lost.push("text sizes of their own")
   }
@@ -347,6 +348,39 @@ fn read_equation(
     reader.read.iter().filter_map(r => if r.2 { Some(r.0) } else { None }),
   )
   Ok({ formula, style, size, lost: reader.lost, fractions, })
+}
+
+///|
+/// Which of what was read has a text size of its own: one set in the
+/// equation that the rest has not (`text(size: ..)` on a part). A size
+/// set on all of it (`#set text(size: ..)` at its start) is the
+/// equation's; of sizes set on parts of it all, the one most have is.
+fn MathReader::own_sizes(self : MathReader) -> Array[Bool] {
+  let same = (a : Double?, b : Double?) => {
+    match (a, b) {
+      (None, None) => true
+      (Some(a), Some(b)) => (a - b).abs() <= 1.0e-6 * a.abs()
+      _ => false
+    }
+  }
+  let sets = self.read.map(r => r.3)
+  let base = if sets.iter().any(s => s is None) {
+    None
+  } else {
+    // By thousandths of a point; of as many, the first.
+    let counts : Map[Int64, Int32] = Map([])
+    let mut best : (Double?, Int32) = (None, 0)
+    for set in sets {
+      let key = (set.unwrap_or(0.0) * 1000.0).round().to_int64()
+      let n = counts.get(key).unwrap_or(0) + 1
+      counts[key] = n
+      if n > best.1 {
+        best = (set, n)
+      }
+    }
+    best.0
+  }
+  sets.map(set => !same(set, base))
 }
 
 ///|
@@ -364,9 +398,10 @@ fn MathReader::drawn_size(
   scales : (Double, Double),
 ) -> (Double?, Int32, Int32) {
   let sizes : Array[Double] = []
-  for read in self.read {
-    let (span, size, bar, own) = read
-    guard !own else { continue }
+  let own = self.own_sizes()
+  for k, read in self.read {
+    let (span, size, bar, _) = read
+    guard !own[k] else { continue }
     let drawn = if bar {
       (self.fraction)(span)
     } else {
@@ -420,9 +455,84 @@ fn MathReader::note(
   bar~ : Bool = false,
 ) -> Unit {
   if !span.is_detached() {
-    let own = chain.has(@library.text_elem(), @library.text_elem_size)
-    self.read.push((span, size_in(chain), bar, own))
+    let set = if chain.has(@library.text_elem(), @library.text_elem_size) {
+      Some(@library.TextElem::size_in(chain).resolve(chain).to_pt())
+    } else {
+      None
+    }
+    self.read.push((span, size_in(chain), bar, set))
   }
+}
+
+///|
+/// An `lr`'s pieces as Typst resolves them (`resolve_lr`): its body, out
+/// of an equation or an inner `lr`, its pieces without spaces at the
+/// ends, and its delimiters, any at either end when there is more than
+/// one piece (`children[first:end]` is between them).
+priv struct LrParts {
+  body : @library.Content
+  children : Array[(@library.Content, @library.StyleChain)]
+  first : Int32
+  end : Int32
+  open : String
+  close : String
+}
+
+///|
+/// The pieces of an `lr` with `body` (`LrParts`).
+fn lr_parts(body : @library.Content, chain : @library.StyleChain) -> LrParts {
+  let mut body = body
+  while @library.EquationElem::of(body) is Some(equation) {
+    body = equation.body()
+  }
+  if @library.LrElem::of(body) is Some(inner) {
+    body = inner.body()
+  }
+  let children = []
+  flatten(body, chain, children)
+  // Spaces between the pieces are resolved with them (`resolve_spaces`);
+  // at the ends, they are not between pieces.
+  let space = (entry : (@library.Content, @library.StyleChain)) => {
+    entry.0.is_(@library.space_elem())
+  }
+  while children.last() is Some(last) && space(last) {
+    children.pop() |> ignore
+  }
+  while children.get(0) is Some(head) && space(head) {
+    children.remove(0) |> ignore
+  }
+  let symbol = (entry : (@library.Content, @library.StyleChain)) => {
+    match @library.SymbolElem::of(entry.0) {
+      Some(symbol) if symbol.text().char_length() == 1 => Some(symbol.text())
+      _ => None
+    }
+  }
+  let class = (text : String) => {
+    first_char(text).bind(@unicode.default_math_class)
+  }
+  let mut open = ""
+  let mut close = ""
+  let mut first = 0
+  let mut end = children.length()
+  // As Typst does: any delimiter at either end (`lr(]a, b[)`), when there
+  // is more than one piece.
+  let delimiter = (c : @library.Content) => {
+    match symbol((c, chain)) {
+      Some(s) if class(s) is Some(Opening | Closing | Fence) => Some(s)
+      _ => None
+    }
+  }
+  if children.length() >= 2 {
+    if delimiter(children[0].0) is Some(s) {
+      open = s
+      first = 1
+    }
+    if end > first && delimiter(children[end - 1].0) is Some(s) {
+      close = s
+      end -= 1
+    }
+  }
+  { body, children, first, end, open, close, }
 }
 
 ///|
@@ -1315,57 +1425,7 @@ fn MathReader::lr(
   body : @library.Content,
   chain : @library.StyleChain,
 ) -> Formula {
-  let mut body = body
-  while @library.EquationElem::of(body) is Some(equation) {
-    body = equation.body()
-  }
-  if @library.LrElem::of(body) is Some(inner) {
-    body = inner.body()
-  }
-  let children = []
-  flatten(body, chain, children)
-  // Spaces between the pieces are resolved with them (`resolve_spaces`);
-  // at the ends, they are not between pieces.
-  let space = (entry : (@library.Content, @library.StyleChain)) => {
-    entry.0.is_(@library.space_elem())
-  }
-  while children.last() is Some(last) && space(last) {
-    children.pop() |> ignore
-  }
-  while children.get(0) is Some(head) && space(head) {
-    children.remove(0) |> ignore
-  }
-  let symbol = (entry : (@library.Content, @library.StyleChain)) => {
-    match @library.SymbolElem::of(entry.0) {
-      Some(symbol) if symbol.text().char_length() == 1 => Some(symbol.text())
-      _ => None
-    }
-  }
-  let class = (text : String) => {
-    first_char(text).bind(@unicode.default_math_class)
-  }
-  let mut open = ""
-  let mut close = ""
-  let mut first = 0
-  let mut end = children.length()
-  // As Typst does: any delimiter at either end (`lr(]a, b[)`), when there
-  // is more than one piece.
-  let delimiter = (c : @library.Content) => {
-    match symbol((c, chain)) {
-      Some(s) if class(s) is Some(Opening | Closing | Fence) => Some(s)
-      _ => None
-    }
-  }
-  if children.length() >= 2 {
-    if delimiter(children[0].0) is Some(s) {
-      open = s
-      first = 1
-    }
-    if end > first && delimiter(children[end - 1].0) is Some(s) {
-      close = s
-      end -= 1
-    }
-  }
+  let { body, children, first, end, open, close, } = lr_parts(body, chain)
   if open == "" && close == "" {
     return self.formula(body, chain)
   }
@@ -2168,6 +2228,8 @@ priv struct EquationShape {
   pieces : Array[RowPiece]
   /// Whether it is one line, as an inline equation or an equation array.
   whole : Bool
+  /// How many rows it has.
+  rows : Int32
 }
 
 ///|
@@ -2184,6 +2246,17 @@ priv struct RowPiece {
   /// The source of its base, if that is text on its baseline (a letter
   /// or a symbol, not a large operator, under scripts or limits).
   base : @syntax.Span?
+  /// Its class as Typst resolves it (`process.rs`): a variable operator
+  /// (`+`, `-`) is binary after an operand.
+  mut class : @unicode.MathClass
+  /// Whether Typst may break the line after it (`MathRun::into_par_items`):
+  /// a binary operator not before a closing delimiter, a relation not
+  /// before another or a closing delimiter.
+  mut breaks : Bool
+  /// The space after it, in em (`spacing` in `process.rs`): medium after
+  /// a binary operator, thick after a relation; none after a horizontal
+  /// fraction's slash.
+  mut after : Double
 }
 
 ///|
@@ -2191,15 +2264,25 @@ priv struct RowPiece {
 fn equation_shape(body : @library.Content, whole~ : Bool) -> EquationShape {
   let places : Map[@syntax.Span, Array[Int32]] = Map([])
   let pieces : Array[RowPiece] = []
+  let slashes : Array[Int32] = []
   let mut row = 0
   let piece = (
     content : @library.Content,
     off : Bool,
     base : @syntax.Span?,
     deep : Bool,
+    class : @unicode.MathClass,
   ) => {
     let id = pieces.length()
-    pieces.push({ span: content.span(), row, off, base, })
+    pieces.push({
+      span: content.span(),
+      row,
+      off,
+      base,
+      class,
+      breaks: false,
+      after: 0.0,
+    })
     let place = (span : @syntax.Span) => {
       if !span.is_detached() {
         match places.get(span) {
@@ -2218,57 +2301,151 @@ fn equation_shape(body : @library.Content, whole~ : Bool) -> EquationShape {
       place(content.span())
     }
   }
-  fn visit(content : @library.Content, fence : Bool) -> Unit {
+  // As the formula is read (`MathReader::atoms`): styles from inside
+  // the equation, an `lr`'s pieces as Typst resolves them (`lr_parts`).
+  fn visit(
+    content : @library.Content,
+    chain : @library.StyleChain,
+    fence : Bool,
+  ) -> Unit {
     if content.is_(@library.sequence_elem()) {
-      @library.SequenceElem::children(content).each(c => visit(c, fence))
+      @library.SequenceElem::children(content).each(c => visit(c, chain, fence))
     } else if content.is_(@library.styled_elem()) {
-      visit(@library.StyledElem::child(content), fence)
+      visit(
+        @library.StyledElem::child(content),
+        chain.chain(@library.StyledElem::styles(content)),
+        fence,
+      )
     } else if @library.EquationElem::of(content) is Some(equation) {
-      visit(equation.body(), fence)
+      visit(equation.body(), chain, fence)
     } else if @library.LrElem::of(content) is Some(lr) {
-      let children = []
-      flatten_row(lr.body(), children)
-      for k, child in children {
-        let edge = k == 0 || k == children.length() - 1
-        if @library.MidElem::of(child) is Some(_) {
-          piece(child, true, None, true)
-        } else {
-          visit(child, edge && children.length() > 1)
+      let { body, children, first, end, open, close, } = lr_parts(
+        lr.body(),
+        chain,
+      )
+      if open == "" && close == "" {
+        visit(body, chain, fence)
+      } else {
+        for k, entry in children {
+          let (child, inner) = entry
+          // Its delimiters and separators.
+          if k < first || k >= end || @library.MidElem::of(child) is Some(_) {
+            piece(child, true, None, true, piece_class(child))
+          } else {
+            visit(child, inner, false)
+          }
         }
       }
     } else if content.is_(@library.linebreak_elem()) {
       row += 1
     } else if @library.FracElem::of(content) is Some(frac) &&
-      frac.style(@library.StyleChain::empty()) is Horizontal {
-      piece(frac.num(), false, None, true)
-      piece(content, false, None, false)
-      piece(frac.denom(), false, None, true)
+      frac.style(chain) is Horizontal {
+      // Its numerator and denominator are one item each
+      // (`resolve_horizontal_frac`).
+      piece(frac.num(), false, None, true, Normal)
+      piece(content, false, None, false, Binary)
+      piece(frac.denom(), false, None, true, Normal)
+      // Its slash has no space around it.
+      slashes.push(pieces.length() - 2)
     } else {
       let large = @library.SymbolElem::of(content) is Some(symbol) &&
         symbol
         .text()
         .iter()
         .any(c => @unicode.default_math_class(c) is Some(Large))
-      piece(content, fence || large, piece_base(content), true)
+      piece(
+        content,
+        fence || large,
+        piece_base(content),
+        true,
+        piece_class(content),
+      )
     }
   }
-  visit(body, false)
-  { places, pieces, whole, }
+  visit(body, @library.StyleChain::empty(), false)
+  for id, piece in pieces {
+    let before = if id > 0 && pieces[id - 1].row == piece.row {
+      Some(pieces[id - 1].class)
+    } else {
+      None
+    }
+    if piece.class is Vary {
+      piece.class = if before is Some(Normal | Alphabetic | Closing | Fence) {
+        Binary
+      } else {
+        Normal
+      }
+    }
+  }
+  for id, piece in pieces {
+    let next = if id + 1 < pieces.length() && pieces[id + 1].row == piece.row {
+      Some(pieces[id + 1].class)
+    } else {
+      None
+    }
+    match piece.class {
+      Binary => {
+        piece.breaks = !(next is Some(Closing))
+        piece.after = if slashes.contains(id) { 0.0 } else { 4.0 / 18.0 }
+      }
+      Relation => {
+        piece.breaks = !(next is Some(Relation | Closing))
+        piece.after = if next is Some(Relation) { 0.0 } else { 5.0 / 18.0 }
+      }
+      _ => ()
+    }
+  }
+  { places, pieces, whole, rows: row + 1, }
 }
 
 ///|
-/// The children of a row, through sequences and styles.
-fn flatten_row(
-  content : @library.Content,
-  out : Array[@library.Content],
-) -> Unit {
-  if content.is_(@library.sequence_elem()) {
-    @library.SequenceElem::children(content).each(c => flatten_row(c, out))
-  } else if content.is_(@library.styled_elem()) {
-    flatten_row(@library.StyledElem::child(content), out)
-  } else {
-    out.push(content)
+/// The class Typst gives a piece of a row before resolving it
+/// (`MathClass` of its item): a letter's or symbol's own, an attachment's
+/// base's, a `class` element's; others are normal.
+fn piece_class(content : @library.Content) -> @unicode.MathClass {
+  let mut base = content
+  while true {
+    if base.is_(@library.styled_elem()) {
+      base = @library.StyledElem::child(base)
+    } else if @library.MathAttachElem::of(base) is Some(attach) {
+      base = attach.base()
+    } else if @library.LimitsElem::of(base) is Some(limits) {
+      base = limits.body()
+    } else if @library.ScriptsElem::of(base) is Some(scripts) {
+      base = scripts.body()
+    } else {
+      break
+    }
   }
+  if @library.ClassElem::of(base) is Some(class) {
+    return class.class()
+  }
+  let text = match @library.SymbolElem::of(base) {
+    Some(symbol) => symbol.text()
+    None =>
+      match @library.TextElem::of(base) {
+        Some(text) => text.text()
+        None => return Normal
+      }
+  }
+  match text.iter().next() {
+    Some(c) if text.char_length() == 1 =>
+      @unicode.default_math_class(c).unwrap_or(Normal)
+    _ => Normal
+  }
+}
+
+///|
+/// The piece of a row an item's glyphs are in, where their sources tell
+/// it alone (`EquationShape::places`).
+fn EquationShape::piece_of(self : EquationShape, item : Item) -> Int32? {
+  for glyph in item.source.glyphs {
+    guard self.places.get(glyph.span) is Some(ids) else { continue }
+    if ids.iter().all(id => id == ids[0]) {
+      return Some(ids[0])
+    }
+  }
+  None
 }
 
 ///|

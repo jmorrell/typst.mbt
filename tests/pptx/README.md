@@ -17,7 +17,7 @@ a difference points at it.
 | Fixture | Pages |
 | --- | --- |
 | `spacing.typ` | 1–7: Aptos, Calibri, Cambria, Times New Roman, Arial, Consolas and Verdana at 12, 24 and 48pt, two lines each (exact spacing); 8: leading 1em and 1.5em; 9: a paragraph PowerPoint wraps again; 10: paragraphs with inline scripts (relative spacing); 11: with inline fractions; 12: one line each with an inline fraction, binomial, matrix, a subscript and a superscript together, and a nested fraction |
-| `equations.typ` | display and inline fractions; scripts and limits; matrices and vectors, inline too; cases; braces with labels; numbered and aligned equations |
+| `equations.typ` | display and inline fractions; scripts and limits; matrices and vectors, inline too; cases; braces with labels; numbered and aligned equations; an inline equation that Typst breaks across lines |
 | `tables.typ` | merged cells with all borders; partial borders (`stroke` by cell, `hline`) around a 2×2 merge; rows of 10 to 24pt text |
 | `terms.typ` | a term list; `h()` gaps (absolute, `em`, `fr`); links to URLs and to a label; the label's page |
 | `lines.typ` | 1–3: twelve-line paragraphs pitched 14.45, 15.71 and 16.55pt, which PowerPoint rounds to whole points; 4–8: `x`, `x^2`, `1/2`, `(x)` and a sum as display equations between two lines of text; 9: a table whose rows are too low for PowerPoint's lines; 10: text at the bottom and the middle of rows taller than it |

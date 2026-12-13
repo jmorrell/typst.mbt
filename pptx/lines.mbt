@@ -101,16 +101,18 @@ fn split_lines(
   // The pieces of equations the last line has, and the baselines its
   // items' pieces say, by line.
   let held : Set[(Int32, Int32)] = Set([])
-  let found : Array[Array[(Int32, Double)]] = []
+  let found : Array[Array[(Int32, Double, Double)]] = []
   for i, item in items {
     // Text after an equation goes on from the equation's baseline, where
     // its end tag is: its first glyph, a line's start, may be far above
-    // it (a tall fraction's numerator).
+    // it (a tall fraction's numerator). A line with text keeps the text's
+    // (an equation in a raised box).
     let previous = if i > 0 { items[i - 1].ctx.equation } else { 0 }
     if previous != 0 &&
       item.ctx.equation != previous &&
       ends.get(previous) is Some(end) &&
-      lines.last() is Some(line) {
+      lines.last() is Some(line) &&
+      line.items.iter().all(other => other.ctx.equation != 0) {
       line.y = end.y
     }
     match lines.last() {
@@ -137,11 +139,12 @@ fn split_lines(
         })
       }
     }
-    if places[i] is Some(place) {
-      if place.baseline is Some(y) {
-        found[lines.length() - 1].push((item.ctx.equation, y))
+    if places[i] is Some({ piece: Some(piece), baseline, .. }) {
+      // One say for each piece.
+      if baseline is Some(y) && !held.contains((item.ctx.equation, piece)) {
+        found[lines.length() - 1].push((item.ctx.equation, y, item.size))
       }
-      held.insert((item.ctx.equation, place.piece))
+      held.insert((item.ctx.equation, piece))
     }
   }
   // The line each equation ends in, whose baseline Typst marked.
@@ -152,18 +155,31 @@ fn split_lines(
     }
   }
   for i, line in lines {
-    // Of an equation's pieces' baselines, the one most say.
-    let count = (equation : Int32, y : Double) => {
-      found[i]
-      .iter()
-      .filter(o => o.0 == equation && (o.1 - y).abs() <= 1.0e-3 * y.abs())
-      .count()
-    }
-    for said in found[i] {
-      let (equation, y) = said
-      match line.bases.get(equation) {
-        Some(best) if count(equation, best) >= count(equation, y) => ()
-        _ => line.bases[equation] = y
+    // Of an equation's pieces' baselines, the one most say (within a
+    // thousandth of their text's size), of as many the lowest.
+    let said = found[i].copy()
+    said.sort_by((a, b) => {
+      if a.0 != b.0 {
+        a.0.compare(b.0)
+      } else {
+        a.1.compare(b.1)
+      }
+    })
+    let mut start = 0
+    let mut best : (Int32, Int32)? = None
+    for k in 1..<=said.length() {
+      if k == said.length() ||
+        said[k].0 != said[start].0 ||
+        said[k].1 - said[start].1 > 1.0e-3 * said[start].2 {
+        let equation = said[start].0
+        match best {
+          Some((first, n)) if said[first].0 == equation && n >= k - start => ()
+          _ => {
+            best = Some((start, k - start))
+            line.bases[equation] = said[start].1
+          }
+        }
+        start = k
       }
     }
     drawing_order(line.items)
@@ -251,19 +267,27 @@ fn continues_line(
     if shape.whole {
       return true
     }
-    if places[i] is Some(place) &&
-      places[i - 1] is Some(before) &&
-      place.row != before.row {
+    if places[i] is Some({ row: Some(row), .. }) &&
+      places[i - 1] is Some({ row: Some(before), .. }) &&
+      row != before {
       return false
     }
   }
   // A piece of the equation's row is on one line, at its baseline
   // (`item_places`).
-  let place = places[i]
-  if place is Some(place) && held.contains((equation, place.piece)) {
+  let piece = places[i].bind(p => p.piece)
+  if piece is Some(piece) && held.contains((equation, piece)) {
     return true
   }
-  let y = place.bind(p => p.baseline).unwrap_or(item.y)
+  let y = places[i].bind(p => p.baseline).unwrap_or(item.y)
+  // Where the structure does not tell, limits and stacked parts are told
+  // by where they are; not between a display equation's rows.
+  let stacked = piece is None &&
+    (match shapes.get(equation) {
+      Some(shape) => shape.rows == 1
+      None => true
+    }) &&
+    over_equation(line, item)
   let dy = y - line.y
   if equation != 0 && items[i - 1].ctx.equation == equation {
     // A limit or a part under the equation's other parts (in a piece the
@@ -271,9 +295,7 @@ fn continues_line(
     // such as a tall delimiter that layout assembled with its baseline at
     // its bottom piece's; a broken equation goes on at the start of the
     // next line.
-    if dy < line_down * size ||
-      (place is None && over_equation(line, item)) ||
-      item.x >= line.x1 - line_back * size {
+    if dy < line_down * size || stacked || item.x >= line.x1 - line_back * size {
       return true
     }
   } else if equation != 0 &&
@@ -289,100 +311,108 @@ fn continues_line(
 }
 
 ///|
-/// Where an item is in its equation's structure (`item_places`).
+/// Where an item is in its equation's structure (`item_places`), as far
+/// as its glyphs' sources tell.
 priv struct ItemPlace {
   /// The piece of the row it is in (`EquationShape::pieces`).
-  piece : Int32
-  row : Int32
-  /// The piece's baseline, where its glyphs may be off it.
+  piece : Int32?
+  /// The row it is in.
+  row : Int32?
+  /// Its piece's baseline, where its glyphs may be off it.
   baseline : Double?
 }
 
 ///|
 /// The piece of its equation's top-level row each item is in
-/// (`EquationShape`), as its glyphs' sources say (of a source drawn in
-/// several places, the place its glyphs are drawn at, in order), and the
-/// piece's baseline where its glyphs may be off it: a fraction's is
-/// `AxisHeight` below its bar (`Rule::below`); a piece with a base on the
-/// baseline has its base's; another piece of more than one item (a
-/// matrix, whose assembled delimiters have their baselines at their bottom
-/// pieces) or a fence's delimiter is on the line of the piece after it in
-/// its row, as Typst breaks only after a piece, so at that piece's
-/// baseline, else at the equation's end tag's.
+/// (`EquationShape`), as its glyphs' sources say, and the piece's
+/// baseline: a piece of one item has its glyph's; a fraction's is
+/// `AxisHeight` below the bar that holds its parts (`Rule::below`); a
+/// piece with a base on the baseline has its base's; another piece of
+/// more than one item (a matrix, whose assembled delimiters have their
+/// baselines at their bottom pieces), or a glyph that may be off the
+/// baseline, is on the line of the next piece in its row, as Typst breaks
+/// only after a piece, so at that piece's baseline, else at the
+/// equation's end tag's. A source drawn in several pieces (content
+/// reused) tells none of them; in several rows, no row.
 fn item_places(
   items : Array[Item],
   rules : Array[Rule],
   ends : Map[Int32, EquationEnd],
   shapes : Map[Int32, EquationShape],
 ) -> Array[ItemPlace?] {
-  // How many glyphs each source has, to tell its places apart: each
-  // place draws as many.
-  let total : Map[(Int32, @syntax.Span), Int32] = Map([])
-  for item in items {
-    guard shapes.get(item.ctx.equation) is Some(shape) else { continue }
-    for glyph in item.source.glyphs {
-      if shape.places.contains(glyph.span) {
-        let key = (item.ctx.equation, glyph.span)
-        total[key] = total.get(key).unwrap_or(0) + 1
-      }
-    }
-  }
-  let seen : Map[(Int32, @syntax.Span), Int32] = Map([])
-  let pieces : Array[Int32?] = items.map(item => {
+  // The piece and the row each item's sources tell.
+  let told : Array[(Int32?, Int32?)?] = items.map(item => {
     guard shapes.get(item.ctx.equation) is Some(shape) else { return None }
-    let mut piece = None
+    let mut found = None
     for glyph in item.source.glyphs {
       guard shape.places.get(glyph.span) is Some(ids) else { continue }
-      let key = (item.ctx.equation, glyph.span)
-      let k = seen.get(key).unwrap_or(0)
-      seen[key] = k + 1
-      if piece is None {
-        let n = total.get(key).unwrap_or(1)
-        piece = Some(ids[@cmp.minimum(k * ids.length() / n, ids.length() - 1)])
+      let piece = if ids.iter().all(id => id == ids[0]) {
+        Some(ids[0])
+      } else {
+        None
+      }
+      let row = shape.pieces[ids[0]].row
+      let row = if ids.iter().all(id => shape.pieces[id].row == row) {
+        Some(row)
+      } else {
+        None
+      }
+      found = Some((piece, row))
+      if piece is Some(_) {
+        break
       }
     }
-    piece
+    found
   })
+  let piece_of = (i : Int32) => told[i].bind(t => t.0)
   // How many items each piece has.
   let count : Map[(Int32, Int32), Int32] = Map([])
-  for i, piece in pieces {
-    if piece is Some(piece) {
-      let key = (items[i].ctx.equation, piece)
+  for i, item in items {
+    if piece_of(i) is Some(piece) {
+      let key = (item.ctx.equation, piece)
       count[key] = count.get(key).unwrap_or(0) + 1
     }
   }
-  // A piece's baseline from its own glyphs or its bar, if they tell it,
-  // or its first item's y for a piece of one item on its baseline.
+  // A piece's baseline from its own glyphs or its bar, where they tell it.
   let direct : Map[(Int32, Int32), Double] = Map([])
-  for i, piece in pieces {
-    guard piece is Some(id) else { continue }
-    let equation = items[i].ctx.equation
+  for i, item in items {
+    guard piece_of(i) is Some(id) else { continue }
+    let equation = item.ctx.equation
     let key = (equation, id)
     guard !direct.contains(key) && shapes.get(equation) is Some(shape) else {
       continue
     }
     let piece = shape.pieces[id]
     if count.get(key).unwrap_or(0) == 1 && !piece.off {
-      direct[key] = items[i].y
+      direct[key] = item.y
       continue
     }
-    // Its bar: of the pieces with its source, the one it is, in order.
+    // Its bar: the one of its source that holds its parts.
     if !piece.span.is_detached() {
-      let bars = rules.filter(r => {
-        r.equation == equation && r.span == piece.span && r.below is Some(_)
-      })
-      let nth = shape.pieces[:id]
+      let parts = []
+      for k in i..<items.length() {
+        if piece_of(k) == Some(id) && items[k].ctx.equation == equation {
+          parts.push(items[k])
+        }
+      }
+      let bar = rules
         .iter()
-        .filter(p => p.span == piece.span)
-        .count()
-      if bars.get(nth) is Some(bar) {
+        .find_first(r => {
+          r.equation == equation &&
+          r.span == piece.span &&
+          r.below is Some(_) &&
+          parts.iter().any(p => r.holds(p, p.size) && p.y < r.y) &&
+          parts.iter().any(p => r.holds(p, p.size) && p.y > r.y)
+        })
+      if bar is Some(bar) {
         direct[key] = bar.y + bar.below.unwrap()
         continue
       }
     }
     if piece.base is Some(base) {
       for k in i..<items.length() {
-        if pieces[k] == Some(id) &&
+        if piece_of(k) == Some(id) &&
+          items[k].ctx.equation == equation &&
           items[k].source.glyphs.iter().any(g => g.span == base) {
           direct[key] = items[k].y
           break
@@ -390,38 +420,37 @@ fn item_places(
       }
     }
   }
-  // The rest: at the piece after it in its row.
+  // The rest: at the next piece in its row.
   let baselines : Map[(Int32, Int32), Double?] = Map([])
-  pieces.mapi((i, piece) => {
-    guard piece is Some(id) else { return None }
-    let equation = items[i].ctx.equation
+  items.mapi((i, item) => {
+    guard told[i] is Some((piece, row)) else { return None }
+    guard piece is Some(id) else {
+      return Some({ piece, row, baseline: None, })
+    }
+    let equation = item.ctx.equation
     guard shapes.get(equation) is Some(shape) else { return None }
     let key = (equation, id)
-    let row = shape.pieces[id].row
     let baseline = match baselines.get(key) {
       Some(baseline) => baseline
       None => {
-        let baseline = if count.get(key).unwrap_or(0) == 1 &&
-          !shape.pieces[id].off {
-          Some(items[i].y)
-        } else {
-          match direct.get(key) {
-            Some(y) => Some(y)
-            None => {
-              let mut after = None
-              for k in (i + 1)..<items.length() {
-                guard items[k].ctx.equation == equation else { break }
-                guard pieces[k] is Some(other) && other != id else { continue }
-                guard shape.pieces[other].row == row else { break }
-                if direct.get((equation, other)) is Some(y) {
-                  after = Some(y)
-                  break
-                }
+        let baseline = match direct.get(key) {
+          Some(y) => Some(y)
+          None => {
+            let mut after = None
+            for k in (i + 1)..<items.length() {
+              guard items[k].ctx.equation == equation else { break }
+              guard piece_of(k) is Some(other) && other != id else { continue }
+              guard shape.pieces[other].row == shape.pieces[id].row else {
+                break
               }
-              match after {
-                Some(_) => after
-                None => ends.get(equation).map(end => end.y)
+              if direct.get((equation, other)) is Some(y) {
+                after = Some(y)
+                break
               }
+            }
+            match after {
+              Some(_) => after
+              None => ends.get(equation).map(end => end.y)
             }
           }
         }
@@ -429,7 +458,7 @@ fn item_places(
         baseline
       }
     }
-    Some({ piece: id, row, baseline, })
+    Some({ piece, row, baseline, })
   })
 }
 
@@ -456,7 +485,8 @@ fn overlap(a : Item, b : Item) -> Bool {
 /// The baseline of a line: that of its largest text, leaving out
 /// subscripts, superscripts and equations; else that of an inline equation
 /// that ends in it (`Line::ends`), where no glyph need be: a fraction's
-/// parts are above and below it, a radical's sign is raised. Else, where
+/// parts are above and below it, a radical's sign is raised. Else the one
+/// most of its equations' pieces say (`Line::bases`). Else, where
 /// all its largest pieces are a fraction's parts, the font's `AxisHeight`
 /// below the widest fraction's bar (Typst's `layout_fraction`), at the
 /// size its `FractionRuleThickness` says, both the equation's math font's

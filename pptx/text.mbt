@@ -341,6 +341,9 @@ priv struct TextUnit {
   /// The horizontal lines its equations draw (`Rule`), fractions' bars
   /// among them.
   rules : Array[Rule]
+  /// Where the sources of the page's equations are in their structure
+  /// (`Collector::shapes`, shared): known once they are read.
+  shapes : Map[Int32, EquationShape]
   /// The items' lines, once they are all collected.
   mut lines : Array[Line]
   /// Whether the paragraph is written right to left, once it is known.
@@ -639,7 +642,7 @@ fn Collector::walk(
             self.close()
             self.flush_label()
             let ctx = self.within(sub, ctx)
-            let label = TextUnit::new(container, ctx, Body, None)
+            let label = TextUnit::new(container, ctx, Body, None, self.shapes)
             self.open = Some(label)
             self.gather(sub, ctx)
             self.close()
@@ -898,10 +901,12 @@ fn TextUnit::new(
   ctx : Context,
   role : TextRole,
   par : @library.Content?,
+  shapes : Map[Int32, EquationShape],
 ) -> TextUnit {
   {
     items: [],
     rules: [],
+    shapes,
     lines: [],
     rtl: false,
     column: { left: 0.0, right: 0.0, },
@@ -928,7 +933,7 @@ fn Collector::start(
   role : TextRole,
   par : @library.Content?,
 ) -> Unit {
-  let unit = TextUnit::new(container, ctx, role, par)
+  let unit = TextUnit::new(container, ctx, role, par, self.shapes)
   match self.label {
     Some(label) if physical_equal(label.container, container) &&
       (match (label.cell, ctx.cell) {
@@ -1392,8 +1397,8 @@ fn Collector::draw(self : Collector, item : Item, region : Region) -> Unit {
         extent.left = @cmp.minimum(extent.left, left)
         extent.right = @cmp.maximum(extent.right, right)
         extent.sizes = (
-          @cmp.minimum(extent.sizes.0, to_pt),
-          @cmp.maximum(extent.sizes.1, to_pt),
+          @cmp.minimum(extent.sizes.0, to_pt.abs()),
+          @cmp.maximum(extent.sizes.1, to_pt.abs()),
         )
         if !seen.contains(glyph.span) {
           extent.items += 1
@@ -1404,7 +1409,7 @@ fn Collector::draw(self : Collector, item : Item, region : Region) -> Unit {
           left,
           right,
           items: 1,
-          sizes: (to_pt, to_pt),
+          sizes: (to_pt.abs(), to_pt.abs()),
         }
     }
     seen.insert(glyph.span)
