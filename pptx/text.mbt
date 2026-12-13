@@ -343,6 +343,10 @@ priv struct TextUnit {
   hug : Bool
   /// The places of the images in its lines.
   holes : Array[Hole]
+  /// The sizes of its equations' text, by equation, where it is a piece
+  /// of a line set apart from the text beside them, which tells the size
+  /// (`split_at_gaps`, `math_size`).
+  math_sizes : Map[Int32, Double]
 }
 
 ///|
@@ -811,6 +815,7 @@ fn TextUnit::new(
     par,
     hug: false,
     holes: [],
+    math_sizes: Map([]),
   }
 }
 

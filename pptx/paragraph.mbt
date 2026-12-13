@@ -1540,9 +1540,14 @@ fn equation_of(equations : Array[EquationPlan?], item : Item) -> EquationPlan? {
 /// The size of an equation's text, which an item of it is part of: its
 /// largest text is at that size unless all of it is smaller, as in a
 /// fraction alone in a line of text: then the text next to it has the
-/// equation's size. (A font's MATH table scales scripts to 60–75%.)
+/// equation's size. (A font's MATH table scales scripts to 60–75%.) A
+/// piece of a line set apart from that text has it from the line
+/// (`TextUnit::math_sizes`).
 fn math_size(unit : TextUnit, item : Item) -> Double {
   let equation = item.ctx.equation
+  if unit.math_sizes.get(equation) is Some(size) {
+    return size
+  }
   let mut size = item.size
   let mut first = unit.items.length()
   let mut last = -1

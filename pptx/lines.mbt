@@ -713,21 +713,42 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   }
   guard pieces.length() > 1 else { return [unit] }
   pieces.map(items => {
-    let lines = split_lines(items, unit.rtl, unit.rules)
-    // The line's items have a fraction's parts at its bar
-    // (`linear_stacks`): its equations' ink is the line's.
-    for piece in lines {
-      piece.equations = line.equations.filter(ink => {
-        piece.items.iter().any(item => item.ctx.equation == ink.0)
-      })
+    // A piece is part of the line as it was read (`split_lines`), whose
+    // items have a fraction's parts at its bar (`linear_stacks`): an
+    // inline piece is on the line's baseline, and its equations reach as
+    // far as the line's ink and are as large as the text beside them in
+    // other pieces says (`math_size`). A display equation set apart from
+    // its number is on a baseline of its own.
+    let display = items.iter().all(i => i.ctx.display)
+    let piece : Line = {
+      items,
+      rtl: directions(items, unit.rtl),
+      logical: [],
+      x0: items.fold(init=items[0].x, (m, i) => @cmp.minimum(m, i.x)),
+      x1: items.fold(init=items[0].x, (m, i) => @cmp.maximum(m, i.x + i.width)),
+      y: line.y,
+      equations: line.equations.filter(ink => {
+        items.iter().any(item => item.ctx.equation == ink.0)
+      }),
+    }
+    if display {
+      piece.y = baseline(piece)
+    }
+    piece.logical = reading_order(items, piece.rtl, unit.rtl)
+    let math_sizes : Map[Int32, Double] = Map([])
+    for item in items {
+      if item.ctx.equation != 0 && !math_sizes.contains(item.ctx.equation) {
+        math_sizes[item.ctx.equation] = math_size(unit, item)
+      }
     }
     {
       ..unit,
       items,
-      lines,
+      lines: [piece],
       par: None,
       // A display equation keeps its column; its number hugs its text.
-      hug: !items.iter().all(i => i.ctx.display),
+      hug: !display,
+      math_sizes,
     }
   })
 }

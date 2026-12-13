@@ -2138,3 +2138,23 @@ test "a line holding only an inline fraction is as high as its text" {
     ),
   )
 }
+
+///|
+test "an inline fraction set apart from its text keeps its size and baseline" {
+  // Its parts are smaller than its text, which is in the other piece; its
+  // line's baseline is the text's, not its bar's.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 100pt, margin: 10pt)\nStart #h(1fr) $a/b$",
+    ),
+    content=(
+      #|box 10,6.51 21.41x14 nowrap
+      #|  par left spacing 14
+      #|    "Start" Libertinus Serif 11 #000000 en
+      #|box 184.13,6.09 4.77x15.3 nowrap
+      #|  par left spacing 10.26 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
