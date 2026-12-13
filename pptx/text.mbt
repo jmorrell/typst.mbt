@@ -553,7 +553,7 @@ fn Collector::walk(
   container : Block,
   ctx : Context,
 ) -> Unit {
-  self.hidden_room(block, ctx)
+  self.marked_room(block, ctx)
   for i, child in block.children {
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
@@ -605,7 +605,6 @@ fn Collector::walk(
           }
           Equation(false) => {
             let ctx = self.within(sub, ctx)
-            self.sides(sub, ctx)
             self.walk(sub, container, ctx)
             self.check(ctx.equation)
           }
@@ -648,8 +647,8 @@ fn Collector::walk(
           // A term starts its description's first line, and so does the
           // separator after it.
           TermLabel => self.walk(sub, container, self.within(sub, ctx))
-          // A hidden piece of an equation stays in it.
-          Artifact(Other) if ctx.equation != 0 =>
+          // A hidden piece of an equation or its number stays in it.
+          Artifact(Other) if ctx.equation != 0 || ctx.number =>
             self.walk(sub, container, self.within(sub, ctx))
           Artifact(Other) if block.kind is TermBody =>
             self.walk(sub, container, self.within(sub, ctx))
@@ -721,9 +720,9 @@ priv struct Rule {
 ///|
 /// Room that an equation takes on its line beyond its glyphs: a hidden
 /// piece, which Typst lays out and draws none of (`hide`) and PowerPoint's
-/// equation keeps the room of (`m:phant`), or a side of an inline equation,
-/// with the spacing there. `y` is its baseline; `top` and `bottom` are its
-/// top and bottom.
+/// equation keeps the room of (`m:phant`), or a piece of an inline
+/// equation, with the spacing at its ends. `y` is its baseline; `top` and
+/// `bottom` are its top and bottom.
 priv struct Room {
   equation : Int32
   x0 : Double
@@ -731,28 +730,28 @@ priv struct Room {
   y : Double
   top : Double
   bottom : Double
-  /// Which side it is (`Collector::sides`); `None` for a hidden piece.
-  side : Side?
+  /// Whether it is a hidden piece.
+  hidden : Bool
 }
 
 ///|
-/// A side of an inline equation.
-priv enum Side {
-  Start
-  End
-}
-
-///|
-/// Note where the hidden pieces of an equation laid out in a block are:
-/// layout marks each with its size and baseline (`@library.Mark::Hidden`).
-fn Collector::hidden_room(
+/// Note the room that layout marks in a block of an equation: its hidden
+/// pieces (`@library.Mark::Hidden`) and, of an inline equation, its pieces
+/// on their lines (`@library.Mark::InlineEquation`), with the spacing at
+/// their ends: Typst lays it out in the equation, and PowerPoint's equation
+/// holds it.
+fn Collector::marked_room(
   self : Collector,
   block : Block,
   ctx : Context,
 ) -> Unit {
   guard ctx.equation != 0 else { return }
-  for placed in block.hidden {
-    guard placed.item is Mark(Hidden(size, baseline)) else { continue }
+  for placed in block.marks {
+    let (size, baseline, hidden) = match placed.item {
+      Mark(Hidden(size, baseline)) => (size, baseline, true)
+      Mark(InlineEquation(size, baseline)) => (size, baseline, false)
+      _ => continue
+    }
     let region = placed.region
     // Text in the equation is turned like the marks; `to_box` undoes that.
     let angle = @math.atan2(region.ts.ky.get(), region.ts.sx.get())
@@ -775,34 +774,7 @@ fn Collector::hidden_room(
       y,
       top: @cmp.minimum(top, bottom),
       bottom: @cmp.maximum(top, bottom),
-      side: None,
-    })
-  }
-}
-
-///|
-/// Note where an inline equation starts and ends: its tags are at its
-/// sides, on the baseline of its first and last line, unless it starts or
-/// ends its paragraph, whose tags are outside it (`split_lines` tells).
-/// Spacing at its ends, shown or hidden, is in it (`Line::gap`): Typst lays
-/// it out in the equation, and PowerPoint's equation holds it.
-fn Collector::sides(self : Collector, block : Block, ctx : Context) -> Unit {
-  guard ctx.equation != 0 && !ctx.display else { return }
-  let start = block.start.map(region => (region, block.start_at, Side::Start))
-  let end = block.end.map(end => (end.0, end.1, Side::End))
-  for tag in [start, end] {
-    guard tag is Some((region, pos, side)) else { continue }
-    // Text in the equation is turned like the tags; `to_box` undoes that.
-    let angle = @math.atan2(region.ts.ky.get(), region.ts.sx.get())
-    let (x, y) = to_box(region, pos, self.fit, angle)
-    self.rooms.push({
-      equation: ctx.equation,
-      x0: x,
-      x1: x,
-      y,
-      top: y,
-      bottom: y,
-      side: Some(side),
+      hidden,
     })
   }
 }
@@ -903,7 +875,7 @@ fn frame_of(items : ArrayView[Item]) -> Region? {
 ///|
 /// Collect all the text in a paragraph block.
 fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
-  self.hidden_room(block, ctx)
+  self.marked_room(block, ctx)
   for child in block.children {
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
@@ -923,7 +895,6 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
       Sub({ kind: Equation(_), .. } as sub) => {
         let outer = self.open
         let inner = self.within(sub, ctx)
-        self.sides(sub, inner)
         self.gather(sub, inner)
         self.check(inner.equation)
         if sub.kind is Equation(true) &&
@@ -1482,13 +1453,15 @@ fn Collector::draw(self : Collector, item : Item) -> Unit {
 fn Collector::check(self : Collector, equation : Int32) -> Unit {
   guard self.drawings[equation - 1] is Some(drawing) else { return }
   self.drawings[equation - 1] = None
-  guard drawing.drawn.to_string() is drawn && drawn != "" else { return }
+  let drawn = drawing.drawn.to_string()
   let span = drawing.span
   let layout = (span : @syntax.Span) => drawing.glyphs.get(span)
   let space = drawing.space.unwrap_or(4.0 / 18.0)
   let rows = drawing.rows
   match
     read_equation(drawing.equation, drawing.display, layout, space~, rows~) {
+    // Nothing drawn (all hidden, or an empty region) is no equation.
+    Ok(_) if drawn == "" => ()
     Ok((formula, lost)) =>
       match match_drawn(formula, drawn) {
         Some(formula) => {

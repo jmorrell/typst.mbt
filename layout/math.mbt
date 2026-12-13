@@ -47,6 +47,11 @@ pub fn layout_equation_inline(
     let descent = b.max(frame.descent() - slack)
     frame.translate(@library.Point::with_y(ascent - frame.baseline()))
     frame.set_size({ ..frame.size(), y: ascent + descent, })
+    // The equation's room on its line (not upstream; see `@library.Mark`).
+    frame.push(
+      @library.Point::zero(),
+      Mark(InlineEquation(frame.size(), frame.baseline())),
+    )
   }
   items
 }
@@ -205,7 +210,8 @@ pub fn layout_equation_block(
 
 ///|
 /// Mark the rows that each region holds of an equation broken across
-/// regions (not upstream; see `@library.Mark`). An empty region holds none.
+/// regions (not upstream; see `@library.Mark`). An empty region holds none,
+/// and an equation that one region holds whole is not broken.
 fn mark_equation_parts(
   frames : Array[@library.Frame],
   builders : Array[MathRunFrameBuilder],
@@ -215,7 +221,7 @@ fn mark_equation_parts(
   let mut first = 0
   for i, frame in frames {
     let end = first + builders[i].frames.length()
-    if end > first {
+    if end > first && end - first < rows {
       let kind : @library.MarkKind = EquationPart(first~, end~, rows~)
       frame.prepend(@library.Point::zero(), Mark(Start(kind)))
       frame.push(@library.Point::with_x(frame.width()), Mark(End(kind)))

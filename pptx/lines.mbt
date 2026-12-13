@@ -67,12 +67,10 @@ priv struct Line {
   mut x1 : Double
   /// The baseline: that of the line's text, not of raised or lowered parts.
   mut y : Double
-  /// The room that the line's equations take and draw nothing in: their
-  /// hidden pieces (`Room`), by equation.
+  /// The room that the line's equations take, by equation (`Room`): their
+  /// hidden pieces, and the pieces of inline equations with the spacing at
+  /// their ends.
   marks : Array[(Int32, Extent)]
-  /// Where the line's inline equations start or end, by equation: the
-  /// spacing at their ends is theirs (`Line::gap`).
-  sides : Array[(Int32, Double)]
 }
 
 ///|
@@ -105,7 +103,6 @@ fn split_lines(
           x1: item.x + item.width,
           y: item.y,
           marks: [],
-          sides: [],
         })
     }
   }
@@ -118,8 +115,8 @@ fn split_lines(
   // whose baseline it spans (a fraction, a matrix), or else the row whose
   // baseline is near its own: within half an em, as a script's are, while
   // rows are more than an em apart. A row that is all hidden has no line,
-  // and its pieces are on none. A side of an inline equation is on the line
-  // whose baseline its tag is on, where the equation starts or ends.
+  // and its pieces are on none. A piece of an inline equation is on the
+  // line whose baseline it spans, nearest its own.
   for room in rooms {
     let holding = lines.filter(line => {
       line.items.iter().any(i => i.ctx.equation == room.equation)
@@ -140,8 +137,11 @@ fn split_lines(
           (y - room.y).abs()
         }
       }
-      let near = if room.side is Some(_) {
-        distance(line.y) <= position_tolerance
+      // A piece's bottom is its baseline where its text has no descent
+      // below the line's bottom edge (`layout_equation_inline`).
+      let near = if !room.hidden {
+        room.top - position_tolerance <= line.y &&
+        line.y <= room.bottom + position_tolerance
       } else {
         holding.length() == 1 || distance(line.y) <= size / 2.0
       }
@@ -154,35 +154,9 @@ fn split_lines(
       }
     }
     guard best is Some(line) else { continue }
-    if room.side is Some(side) {
-      // A tag outside the equation's glyphs is outside the paragraph,
-      // which the equation starts or ends.
-      let (lo, hi) = line.items.fold(
-        init=(@double.infinity, -@double.infinity),
-        (e, i) => {
-          if i.ctx.equation == room.equation {
-            (@cmp.minimum(e.0, i.x), @cmp.maximum(e.1, i.x + i.width))
-          } else {
-            e
-          }
-        },
-      )
-      let x = room.x0
-      let inside = match side {
-        Start => x <= lo + position_tolerance
-        End => x >= hi - position_tolerance
-      }
-      if inside {
-        line.sides.push((room.equation, x))
-        line.marks.push((room.equation, { left: x, right: x, }))
-        line.x0 = @cmp.minimum(line.x0, x)
-        line.x1 = @cmp.maximum(line.x1, x)
-      }
-    } else {
-      line.marks.push((room.equation, { left: room.x0, right: room.x1, }))
-      line.x0 = @cmp.minimum(line.x0, room.x0)
-      line.x1 = @cmp.maximum(line.x1, room.x1)
-    }
+    line.marks.push((room.equation, { left: room.x0, right: room.x1, }))
+    line.x0 = @cmp.minimum(line.x0, room.x0)
+    line.x1 = @cmp.maximum(line.x1, room.x1)
   }
   for line in lines {
     linear_stacks(line, rules)
@@ -597,17 +571,6 @@ fn Line::gap(
   let mut right = right
   let mut left = left
   if a.ctx.equation != b.ctx.equation {
-    // A tag in the gap is where the equation ends or starts; a tag outside
-    // it is outside the paragraph, which the equation starts or ends.
-    for side in self.sides {
-      let (equation, x) = side
-      if equation == a.ctx.equation && x > right && x <= left {
-        right = x
-      }
-      if equation == b.ctx.equation && x < left && x >= right {
-        left = x
-      }
-    }
     for mark in self.marks {
       let (equation, extent) = mark
       if equation == a.ctx.equation &&

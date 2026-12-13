@@ -263,6 +263,8 @@ priv enum Flag {
   Unsupported(String)
   /// What OMML cannot show and the equation leaves out.
   Lost(String)
+  /// Text from this source, which layout draws in the row.
+  Text(@syntax.Span)
 }
 
 ///|
@@ -270,6 +272,15 @@ priv enum Flag {
 /// row that is being read. `lines` turns that into the row.
 fn MathReader::note(self : MathReader, flag : Flag) -> Unit {
   self.flags.push((self.top.map(top => top.length()).unwrap_or(0), flag))
+}
+
+///|
+/// Note text from `span`, which is in the row being read
+/// (`Flag::Text`).
+fn MathReader::text_from(self : MathReader, span : @syntax.Span) -> Unit {
+  if !span.is_detached() {
+    self.note(Text(span))
+  }
 }
 
 ///|
@@ -331,11 +342,21 @@ fn read_equation(
       )
   }
   let lost = []
+  let texts : Set[@syntax.Span] = Set([])
   for entry in reader.flags {
     guard first <= entry.0 && entry.0 < end else { continue }
     match entry.1 {
       Unsupported(name) => return Err(Unsupported(name))
       Lost(what) => if !lost.contains(what) { lost.push(what) }
+      Text(span) => texts.insert(span)
+    }
+  }
+  // As many lines as rows may still be other rows (a fence around a line
+  // break is rows of its own in layout): no glyph that the region draws
+  // may be the text of another row only.
+  for entry in reader.flags {
+    if entry.1 is Text(span) && !texts.contains(span) && layout(span) is Some(_) {
+      return Err(Rows)
     }
   }
   let formula = match lines[first:end] {
@@ -360,6 +381,7 @@ fn MathReader::lines(
     self.top = Some(atoms)
   }
   self.atoms(content, chain, atoms)
+  let lines = formula_lines(atoms)
   if top {
     self.top = None
     for i, entry in self.flags {
@@ -368,17 +390,28 @@ fn MathReader::lines(
         .filter(atom => atom.head is Break)
         .count()
       self.flags[i] = (row, entry.1)
+      // An element that is no atom (`box`) is in a row of its own after a
+      // line break at the end, as in layout.
+      while row >= lines.length() {
+        lines.push(Row([]))
+      }
     }
   }
-  formula_lines(atoms)
+  lines
 }
 
 ///|
 /// Atoms split at their line breaks.
 fn formula_lines(atoms : Array[Atom]) -> Array[Formula] {
-  let atoms = atoms[:]
-  // As Typst does: a line break at the end makes no line.
-  let atoms = if atoms is [.. rest, { head: Break, .. }] { rest } else { atoms }
+  let mut atoms = atoms[:]
+  // As Typst does (`preprocess`): a line break at the end makes no line,
+  // after spaces and weak spacing, which are dropped at the end.
+  while atoms is [.. rest, { head: SourceSpace(_) | WeakSpace, .. }] {
+    atoms = rest
+  }
+  if atoms is [.. rest, { head: Break, .. }] {
+    atoms = rest
+  }
   let lines = []
   let line = []
   for atom in atoms {
@@ -775,7 +808,11 @@ fn MathReader::wrapped(
   let lines = formula_lines(out[start:].to_owned())
   out.truncate(start)
   self.regroup(out, start)
-  out.push({ node: Aligned(lines), class: None, head: NoHead, spaced: false, })
+  let node = match lines {
+    [line] => line
+    lines => Aligned(lines)
+  }
+  out.push({ node, class: None, head: NoHead, spaced: false, })
 }
 
 ///|
@@ -817,8 +854,10 @@ fn MathReader::atoms(
   } else if @library.EquationElem::of(content) is Some(equation) {
     self.atoms(equation.body(), chain, out)
   } else if @library.SymbolElem::of(content) is Some(symbol) {
+    self.text_from(content.span())
     self.symbol(symbol.text(), chain, out)
   } else if @library.TextElem::of(content) is Some(text) {
+    self.text_from(content.span())
     let lines = text_lines(text.text())
     let text = lines.join(" ")
     out.push({

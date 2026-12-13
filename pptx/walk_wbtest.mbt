@@ -33,8 +33,8 @@ fn dump(
       text.reset()
     }
   }
-  if !block.hidden.is_empty() {
-    out.write_string("  ".repeat(depth) + "<hidden \{block.hidden.length()}>\n")
+  if !block.marks.is_empty() {
+    out.write_string("  ".repeat(depth) + "<room \{block.marks.length()}>\n")
   }
   for i, child in block.children {
     match child {
@@ -262,6 +262,7 @@ test "figures, images, equations and raw" {
       #|  par
       #|    "Inline "
       #|    equation
+      #|      <room 1>
       #|      "𝑥2"
       #|    " and display:"
       #|  equation
@@ -291,30 +292,30 @@ test "an equation's number and hidden pieces are what layout marks" {
       #|  equation
       #|    "𝑎+"
       #|    artifact(other)
-      #|      <hidden 2>
+      #|      <room 2>
       #|    equation-number
       #|      "(1"
       #|      artifact(other)
-      #|        <hidden 1>
+      #|        <room 1>
       #|      ")"
       #|  equation
       #|    equation-part 0..2 of 4
       #|      "𝑥"
       #|      artifact(other)
-      #|        <hidden 1>
+      #|        <room 1>
       #|      equation-number
       #|        "(2"
       #|        artifact(other)
-      #|          <hidden 1>
+      #|          <room 1>
       #|        ")"
       #|    equation-part 2..4 of 4
       #|      artifact(other) (continued)
-      #|        <hidden 1>
+      #|        <room 1>
       #|      "𝑧"
       #|      equation-number
       #|        "(2"
       #|        artifact(other)
-      #|          <hidden 1>
+      #|          <room 1>
       #|        ")"
       #|
     ),
@@ -422,7 +423,7 @@ test "a hidden heading keeps its tag, as touying titles do" {
       #|  place
       #|    artifact(other)
       #|      heading
-      #|        <hidden 1>
+      #|        <room 1>
       #|  par
       #|    "Slide title"
       #|
@@ -656,6 +657,7 @@ test "blocks inside underlined text keep their structure" {
       #|    underline
       #|      "a "
       #|      equation
+      #|        <room 1>
       #|        "𝑥"
       #|      " b"
       #|
@@ -964,6 +966,46 @@ test "a bibliography broken across pages keeps its entries in it" {
       #|        <link>
       #|        "13157596"
       #|        <link>
+      #|
+    ),
+  )
+}
+
+///|
+test "an equation in a number has a number of its own" {
+  // What is open in the equation where its number starts goes on after
+  // it, past the number's own equation and its number.
+  inspect(
+    tree(
+      (
+        #|#set page(height: 60pt, columns: 2)
+        #|#show math.equation: set block(breakable: true)
+        #|#set math.equation(numbering: n => box(width: 30pt, math.equation(
+        #|  block: true, numbering: "[1]", [#n])))
+        #|$ a \ b \ #underline[$c \ d$] \ e $
+      ),
+    ),
+    content=(
+      #|page 1
+      #|  equation
+      #|    equation-part 0..3 of 5
+      #|      "𝑎𝑏"
+      #|      underline
+      #|        "𝑐"
+      #|      equation-number
+      #|        equation
+      #|          "1"
+      #|          equation-number
+      #|            "[2]"
+      #|    equation-part 3..5 of 5
+      #|      underline (continued)
+      #|        "𝑑"
+      #|      "𝑒"
+      #|      equation-number
+      #|        equation
+      #|          "1"
+      #|          equation-number
+      #|            "[2]"
       #|
     ),
   )

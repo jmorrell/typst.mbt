@@ -487,7 +487,7 @@ pub fn Frame::hide(self : Frame) -> Unit {
         group.frame.hide()
         !group.frame.is_empty()
       }
-      Tag(_) | Mark(Start(_) | End(_)) => true
+      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _)) => true
       _ => false
     }
   })
@@ -523,7 +523,7 @@ fn Frame::transform_marks(self : Frame, ts : Transform) -> Unit {
   for i, entry in items {
     let (pos, item) = entry
     items[i] = match item {
-      Mark(Hidden(size, baseline)) => {
+      Mark(Hidden(size, baseline) | InlineEquation(size, baseline) as mark) => {
         let corners = [
           pos,
           pos + Point::with_x(size.x),
@@ -539,7 +539,11 @@ fn Frame::transform_marks(self : Frame, ts : Transform) -> Unit {
         } else {
           box.y
         }
-        (min, Mark(Hidden(box, baseline)))
+        let mark : Mark = match mark {
+          Hidden(_, _) => Hidden(box, baseline)
+          _ => InlineEquation(box, baseline)
+        }
+        (min, Mark(mark))
       }
       item => (pos.transform(ts), item)
     }
@@ -782,6 +786,11 @@ pub(all) enum Mark {
   /// in the frame. What is hidden in it has no mark of its own
   /// ([Frame::hide]).
   Hidden(Axes[Abs], Abs)
+  /// A piece of an inline equation that layout gives its line, of this
+  /// size and baseline (from its top), with its top left corner at the
+  /// mark (`layout_equation_inline`): the room the equation takes there,
+  /// with the spacing at its ends, which draws nothing.
+  InlineEquation(Axes[Abs], Abs)
 }
 
 ///|

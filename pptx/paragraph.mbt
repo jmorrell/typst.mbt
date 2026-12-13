@@ -699,7 +699,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     // hidden too, which have no line.
     let equation = lines[0].items[0].ctx.equation
     let hidden = unit.rooms
-      .filter(p => p.equation == equation)
+      .filter(p => p.hidden && p.equation == equation)
       .map(p => Extent::{ left: p.x0, right: p.x1, })
     centred_margin(
       [..starts, ..hidden.map(start_of)],

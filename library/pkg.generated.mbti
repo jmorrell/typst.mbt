@@ -8314,6 +8314,7 @@ pub(all) enum Mark {
   Start(MarkKind)
   End(MarkKind)
   Hidden(Axes[Abs], Abs)
+  InlineEquation(Axes[Abs], Abs)
 }
 
 #derive(Eq)

@@ -978,10 +978,15 @@ XML.
     and each part is the formula of those lines, with its number if it
     has one, in a heading too. The lines are the reader's only if they are
     as many as layout's rows (line breaks in `limits`, `scripts` and
-    `stretch` are their own lines, as layout's); otherwise the equation is
-    text. What a part cannot show leaves the others equations. A tag that
-    spans a line break (touying's `#hide`) goes on in the next part, and
-    the number takes nothing from it.
+    `stretch` are their own lines, as layout's; a line break at the end
+    makes none, after spaces and weak spacing, and an element that is no
+    piece of the formula keeps its row), and no glyph a region draws is
+    the text of another row only (a fence around a line break is rows of
+    its own in layout): otherwise the equation is text. What a part cannot
+    show leaves the others equations, and a part that draws nothing but
+    what PowerPoint cannot hold is told. A tag that spans a line break
+    (touying's `#hide`) goes on in the next part, and the number takes
+    nothing from it, nor from an equation in it.
   - `hide` in an equation is a phantom (`m:phant` with `m:show` off),
     which takes the room Typst lays the hidden piece out in and shows
     nothing: touying hides what a later subslide shows this way. Typst
@@ -1008,11 +1013,11 @@ XML.
     PowerPoint shows it as an equation. The fallback leaves out what is
     hidden, and the operators and separators of hidden scripts, indices
     and lines. Spacing at an inline equation's ends, shown or hidden, is
-    in the equation: its tags are at its sides (`Line::sides`), and no
-    space beside it, nor one for a picture beside it, stands for it again.
-    The sides bound the line too, so spacing at a paragraph's start is
-    no indent. A tag outside the equation's glyphs is outside the
-    paragraph, which the equation starts or ends. Known limit: the boxes take the room's width, not yet
+    in the equation: layout marks each piece it gives a line, with that
+    spacing (`Mark::InlineEquation`), and no space beside it, nor one for
+    a picture beside it, stands for it again. The piece bounds the line
+    too, so spacing at a paragraph's start is no indent, with or without
+    a glyph on the baseline (a fraction alone). Known limit: the boxes take the room's width, not yet
     its height, which the marks also give.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is

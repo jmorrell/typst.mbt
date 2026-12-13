@@ -23,7 +23,7 @@ the inference relies on. Only layout knows for sure, so layout states it.
   - Renderers and PDF tagging skip it.
   - `Frame::hide` keeps it, as it keeps tags, but a `Hidden` mark: what
     is hidden takes the room of the whole frame now, which `modify_frame`
-    marks.
+    marks. An `InlineEquation` mark stays: the piece still takes its room.
   - A transform that layout skips on a frame with nothing else to group
     still moves its marks (`Frame::transform_marks`).
 - **Layout decides as if there were no marks.**
@@ -48,7 +48,8 @@ the inference relies on. Only layout knows for sure, so layout states it.
   - Tags between them need not be: a tag in an equation may span its line
     breaks, and so the regions it is broken across. An exporter takes the
     blocks open at a part's end on into the next part, and those open at
-    a number's start on past it (the PPTX walker does).
+    a number's start on past it, one list for each number open (a
+    numbering may hold a numbered equation; the PPTX walker does).
   - Inlining moves the items of a frame together, so a pair stays balanced
     in whatever frame it ends up in. One region's pair never reaches
     another's.
@@ -63,6 +64,7 @@ the inference relies on. Only layout knows for sure, so layout states it.
 | `Start(EquationNumber)` … `End(EquationNumber)` | `add_equation_number`, around the number's frame | the items of a numbered equation's number, in each region |
 | `Start(EquationPart(first~, end~, rows~))` … `End(..)` | `layout_equation_block`, around each region's frame of an equation broken across regions | the rows `first..end` of the `rows` that layout breaks the equation into; an empty region holds none |
 | `Hidden(size, baseline)` | `modify_frame`, after `Frame::hide` | content of that size and baseline was laid out here and hidden; its top left corner is at the mark |
+| `InlineEquation(size, baseline)` | `layout_equation_inline`, in each frame it gives the paragraph | the room of that piece of the equation on its line, with the spacing at its ends; its top left corner is at the mark |
 
 ## Adding a mark
 
