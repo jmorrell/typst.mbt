@@ -2152,8 +2152,47 @@ test "an inline fraction set apart from its text keeps its size and baseline" {
       #|  par left spacing 14
       #|    "Start" Libertinus Serif 11 #000000 en
       #|box 184.13,6.09 4.77x15.3 nowrap
-      #|  par left spacing 10.26 as 111.08%
+      #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "an inline equation with no text beside it has its text's size" {
+  // A fraction's parts are a level smaller than its text: Typst drew them
+  // at the font's script scale, and the equation is written, and its
+  // lines spaced, at the size of its text.
+  let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "$a/b$"),
+    content=(
+      #|box 11.1,1.27 4.77x20.11 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+  // Its lines at Typst's pitch, not 159% of the parts' size.
+  inspect(
+    boxes(page + "$a/b$ \\ $c/d$"),
+    content=(
+      #|box 11.1,-1.45 4.77x40.22 nowrap
+      #|  par left spacing 14.66 as 111.06%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    inline "𝑐/𝑑" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+  // As large as text set larger around it.
+  inspect(
+    boxes(page + "#text(size: 20pt)[$a/b$]"),
+    content=(
+      #|box 12,-5.87 8.68x36.57 nowrap
+      #|  par left spacing 26.66 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 20 #000000 en
       #|
     ),
   )

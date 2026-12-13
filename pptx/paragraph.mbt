@@ -691,7 +691,11 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   let lines = unit.lines
   let n = lines.length()
   let rtl = unit.rtl
-  let size = unit.items.fold(init=0.0, (m, i) => @cmp.maximum(m, i.size))
+  // Each item's size as PowerPoint sets it: an equation's that of its
+  // text, which its glyphs may be smaller than.
+  let sizes = equation_sizes(unit, equations)
+  let sized = (item : Item) => sizes.get(item.ctx.equation).unwrap_or(item.size)
+  let size = unit.items.fold(init=0.0, (m, i) => @cmp.maximum(m, sized(i)))
   let tol = position_tolerance
   // The column, widened to lines that stick out of it: Typst could not
   // break them. PowerPoint would break them, or re-flow the other lines at
@@ -797,7 +801,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       .unwrap_or((lines[0].y, lines[0].y))
     let lead = match equation_of(equations, lines[0].items[0]) {
       Some(plan) if plan.formula.stacks(display=true) =>
-        math_leading * math_size(unit, lines[0].items[0])
+        math_leading * sized(lines[0].items[0])
       _ => 0.0
     }
     Some((top - lead, bottom))
@@ -806,12 +810,12 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   }
   // How large each line's text is, and how far its equations reach, as
   // PowerPoint sets them.
-  let math = line_math(unit, equations)
+  let math = line_math(unit, equations, sizes)
   let single = if extent is Some(extent) {
     let (top, bottom) = math_line(lines[0].y, lines[0].y, extent, size)
-    @cmp.maximum(single_spacing(unit.items), bottom - top)
+    @cmp.maximum(single_spacing(unit.items, size=sized), bottom - top)
   } else {
-    single_spacing(unit.items)
+    single_spacing(unit.items, size=sized)
   }
   let (spacing, spans) = line_spacing(lines, single)
   // Spaces that Typst shrank to justify a line; PowerPoint keeps them whole.
@@ -920,7 +924,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       match equation {
         Some(equation) => {
           equation.placed = true
-          pieces.push(Math(equation, math_style(unit, item)))
+          pieces.push(Math(equation, math_style(unit, equation, item)))
         }
         None => push_run(pieces, text, style)
       }
@@ -1538,35 +1542,56 @@ fn equation_of(equations : Array[EquationPlan?], item : Item) -> EquationPlan? {
 
 ///|
 /// The size of an equation's text, which an item of it is part of: its
-/// largest text is at that size unless all of it is smaller, as in a
-/// fraction alone in a line of text: then the text next to it has the
-/// equation's size. (A font's MATH table scales scripts to 60–75%.) A
-/// piece of a line set apart from that text has it from the line
-/// (`TextUnit::math_sizes`).
-fn math_size(unit : TextUnit, item : Item) -> Double {
+/// largest glyphs' size, scaled up as far as Typst scaled them down. Where
+/// all its glyphs are a level smaller than its text, as in a fraction
+/// alone, Typst drew its largest at the font's `ScriptPercentScaleDown`
+/// of the text (`Formula::glyph_level`). The sizes are Typst's: a script's
+/// item may have the size of the text beside it (`restore_script_sizes`).
+fn math_size(unit : TextUnit, plan : EquationPlan, item : Item) -> Double {
   let equation = item.ctx.equation
-  if unit.math_sizes.get(equation) is Some(size) {
-    return size
+  let typst = (item : Item) => (item.source.size.to_pt() * item.scale).abs()
+  let largest = unit.items.fold(init=item, (m, other) => {
+    if other.ctx.equation == equation && typst(other) > typst(m) {
+      other
+    } else {
+      m
+    }
+  })
+  let level = plan.formula.glyph_level(
+    if plan.display {
+      Display
+    } else {
+      Text
+    },
+  )
+  let math = largest.source.font.math()
+  let scale = match level {
+    Some(1) => math.script_percent_scale_down.to_double() / 100.0
+    Some(2) => math.script_script_percent_scale_down.to_double() / 100.0
+    _ => 1.0
   }
-  let mut size = item.size
-  let mut first = unit.items.length()
-  let mut last = -1
-  for i, other in unit.items {
-    if other.ctx.equation == equation {
-      size = @cmp.maximum(size, other.size)
-      first = @cmp.minimum(first, i)
-      last = i
+  // In hundredths of a point, as PowerPoint writes sizes: scaled down and
+  // up again, 11pt is 11.000000000000002.
+  (typst(largest) / scale * 100.0).round() / 100.0
+}
+
+///|
+/// The size of the text of each equation of a paragraph that PowerPoint
+/// shows (`math_size`), by equation; one it doesn't is text.
+fn equation_sizes(
+  unit : TextUnit,
+  equations : Array[EquationPlan?],
+) -> Map[Int32, Double] {
+  let sizes : Map[Int32, Double] = Map([])
+  for item in unit.items {
+    let equation = item.ctx.equation
+    if equation != 0 &&
+      !sizes.contains(equation) &&
+      equations[equation - 1] is Some(plan) {
+      sizes[equation] = math_size(unit, plan, item)
     }
   }
-  let beside = [unit.items.get(first - 1), unit.items.get(last + 1)]
-  for other in beside {
-    if other is Some(other) &&
-      other.ctx.equation == 0 &&
-      size < script_scale * other.size {
-      return other.size
-    }
-  }
-  size
+  sizes
 }
 
 ///|
@@ -1581,7 +1606,8 @@ priv struct LineMath {
 }
 
 ///|
-/// What PowerPoint sizes each of a paragraph's lines by. An equation
+/// What PowerPoint sizes each of a paragraph's lines by, its equations'
+/// text at `sizes` (`equation_sizes`). An equation
 /// reaches as far as Typst's ink, and `math_leading` above it if it
 /// stacks parts. PowerPoint draws it as Typst does (an inline fraction's
 /// ink is as tall on both sides), so Typst's ink stands for PowerPoint's.
@@ -1590,24 +1616,11 @@ priv struct LineMath {
 fn line_math(
   unit : TextUnit,
   equations : Array[EquationPlan?],
+  sizes : Map[Int32, Double],
 ) -> Array[LineMath] {
-  // Each equation's size, from any of its items.
-  let sizes : Map[Int32, Double] = Map([])
-  for item in unit.items {
-    let equation = item.ctx.equation
-    if equation != 0 && !sizes.contains(equation) {
-      sizes[equation] = math_size(unit, item)
-    }
-  }
   unit.lines.map(line => {
     let largest = line.items.fold(init=0.0, (m, item) => {
-      let shown = item.ctx.equation != 0 &&
-        equations[item.ctx.equation - 1] is Some(_)
-      let size = if shown {
-        sizes.get(item.ctx.equation).unwrap_or(item.size)
-      } else {
-        item.size
-      }
+      let size = sizes.get(item.ctx.equation).unwrap_or(item.size)
       @cmp.maximum(m, size.abs())
     })
     let reach = line.equations.fold(init=None, (reach : (Double, Double)?, ink) => {
@@ -1631,9 +1644,9 @@ fn line_math(
 ///|
 /// The style of an equation's text: that of its item, at the size of its
 /// text (`math_size`).
-fn math_style(unit : TextUnit, item : Item) -> RunStyle {
+fn math_style(unit : TextUnit, plan : EquationPlan, item : Item) -> RunStyle {
   let equation = item.ctx.equation
-  let size = math_size(unit, item)
+  let size = math_size(unit, plan, item)
   // The equation's colour is that of most of its glyphs: a `text` rule in
   // it colours a part (its own runs say so).
   let colors : Array[(Int32, Item)] = []
@@ -1662,10 +1675,6 @@ fn math_style(unit : TextUnit, item : Item) -> RunStyle {
     strike: false,
   }
 }
-
-///|
-/// Of a font's size, the size its MATH table scales scripts to at most.
-let script_scale = 0.75
 
 ///|
 /// The top and the bottom of an item's glyphs, if it has any.

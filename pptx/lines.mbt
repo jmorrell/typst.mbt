@@ -637,17 +637,23 @@ fn line_spacing(lines : Array[Line], single : Double) -> (Double, Array[Int32]) 
 
 ///|
 /// The spacing of a paragraph of one line of the items: Typst's default
-/// leading and top edge for the largest. A negative font size draws the
-/// text turned; its size is its magnitude.
-fn single_spacing(items : Array[Item]) -> Double {
+/// leading and top edge for the largest, at its `size` (an equation's
+/// text, whose glyphs may be smaller: `math_size`), text before an
+/// equation as large. A negative font size draws the text turned; its
+/// size is its magnitude.
+fn single_spacing(
+  items : Array[Item],
+  size~ : (Item) -> Double = item => item.size,
+) -> Double {
   let big = items.fold(init=items[0], (m, i) => {
-    if i.size.abs() > m.size.abs() {
+    let (a, b) = (size(i).abs(), size(m).abs())
+    if a > b || (a == b && i.ctx.equation == 0 && m.ctx.equation != 0) {
       i
     } else {
       m
     }
   })
-  (0.65 + big.face.cap_height) * big.size.abs()
+  (0.65 + big.face.cap_height) * size(big).abs()
 }
 
 ///|
@@ -716,9 +722,8 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
     // A piece is part of the line as it was read (`split_lines`), whose
     // items have a fraction's parts at its bar (`linear_stacks`): an
     // inline piece is on the line's baseline, and its equations reach as
-    // far as the line's ink and are as large as the text beside them in
-    // other pieces says (`math_size`). A display equation set apart from
-    // its number is on a baseline of its own.
+    // far as the line's ink. A display equation set apart from its number
+    // is on a baseline of its own.
     let display = items.iter().all(i => i.ctx.display)
     let piece : Line = {
       items,
@@ -735,12 +740,6 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       piece.y = baseline(piece)
     }
     piece.logical = reading_order(items, piece.rtl, unit.rtl)
-    let math_sizes : Map[Int32, Double] = Map([])
-    for item in items {
-      if item.ctx.equation != 0 && !math_sizes.contains(item.ctx.equation) {
-        math_sizes[item.ctx.equation] = math_size(unit, item)
-      }
-    }
     {
       ..unit,
       items,
@@ -748,7 +747,6 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       par: None,
       // A display equation keeps its column; its number hugs its text.
       hug: !display,
-      math_sizes,
     }
   })
 }

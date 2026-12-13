@@ -785,3 +785,53 @@ test "PowerPoint leaves leading above stacked parts, not beside them" {
     content="[false, false, true, true]",
   )
 }
+
+///|
+test "how much smaller than its text an equation's largest glyphs are" {
+  let levels = (markup : String) => {
+    let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
+      @doc.DocWorld::in_memory(),
+    )
+    let document = report.unwrap()
+    let plan = plan_deck(
+      document.info(),
+      walk(document),
+      PptxOptions::default(),
+      Warnings::new(),
+    )
+    let out : Array[Int32?] = []
+    for slide in plan.slides {
+      for shape in slide.shapes {
+        guard shape.text() is Some(text) else { continue }
+        for par in text.paragraphs {
+          for piece in par.pieces {
+            if piece is Math(equation, _) {
+              out.push(
+                equation.formula.glyph_level(
+                  if equation.display {
+                    Display
+                  } else {
+                    Text
+                  },
+                ),
+              )
+            }
+          }
+        }
+      }
+    }
+    out
+  }
+  // At its text's size wherever a glyph is: a base, a root's sign, a
+  // fence, a display fraction's parts.
+  debug_inspect(
+    levels("$x_i$ $sqrt(a/b)$ $(a/b)$ $ a/b $"),
+    content="[Some(0), Some(0), Some(0), Some(0)]",
+  )
+  // An inline fraction alone, a script alone, scripts of a fraction's
+  // parts.
+  debug_inspect(
+    levels("$a/b$ $script(x)$ $sscript(x)$ $(a^2)/b$"),
+    content="[Some(1), Some(1), Some(2), Some(1)]",
+  )
+}

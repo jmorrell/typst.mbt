@@ -1859,3 +1859,68 @@ fn Formula::stacks(self : Formula, display~ : Bool) -> Bool {
     Cancel(base, ..) | Sized(_, base) => base.stacks(display~)
   }
 }
+
+///|
+/// How many levels smaller than its text Typst draws a formula's largest
+/// glyphs: 0 at the size of its text (display and text style, which Typst
+/// sets alike), 1 in scripts, 2 in scripts of scripts; `None` if it draws
+/// none. `size` is the size around it. A fraction's parts, scripts and
+/// limits are marked with their size where it differs (`Formula::Sized`),
+/// so an inline fraction alone draws all its glyphs a level smaller.
+fn Formula::glyph_level(self : Formula, size : @library.MathSize) -> Int32? {
+  let here = match size {
+    Display | Text => 0
+    Script => 1
+    ScriptScript => 2
+  }
+  let least = (a : Int32?, b : Int32?) => {
+    match (a, b) {
+      (Some(a), Some(b)) => Some(@cmp.minimum(a, b))
+      (None, b) => b
+      (a, None) => a
+    }
+  }
+  let all = (formulas : Array[Formula]) => {
+    formulas.fold(init=None, (m, f) => least(m, f.glyph_level(size)))
+  }
+  let opt = (f : Formula?) => {
+    match f {
+      Some(f) => f.glyph_level(size)
+      None => None
+    }
+  }
+  match self {
+    AlignPoint => None
+    Chars(run) => if run.text.is_empty() { None } else { Some(here) }
+    Sized(inner, formula) => formula.glyph_level(inner)
+    Row(nodes) | Aligned(nodes) => all(nodes)
+    Frac(num, den, _) => least(num.glyph_level(size), den.glyph_level(size))
+    Scripts(base, sub~, sup~) | PreScripts(base, sub~, sup~) =>
+      least(base.glyph_level(size), least(opt(sub), opt(sup)))
+    Limits(base, under~, over~) =>
+      least(base.glyph_level(size), least(opt(under), opt(over)))
+    Func(name, body) => least(name.glyph_level(size), body.glyph_level(size))
+    Matrix(rows, _) => rows.fold(init=None, (m, row) => least(m, all(row)))
+    Bar(base, ..) | Cancel(base, ..) => base.glyph_level(size)
+    // Glyphs of their own at the size around them: an operator, a
+    // fence, a root's sign, an accent, a brace.
+    Delim(open~, close~, sep~, parts, ..) =>
+      least(
+        if open.is_empty() && close.is_empty() && sep.is_empty() {
+          None
+        } else {
+          Some(here)
+        },
+        all(parts),
+      )
+    Nary(_, sub~, sup~, limits=_, body) =>
+      least(
+        Some(here),
+        least(least(opt(sub), opt(sup)), body.glyph_level(size)),
+      )
+    Radical(index, radicand) =>
+      least(Some(here), least(opt(index), radicand.glyph_level(size)))
+    Accent(_, base) | Brace(_, base, ..) =>
+      least(Some(here), base.glyph_level(size))
+  }
+}

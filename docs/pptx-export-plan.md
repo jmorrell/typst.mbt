@@ -946,7 +946,14 @@ XML.
       what is around it (a fraction's or binomial's parts, scripts and
       limits, a brace's label, cells, a root's index, `script(..)` and
       the like), the reader marks it with that size from Typst's style
-      chain (`Formula::Sized`). The writer tracks the level PowerPoint
+      chain (`Formula::Sized`). The equation is written at the size of
+      its text, which its largest glyphs give: where all of them are a
+      level or two smaller (an inline fraction alone, `script(x)`), Typst
+      drew them at the font's `ScriptPercentScaleDown` or
+      `ScriptScriptPercentScaleDown` of it (`math_size`,
+      `Formula::glyph_level`). That needs no text beside the equation,
+      which a fraction alone in its paragraph, or in a piece of a line
+      set apart, does not have. The writer tracks the level PowerPoint
       sets each argument at and, where Typst's differs, writes `m:argSz`
       on the argument (`MathText::enter`), or puts a piece of a row in an
       `m:box` that does. PowerPoint's own levels, measured in PowerPoint
