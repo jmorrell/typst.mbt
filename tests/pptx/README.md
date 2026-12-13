@@ -114,11 +114,12 @@ rest differ in these ways:
   within 1.8pt. What is left is Typst's: Typst lets a fraction reach into the
   leading where PowerPoint grows the line, so the lines can't all keep
   their places, and the export puts the error as much at a paragraph's
-  first line as at its last. On p11 the lines are within 1.5pt and
-  2.6pt, where they were 4.5pt and 6.9pt low. On `equations` p1 their
-  baselines are within 2.2pt, where they were 8pt off and their bands
-  unmatched; PowerPoint's first band ends 3pt higher, its lowest ink
-  split off as a band of its own. The export
+  first line as at its last; the spacing is the percentage that sets
+  PowerPoint's lines nearest Typst's (`nearest_percent`). On p11 the
+  lines are within 1.8pt, where they were 4.5pt and 6.9pt low. On
+  `equations` p1 their baselines are within 2.2pt, where they were 8pt
+  off and their bands unmatched; PowerPoint's lowest ink is split off as
+  a band of its own. The export
   had read a fraction's parts from where they are written into the line
   (at its bar) rather than from Typst's ink.
 - **Display equations** (`equations`, `lines` 4–8) land within 1pt where

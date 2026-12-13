@@ -791,7 +791,7 @@ fn Collector::rule(
     x0: @cmp.minimum(a, b),
     x1: @cmp.maximum(a, b),
     y,
-    thickness: thick * det.abs().sqrt() * self.fit.scale,
+    thickness: (thick * det.abs().sqrt() * self.fit.scale).abs(),
     below: None,
   }
   unit.rules.push(rule)

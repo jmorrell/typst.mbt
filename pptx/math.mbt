@@ -455,8 +455,11 @@ fn MathReader::note(
   bar~ : Bool = false,
 ) -> Unit {
   if !span.is_detached() {
+    // As set, before Typst scales it down for scripts
+    // (`TextSize::resolve`): parts of one size at different levels are
+    // alike.
     let set = if chain.has(@library.text_elem(), @library.text_elem_size) {
-      Some(@library.TextElem::size_in(chain).resolve(chain).to_pt())
+      Some(@library.TextElem::size_in(chain).0.resolve(chain).to_pt())
     } else {
       None
     }
@@ -2247,15 +2250,20 @@ priv struct RowPiece {
   /// or a symbol, not a large operator, under scripts or limits).
   base : @syntax.Span?
   /// Its class as Typst resolves it (`process.rs`): a variable operator
-  /// (`+`, `-`) is binary after an operand.
+  /// (`+`, `-`) is binary after an operand, else stays variable.
   mut class : @unicode.MathClass
+  /// Whether it is in script size, where Typst adds no space around
+  /// operators.
+  script : Bool
   /// Whether Typst may break the line after it (`MathRun::into_par_items`):
   /// a binary operator not before a closing delimiter, a relation not
   /// before another or a closing delimiter.
   mut breaks : Bool
-  /// The space after it, in em (`spacing` in `process.rs`): medium after
-  /// a binary operator, thick after a relation; none after a horizontal
-  /// fraction's slash.
+  /// The space between it and the next piece of its row, in em
+  /// (`math_spacing_between`): medium around a binary operator, thick
+  /// around a relation, thin after punctuation and around a large
+  /// operator; none in script size, or after a horizontal fraction's
+  /// slash.
   mut after : Double
 }
 
@@ -2265,9 +2273,13 @@ fn equation_shape(body : @library.Content, whole~ : Bool) -> EquationShape {
   let places : Map[@syntax.Span, Array[Int32]] = Map([])
   let pieces : Array[RowPiece] = []
   let slashes : Array[Int32] = []
+  // The pieces explicit spacing (`h`) comes before, which stops automatic
+  // spacing (`preprocess`).
+  let spaced : Set[Int32] = Set([])
   let mut row = 0
   let piece = (
     content : @library.Content,
+    chain : @library.StyleChain,
     off : Bool,
     base : @syntax.Span?,
     deep : Bool,
@@ -2280,6 +2292,7 @@ fn equation_shape(body : @library.Content, whole~ : Bool) -> EquationShape {
       off,
       base,
       class,
+      script: size_in(chain) is (Script | ScriptScript),
       breaks: false,
       after: 0.0,
     })
@@ -2330,7 +2343,7 @@ fn equation_shape(body : @library.Content, whole~ : Bool) -> EquationShape {
           let (child, inner) = entry
           // Its delimiters and separators.
           if k < first || k >= end || @library.MidElem::of(child) is Some(_) {
-            piece(child, true, None, true, piece_class(child))
+            piece(child, chain, true, None, true, piece_class(child))
           } else {
             visit(child, inner, false)
           }
@@ -2338,13 +2351,20 @@ fn equation_shape(body : @library.Content, whole~ : Bool) -> EquationShape {
       }
     } else if content.is_(@library.linebreak_elem()) {
       row += 1
+    } else if content.is_(@library.space_elem()) ||
+      content.is_(@library.align_point_elem()) {
+      // A source space is kept only between spaced items, and alignment
+      // is resolved later: neither is an item of the row.
+      ()
+    } else if @library.HElem::of(content) is Some(_) {
+      spaced.insert(pieces.length())
     } else if @library.FracElem::of(content) is Some(frac) &&
       frac.style(chain) is Horizontal {
       // Its numerator and denominator are one item each
       // (`resolve_horizontal_frac`).
-      piece(frac.num(), false, None, true, Normal)
-      piece(content, false, None, false, Binary)
-      piece(frac.denom(), false, None, true, Normal)
+      piece(frac.num(), chain, false, None, true, Normal)
+      piece(content, chain, false, None, false, Binary)
+      piece(frac.denom(), chain, false, None, true, Normal)
       // Its slash has no space around it.
       slashes.push(pieces.length() - 2)
     } else {
@@ -2355,6 +2375,7 @@ fn equation_shape(body : @library.Content, whole~ : Bool) -> EquationShape {
         .any(c => @unicode.default_math_class(c) is Some(Large))
       piece(
         content,
+        chain,
         fence || large,
         piece_base(content),
         true,
@@ -2363,39 +2384,82 @@ fn equation_shape(body : @library.Content, whole~ : Bool) -> EquationShape {
     }
   }
   visit(body, @library.StyleChain::empty(), false)
-  for id, piece in pieces {
-    let before = if id > 0 && pieces[id - 1].row == piece.row {
+  // A final linebreak starts no row (`preprocess` strips it).
+  let rows = pieces.fold(init=1, (n, p) => @cmp.maximum(n, p.row + 1))
+  // The piece before and after each in its row, as `preprocess` and
+  // `into_par_items` see them: explicit spacing between is a space.
+  let before = (id : Int32) => {
+    if id > 0 && pieces[id - 1].row == pieces[id].row && !spaced.contains(id) {
       Some(pieces[id - 1].class)
     } else {
       None
     }
-    if piece.class is Vary {
-      piece.class = if before is Some(Normal | Alphabetic | Closing | Fence) {
-        Binary
-      } else {
-        Normal
-      }
-    }
   }
-  for id, piece in pieces {
-    let next = if id + 1 < pieces.length() && pieces[id + 1].row == piece.row {
-      Some(pieces[id + 1].class)
+  let after = (id : Int32) => {
+    if id + 1 < pieces.length() && pieces[id + 1].row == pieces[id].row {
+      Some(
+        if spaced.contains(id + 1) {
+          @unicode.MathClass::Space
+        } else {
+          pieces[id + 1].class
+        },
+      )
     } else {
       None
     }
-    match piece.class {
-      Binary => {
-        piece.breaks = !(next is Some(Closing))
-        piece.after = if slashes.contains(id) { 0.0 } else { 4.0 / 18.0 }
-      }
-      Relation => {
-        piece.breaks = !(next is Some(Relation | Closing))
-        piece.after = if next is Some(Relation) { 0.0 } else { 5.0 / 18.0 }
-      }
-      _ => ()
+  }
+  for id, piece in pieces {
+    if piece.class is Vary &&
+      before(id) is Some(Normal | Alphabetic | Closing | Fence) {
+      piece.class = Binary
     }
   }
-  { places, pieces, whole, rows: row + 1, }
+  for id, piece in pieces {
+    let next = after(id)
+    // An inline equation of several rows is one frame
+    // (`MathRun::is_multiline`).
+    piece.breaks = rows == 1 &&
+      (match piece.class {
+        Binary => !(next is Some(Closing))
+        Relation => !(next is Some(Relation | Closing))
+        _ => false
+      })
+    piece.after = match next {
+      Some(Space) | None => 0.0
+      _ if slashes.contains(id) => 0.0
+      Some(class) =>
+        math_spacing(piece.class, piece.script, class, pieces[id + 1].script)
+    }
+  }
+  { places, pieces, whole, rows, }
+}
+
+///|
+/// The automatic space between two items of a row of these classes, in em,
+/// where neither is spaced text (`math_spacing_between` in `process.rs`):
+/// none in script size but around large operators.
+fn math_spacing(
+  left : @unicode.MathClass,
+  left_script : Bool,
+  right : @unicode.MathClass,
+  right_script : Bool,
+) -> Double {
+  let thin = 1.0 / 6.0
+  let medium = 2.0 / 9.0
+  let thick = 5.0 / 18.0
+  match (left, right) {
+    (_, Punctuation) => 0.0
+    (Punctuation, _) if !left_script => thin
+    (Opening, _) | (_, Closing) => 0.0
+    (Relation, Relation) => 0.0
+    (Relation, _) if !left_script => thick
+    (_, Relation) if !right_script => thick
+    (Binary, _) if !left_script => medium
+    (_, Binary) if !right_script => medium
+    (Large, Opening | Fence) => 0.0
+    (Large, _) | (_, Large) => thin
+    _ => 0.0
+  }
 }
 
 ///|
@@ -2419,6 +2483,9 @@ fn piece_class(content : @library.Content) -> @unicode.MathClass {
   }
   if @library.ClassElem::of(base) is Some(class) {
     return class.class()
+  }
+  if @library.OpElem::of(base) is Some(_) {
+    return Large
   }
   let text = match @library.SymbolElem::of(base) {
     Some(symbol) => symbol.text()

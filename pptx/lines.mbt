@@ -117,7 +117,7 @@ fn split_lines(
     }
     match lines.last() {
       Some(line) if continues_line(
-          line, items, i, places, held, ends, shapes, sizes,
+          line, items, i, places, held, rules, ends, shapes, sizes,
         ) => {
         line.items.push(item)
         line.x0 = @cmp.minimum(line.x0, item.x)
@@ -142,7 +142,7 @@ fn split_lines(
     if places[i] is Some({ piece: Some(piece), baseline, .. }) {
       // One say for each piece.
       if baseline is Some(y) && !held.contains((item.ctx.equation, piece)) {
-        found[lines.length() - 1].push((item.ctx.equation, y, item.size))
+        found[lines.length() - 1].push((item.ctx.equation, y, item.size.abs()))
       }
       held.insert((item.ctx.equation, piece))
     }
@@ -156,7 +156,8 @@ fn split_lines(
   }
   for i, line in lines {
     // Of an equation's pieces' baselines, the one most say (within a
-    // thousandth of their text's size), of as many the lowest.
+    // thousandth of their text's size), of as many the highest on the
+    // page (the least `y`).
     let said = found[i].copy()
     said.sort_by((a, b) => {
       if a.0 != b.0 {
@@ -252,6 +253,7 @@ fn continues_line(
   i : Int32,
   places : Array[ItemPlace?],
   held : Set[(Int32, Int32)],
+  rules : Array[Rule],
   ends : Map[Int32, EquationEnd],
   shapes : Map[Int32, EquationShape],
   sizes : Map[Int32, Double],
@@ -281,13 +283,19 @@ fn continues_line(
   }
   let y = places[i].bind(p => p.baseline).unwrap_or(item.y)
   // Where the structure does not tell, limits and stacked parts are told
-  // by where they are; not between a display equation's rows.
+  // by where they are; between a display equation's rows, only a
+  // fraction's parts, on either side of its bar (content reused).
   let stacked = piece is None &&
-    (match shapes.get(equation) {
-      Some(shape) => shape.rows == 1
-      None => true
-    }) &&
-    over_equation(line, item)
+    (
+      (
+        (match shapes.get(equation) {
+          Some(shape) => shape.rows == 1
+          None => true
+        }) &&
+        over_equation(line, item)
+      ) ||
+      across_bar(line, item, rules)
+    )
   let dy = y - line.y
   if equation != 0 && items[i - 1].ctx.equation == equation {
     // A limit or a part under the equation's other parts (in a piece the
@@ -330,10 +338,11 @@ priv struct ItemPlace {
 /// piece with a base on the baseline has its base's; another piece of
 /// more than one item (a matrix, whose assembled delimiters have their
 /// baselines at their bottom pieces), or a glyph that may be off the
-/// baseline, is on the line of the next piece in its row, as Typst breaks
-/// only after a piece, so at that piece's baseline, else at the
-/// equation's end tag's. A source drawn in several pieces (content
-/// reused) tells none of them; in several rows, no row.
+/// baseline, is on the line of the next piece in its row where Typst
+/// cannot break between them (`RowPiece::breaks`), so at that piece's
+/// baseline, else at the equation's end tag's, in its last row. A source
+/// drawn in several pieces (content reused) tells none of them; in several
+/// rows, no row. Each piece is resolved once.
 fn item_places(
   items : Array[Item],
   rules : Array[Rule],
@@ -364,101 +373,121 @@ fn item_places(
     }
     found
   })
-  let piece_of = (i : Int32) => told[i].bind(t => t.0)
-  // How many items each piece has.
-  let count : Map[(Int32, Int32), Int32] = Map([])
+  // Each piece's items, in drawing order.
+  let members : Map[(Int32, Int32), Array[Item]] = Map([])
   for i, item in items {
-    if piece_of(i) is Some(piece) {
-      let key = (item.ctx.equation, piece)
-      count[key] = count.get(key).unwrap_or(0) + 1
+    if told[i] is Some((Some(id), _)) {
+      let key = (item.ctx.equation, id)
+      match members.get(key) {
+        Some(list) => list.push(item)
+        None => members[key] = [item]
+      }
+    }
+  }
+  // Fractions' bars, by their source.
+  let bars : Map[@syntax.Span, Array[Rule]] = Map([])
+  for rule in rules {
+    if rule.below is Some(_) && !rule.span.is_detached() {
+      match bars.get(rule.span) {
+        Some(list) => list.push(rule)
+        None => bars[rule.span] = [rule]
+      }
     }
   }
   // A piece's baseline from its own glyphs or its bar, where they tell it.
   let direct : Map[(Int32, Int32), Double] = Map([])
-  for i, item in items {
-    guard piece_of(i) is Some(id) else { continue }
-    let equation = item.ctx.equation
-    let key = (equation, id)
-    guard !direct.contains(key) && shapes.get(equation) is Some(shape) else {
-      continue
-    }
+  for key, parts in members {
+    let (equation, id) = key
+    guard shapes.get(equation) is Some(shape) else { continue }
     let piece = shape.pieces[id]
-    if count.get(key).unwrap_or(0) == 1 && !piece.off {
-      direct[key] = item.y
+    if parts is [only] && !piece.off {
+      direct[key] = only.y
       continue
     }
-    // Its bar: the one of its source that holds its parts.
-    if !piece.span.is_detached() {
-      let parts = []
-      for k in i..<items.length() {
-        if piece_of(k) == Some(id) && items[k].ctx.equation == equation {
-          parts.push(items[k])
-        }
+    // Its bar: of those of its source that hold its parts above and
+    // below, the widest, as a fraction holds the fractions in it.
+    let mut bar : Rule? = None
+    for rule in bars.get(piece.span).unwrap_or([]) {
+      if rule.equation == equation &&
+        parts.iter().any(p => rule.holds(p, p.size) && p.y < rule.y) &&
+        parts.iter().any(p => rule.holds(p, p.size) && p.y > rule.y) &&
+        !(bar is Some(b) && b.x1 - b.x0 >= rule.x1 - rule.x0) {
+        bar = Some(rule)
       }
-      let bar = rules
-        .iter()
-        .find_first(r => {
-          r.equation == equation &&
-          r.span == piece.span &&
-          r.below is Some(_) &&
-          parts.iter().any(p => r.holds(p, p.size) && p.y < r.y) &&
-          parts.iter().any(p => r.holds(p, p.size) && p.y > r.y)
-        })
-      if bar is Some(bar) {
-        direct[key] = bar.y + bar.below.unwrap()
-        continue
-      }
+    }
+    if bar is Some(bar) {
+      direct[key] = bar.y + bar.below.unwrap()
+      continue
     }
     if piece.base is Some(base) {
-      for k in i..<items.length() {
-        if piece_of(k) == Some(id) &&
-          items[k].ctx.equation == equation &&
-          items[k].source.glyphs.iter().any(g => g.span == base) {
-          direct[key] = items[k].y
+      for part in parts {
+        if part.source.glyphs.iter().any(g => g.span == base) {
+          direct[key] = part.y
           break
         }
       }
     }
   }
-  // The rest: at the next piece in its row.
+  // The rest: at the next piece in its row, if Typst cannot break
+  // between them (it breaks only after a piece that `breaks`); at the
+  // end tag's, if the row is the last and nothing after it can break.
+  let baseline_of = (equation : Int32, id : Int32) => {
+    guard direct.get((equation, id)) is None else { direct.get((equation, id)) }
+    guard shapes.get(equation) is Some(shape) else { return None }
+    let row = shape.pieces[id].row
+    let mut k = id
+    while true {
+      if shape.pieces[k].breaks {
+        return None
+      }
+      k += 1
+      if k >= shape.pieces.length() || shape.pieces[k].row != row {
+        break
+      }
+      if direct.get((equation, k)) is Some(y) {
+        return Some(y)
+      }
+    }
+    if row == shape.rows - 1 {
+      ends.get(equation).map(end => end.y)
+    } else {
+      None
+    }
+  }
   let baselines : Map[(Int32, Int32), Double?] = Map([])
   items.mapi((i, item) => {
     guard told[i] is Some((piece, row)) else { return None }
     guard piece is Some(id) else {
       return Some({ piece, row, baseline: None, })
     }
-    let equation = item.ctx.equation
-    guard shapes.get(equation) is Some(shape) else { return None }
-    let key = (equation, id)
+    let key = (item.ctx.equation, id)
     let baseline = match baselines.get(key) {
       Some(baseline) => baseline
       None => {
-        let baseline = match direct.get(key) {
-          Some(y) => Some(y)
-          None => {
-            let mut after = None
-            for k in (i + 1)..<items.length() {
-              guard items[k].ctx.equation == equation else { break }
-              guard piece_of(k) is Some(other) && other != id else { continue }
-              guard shape.pieces[other].row == shape.pieces[id].row else {
-                break
-              }
-              if direct.get((equation, other)) is Some(y) {
-                after = Some(y)
-                break
-              }
-            }
-            match after {
-              Some(_) => after
-              None => ends.get(equation).map(end => end.y)
-            }
-          }
-        }
+        let baseline = baseline_of(item.ctx.equation, id)
         baselines[key] = baseline
         baseline
       }
     }
     Some({ piece, row, baseline, })
+  })
+}
+
+///|
+/// Whether an item is on the other side of a fraction's bar from an item
+/// of its equation on the line, both held by the bar: the fraction's other
+/// part.
+fn across_bar(line : Line, item : Item, rules : Array[Rule]) -> Bool {
+  rules
+  .iter()
+  .any(rule => {
+    rule.below is Some(_) &&
+    rule.holds(item, item.size) &&
+    line.items
+    .iter()
+    .any(other => {
+      rule.holds(other, other.size) && (other.y < rule.y) != (item.y < rule.y)
+    })
   })
 }
 

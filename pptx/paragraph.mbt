@@ -948,7 +948,6 @@ fn analyse(
             end,
             next_start(lines, i + 1),
             unit.shapes.get(end.ctx.equation),
-            sized(end),
           )
         slack = @cmp.minimum(slack, next - available(i))
       }
@@ -1235,7 +1234,7 @@ fn next_segment(unit : TextUnit, i : Int32) -> Double {
   match next {
     [first, ..] if end.ctx.equation != 0 &&
       first.ctx.equation == end.ctx.equation =>
-      equation_segment(end, next, unit.shapes.get(end.ctx.equation), end.size)
+      equation_segment(end, next, unit.shapes.get(end.ctx.equation))
     _ => line.trailing_space() + first_segment(next)
   }
 }
@@ -1252,7 +1251,6 @@ fn equation_segment(
   end : Item,
   items : ArrayView[Item],
   shape : EquationShape?,
-  size : Double,
 ) -> Double {
   guard items is [first, ..] else { return 0.0 }
   let piece = (item : Item) => shape.bind(shape => shape.piece_of(item))
@@ -1275,7 +1273,8 @@ fn equation_segment(
       last = mine
     }
   }
-  after * size + x1 - x0
+  // In em of the operator's text, as Typst spaces it.
+  after * end.size.abs() + x1 - x0
 }
 
 ///|
@@ -1799,7 +1798,15 @@ fn item_ink(item : Item) -> (Double, Double)? {
 /// The percentage of single spacing, from 100 to `most`, at which
 /// PowerPoint sets a paragraph's lines (`set_lines`) nearest Typst's
 /// baselines: where the spread of their errors is least, and of as near,
-/// the largest, Typst's pitch where the lines are alike.
+/// the largest, Typst's pitch where the lines are alike. Percentages are
+/// those DrawingML holds, in thousandths (`ST_Percentage`).
+///
+/// A line's baseline is linear in the percentage between the points where
+/// `spaced_line` changes how it spaces a line: 100%, and where a line's
+/// part below its baseline stops being a quarter of it or more. There
+/// each error is linear, so their spread (the largest less the least) is
+/// convex: a search in each such interval finds its least, and the ends
+/// of the intervals are tried on both sides of each jump.
 fn nearest_percent(
   lines : Array[Line],
   math : Array[LineMath],
@@ -1807,6 +1814,8 @@ fn nearest_percent(
   pitch : Double,
   most : Double,
 ) -> Double {
+  let grid = (percent : Double) => (percent * 1000.0).round() / 1000.0
+  let most = grid(most)
   guard lines.length() > 1 && most > 100.0 else { return most }
   let spread = (percent : Double) => {
     let set = set_lines(math, spans, pitch, Some(percent))
@@ -1819,27 +1828,52 @@ fn nearest_percent(
     }
     largest - least
   }
-  // The spread is piecewise linear in the percentage: scan, then refine.
-  let search = (low : Double, high : Double, steps : Int32) => {
-    let mut best = high
-    let mut best_spread = spread(high)
-    for k in 0..<steps {
-      let percent = high - (high - low) * k.to_double() / steps.to_double()
-      let s = spread(percent)
-      if s < best_spread - 1.0e-6 {
-        best = percent
-        best_spread = s
+  // Where `spaced_line` changes: a line's part below its baseline is a
+  // quarter of the line at `m` times its single height.
+  let jumps = [100.0, most]
+  for line in math {
+    let (above, below) = line_extent(line)
+    let m = below / (line_descent * (above + below))
+    if m > 1.0 && m * 100.0 < most {
+      jumps.push(m * 100.0)
+    }
+  }
+  jumps.sort()
+  let mut best = most
+  let mut best_spread = spread(most)
+  let consider = (percent : Double) => {
+    let s = spread(percent)
+    if s < best_spread - 1.0e-6 || (s <= best_spread + 1.0e-6 && percent > best) {
+      best = percent
+      best_spread = s
+    }
+  }
+  consider(100.0)
+  for k in 1..<jumps.length() {
+    // The interval's own percentages: past the jump at its start, up to
+    // the one at its end.
+    let mut low = grid(jumps[k - 1]) + 0.001
+    let mut high = grid(jumps[k])
+    if jumps[k] < most && high >= jumps[k] {
+      high = high - 0.001
+    }
+    guard low <= high else { continue }
+    consider(low)
+    consider(high)
+    while high - low > 0.002 {
+      let a = grid(low + (high - low) / 3.0)
+      let b = grid(high - (high - low) / 3.0)
+      if spread(a) <= spread(b) {
+        high = b
+      } else {
+        low = a
       }
     }
-    best
+    consider(low)
+    consider(grid((low + high) / 2.0))
+    consider(high)
   }
-  let coarse = search(100.0, most, 64)
-  let step = (most - 100.0) / 64.0
-  search(
-    @cmp.maximum(100.0, coarse - step),
-    @cmp.minimum(most, coarse + step),
-    64,
-  )
+  best
 }
 
 ///|
@@ -1851,6 +1885,22 @@ priv struct SetLines {
   /// below its own.
   above : Double
   below : Double
+}
+
+///|
+/// How far a line reaches above and below its baseline single spaced: as
+/// high as `single_line_em` of its largest text, and as far as its
+/// equations reach.
+fn line_extent(line : LineMath) -> (Double, Double) {
+  let single = single_line_em * line.largest
+  match line.reach {
+    Some((above, below)) =>
+      (
+        @cmp.maximum((1.0 - line_descent) * single, above),
+        @cmp.maximum(line_descent * single, below),
+      )
+    None => ((1.0 - line_descent) * single, line_descent * single)
+  }
 }
 
 ///|
@@ -1876,14 +1926,7 @@ fn set_lines(
       Some(percent) => {
         let m = percent / 100.0
         let single = single_line_em * line.largest
-        let (above, below) = match line.reach {
-          Some((above, below)) =>
-            (
-              @cmp.maximum((1.0 - line_descent) * single, above),
-              @cmp.maximum(line_descent * single, below),
-            )
-          None => ((1.0 - line_descent) * single, line_descent * single)
-        }
+        let (above, below) = line_extent(line)
         let (above, below) = spaced_line(above, below, m)
         (above, below, m * single)
       }

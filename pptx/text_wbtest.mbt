@@ -2362,7 +2362,7 @@ test "a turned fraction is placed by its bar, not an overline as wide" {
       #|box 6.36,9.73 15.51x18.24 rot 90 nowrap
       #|  par left spacing 14.66 as 111.08%
       #|    inline "1/(𝑥+𝑦)" NewComputerModernMath 11 #000000 en
-      #|box 6.59,9.51 15.51x18.69 rot 90 nowrap
+      #|box 6.58,9.51 15.51x18.69 rot 90 nowrap
       #|  par left spacing 14.66 as 111.08%
       #|    inline "1/(𝑥̅+̅𝑦̅)" NewComputerModernMath 11 #000000 en
       #|box 6.37,10.52 15.51x16.67 rot 90 nowrap
@@ -2475,7 +2475,7 @@ test "an inline equation broken across wrapped lines keeps its end tag" {
     ),
     content=(
       #|box 10,6.95 56.38x30.22
-      #|  par left spacing 14.66 as 100.01%
+      #|  par left spacing 14.66 as 100%
       #|    inline "𝑎 + 𝑏 + 𝑐 + √(1/2)√(3/4)" NewComputerModernMath 11 #000000 en
       #|
     ),
@@ -2533,7 +2533,7 @@ test "an equation's lines are found from its structure" {
       #|  par left spacing 14.66 as 111.06%
       #|    inline "(𝑎 + 𝑏 + 𝑐 + 𝑑 + 𝑒 + 𝑓 + 𝑔 + ℎ + 𝑖 + 𝑗)" NewComputerModernMath 11 #000000 en
       #|box 10,3.26 62.75x40.18
-      #|  par left spacing 17.45 as 100.02%
+      #|  par left spacing 17.45 as 100%
       #|    "Z " Libertinus Serif 11 #000000 en
       #|    inline "(1/2)/3 + 𝑎 + 𝑏 + 𝑐 + 𝑑" NewComputerModernMath 11 #000000 en
       #|box 10,0.75 61.55x72.66
@@ -2610,19 +2610,19 @@ test "reused content is told apart by where it is drawn" {
     ),
     content=(
       #|box 11.1,6.36 4.38x29.71 nowrap
-      #|  par left spacing 14.66 as 100.01%
+      #|  par left spacing 14.66 as 100%
       #|    inline "1/2" NewComputerModernMath 11 #000000 en
       #|    <br>
       #|    inline "1/2" NewComputerModernMath 11 #000000 en
       #|box 11.1,6.36 177.8x29.71
-      #|  par left spacing 14.66 as 100.01%
+      #|  par left spacing 14.66 as 100%
       #|    inline "1/2" NewComputerModernMath 11 #000000 en
       #|    " A" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    inline "1/2" NewComputerModernMath 11 #000000 en
       #|    " B" Libertinus Serif 11 #000000 en
       #|box 11.1,6.04 39.5x31.92
-      #|  par left spacing 14.66 as 100.01%
+      #|  par left spacing 14.66 as 100%
       #|    inline "1/(𝑎+𝑏+𝑐) + 2/(𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
       #|
     ),
@@ -2652,12 +2652,12 @@ test "an equation breaks where Typst may break it" {
       #|box 10,6.52 50.87x29.32
       #|  par left spacing 14.66 as 111.06%
       #|    inline "(𝑎+𝑏+𝑐)/(𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
-      #|box 10,5.82 62.75x69.05
-      #|  par left spacing 25.4 as 100.05%
+      #|box 10,5.83 62.75x69.02
+      #|  par left spacing 25.4 as 100%
       #|    "Z " Libertinus Serif 11 #000000 en
       #|    inline "((𝑎; 𝑏; 𝑐; 𝑑)) + 𝑒 + 𝑓 + 𝑔" NewComputerModernMath 11 #000000 en
-      #|box 10,3.24 62.75x55.85
-      #|  par left spacing 27.41 as 100.05%
+      #|box 10,3.26 62.75x55.82
+      #|  par left spacing 27.41 as 100%
       #|    "Z " Libertinus Serif 11 #000000 en
       #|    inline "(𝑎; 𝑏; 𝑐; 𝑑)=^def𝑥 + 𝑦" NewComputerModernMath 11 #000000 en
       #|box 23.81,7.91 152.38x43.35
@@ -2696,17 +2696,15 @@ test "reused content of different lengths says nothing of its place" {
   // radical) in the next: where it is drawn tells its row.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
   inspect(
-    boxes(page + "#let f(t) = [#t]\n$ #f(\"x\") \\\\ #f(\"yyyyy\") $") +
-    boxes(
-      page + "#let r(x) = $sqrt(#x)$\n$ #r($1$) \\\\ #r($mat(a; b; c; d)$) $",
-    ),
+    boxes(page + "#let f(t) = [#t]\n$ #f(\"x\") \\ #f(\"yyyyy\") $") +
+    boxes(page + "#let r(x) = $sqrt(#x)$\n$ #r($1$) \\ #r($mat(a; b; c; d)$) $"),
     content=(
-      #|box 23.81,8.25 152.38x12.93
-      #|  par center spacing 14.66 as 100%
-      #|    display "x \ yyyyy" NewComputerModernMath 11 #000000 en
-      #|box 23.81,8.92 152.38x59.23
-      #|  par center spacing 59.23 as 100%
-      #|    display "√1 \ √(𝑎; 𝑏; 𝑐; 𝑑)" NewComputerModernMath 11 #000000 en
+      #|box 23.81,4.74 152.38x24.82
+      #|  par center spacing 11.89 as 100%
+      #|    display "x ; yyyyy" NewComputerModernMath 11 #000000 en
+      #|box 23.81,8.77 152.38x80.99
+      #|  par center spacing 66.06 as 100%
+      #|    display "√1; √(𝑎; 𝑏; 𝑐; 𝑑)" NewComputerModernMath 11 #000000 en
       #|
     ),
   )
@@ -2721,14 +2719,14 @@ test "a fraction's bar is the one that holds its parts" {
   let half = "#let half(a, b) = math.frac(a, b)\n"
   inspect(
     boxes(narrow + half + "$half(1, 2)/3 + a + b + c + half(4, 5)$") +
-    boxes(page + half + "$ half(1, 2)/3 \\\\ half(4, 5) $"),
+    boxes(page + half + "$ half(1, 2)/3 \\ half(4, 5) $"),
     content=(
-      #|box 10,3.5 58.82x33.54
-      #|  par left spacing 14.66 as 100.01% indent 1.55
+      #|box 10,3.17 58.82x33.54
+      #|  par left spacing 14.66 as 100% indent 1.55
       #|    inline "(1/2)/3 + 𝑎 + 𝑏 + 𝑐 + 4/5" NewComputerModernMath 11 #000000 en
-      #|box 23.81,8.39 152.38x26.98
-      #|  par center spacing 26.98 as 100%
-      #|    display "(1/2)/3 \ 4/5" NewComputerModernMath 11 #000000 en
+      #|box 23.81,8.58 152.38x56.62
+      #|  par center spacing 29.83 as 100%
+      #|    display "(1/2)/3; 4/5" NewComputerModernMath 11 #000000 en
       #|
     ),
   )
@@ -2751,8 +2749,8 @@ test "an equation's structure is read with its styles" {
       #|box 10,6.52 50.87x29.32
       #|  par left spacing 14.66 as 111.06%
       #|    inline "(𝑎+𝑏+𝑐)/(𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
-      #|box 10,5.82 62.75x69.05
-      #|  par left spacing 25.4 as 100.05%
+      #|box 10,5.83 62.75x69.02
+      #|  par left spacing 25.4 as 100%
       #|    "Z " Libertinus Serif 11 #000000 en
       #|    inline "((𝑎; 𝑏; 𝑐; 𝑑)) + 𝑒 + 𝑓 + 𝑔" NewComputerModernMath 11 #000000 en
       #|box 10,6.52 24.14x14.66 nowrap
@@ -2828,6 +2826,120 @@ test "a tall line's spacing is not counted twice" {
   // would space it again. The box stays on the page.
   let narrow = "#set page(width: 80pt, height: 200pt, margin: 10pt)\n"
   let out = boxes(narrow + "Z $mat(a; b; c; d) limits(=)^\"def\" x + y$")
-  inspect(out.contains(" as 100.05%"), content="true")
+  inspect(out.contains(" as 100%\n"), content="true")
   inspect(out.contains("box 10,-"), content="false")
+}
+
+///|
+test "reused content is placed by where it is drawn across rows" {
+  // A fraction drawn in two rows of a display equation, and an operator
+  // drawn three times in a row: their sources tell no piece. A fraction's
+  // parts are on either side of its bar; a piece Typst may break after
+  // is not where the piece before it is.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  let narrow = "#set page(width: 80pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "#let f = $123/456$\n$ #f \\ #f $") +
+    boxes(
+      narrow + "#let plus = $+$\nZ $mat(a; b; c; d) #plus e #plus f #plus g$",
+    ),
+    content=(
+      #|box 23.81,8.48 152.38x53.79
+      #|  par center spacing 53.79 as 100%
+      #|    display "123/456; 123/456" NewComputerModernMath 11 #000000 en
+      #|box 10,9.56 62.75x68.77
+      #|  par left spacing 27.41 as 100%
+      #|    "Z " Libertinus Serif 11 #000000 en
+      #|    inline "(𝑎; 𝑏; 𝑐; 𝑑) + 𝑒 + 𝑓 + 𝑔" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a fraction in a fraction of the same source has the outer bar" {
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#let half(a, b) = math.frac(a, b)\nA $half(half(1, 2), 3)$ B",
+    ),
+    content=(
+      #|box 10,2.8 180x20.12
+      #|  par left spacing 14.39 as 109%
+      #|    "A " Libertinus Serif 11 #000000 en
+      #|    inline "(1/2)/3" NewComputerModernMath 11 #000000 en
+      #|    " B" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a text size set on all of an equation inside it is its size" {
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 200pt, margin: 10pt)\n$text(size: #30pt, a/b)$",
+    ),
+    content=(
+      #|box 13,-5.09 13.02x41.72 nowrap
+      #|  par left spacing 39.99 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 30 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "an equation's pieces have Typst's classes, breaks and spaces" {
+  // A minus after a relation or an opening delimiter is unary: no break,
+  // no space; source spaces are no pieces. Two relations in a row break
+  // only after the second; a binary operator before a closing delimiter
+  // does not break; script size has no space; explicit spacing stops
+  // automatic spacing; a final linebreak starts no row.
+  let shape = (math : String) => {
+    let report = @doc.Document([@doc.Markup("$" + math + "$")]).compile_paged(
+      @doc.DocWorld::in_memory(),
+    )
+    let mut found = None
+    fn find(block : Block) -> Unit {
+      if block.elem.bind(@library.EquationElem::of) is Some(eq) {
+        found = Some(equation_shape(eq.body(), whole=false))
+      }
+      for child in block.children {
+        if child is Sub(sub) && found is None {
+          find(sub)
+        }
+      }
+    }
+    find(walk(report.unwrap())[0].root)
+    let shape = found.unwrap()
+    let pieces = shape.pieces.map(p => {
+      let breaks = if p.breaks { "|" } else { "" }
+      let after = (p.after * 18.0).round().to_int()
+      "\{@debug.to_string(p.class)}\{breaks}" +
+      (if after > 0 { "+\{after}" } else { "" })
+    })
+    "rows \{shape.rows}: " + pieces.join(" ")
+  }
+  inspect(
+    [
+      shape("a = - b + c"),
+      shape("a + (- b)"),
+      shape("a = = b"),
+      shape("(a +)"),
+      shape("x_(a + b)"),
+      shape("a + #h(1em) - b"),
+      shape("sin - x"),
+      shape("a + b \\ "),
+    ].join("\n"),
+    content=(
+      #|rows 1: Alphabetic+5 Relation|+5 Vary Alphabetic+4 Binary|+4 Alphabetic
+      #|rows 1: Alphabetic+4 Binary|+4 Opening Vary Alphabetic Closing
+      #|rows 1: Alphabetic+5 Relation Relation|+5 Alphabetic
+      #|rows 1: Opening Alphabetic+4 Binary Closing
+      #|rows 1: Alphabetic
+      #|rows 1: Alphabetic+4 Binary| Vary Alphabetic
+      #|rows 1: Large+3 Vary Alphabetic
+      #|rows 1: Alphabetic+4 Binary|+4 Alphabetic
+    ),
+  )
 }

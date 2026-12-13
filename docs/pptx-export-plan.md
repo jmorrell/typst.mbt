@@ -467,7 +467,12 @@ XML.
       grows a line to its equations before spacing it, so Typst's pitch
       between lines that an equation made taller would count the
       equation twice (measured: `equations` p1 2.2pt off, from 3.0pt;
-      `spacing` p11 1.8pt, from 2.6pt);
+      `spacing` p11 1.8pt, from 2.6pt). The percentages are those
+      DrawingML holds (thousandths); between the points where the model
+      below jumps (100%, and where a line's part below its baseline stops
+      being a quarter of it) each baseline is linear in the percentage,
+      so the spread of the errors is convex there and its least is
+      found exactly, with the ends of each piece tried;
     - a line spaced at `m` times single spacing (`spcPct`, `m` over 1)
       is `m` times as high as the line single spaced, which reaches as
       far as its text (0.9em above the baseline and 0.3em below) and its
@@ -496,10 +501,11 @@ XML.
 
     So a display equation is single spaced; the emitter writes the space
     above it as the space after the paragraph above. A paragraph with
-    inline equations gets Typst's pitch as a percentage of 1.2em, at least
-    100%: its text lines keep their places. Each line holding an equation
-    is set single spaced to its equations' extents, then spaced
-    (`set_lines`, `line_math`), which places the paragraphs after it.
+    inline equations gets the percentage of 1.2em, from 100% to Typst's
+    pitch, that sets its lines nearest Typst's (`nearest_percent`,
+    above). Each line holding an equation is set single spaced to its
+    equations' extents, then spaced (`set_lines`, `line_math`), which
+    places the paragraphs after it.
     The ink is read from the line's items before a fraction's parts are
     read into the line (`Line.equations`), where they take the bar's
     place: lines, and the pieces of lines set apart, are split as Typst
@@ -1088,15 +1094,19 @@ XML.
     has its base's; another
     piece, or a glyph that may be off the baseline (a fence's delimiter,
     stretched about the axis; a large operator, centred on it), is at
-    the baseline of the piece after it in its row, as Typst breaks only
-    after a piece, else at the equation's end tag's. The structure is
-    read as the formula is (styles from inside the equation, an `lr`'s
-    pieces by `lr_parts`). A line's baseline is the one most of its
+    the baseline of the piece after it in its row, where Typst cannot
+    break between them, else, in the last row, at the equation's end
+    tag's; with a break possible between, it is placed by where it is.
+    The structure is read as the formula is (styles from inside the
+    equation, an `lr`'s pieces by `lr_parts`; source spaces and
+    alignment points are no pieces, and `h` stops automatic spacing, as
+    in `preprocess`). A line's baseline is the one most of its
     pieces say, where no text and no end tag gives it. Content drawn
     twice (`#let`) has one source in several places, which tells none of
     them, and its glyphs are placed by where they are, as an equation
     not read is (below); not merged into another row of a display
-    equation. An inline equation of several rows is one frame,
+    equation, but for a fraction's parts on either side of its bar
+    (`across_bar`). An inline equation of several rows is one frame,
     one line, as is a display equation's equation array; other display
     rows are lines of their own. An equation not read into a formula has
     its limits and stacked parts told by where they are
@@ -1108,9 +1118,10 @@ XML.
     keeps the next pieces up to one Typst may break after
     (`RowPiece::breaks`: a binary operator or relation as Typst resolves
     it, so not a unary minus) off the line, with the space after the
-    operator ending the line (`RowPiece::after`: medium after a binary
-    operator, thick after a relation, none after a horizontal fraction's
-    slash; `equation_segment`). Measured: `equations` p7 within 1pt.
+    operator ending the line (`RowPiece::after`, as
+    `math_spacing_between` spaces it: medium around a binary operator,
+    thick around a relation, none in script size or after a horizontal
+    fraction's slash; `equation_segment`). Measured: `equations` p7 within 1pt.
     Whether PowerPoint breaks inside an equation's delimiters, where
     Typst breaks a fenced body, is not measured.
     A delimiter assembled from
