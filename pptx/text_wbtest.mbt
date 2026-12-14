@@ -1467,20 +1467,34 @@ test "loose text far apart is not one paragraph" {
 }
 
 ///|
-test "content placed in an inline box is apart from its paragraph" {
+test "content placed in an inline box off its line is apart from its paragraph" {
   // A diagram's labels on a canvas in a line of text: each is where it is
   // placed, a box of its own, not a line of the paragraph or of the label
-  // beside it; the paragraph goes on after the canvas.
+  // beside it; the paragraph goes on after the canvas. Placed text on the line (a
+  // badge, a custom list number) stays in its paragraph, which keeps its
+  // title and its list's indent and numbering.
+  let page = "#set page(width: 400pt, height: 150pt, margin: 20pt)\n#set text(size: 20pt)\n"
   inspect(
     boxes(
+      page +
       (
-        #|#set page(width: 300pt, height: auto, margin: 20pt)
-        #|#set text(size: 20pt)
         #|Before #box(width: 150pt, height: 60pt, {
         #|  place(top + left, move(dy: 12pt, box(inset: 4pt)[Source]))
         #|  place(top + left, move(dx: 65pt, box(inset: 4pt)[edit]))
         #|}) after.
       ),
+    ) +
+    boxes(page + "See #box(width: 0.75em, height: 0.65em)[#place[X]] here.") +
+    boxes(
+      page +
+      "= Release #box(width: 1em, height: 1em, fill: yellow, radius: 50%)[#place(center + horizon)[2]]",
+    ) +
+    boxes(
+      page + "- #box(width: 2em, height: 0.65em)[#place[Tip]] first\n\n- second",
+    ) +
+    boxes(
+      page +
+      "#set enum(numbering: n => box(width: 1em, height: 0.65em)[#place[#n.]])\n+ First\n+ Second",
     ),
     content=(
       #|box 20,60 58.2x26 nowrap
@@ -1495,6 +1509,23 @@ test "content placed in an inline box is apart from its paragraph" {
       #|box 228.2,60 45.66x26 nowrap
       #|  par left spacing 26
       #|    " after." Libertinus Serif 20 #000000 en
+      #|box 20,13.16 360x26
+      #|  par left spacing 26
+      #|    "See X here." Libertinus Serif 20 #000000 en
+      #|box 20,21 131.35x36 heading [title]
+      #|  par left spacing 36
+      #|    "Release 2" Libertinus Serif 28 #000000 en bold
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,13.16 360x63
+      #|  par left spacing 26 margin 17.02 indent -17.02 bullet "•"
+      #|    "Tip first" Libertinus Serif 20 #000000 en
+      #|  par left spacing 26 before 11 margin 17.02 indent -17.02 bullet "•"
+      #|    "second" Libertinus Serif 20 #000000 en
+      #|box 20,13.16 360x52
+      #|  par left spacing 26 margin 30 indent -30 number ArabicPeriod from 1
+      #|    "First" Libertinus Serif 20 #000000 en
+      #|  par left spacing 26 margin 30 indent -30 number ArabicPeriod from 1
+      #|    "Second" Libertinus Serif 20 #000000 en
       #|
     ),
   )
@@ -3434,6 +3465,7 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
     side: None,
     drawn_over: false,
     last_par: None,
+    extents: page.extents,
     equations: [],
     drawings: [],
     pieces: [],

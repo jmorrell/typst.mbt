@@ -304,6 +304,7 @@ fn Walker::push(self : Walker, block : Block) -> Unit {
     _ => self.current()
   }
   container.children.push(Sub(block))
+  block.line = self.open_lines.last().map(line => (line.par, line.index))
   let loc = block.elem.bind(elem => elem.location())
   self.remember(loc, block)
   self.stack.push((loc, block))

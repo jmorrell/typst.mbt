@@ -283,9 +283,11 @@ XML.
     box.
   - Text turned or scaled unlike its paragraph (an inline `rotate`) gets a
     box of its own; `place` content is a block (`Placed`) of its own,
-    also in an inline box of a paragraph (a fletcher or CeTZ canvas in a
-    line: each label is where it is placed, not a line of the paragraph),
-    which goes on after it.
+    also in an inline box of a paragraph where some of its text is off
+    the baseline of the line it is in by more than a quarter of its size
+    (a fletcher or CeTZ canvas in a line: each label is where it is
+    placed, not a line of the paragraph), which goes on after it. Placed
+    text on the line (a badge, a custom list number) stays in it.
 - **Lines.**
   - Items are sorted left to right, keeping an equation's pieces together:
     layout keeps a run against the paragraph's direction in reading order.

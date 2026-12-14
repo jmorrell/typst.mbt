@@ -35,6 +35,9 @@ priv struct Block {
   /// (`@library.Mark::InlineEquation`). It draws nothing, so it is no
   /// child.
   marks : Array[Placed]
+  /// The paragraph line its start tag is in, by its paragraph's id and
+  /// its index (`MarkedLine`): of an inline box it is in.
+  mut line : (Int32, Int32)?
 }
 
 ///|
@@ -226,6 +229,7 @@ fn Block::new(kind : BlockKind, elem : @library.Content?) -> Block {
     start_at: @library.Point::zero(),
     children: [],
     marks: [],
+    line: None,
   }
 }
 
@@ -270,5 +274,6 @@ fn Block::continuation(self : Block, start : Region?) -> Block {
     start_at: @library.Point::zero(),
     children: [],
     marks: [],
+    line: None,
   }
 }

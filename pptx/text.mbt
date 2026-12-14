@@ -495,6 +495,8 @@ priv struct Collector {
   mut drawn_over : Bool
   /// The last paragraph started, which a continuation goes on.
   mut last_par : TextUnit?
+  /// The page's paragraph lines, by their paragraphs' ids and indices.
+  extents : Map[(Int32, Int32), LineExtent]
   /// The page's equations, by number, if PowerPoint can show them.
   equations : Array[EquationPlan?]
   /// The baseline of each piece of the page's equations, by its index
@@ -544,6 +546,7 @@ fn plan_text(
     side: None,
     drawn_over: false,
     last_par: None,
+    extents: page.extents,
     equations: [],
     drawings: [],
     pieces: [],
@@ -1438,22 +1441,62 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
         } else {
           self.gather(sub, Collector::number_ctx(ctx))
         }
-      // Content placed in an inline box of the paragraph (a diagram's
-      // labels on its canvas) is positioned on its own, in its own boxes,
-      // as it is outside paragraphs (`walk`); the paragraph goes on after
-      // it.
-      Sub({ kind: Placed, .. } as sub) => {
-        let (open, side, last_par) = (self.open, self.side, self.last_par)
-        self.close()
+      // Content placed in an inline box of the paragraph off its line (a
+      // diagram's labels on its canvas) is positioned on its own, in its
+      // own boxes, as it is outside paragraphs (`walk`); the paragraph
+      // goes on after it. Placed text on the line (a badge's) stays in it.
+      Sub({ kind: Placed, .. } as sub) if self.off_line(sub) => {
+        let saved = (
+          self.open,
+          self.side,
+          self.last_par,
+          self.label,
+          self.drawn_over,
+        )
+        self.open = None
+        self.side = None
+        self.label = None
+        self.drawn_over = false
         self.walk(sub, sub, self.within(sub, ctx))
         self.close()
+        let (open, side, last_par, label, drawn_over) = saved
         self.open = open
         self.side = side
         self.last_par = last_par
+        self.label = label
+        self.drawn_over = drawn_over
       }
       Sub(sub) => self.gather(sub, self.within(sub, ctx))
     }
   }
+}
+
+///|
+/// Whether text placed in a paragraph's line (`Block::line`) is off it:
+/// some of it is not on the line's baseline, by more than a quarter of
+/// its size.
+fn Collector::off_line(self : Collector, block : Block) -> Bool {
+  guard block.line is Some(key) && self.extents.get(key) is Some(extent) else {
+    return false
+  }
+  fn off(block : Block) -> Bool {
+    block.children
+    .iter()
+    .any(child => {
+      match child {
+        Leaf({ item: Text(text), pos, region, .. }) => {
+          // Its size on the page, along the line's vertical (`down`).
+          let ts = region.ts
+          let scale = (ts.kx.get() * ts.kx.get() + ts.sy.get() * ts.sy.get()).sqrt()
+          (down(region, pos) - extent.baseline).abs() >
+          0.25 * text.size.to_pt() * scale
+        }
+        Leaf(_) => false
+        Sub(sub) => off(sub)
+      }
+    })
+  }
+  off(block)
 }
 
 ///|
