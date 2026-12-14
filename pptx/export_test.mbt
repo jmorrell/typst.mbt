@@ -389,6 +389,148 @@ test "text becomes text boxes that PowerPoint can edit" {
 }
 
 ///|
+test "an underline keeps its stroke's colour and thickness" {
+  // As layout draws it: set on the element or by a set rule, folded (a
+  // thickness keeps the set rule's paint), a thickness in em at the
+  // underline's size. Where it is PowerPoint's own (the text's colour,
+  // the font's thickness), nothing is written; a hidden underline draws
+  // nothing and does not warn.
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 400pt, height: 300pt, margin: 20pt)
+      #|#underline(stroke: 1.5pt + red)[red] #underline(stroke: blue)[blue]
+      #|#underline(stroke: 2pt)[thick] #underline[plain]
+      #|#underline(stroke: 0.1em)[small #text(size: 30pt)[large]]
+      #|#hide[#underline(stroke: gradient.linear(red, blue))[hidden]]
+      #|#set underline(stroke: green)
+      #|#underline[set] #text(size: 20pt)[#underline(stroke: 0.1em)[em]]
+    ),
+  )
+  debug_inspect(warnings, content="[]")
+  let xml = slide_xml(deck.unwrap(), 0)
+  inspect(
+    xml
+    .split("<a:r>")
+    .drop(1)
+    .filter(r => r.contains(" u=\"sng\""))
+    .map(r => {
+      let r = r.to_owned()
+      let text = between(r, "<a:t>", "</a:t>")
+      let line = if r.contains("<a:uLn") {
+        "<a:uLn" + between(r, "<a:uLn", "/>") + "/>"
+      } else {
+        ""
+      }
+      let fill = if r.contains("<a:uFill>") {
+        "<a:uFill>" + between(r, "<a:uFill>", "</a:uFill>") + "</a:uFill>"
+      } else {
+        ""
+      }
+      "\{text}: \{line}\{fill}"
+    })
+    .join("\n"),
+    content=(
+      #|red: <a:uLn w="19050"/><a:uFill><a:solidFill><a:srgbClr val="FF4136"/></a:solidFill></a:uFill>
+      #|blue: <a:uFill><a:solidFill><a:srgbClr val="0074D9"/></a:solidFill></a:uFill>
+      #|thick: <a:uLn w="25400"/>
+      #|plain: 
+      #|small : <a:uLn w="13970"/>
+      #|large: <a:uLn w="13970"/>
+      #|set: <a:uFill><a:solidFill><a:srgbClr val="2ECC40"/></a:solidFill></a:uFill>
+      #|em: <a:uLn w="25400"/><a:uFill><a:solidFill><a:srgbClr val="2ECC40"/></a:solidFill></a:uFill>
+    ),
+  )
+}
+
+///|
+test "an underline is where layout draws it, on each run it underlines" {
+  // Layout says which text it underlines and with what: a line wrapped
+  // under a background underline, a descender the line evades, lowered
+  // text keep the stroke; a show rule that replaces the underline leaves
+  // none, nor does gradient text with an underline of its own paint, nor
+  // a line of no thickness, which leaves the one around it. Text whose
+  // marks are raised apart is written once, underlined. In an equation,
+  // text is underlined but not glyphs.
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 140pt, height: 300pt, margin: 10pt)
+      #|#underline(background: true, stroke: 2pt + red)[A longer first line \ Short]
+      #|
+      #|#underline(stroke: 2pt + red)[a#text(fill: blue)[g]b]
+      #|
+      #|#underline(stroke: red + 2pt, evade: false)[up #text(baseline: 2pt)[down]]
+      #|
+      #|#[#show underline: it => it.body
+      #|#underline(stroke: red)[replaced]]
+      #|
+      #|#text(fill: gradient.linear(red, blue))[#underline[grad]]
+      #|
+      #|#underline(stroke: 0pt)[none]
+      #|
+      #|#underline(stroke: 2pt + red)[#text(lang: "ar")[ثنائي]]
+      #|
+      #|#underline(stroke: 2pt + red)[p̂ hat]
+      #|
+      #|#underline(stroke: 2pt + red)[outer #underline(stroke: 0pt)[inner]]
+      #|
+      #|#underline(stroke: 2pt + red)[$x + #box[boxed]$]
+    ),
+  )
+  debug_inspect(
+    warnings,
+    content=(
+      #|[
+      #|  "PPTX export does not support gradients on text yet",
+      #|  "PowerPoint's equations cannot hold `box`",
+      #|  "PowerPoint cannot raise or lower text in a line without making it smaller",
+      #|]
+    ),
+  )
+  let xml = slide_xml(deck.unwrap(), 0)
+  inspect(
+    xml
+    .split("<a:r>")
+    .drop(1)
+    .map(r => {
+      let r = r.to_owned()
+      let text = between(r, "<a:t>", "</a:t>")
+      let u = if r.contains(" u=\"sng\"") { "u" } else { "-" }
+      let line = if r.contains("<a:uLn") {
+        " <a:uLn" + between(r, "<a:uLn", "/>") + "/>"
+      } else {
+        ""
+      }
+      let fill = if r.contains("<a:uFill>") {
+        " " + between(between(r, "<a:uFill>", "</a:uFill>"), "val=\"", "\"")
+      } else {
+        ""
+      }
+      "\{text}: \{u}\{line}\{fill}"
+    })
+    .join("\n"),
+    content=(
+      #|A longer first line: u <a:uLn w="25400"/> FF4136
+      #|Short: u <a:uLn w="25400"/> FF4136
+      #|a: u <a:uLn w="25400"/> FF4136
+      #|g: u <a:uLn w="25400"/> FF4136
+      #|b: u <a:uLn w="25400"/> FF4136
+      #|up down: u <a:uLn w="25400"/> FF4136
+      #|replaced: -
+      #|grad: u
+      #|none: -
+      #|ثنائي: u <a:uLn w="25400"/> FF4136
+      #|p̂ hat: u <a:uLn w="25400"/> FF4136
+      #|outer inner: u <a:uLn w="25400"/> FF4136
+      #|𝑥: -
+      #| : -
+      #|+: -
+      #| : -
+      #|boxed: u <a:uLn w="25400"/> FF4136
+    ),
+  )
+}
+
+///|
 test "text properties stay within DrawingML's ranges" {
   let (deck, _, _) = export_markup(
     (
@@ -1688,6 +1830,136 @@ test "an empty line's break is at its size, turned or with other edges" {
       #|2400 1600 2400 1600
       #|1600 1600 1600 1600
       #|1600 1600 1600 1600 1600 1600
+    ),
+  )
+}
+
+///|
+test "a marker is drawn as Typst draws it" {
+  // PowerPoint draws a number in the font of its paragraph's first run, so
+  // a zero-width space in the number's font leads where the text's first
+  // run is in another, or where no run comes first (an equation, a break),
+  // with none of the text's spacing or decorations; it draws a bullet that may be an emoji only as text
+  // (U+FE0E), and the others as they are.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(font: "Libertinus Serif")
+      #|+ `code` first
+      #|+ plain second
+      #|+ $x$ is positive
+      #|+ #text(tracking: 4pt)[`spaced`] out
+      #|+ \ broken
+      #|+ #underline[`lined`] code
+      #|#list(marker: [▪])[square]
+      #|#list(marker: [✔])[check]
+      #|#list(marker: [•])[dot]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  // The fallback for viewers without math repeats the shape.
+  let xml = slide_xml(deck, 0)
+    .split("<mc:Fallback>")
+    .mapi((k, part) => {
+      if k == 0 {
+        part.to_owned()
+      } else {
+        part.to_owned().split("</mc:Fallback>").drop(1).collect().join("")
+      }
+    })
+    .collect()
+    .join("")
+  inspect(
+    xml
+    .split("<a:p>")
+    .drop(1)
+    .map(p => {
+      let p = p.to_owned()
+      let bullet = if p.contains("<a:buChar") {
+        let c = between(p, "<a:buChar char=\"", "\"")
+        c
+        .iter()
+        .map(c => "U+" + c.to_int().to_string(radix=16))
+        .collect()
+        .join(" ")
+      } else {
+        "number"
+      }
+      let first = between(p, "<a:t>", "</a:t>")
+      let run = between(p, "<a:r>", "</a:r>")
+      let font = between(run, "<a:latin typeface=\"", "\"")
+      let font = if run.contains(" spc=") { font + ", spaced" } else { font }
+      let font = if run.contains(" u=\"sng\"") {
+        font + ", underlined"
+      } else {
+        font
+      }
+      "\{bullet}: first run \{first.iter().map(c => if c == '\u{200B}' { "ZWSP" } else { c.to_string() }).collect().join("")} in \{font}"
+    })
+    .join("\n"),
+    content=(
+      #|number: first run ZWSP in +mn-lt
+      #|number: first run plain second in +mn-lt
+      #|number: first run ZWSP in +mn-lt
+      #|number: first run ZWSP in +mn-lt
+      #|number: first run ZWSP in +mn-lt
+      #|number: first run ZWSP in +mn-lt
+      #|U+25aa U+fe0e: first run square in +mn-lt
+      #|U+2714 U+fe0e: first run check in +mn-lt
+      #|U+2022: first run dot in +mn-lt
+    ),
+  )
+}
+
+///|
+test "an inline equation alone on its line stays inline" {
+  // PowerPoint would set it as a display equation, centred in its cell: a
+  // zero-width space with no link follows an equation alone on its line,
+  // and none follows one with text beside it or a display equation.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: 300pt)
+      #|#table(columns: (1fr, 1fr), [$x^2 + y^2$], [Text])
+      #|
+      #|#table(columns: (1fr, 1fr), [$a$ and text], [#link("https://example.org")[$b$]])
+      #|
+      #|#table(columns: (1fr, 1fr), [$ c $], [$d$ \ $e$])
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  // The fallback for viewers without math repeats each table.
+  let xml = slide_xml(deck, 0)
+    .split("<mc:Fallback>")
+    .mapi((k, part) => {
+      if k == 0 {
+        part.to_owned()
+      } else {
+        part.to_owned().split("</mc:Fallback>").drop(1).collect().join("")
+      }
+    })
+    .collect()
+    .join("")
+  inspect(
+    xml
+    .split("<a:tc>")
+    .drop(1)
+    .map(cell => {
+      let cell = cell.to_owned()
+      let spaces = cell.split("<a:t>\u{200B}</a:t>").count() - 1
+      let linked = cell
+        .split("<a:r>")
+        .filter(r => r.contains("\u{200B}") && r.contains("hlinkClick"))
+        .count()
+      let display = cell.contains("m:oMathPara")
+      "spaces \{spaces}, linked \{linked}, display \{display}"
+    })
+    .join("\n"),
+    content=(
+      #|spaces 1, linked 0, display false
+      #|spaces 0, linked 0, display false
+      #|spaces 0, linked 0, display false
+      #|spaces 1, linked 0, display false
+      #|spaces 0, linked 0, display true
+      #|spaces 2, linked 0, display false
     ),
   )
 }

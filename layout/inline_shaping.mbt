@@ -689,6 +689,11 @@ fn ShapedText::build(
       glyphs,
     }
     let width = item.width()
+    // The underline's stroke, for exporters (not upstream; see
+    // `@library.Mark`), before `OwnText`, which is right before its text.
+    if underline_stroke(decos, item) is Some(stroke) {
+      frame.push(pos, Mark(Underline(stroke)))
+    }
     // How far the font raised the item off its run's baseline (a mark
     // over a letter, a glyph of a cascading word): not a script's shift,
     // which raises the run.

@@ -685,8 +685,20 @@ XML.
     recognised by adjacency: a horizontal line (or, in a highlight, a filled
     unstroked rect) next to a text item in the same region that spans the
     shape's x range. They are then skipped, so they aren't drawn twice.
-    PowerPoint has no overline: it warns and is dropped. Underline colour
-    and thickness are not kept.
+    PowerPoint has no overline: it warns and is dropped. Text is
+    underlined where layout says it is (`Mark::Underline`, before each
+    text item it underlines), so a show rule that replaces an underline
+    leaves none, nor one of no thickness (the one around it stays), and
+    in an equation only text is underlined, not glyphs, as Typst draws it.
+    The mark gives the stroke layout draws with (folded with its set rules,
+    an em thickness at the underline's size, on each line and under a
+    descender the line evades), kept as the run's underline fill
+    (`uFill`) and line width (`uLn`, scaled with the text, at most
+    DrawingML's 1584pt) where they are not what PowerPoint draws itself:
+    the text's colour and the font's thickness. Its offset,
+    extent, dash and evasion of descenders are not kept, nor a strike's
+    stroke (DrawingML has none), nor an underline of text in an equation
+    PowerPoint shows (`$"total" = x$`).
   - A highlight takes the fill of the first filled shape inside it, and its
     alpha is flattened over white, since PowerPoint draws highlights opaque.
   - Synthesised `sub`/`super` shrink the text, so the run is written at the
@@ -797,7 +809,18 @@ XML.
     interrupt, and any other paragraph at that level or above starts a
     new count at its own number.
   - The marker's font, size (25–400%) and colour are set where they differ
-    from the text after it.
+    from the text after it. PowerPoint (16.115) draws an automatic number
+    in the font of its paragraph's first run whatever `buFont` says
+    (measured: a number in Calibri before Consolas text came out in
+    Consolas, and before text in a font it lacks, larger), so a
+    zero-width space in the number's font leads such a paragraph, and
+    one that starts with no run (an equation, a break), as large as the
+    first text and with none of its spacing, decorations or link. Known
+    limit: one who deletes it in PowerPoint gets the number in the text's
+    font. It draws a bullet character in `buFont`, but none that may be
+    an emoji (Extended_Pictographic: `▪`, `▫`, `▶`, `✔`, `♦`, `◾`), in any
+    font, unless it asks to be text (U+FE0E, which such a bullet gets;
+    one with no text variation, `★`, is drawn the same with it).
   - Typst aligns numbers at their end by default and PowerPoint at their
     start, so the paragraphs of one level of a list share the widest
     label's indent.
@@ -1298,7 +1321,9 @@ XML.
     `equation_segment`). Measured: `equations` p7 within 1pt.
     Whether PowerPoint breaks inside an equation's delimiters, where
     Typst breaks a fenced body, is not measured.
-    A delimiter assembled from
+    PowerPoint sets an inline equation alone on its line as a display
+    one, centred in the box (a table cell): a zero-width space after it
+    keeps it inline. A delimiter assembled from
     pieces is as wide as its widest piece. Its line is as tall as the
     equation above its baseline, so that the box holds it.
   - Runs and structures carry DrawingML run properties as PowerPoint
@@ -1371,7 +1396,8 @@ XML.
     off: PowerPoint 16.115 ignores `u="none"` on hyperlinked text. It draws
     that underline with the run's underline fill, though, so a link Typst
     doesn't underline gets `<a:uFill><a:noFill/></a:uFill>`; an underlined
-    link keeps `u="sng"` and the text's colour. Measured in PowerPoint
+    link keeps `u="sng"` and the text's colour, or its stroke's paint
+    where that is another (above). Measured in PowerPoint
     through the clipboard (`terms` p3, §6.6). Someone who underlines such a
     link in PowerPoint sees no underline until they set its colour.
 

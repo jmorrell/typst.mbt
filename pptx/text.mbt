@@ -170,6 +170,14 @@ priv enum Piece {
 }
 
 ///|
+/// The style of a piece's text.
+fn Piece::style(self : Piece) -> RunStyle {
+  match self {
+    Run(_, style) | LineBreak(style) | Math(_, style) => style
+  }
+}
+
+///|
 /// An equation that PowerPoint's equations show.
 #derive(Eq)
 priv struct EquationPlan {
@@ -244,6 +252,11 @@ priv struct RunStyle {
   /// percent of the size.
   baseline : Int32
   underline : Bool
+  /// The colour and width, in points, of an underline whose stroke sets
+  /// them; else the text's colour and the font's thickness, as
+  /// PowerPoint draws its own.
+  underline_color : Rgba?
+  underline_width : Double?
   strike : Bool
   highlight : Rgba?
   /// Where the text links to.
@@ -263,7 +276,6 @@ priv struct PageFit {
 /// What the content around a text item adds to it.
 priv struct Context {
   deco : Decorations
-  underline : Bool
   strike : Bool
   highlight : Rgba?
   /// -1 in a subscript, 1 in a superscript.
@@ -358,6 +370,12 @@ priv struct Item {
   tracking : Double?
   /// Its place in the page's drawing order.
   order : Int32
+  /// Whether layout underlines it (`@library.Mark::Underline`), and the colour and width,
+  /// in points on the slide, of the line, where they are not PowerPoint's
+  /// own: the text's colour and the font's thickness.
+  underline : Bool
+  underline_color : Rgba?
+  underline_width : Double?
 }
 
 ///|
@@ -432,6 +450,8 @@ priv struct Collector {
   warnings : Warnings
   faces : Map[@library.FontInstance, Face]
   links : Links
+  /// `PageModel::underlines`.
+  underlines : Array[@library.FixedStroke?]
   entries : Array[Entry]
   /// The unit that receives text: the paragraph being gathered, or the
   /// text found directly in a block.
@@ -487,6 +507,7 @@ fn plan_text(
     warnings,
     faces: Map([]),
     links: page.links,
+    underlines: page.underlines,
     entries: [],
     open: None,
     side: None,
@@ -504,7 +525,6 @@ fn plan_text(
   }
   let ctx = {
     deco: Decorations::none(),
-    underline: false,
     strike: false,
     highlight: None,
     script: 0,
@@ -1565,7 +1585,6 @@ fn same_transform(a : Item, b : Item) -> Bool {
 fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context {
   let ctx = { ..ctx, deco: ctx.deco.within(block.kind), }
   match block.kind {
-    Inline(Underline) => { ..ctx, underline: true, }
     Inline(Strike) => { ..ctx, strike: true, }
     Inline(Overline) => {
       if block.has_leaves() {
@@ -1752,11 +1771,20 @@ fn Collector::item(
     Some(region) => "\{text.lang.as_str()}-\{region.as_str()}"
     None => text.lang.as_str()
   }
+  let color = self.paint(text.fill, span, "text")
+  // Text is underlined where layout says it is: in an equation, only text
+  // (`"total"`), not its glyphs.
+  let stroke = self.underlines.get(order).unwrap_or(None)
+  let underline = stroke is Some(_)
+  let (underline_color, underline_width) = match stroke {
+    Some(stroke) => self.underline_of(text, stroke, scale, span)
+    None => (None, None)
+  }
   {
     text: text.text,
     face,
     size: text.size.to_pt() * scale,
-    color: self.paint(text.fill, span, "text"),
+    color,
     lang,
     lang_rtl: text.lang.dir() is RTL,
     ctx,
@@ -1772,7 +1800,40 @@ fn Collector::item(
     source: text,
     region,
     order,
+    underline,
+    underline_color,
+    underline_width,
   }
+}
+
+///|
+/// The colour and width, in points on the slide, of the underline layout
+/// draws under a text item with this stroke, where they are not what
+/// PowerPoint draws: the text's colour, and the thickness the font gives at
+/// the text's size.
+fn Collector::underline_of(
+  self : Collector,
+  text : @library.TextItem,
+  stroke : @library.FixedStroke,
+  scale : Double,
+  span : @syntax.Span,
+) -> (Rgba?, Double?) {
+  // An underline's own paint is the text's, as a decoration.
+  let color = if stroke.paint != text.fill.as_decoration() {
+    Some(self.paint(stroke.paint, span, "underlines"))
+  } else {
+    None
+  }
+  let own = text.font.metrics().underline.thickness.at(text.size).to_pt()
+  let thickness = stroke.thickness.to_pt()
+  // As wide as layout draws it, scaled with the text; DrawingML's lines are
+  // at most 1584pt.
+  let width = if (thickness - own).abs() > 1.0e-3 && thickness > 0.0 {
+    Some(@cmp.minimum(1584.0, thickness * scale))
+  } else {
+    None
+  }
+  (color, width)
 }
 
 ///|

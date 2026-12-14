@@ -938,6 +938,8 @@ fn analyse(
         tracking: 0.0,
         baseline: 0,
         underline: false,
+        underline_color: None,
+        underline_width: None,
         strike: false,
         highlight: None,
         link: match before {
@@ -1630,7 +1632,9 @@ fn run_style(item : Item) -> RunStyle {
       1 => 30
       _ => 0
     },
-    underline: item.ctx.underline,
+    underline: item.underline,
+    underline_color: item.underline_color,
+    underline_width: item.underline_width,
     strike: item.ctx.strike,
     highlight: item.ctx.highlight,
     link: item.ctx.link,
@@ -2136,6 +2140,8 @@ fn math_style(unit : TextUnit, item : Item, size : Double) -> RunStyle {
     tracking: 0.0,
     baseline: 0,
     underline: false,
+    underline_color: None,
+    underline_width: None,
     strike: false,
   }
 }
