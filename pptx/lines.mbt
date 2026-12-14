@@ -410,6 +410,7 @@ fn read_line(
 ) -> Unit {
   let base = text_rtl(line.items, par_lines).unwrap_or(base_rtl)
   line.reads_rtl = base
+  defer place_outer_spaces(line, par_lines)
   let labels = line.items.filter(item => item.ctx.label)
   if labels.is_empty() || labels.length() == line.items.length() {
     line.rtl = directions(line.items, base)
@@ -435,6 +436,52 @@ fn read_line(
     ..reading_order(labels, label_rtl, label_base),
     ..reading_order(body, body_rtl, base),
   ]
+}
+
+///|
+/// Keep a space at an end of a line that is of a paragraph around the one
+/// the line reads in (`reading_par`: a space after a box read the other
+/// way, before an image or a wrap) where its own paragraph reads it:
+/// before the text read in the other, or after it.
+fn place_outer_spaces(
+  line : Line,
+  par_lines : Array[Array[MarkedLine]],
+) -> Unit {
+  let body = line.items.filter(item => !item.ctx.label)
+  guard body is [first, .., last] &&
+    reading_par(body, par_lines) is Some((depth, reading)) else {
+    return
+  }
+  // Its own paragraph's direction, where it is a space outside that one.
+  let outer = (item : Item) => {
+    let stack = par_lines.get(item.order).unwrap_or([])
+    guard item.text.iter().all(c => c.is_whitespace()) &&
+      !(stack.get(depth) is Some(par) && par.par == reading.par) &&
+      stack is [.., own] else {
+      return None
+    }
+    Some(own.rtl)
+  }
+  let labels = line.logical.filter(item => item.ctx.label).length()
+  let place = (item : Item, after : Bool) => {
+    guard line.logical.search_by(i => physical_equal(i, item)) is Some(k) else {
+      return
+    }
+    line.logical.remove(k) |> ignore
+    if after {
+      line.logical.push(item)
+    } else {
+      line.logical.insert(labels, item)
+    }
+  }
+  // Drawn at the right, a space is after the text in a paragraph read left
+  // to right; at the left, in one read right to left.
+  if outer(last) is Some(rtl) {
+    place(last, !rtl)
+  }
+  if !physical_equal(first, last) && outer(first) is Some(rtl) {
+    place(first, rtl)
+  }
 }
 
 ///|
