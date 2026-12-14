@@ -1904,13 +1904,18 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
   let text = text_rtl(items, lines)
   let labels = items.filter(item => item.ctx.label)
-  if !labels.is_empty() && par_rtl(labels, lines) is Some(rtl) {
-    let directions = items
-      .iter()
-      .filter(item => !item.ctx.label)
-      .map(item => @bidi.get_base_direction(item.text))
-    let both = directions.any(d => d is Ltr) && directions.any(d => d is Rtl)
-    if !both || text is None {
+  if !labels.is_empty() && label_side(items, lines) is Some(rtl) {
+    let mut ltr_text = false
+    let mut rtl_text = false
+    for item in items {
+      guard !item.ctx.label else { continue }
+      match @bidi.get_base_direction(item.text) {
+        Ltr => ltr_text = true
+        Rtl => rtl_text = true
+        _ => ()
+      }
+    }
+    if !(ltr_text && rtl_text) || text is None {
       return rtl
     }
   }
@@ -1932,6 +1937,32 @@ fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
     items[0].lang_rtl
   } else {
     rtl > ltr
+  }
+}
+
+///|
+/// Whether the list labels among `items` are on the right, as Typst
+/// places them in a list set right to left, whatever direction a label's
+/// own text is in (a marker of code): of the labels' and the rest's
+/// middles, or the labels' paragraph's direction where they are alone.
+fn label_side(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  let middle = (items : Iter[Item]) => {
+    let mut left = @double.infinity
+    let mut right = @double.neg_infinity
+    for item in items {
+      left = @cmp.minimum(left, item.x)
+      right = @cmp.maximum(right, item.x + item.width)
+    }
+    (left + right) / 2.0
+  }
+  let labels = items.filter(item => item.ctx.label)
+  if labels.length() == items.length() {
+    par_rtl(labels, lines)
+  } else {
+    Some(
+      middle(labels.iter()) >
+      middle(items.iter().filter(item => !item.ctx.label)),
+    )
   }
 }
 
