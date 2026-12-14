@@ -617,7 +617,7 @@ test "right-to-left paragraphs" {
     content=(
       #|box 7.25,6.43 182.75x28
       #|  par right spacing 14 rtl
-      #|    "abc def ghi jkl mno pqr stu vwx yz abc def ghi jkl mno pqr stu" Libertinus Serif 11 #000000 he
+      #|    "abc def ghi jkl mno pqr stu vwx yz abc def ghi jkl mno pqr stu" Libertinus Serif 11 #000000 en
       #|
     ),
   )
@@ -901,26 +901,26 @@ test "a label without a paragraph in its list's box stays text" {
     ),
     content=(
       #|box 10,6.24 200x14
-      #|  par left spacing 14 indent -13.03 no-marker
+      #|  par left spacing 14 no-marker
       #|    "1." Libertinus Serif 11 #000000 en
       #|box 10,23.39 200x14
       #|  par left spacing 14 margin 72.23 no-marker
       #|    "Figure 1: A box" Libertinus Serif 11 #000000 en
       #|box 10,37.78 200x28
-      #|  par left spacing 14 indent -13.03 no-marker
+      #|  par left spacing 14 no-marker
       #|    "2." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14 indent -13.03 no-marker
+      #|  par left spacing 14 no-marker
       #|    "3." Libertinus Serif 11 #000000 en
       #|box 10,52.16 200x28
       #|  par left spacing 14 margin 22.4 indent -9.36 level 1 bullet "•"
       #|    "Nested first" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14 indent -13.03 no-marker
+      #|  par left spacing 14 no-marker
       #|    "4." Libertinus Serif 11 #000000 en
       #|cell 0,0: box 28.03,71.55 17.83x14
       #|  par left spacing 14 no-marker
       #|    "Cell" Libertinus Serif 11 #000000 en
       #|box 10,92.81 200x14
-      #|  par left spacing 14 indent -13.03 no-marker
+      #|  par left spacing 14 no-marker
       #|    "5." Libertinus Serif 11 #000000 en
       #|box 10,93.81 200x27.93
       #|  par center spacing 14.66 as 100% margin 12.42 no-marker
@@ -1360,8 +1360,9 @@ test "runs against the paragraph's direction keep their reading order" {
       #|    " עולם inside." Libertinus Serif 11 #000000 en
       #|  par right spacing 14 before 6 rtl
       #|    "שלום " Libertinus Serif 11 #000000 he
-      #|    "Hello" Libertinus Serif 11 #000000 he bold
-      #|    " World סוף" Libertinus Serif 11 #000000 he
+      #|    "Hello" Libertinus Serif 11 #000000 en bold
+      #|    " World" Libertinus Serif 11 #000000 en
+      #|    " סוף" Libertinus Serif 11 #000000 he
       #|
     ),
   )
@@ -2246,6 +2247,7 @@ test "a box whose text is all one link is clicked as a whole, and links to its o
       (
         #|#set page(width: 300pt, height: 200pt, margin: 20pt)
         #|#place(bottom + right, link("https://typst.app")[The Typst site])
+        #|#place(top + right, [#link("https://typst.app")[See] #link("https://example.com")[$x$]])
         #|Text with a footnote.#footnote[A note.] See @fig.
         #|#figure(rect(width: 10pt, height: 10pt), caption: [A square]) <fig>
       ),
@@ -2254,6 +2256,11 @@ test "a box whose text is all one link is clicked as a whole, and links to its o
       #|box 216.27,146.35 63.73x14 nowrap link https://typst.app
       #|  par left spacing 14
       #|    "The Typst site" Libertinus Serif 11 #000000 en
+      #|box 255.71,16.72 24.29x14.39 nowrap
+      #|  par left spacing 14.39 as 109%
+      #|    "See" Libertinus Serif 11 #000000 en link https://typst.app
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en link https://example.com
       #|box 20,16.24 260x14
       #|  par left spacing 14
       #|    "Text with a footnote." Libertinus Serif 11 #000000 en
@@ -2586,10 +2593,12 @@ test "numbers on the left, right to left, or as equations stay apart" {
       #|    inline "(2)" NewComputerModernMath 11 #000000 en
       #|box 19.05,62.82 181.9x21.76
       #|  par center spacing 21.76 as 100% rtl
-      #|    display "(e¦f)" NewComputerModernMath 11 #000000 ar
+      #|    display "(e¦f)" NewComputerModernMath 11 #000000 en
       #|box 195.94,66.03 14.06x15 nowrap
       #|  par right spacing 15 rtl
-      #|    "(3)" NewComputerModernMath 11 #000000 ar
+      #|    "(" NewComputerModernMath 11 #000000 ar
+      #|    "3" NewComputerModernMath 11 #000000 en
+      #|    ")" NewComputerModernMath 11 #000000 ar
       #|
     ),
   )
@@ -3529,7 +3538,7 @@ test "an inline equation's spacing is its own on any line, in any direction" {
       #|box 10,6.72 200x14.39
       #|  par right spacing 14.39 as 109% rtl
       #|    "א " Libertinus Serif 11 #000000 he
-      #|    inline "𝑥 =   " NewComputerModernMath 11 #000000 he
+      #|    inline "𝑥 =   " NewComputerModernMath 11 #000000 en
       #|    "ב" Libertinus Serif 11 #000000 he
       #|box 10,27.28 19.57x31.66
       #|  par left spacing 15.04 as 100%
@@ -3667,8 +3676,8 @@ test "marks that Typst gives items of their own are written once" {
       #|slide 2
       #|box 10,6.24 180x14
       #|  par right spacing 14 rtl
-      #|    "ָ" Libertinus Serif 11 #ff4136 he
       #|    "ב" Libertinus Serif 11 #000000 he
+      #|    "ָ" Libertinus Serif 11 #ff4136 he
       #|box 10,26.92 62.75x42
       #|  par left spacing 14
       #|    "alpha" Libertinus Serif 11 #000000 en bold
@@ -3697,6 +3706,7 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
     faces: Map([]),
     links: page.links,
     underlines: page.underlines,
+    levels: page.levels,
     entries: [],
     open: None,
     side: None,
@@ -4001,7 +4011,8 @@ test "only a repeat's copies take its room, after each copy" {
       #|  par right spacing 14 before 6 rtl
       #|    "שלום " Libertinus Serif 11 #000000 he
       #|    "....................................." Libertinus Serif 11 #000000 he tracking 2.07
-      #|    ". 3" Libertinus Serif 11 #000000 he
+      #|    ". " Libertinus Serif 11 #000000 he
+      #|    "3" Libertinus Serif 11 #000000 en
       #|  par right spacing 31 before 3
       #|    "A" Libertinus Serif 12 #000000 en
       #|    "A" Libertinus Serif 18 #000000 en
@@ -4881,7 +4892,7 @@ test "a leader's room goes where nothing else takes it" {
       #|    "." Libertinus Serif 11 #000000 ar tracking 0.14
       #|    " ." Libertinus Serif 11 #000000 ar
       #|    " " Libertinus Serif 11 #000000 ar tracking 1.25
-      #|    "2" Libertinus Serif 11 #000000 ar
+      #|    "2" Libertinus Serif 11 #000000 en
       #|  par left spacing 14 before 6
       #|    "Title" Libertinus Serif 11 #000000 en underline
       #|    " " Libertinus Serif 11 #000000 en tracking 4
@@ -7313,11 +7324,12 @@ test "a paragraph is parted where its lines change size" {
       #|    "Forecast" Libertinus Serif 11 #000000 en
       #|  par left spacing 14 margin 13.03 indent -13.03 number ArabicPeriod from 2
       #|    "Costs" Libertinus Serif 11 #000000 en
-      #|box 10,6.24 45x62
+      #|box 10,6.24 40x62 nowrap
       #|  par left spacing 14
       #|    "売上" Libertinus Serif 11 #000000 ja
       #|  par left spacing 14 before 20
       #|    "合計" Libertinus Serif 40 #000000 ja
+      #|    <br>
       #|    "予測" Libertinus Serif 11 #000000 ja
       #|box 24,25.79 352x148
       #|  par left spacing 33
@@ -7338,7 +7350,7 @@ test "a paragraph is parted where its lines change size" {
       #|    <br>
       #|    "2026" Libertinus Serif 11 #000000 en
       #|box 10,6.24 280x14
-      #|  par left spacing 14 indent -9.36 no-marker
+      #|  par left spacing 14 no-marker
       #|    "•" Libertinus Serif 11 #000000 en
       #|box 10,6.24 280x68
       #|  par left spacing 14 margin 9.36 indent 20 no-marker
@@ -7764,6 +7776,44 @@ test "labels placed on a canvas: headings, badges and highlights, rows, text aft
       #|    " Done." Libertinus Serif 20 #000000 en
       #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
+    ),
+  )
+}
+
+///|
+/// The x of each text item of a page's frames in their order, marks left
+/// out: what layout gives upstream's exporters.
+fn frame_order(markup : String) -> String raise {
+  let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
+    @doc.DocWorld::in_memory(),
+  )
+  let xs : Array[String] = []
+  fn visit(frame : @library.Frame, dx : Double) {
+    for entry in frame.items() {
+      match entry.1 {
+        Group(group) => visit(group.frame, dx + entry.0.x.to_pt())
+        Text(_) => xs.push(pt(((dx + entry.0.x.to_pt()) * 12700.0).to_int64()))
+        _ => ()
+      }
+    }
+  }
+  for page in report.unwrap().pages() {
+    visit(page.frame, 0.0)
+  }
+  xs.join(" ")
+}
+
+///|
+test "spacing marks leave the order of a line's frames as it was" {
+  // Layout sorts a line's frames into logical order; the frames it adds
+  // for spacing (`MarkKind::Bidi`) are merged in after, so ties among the
+  // others (text that rule L1 split) resolve as without them.
+  inspect(
+    frame_order(
+      "#set page(width: 160pt, height: auto, margin: 0pt)\nTest #for i in range(19) [א#h(0.1em)]ב אבגדהוזחטיכלמ",
+    ),
+    content=(
+      #|0 142.59 136.2 129.81 123.42 117.03 110.64 104.25 97.86 91.46 85.07 78.68 72.29 65.9 59.51 53.12 46.73 40.34 33.95 27.55 21.31 147.88 0
     ),
   )
 }

@@ -363,7 +363,29 @@ fn label_as_text(par : Paragraph) -> Paragraph {
   let plan = par.plan
   let pieces = []
   let tab = if plan.pieces.is_empty() { "" } else { "\t" }
-  push_run(pieces, label_text(par.label) + tab, run_style(par.label[0]))
+  // A label whose own paragraph is in another direction than its
+  // paragraph's (`Tip:` in English in an Arabic list) is marked at its
+  // ends as words are, to keep its punctuation on its side; one in the
+  // list's is not, whatever the language of its words (`Tip` in English
+  // and a colon in Arabic).
+  let style = run_style(par.label[0])
+  let mark = if par.label_rtl == plan.rtl {
+    None
+  } else if plan.rtl {
+    Some("\u{200E}")
+  } else {
+    Some("\u{200F}")
+  }
+  if mark is Some(mark) {
+    push_run(pieces, mark, mark_style(style))
+  }
+  push_run(pieces, label_text(par.label), style)
+  if mark is Some(mark) {
+    push_run(pieces, mark, mark_style(style))
+  }
+  if tab != "" {
+    push_run(pieces, tab, style)
+  }
   for piece in plan.pieces {
     match piece {
       Run(text, style) => push_run(pieces, text, style)
@@ -376,18 +398,27 @@ fn label_as_text(par : Paragraph) -> Paragraph {
 ///|
 /// Give the paragraphs of each level of a list one indent: the widest
 /// label's. Typst aligns numbers at their end by default, PowerPoint at
-/// their start.
+/// their start. Only paragraphs whose text starts at one margin, from one
+/// side, share it: an item whose text Typst sets elsewhere (right-aligned
+/// text in another direction than its list's) keeps its own.
 fn align_markers(paragraphs : Array[Paragraph]) -> Array[Paragraph] {
   let indents = paragraphs.map(par => par.plan.indent)
   let levels = group_indices(
     paragraphs,
     par => {
       match (par.list, par.label) {
-        (Some({ list, .. }), [_, ..]) => Some((list, par.plan.level))
+        (Some({ list, .. }), [_, ..]) =>
+          Some((list, par.plan.level, par.plan.margin, par.plan.rtl))
         _ => None
       }
     },
-    (a, b) => physical_equal(a.0, b.0) && a.1 == b.1,
+    // Margins apart by rounding are one.
+    (a, b) => {
+      physical_equal(a.0, b.0) &&
+      a.1 == b.1 &&
+      (a.2 - b.2).abs() <= emu(position_tolerance) &&
+      a.3 == b.3
+    },
   )
   for level in levels {
     let indent = level.fold(init=indents[level[0]], (m, i) => {

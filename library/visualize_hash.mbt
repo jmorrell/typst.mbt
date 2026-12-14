@@ -690,7 +690,7 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
             state.write_discriminant(6)
             state.write_abs(width)
           }
-          Line(index, baseline, empty) => {
+          Line(index, baseline, empty, dir, mandatory) => {
             state.write_discriminant(4)
             state.write_usize(index)
             state.write_abs(baseline)
@@ -701,6 +701,15 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
               }
               None => state.write_discriminant(0)
             }
+            state.write_discriminant(
+              match dir {
+                LTR => 0
+                RTL => 1
+                TTB => 2
+                BTT => 3
+              },
+            )
+            state.write_bool(mandatory)
           }
         }
       }
@@ -734,6 +743,11 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
         Underline(stroke) => {
           state.write_discriminant(5)
           state.write(stroke)
+        }
+        BidiLevel(level, offset) => {
+          state.write_discriminant(6)
+          state.write_usize(level)
+          state.write_usize(offset)
         }
       }
     }
