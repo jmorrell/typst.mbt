@@ -516,7 +516,6 @@ pub(all) enum SyntaxKind {
   DestructAssignment
 }
 pub fn SyntaxKind::debug_name(Self) -> String
-pub fn SyntaxKind::from_index(Int32) -> Self
 pub fn SyntaxKind::index(Self) -> Int32
 pub fn SyntaxKind::is_block(Self) -> Bool
 pub fn SyntaxKind::is_error(Self) -> Bool

@@ -376,8 +376,8 @@ pub let routines : @library.Routines = {
     @html.register(rules)
     rules
   },
-  eval_string: @eval.routines_eval_string(),
-  eval_closure: @eval.routines_eval_closure(),
+  eval_string: @eval.eval_string,
+  eval_closure: @eval.eval_closure,
   realize: @realize.realize,
   layout_frame: @layout.layout_frame,
   html_mathml_body: @html.html_mathml_body,

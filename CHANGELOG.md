@@ -8,7 +8,21 @@ the module (`library` is `moonbitlang/typst/library`).
 
 ## Unreleased
 
-Nothing yet.
+### Removed
+
+The project has no external API users, so public functions with no
+callers are removed rather than deprecated.
+
+- `library.libm_erf`: use `@libm.erf`.
+- skia: `acosf`, `atan2f`, `ceilf`, `cosf`, `floorf`, `fmaf`, `fmodf`,
+  `powf`, `rintf`, `roundf`, `sinf`, `tanf` and `truncf`: use the
+  `@libm.f32_*` functions.
+- kit/platform: `RangedFile` and `supports_ranged_reads`, unused since
+  font discovery moved to `async/fs`, and `knows_local_time_zone`
+  (`local_offset` already returns 0 where the zone is unknown).
+- syntax: `SyntaxKind::from_index` and its table of all kinds.
+- eval: `routines_eval_string` and `routines_eval_closure`; `routines`
+  refers to `eval_string` and `eval_closure` directly.
 
 ## 0.1.13
 

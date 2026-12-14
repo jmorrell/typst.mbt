@@ -1,7 +1,7 @@
 // Operating-system hooks of the CLI (native backend): file I/O with errno
-// reporting (for faithful `io::Error` mapping), ranged reads (for font
-// discovery), binary standard streams, `realpath`, `isatty` and the local
-// UTC offset. The MoonBit side lives in `platform_native.mbt`.
+// reporting (for faithful `io::Error` mapping), binary standard streams,
+// `realpath`, `isatty` and the local UTC offset. The MoonBit side lives in
+// `platform_native.mbt`.
 
 #include <errno.h>
 #include <limits.h>
@@ -133,123 +133,6 @@ moonbit_bytes_t typst_platform_read_file(moonbit_bytes_t path) {
   moonbit_bytes_t bytes = typst_platform_copy(buf, len);
   free(buf);
   return bytes;
-}
-
-// Ranged reads (font discovery): a file is opened once and then read in
-// pieces through its descriptor, without a stream and its buffer (a stream
-// per piece cost an `open`, an `fstat`, a seek and a buffer each time).
-//
-// The file is read, not mapped: a mapping of a file that is truncated
-// while it is mapped raises SIGBUS on access, whereas a read past the new
-// end is a short read, which the caller sees as a missing piece.
-
-// Opens a file for ranged reads. Returns a descriptor, or -1 and sets the
-// last error. Directories are refused like in `typst_platform_read_file`.
-MOONBIT_FFI_EXPORT
-int typst_platform_ranged_open(moonbit_bytes_t path) {
-  typst_platform_errno = 0;
-  errno = 0;
-#ifdef _WIN32
-  int fd = _open((const char *)path, _O_RDONLY | _O_BINARY);
-#else
-  int fd = open((const char *)path, O_RDONLY | O_CLOEXEC);
-#endif
-  if (fd < 0) {
-    typst_platform_errno = errno != 0 ? errno : EIO;
-    return -1;
-  }
-  struct stat st;
-  if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
-#ifdef _WIN32
-    _close(fd);
-#else
-    close(fd);
-#endif
-    typst_platform_errno = EISDIR;
-    return -1;
-  }
-  return fd;
-}
-
-// The size of an open file, or -1 and the last error.
-MOONBIT_FFI_EXPORT
-int64_t typst_platform_ranged_size(int fd) {
-  typst_platform_errno = 0;
-  errno = 0;
-#ifdef _WIN32
-  struct _stat64 st;
-  if (_fstat64(fd, &st) != 0) {
-#else
-  struct stat st;
-  if (fstat(fd, &st) != 0) {
-#endif
-    typst_platform_errno = errno != 0 ? errno : EIO;
-    return -1;
-  }
-  return (int64_t)st.st_size;
-}
-
-// Reads up to `len` bytes at `offset` of an open file; fewer only at the
-// end of the file. The caller bounds `len` by the file's size. On failure,
-// returns empty bytes and sets the last error.
-MOONBIT_FFI_EXPORT
-moonbit_bytes_t typst_platform_ranged_read(int fd, int64_t offset,
-                                           int32_t len) {
-  typst_platform_errno = 0;
-  if (len < 0 || offset < 0) {
-    typst_platform_errno = EINVAL;
-    return typst_platform_empty();
-  }
-  if (len == 0) {
-    return typst_platform_empty();
-  }
-#ifdef _WIN32
-  errno = 0;
-  if (_lseeki64(fd, offset, SEEK_SET) < 0) {
-    typst_platform_errno = errno != 0 ? errno : EIO;
-    return typst_platform_empty();
-  }
-#endif
-  moonbit_bytes_t bytes = moonbit_make_bytes_raw(len);
-  int32_t got = 0;
-  while (got < len) {
-    errno = 0;
-#ifdef _WIN32
-    int n = _read(fd, bytes + got, (unsigned int)(len - got));
-#else
-    ssize_t n = pread(fd, bytes + got, (size_t)(len - got),
-                      (off_t)(offset + got));
-#endif
-    if (n < 0) {
-      if (errno == EINTR) {
-        continue;
-      }
-      typst_platform_errno = errno != 0 ? errno : EIO;
-      moonbit_decref(bytes);
-      return typst_platform_empty();
-    }
-    if (n == 0) {
-      break;
-    }
-    got += (int32_t)n;
-  }
-  if (got == len) {
-    return bytes;
-  }
-  // A short read (the range ends beyond the file).
-  moonbit_bytes_t part = typst_platform_copy(bytes, (size_t)got);
-  moonbit_decref(bytes);
-  return part;
-}
-
-// Closes a descriptor of `typst_platform_ranged_open`.
-MOONBIT_FFI_EXPORT
-void typst_platform_ranged_close(int fd) {
-#ifdef _WIN32
-  _close(fd);
-#else
-  close(fd);
-#endif
 }
 
 // The kind of file at `path`, following symlinks: 1 = file, 2 = directory,
