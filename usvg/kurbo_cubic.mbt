@@ -240,7 +240,7 @@ fn KCubicBez::inv_arclen(
   let mut t_last = 0.0
   let mut arclen_last = 0.0
   let epsilon = accuracy / total_arclen
-  let n = 1.0 - libm_log2(epsilon).ceil().min(0.0)
+  let n = 1.0 - @libm.f64_log2(epsilon).ceil().min(0.0)
   let inner_accuracy = accuracy / n
   let f = (t : Double) => {
     let (t0, t1, dir) = if t > t_last {
@@ -280,7 +280,9 @@ fn solve_itp(
   let mut b = b
   let mut ya = ya
   let mut yb = yb
-  let n1_2 = f64_as_usize((libm_log2((b - a) / epsilon).ceil() - 1.0).max(0.0))
+  let n1_2 = f64_as_usize(
+    (@libm.f64_log2((b - a) / epsilon).ceil() - 1.0).max(0.0),
+  )
   let nmax = n0 + n1_2
   let mut scaled_epsilon = epsilon * (1UL << nmax).to_double()
   while b - a > 2.0 * epsilon {

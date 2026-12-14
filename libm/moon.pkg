@@ -1,13 +1,21 @@
 import {
   "moonbitlang/typst/moxcms/pxfm",
+  "moonbitlang/core/math",
 }
 
+// `core/math` is only used by `std_other.mbt` (the non-native targets; native
+// calls the C library), and moon.pkg has no per-target imports.
+
+warnings = "-unused_package"
+
 options(
-  "native-stub": [ "f64_stub.c" ],
+  "native-stub": [ "f64_stub.c", "sincos_stub.c" ],
   targets: {
     "f64_native.mbt": [ "native" ],
     "f64_native_wbtest.mbt": [ "native" ],
     "f64_other.mbt": [ "not", "native" ],
     "f64_other_wbtest.mbt": [ "not", "native" ],
+    "std_native.mbt": [ "native" ],
+    "std_other.mbt": [ "not", "native" ],
   },
 )

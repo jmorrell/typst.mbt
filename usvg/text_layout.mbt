@@ -876,7 +876,7 @@ fn collect_normals(
         let pos = curve.eval(offset)
         let d = curve.deriv().eval(offset)
         let d : KPoint = { x: -d.y, y: d.x, } // tangent
-        let angle = libm_atan2(d.y, d.x) * (180.0 / k_pi) - 90.0
+        let angle = @libm.f64_atan2(d.y, d.x) * (180.0 / k_pi) - 90.0
         normals.push(
           Some({
             x: Float::from_double(pos.x),

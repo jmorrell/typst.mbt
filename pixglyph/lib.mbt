@@ -310,10 +310,10 @@ fn Canvas::line(self : Canvas, p0 : Point, p1 : Point) -> Unit {
   if p0.y < 0.0 {
     x = x - p0.y * dxdy
   }
-  let y1 = if self.h < f32_to_usize(f32_ceil(p1.y)).to_int64() {
+  let y1 = if self.h < f32_to_usize(@libm.f32_ceil(p1.y)).to_int64() {
     self.h.to_int()
   } else {
-    f32_to_usize(f32_ceil(p1.y))
+    f32_to_usize(@libm.f32_ceil(p1.y))
   }
   for y in y0..<y1 {
     let linestart = y.to_int64() * self.w
@@ -323,9 +323,9 @@ fn Canvas::line(self : Canvas, p0 : Point, p1 : Point) -> Unit {
     let d = dy * dir
     let x0 = if x < xnext { x } else { xnext }
     let x1 = if x < xnext { xnext } else { x }
-    let x0floor = f32_floor(x0)
+    let x0floor = @libm.f32_floor(x0)
     let x0i = f32_to_i32(x0floor)
-    let x1ceil = f32_ceil(x1)
+    let x1ceil = @libm.f32_ceil(x1)
     let x1i = f32_to_i32(x1ceil)
     if x1i <= x0i + 1 {
       let xmf = (0.5 : Float) * (x + xnext) - x0floor
@@ -369,7 +369,8 @@ fn Canvas::quad(self : Canvas, p0 : Point, p1 : Point, p2 : Point) -> Unit {
 
   // Estimate the required number of subdivisions for flattening.
   let tol : Float = 3.0
-  let n = (1.0 : Float) + f32_min(f32_floor((tol * devsq).sqrt().sqrt()), 30.0)
+  let n = (1.0 : Float) +
+    f32_min(@libm.f32_floor((tol * devsq).sqrt().sqrt()), 30.0)
   let nu = f32_to_usize(n)
   let step = (1.0 : Float) / n
 
@@ -428,7 +429,11 @@ fn Canvas::cubic(
   // Estimate the required number of subdivisions for conversion.
   let tol : Float = 0.333
   let max = (432.0 : Float) * tol * tol
-  let n = clamp(f32_ceil(libm_powf(err / max, (1.0 : Float) / 6.0)), 1.0, 20.0)
+  let n = clamp(
+    @libm.f32_ceil(@libm.f32_powf(err / max, (1.0 : Float) / 6.0)),
+    1.0,
+    20.0,
+  )
   let nu = f32_to_usize(n)
   let step = (1.0 : Float) / n
   let step4 = step / 4.0

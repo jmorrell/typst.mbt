@@ -134,7 +134,7 @@ fn fclamp(x : Float, lo : Float, hi : Float) -> Float {
 ///|
 /// `f32xN::mul_add(self, b, c)` (`vfmaq_f32`): `self * b + c`, fused.
 fn madd(a : Float, b : Float, c : Float) -> Float {
-  fmaf(a, b, c)
+  @libm.f32_mul_add(a, b, c)
 }
 
 ///|

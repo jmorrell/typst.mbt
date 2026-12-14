@@ -80,7 +80,7 @@ fn musl_sinf(x : Float) -> Float {
     return k_sinf(if sign { x64 + s4_pio2 } else { x64 - s4_pio2 })
   }
   // sin(Inf or NaN) is NaN; general argument reduction is not ported.
-  @skia.sinf(x)
+  @libm.f32_sin(x)
 }
 
 ///|
@@ -121,7 +121,7 @@ fn musl_cosf(x : Float) -> Float {
     }
   }
   // cos(Inf or NaN) is NaN; general argument reduction is not ported.
-  @skia.cosf(x)
+  @libm.f32_cos(x)
 }
 
 ///|

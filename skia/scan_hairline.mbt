@@ -423,8 +423,8 @@ fn compute_int_quad_dist(points : Array[@path.Point]) -> UInt32 {
   // convert to whole pixel values (use ceiling to be conservative).
   // assign to unsigned so we can safely add 1/2 of the smaller and still fit
   // in u32, since T::saturate_from() returns 31 bits at most.
-  let idx = i32_saturate_from(ceilf(dx)).reinterpret_as_uint()
-  let idy = i32_saturate_from(ceilf(dy)).reinterpret_as_uint()
+  let idx = i32_saturate_from(@libm.f32_ceil(dx)).reinterpret_as_uint()
+  let idy = i32_saturate_from(@libm.f32_ceil(dy)).reinterpret_as_uint()
 
   // use the cheap approx for distance
   if idx > idy {
