@@ -135,3 +135,37 @@ test "a character is in the slot of its script, else of its language" {
     content="latin ea cs ea latin cs",
   )
 }
+
+///|
+test "a circled number's font is for its language's slot, as `①` is" {
+  // A Japanese font with Latin 1: the bullet's font is for Japanese, for a
+  // circled number as for the character, and for Latin for a digit.
+  let hints = {
+    panose: None,
+    pitch_family: 49,
+    code_pages: Some((1U << 0) | (1U << 17)),
+    symbol: false,
+  }
+  let style = {
+    font: Some("Meiryo"),
+    hints: Some(hints),
+    lang: "ja",
+    size: None,
+    color: None,
+  }
+  let charset = (marker : Marker) => {
+    match marker_properties(Some(marker)).bullet_font {
+      Some(BulletFontTypeface(font)) =>
+        font.charset.map(c => c.to_string()).unwrap_or("-")
+      _ => "none"
+    }
+  }
+  inspect(
+    [
+      charset(Bullet("①", style)),
+      charset(Number(CircledPlain, 1, style)),
+      charset(Number(ArabicPeriod, 1, style)),
+    ].join(" "),
+    content="-128 -128 0",
+  )
+}

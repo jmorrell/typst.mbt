@@ -893,6 +893,8 @@ fn marker_properties(marker : Marker?) -> @slide.ParagraphProperties {
           Some(c) => char_slot(c, style.lang)
           None => Latin
         }
+      // Circled numbers are of no script, as `①` is.
+      AutoNum(CircleNumDbPlain, _) => char_slot('①', style.lang)
       _ => Latin
     }
     {

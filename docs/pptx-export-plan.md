@@ -511,7 +511,8 @@ XML.
     two count as one), Latin 1 first for Latin (a language does not tell
     Latin's: Serbian is written in two scripts), else Latin's. A bullet's
     font gets them too, for its character's slot (a character of no
-    script, `・`, in its language's) and the marker's language. Theme
+    script, `・`, in its language's; an automatic circled number as `①`)
+    and the marker's language. Theme
     fonts get none, nor does the theme.
   - Size, colour with alpha, and BCP-47 `lang` (`lang-REGION`) are written
     on every run. Adjacent pieces with equal style merge into one run.
