@@ -187,8 +187,10 @@ priv enum ArtifactKind {
   /// The page's `background` (or `foreground`, when tagged).
   Background
   PageNumber
-  /// Line numbers, repeated content, content hidden with `hide` and other
-  /// artifacts.
+  /// The copies of its body that `repeat` lays out to fill its room (an
+  /// outline entry's dots).
+  Repeat
+  /// Line numbers, content hidden with `hide` and other artifacts.
   Other
 }
 

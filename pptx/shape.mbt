@@ -583,10 +583,12 @@ fn seat_text(
   let widest = emu(box.widest)
   // A line alone in its column reads as aligned to its start; centred in
   // the shape with room around it, it is centred, as a person would set
-  // it. A cell's column is its own, and says how its text is aligned.
+  // it. A cell's column is its own, and says how its text is aligned; a
+  // line a `repeat` fills tells no alignment.
   let (box, anchors) = match box.paragraphs {
     [par] if !cell &&
       !box.typst_wrapped &&
+      !box.filled &&
       anchors is [Left] &&
       !par.pieces.iter().any(piece => piece is LineBreak(_)) &&
       (inner - left - widest - left).abs() <= tol &&
@@ -639,7 +641,8 @@ fn seat_text(
   Some({
     text: {
       ..box,
-      wrap: box.typst_wrapped || (!box.code && width > box.widest + 1.0),
+      wrap: box.typst_wrapped ||
+      (!box.code && !box.filled && width > box.widest + 1.0),
     },
     left,
     top: if cell {

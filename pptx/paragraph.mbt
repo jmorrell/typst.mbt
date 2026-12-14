@@ -236,6 +236,8 @@ priv struct Paragraph {
   widest : Double
   /// Whether Typst wrapped any line, so PowerPoint must wrap them too.
   wraps : Bool
+  /// Whether a `repeat` fills one of its lines (`TextBoxPlan::filled`).
+  filled : Bool
   /// How much wider than the column the box must be on its left and its
   /// right for PowerPoint to fit each line: PowerPoint neither shrinks
   /// spaces to justify a line nor hangs punctuation into the margin.
@@ -777,7 +779,14 @@ fn analyse(
   let align = if centred is Some(_) {
     Center
   } else {
-    alignment(starts, ends, shown, unit.framed, stretched)
+    alignment(
+      starts,
+      ends,
+      shown,
+      lines.map(Line::filled),
+      unit.framed,
+      stretched,
+    )
   }
   // In a list, the margin is where the item's text starts, and the first
   // line starts at the label.
@@ -884,12 +893,37 @@ fn analyse(
   let mut wraps = false
   let mut slack = @double.infinity
   let mut tracked : Double? = None
+  // A paragraph with a line a `repeat` fills keeps Typst's breaks, unless
+  // an equation goes on across one: PowerPoint breaks it there itself.
+  let has_fill = lines.iter().any(Line::filled)
+  let filled_par = has_fill &&
+    !(0)
+    .until(n - 1)
+    .any(i => {
+      let end = lines[i].logical[lines[i].logical.length() - 1]
+      end.ctx.equation != 0 && equation_goes_on(lines, i)
+    })
+  // Whether PowerPoint breaks the line before this one itself.
+  let mut soft_before = false
   for i, line in lines {
     let spaced = line.spaced()
+    // The copies of a `repeat` keep the pitch Typst set them at: the room
+    // after a copy is the letter spacing of its last character (`Fill`).
+    let fills = line.fills()
+    let fill_of = (item : Item) => {
+      match line.items.search_by(i => physical_equal(i, item)) {
+        Some(k) => fills[k]
+        None => None
+      }
+    }
     for j, item in line.logical {
       // The label becomes the paragraph's bullet or number.
       guard !item.ctx.label else { continue }
-      guard !(j == 0 && repeats_hyphen(lines, i)) else { continue }
+      // PowerPoint does not repeat the hyphen where it breaks a line; a
+      // break it is given keeps it.
+      guard !(j == 0 && soft_before && repeats_hyphen(lines, i)) else {
+        continue
+      }
       // An equation PowerPoint shows is one piece, where its first item is.
       let equation = equation_of(equations, item)
       guard !(equation is Some(e) && e.placed) else { continue }
@@ -922,12 +956,19 @@ fn analyse(
             )
           // As wide as Typst made it: a space between words that Typst set
           // apart, or the room of `h` or a term's separator.
+          // The room around a `repeat`'s copies is no break opportunity.
           None =>
             if spaced(before, item) is Some(width) {
+              let space = if before.ctx.repeat is Some(_) ||
+                item.ctx.repeat is Some(_) {
+                '\u{A0}'
+              } else {
+                ' '
+              }
               push_run(
                 pieces,
-                " ",
-                gap_run(gap_style(Some(before)), item, ' ', width),
+                space.to_string(),
+                gap_run(gap_style(Some(before)), item, space, width),
               )
             }
         }
@@ -959,31 +1000,104 @@ fn analyse(
         }
       }
       // An item too short to show its tracking (a hyphen) has that of the
-      // text before it, not of the spaces for gaps and images.
-      let style = match (item.tracking, tracked) {
-        (None, Some(tracking)) => { ..run_style(item), tracking, }
+      // text before it, not of the spaces for gaps and images, nor a copy
+      // of a `repeat`, whose last character has its own.
+      let fill = fill_of(item)
+      let style = match (item.tracking, tracked, fill) {
+        (None, Some(tracking), None | Some({ repeat: None, .. })) =>
+          { ..run_style(item), tracking, }
+        (None, _, Some({ repeat: Some(_), inner, .. })) =>
+          { ..run_style(item), tracking: inner, }
         _ => run_style(item)
       }
-      tracked = Some(style.tracking)
+      if item.ctx.repeat is None {
+        tracked = Some(style.tracking)
+      }
+      // A space next to the copies does not break, and that before them
+      // takes the room up to them.
+      let chars : Array[Char] = text.iter().collect()
+      let next = line.logical.get(j + 1)
+      if item.ctx.repeat is None {
+        if chars.last() is Some(' ') &&
+          next is Some({ ctx: { repeat: Some(_), .. }, .. }) {
+          chars[chars.length() - 1] = '\u{A0}'
+        }
+        if chars is [' ', ..] &&
+          j > 0 &&
+          line.logical[j - 1].ctx.repeat is Some(_) {
+          chars[0] = '\u{A0}'
+        }
+      }
+      // The copy's last character, or the space before the copies, takes
+      // the room; an image after the copy takes it as a space of its own.
+      let image_next = next is Some(next) &&
+        image_gap(unit.holes, line, item, next) is Some(_)
+      let room = match fill {
+        Some({ extra, .. }) if image_next => extra
+        Some({ room, .. }) => room
+        None => style.tracking
+      }
       match equation {
         Some(equation) => {
           equation.placed = true
           pieces.push(Math(equation, math_style(unit, item, sized(item))))
         }
-        None => push_run(pieces, text, style)
+        None if fill is None =>
+          push_run(pieces, String::from_array(chars), style)
+        None => {
+          // Whole graphemes: a mark stays with its letter.
+          let text = String::from_array(chars)
+          // An image before the copy takes the room to it as a space of its
+          // own.
+          let image_before = j > 0 &&
+            image_gap(unit.holes, line, line.logical[j - 1], item) is Some(_)
+          let lead = match fill {
+            Some({ lead, .. }) if !image_before => lead
+            _ => 0.0
+          }
+          let first = if lead != 0.0 && text != "" {
+            @unicode.grapheme_end(text, 0)
+          } else {
+            0
+          }
+          let cut = @cmp.maximum(
+            first,
+            @unicode.grapheme_start(text, text.length()),
+          )
+          let piece = (from : Int32, to : Int32) => {
+            text.exact_view(start=from, end=to).to_owned()
+          }
+          if first == text.length() {
+            push_run(pieces, text, { ..style, tracking: room + lead, })
+          } else {
+            push_run(pieces, piece(0, first), {
+              ..style,
+              tracking: style.tracking + lead,
+            })
+            push_run(pieces, piece(first, cut), style)
+            push_run(pieces, piece(cut, text.length()), {
+              ..style,
+              tracking: room,
+            })
+          }
+        }
       }
     }
     guard i < n - 1 else { break }
     // PowerPoint breaks an equation's lines itself, where the box wraps.
     let end = line.logical[line.logical.length() - 1]
     if equation_of(equations, end) is Some(_) && equation_goes_on(lines, i) {
+      soft_before = true
       // An inline one only where the box wraps, so as narrow as keeps
       // the next of its pieces off the line, as for words; a display
-      // equation's lines are its own.
+      // equation's lines are its own, though a box whose leader's width
+      // would keep it from wrapping must wrap.
       if !end.ctx.display {
         wraps = true
         let next = line.x1 - line.x0 + shrunk[i] + next_segment(unit, i)
         slack = @cmp.minimum(slack, next - available(i))
+      } else if has_fill {
+        wraps = true
       }
       continue
     }
@@ -1005,6 +1119,7 @@ fn analyse(
       for _ in 1..<spans[i] {
         push_break(pieces, at(empties[i]))
       }
+      soft_before = false
       continue
     }
     // The width of the line with the next word, as PowerPoint would set
@@ -1016,12 +1131,18 @@ fn analyse(
       Justify => ends[i] <= tol
       Left | Center | Right => next > available - tol
     }
-    let soft = !widened && (shown[i] || (full && breakable(lines, i)))
+    // PowerPoint sets text a little wider or narrower than Typst, and a
+    // `repeat` takes up the difference only in Typst: a paragraph with a
+    // line it fills breaks where Typst does, and its box does not wrap.
+    let soft = !widened &&
+      !filled_par &&
+      (shown[i] || (full && breakable(lines, i)))
     // Layout breaks an equation after an operator; PowerPoint needs a
     // space to break there.
     if soft && !shown[i] && equation_goes_on(lines, i) {
       push_run(pieces, " ", last)
     }
+    soft_before = soft
     if soft {
       wraps = true
       slack = @cmp.minimum(slack, next - available)
@@ -1140,6 +1261,7 @@ fn analyse(
     size,
     widest: lines.fold(init=0.0, (m, l) => @cmp.maximum(m, l.x1 - l.x0)),
     wraps,
+    filled: filled_par,
     // On the side the lines grow to.
     keeps: match (align, rtl) {
       (Center, _) => Middle
@@ -1159,19 +1281,32 @@ fn analyse(
 ///|
 /// The alignment of lines that start and end `starts` and `ends` from the
 /// start and end of their column; `shown[i]` tells whether line `i` ends
-/// in a break that its text shows. In a column that is just the extent of
-/// the lines (not `framed`), the widest line reaches its end anyway.
+/// in a break that its text shows, `filled[i]` whether items repeated to
+/// fill it make it reach the end (an outline entry's dots), whatever its
+/// alignment. In a column that is just the extent of the lines (not
+/// `framed`), the widest line reaches its end anyway.
 fn alignment(
   starts : Array[Double],
   ends : Array[Double],
   shown : Array[Bool],
+  filled : Array[Bool],
   framed : Bool,
   stretched : Bool,
 ) -> ParAlign {
   let n = starts.length()
   let tol = position_tolerance
-  let balanced = starts.iter().any(a => a > tol) &&
-    starts.iter().zip(ends.iter()).all(p => (p.0 - p.1).abs() <= 2.0 * tol)
+  // A line that a `repeat` fills reaches the column's end at any
+  // alignment: it tells nothing.
+  let telling = (0).until(n).filter(i => !filled[i]).collect()
+  // A filled line of centred text spans the column (its last character
+  // may hang): an indented one is not centred.
+  let balanced = telling.iter().any(i => starts[i] > tol) &&
+    telling.iter().all(i => (starts[i] - ends[i]).abs() <= 2.0 * tol) &&
+    (0)
+    .until(n)
+    .all(i => {
+      !filled[i] || starts[i] <= tol || (starts[i] - ends[i]).abs() <= 2.0 * tol
+    })
   // Layout stretched a line, every line but the last fills the column
   // unless a forced break ends it, and the lines after the first start at
   // the margin. A ragged line can end at the column's end too.
@@ -1182,11 +1317,12 @@ fn alignment(
     0.0
   }
   // With the lines after the first set in from the column's start, the
-  // last line stops short of its end: else the lines are right-aligned.
+  // last line stops short of its end, unless a `repeat` fills it: else the
+  // lines are right-aligned.
   let justified = stretched &&
     n >= 2 &&
     margin >= 0.0 &&
-    (margin <= tol || ends[n - 1] > tol) &&
+    (margin <= tol || ends[n - 1] > tol || filled[n - 1]) &&
     starts[1:].iter().all(a => a - margin <= tol) &&
     full >= (if framed { 1 } else { 2 }) &&
     (0).until(n - 1).all(i => ends[i] <= tol || !shown[i])
@@ -1194,7 +1330,8 @@ fn alignment(
     Center
   } else if justified {
     Justify
-  } else if ends.iter().all(b => b <= tol) && starts.iter().any(a => a > tol) {
+  } else if telling.iter().all(i => ends[i] <= tol) &&
+    telling.iter().any(i => starts[i] > tol) {
     Right
   } else {
     Left
@@ -1511,6 +1648,12 @@ fn push_run(pieces : Array[Piece], text : String, style : RunStyle) -> Unit {
 fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
   if pieces.last() is Some(Run(text, run_style)) {
     let text = text.trim_end(chars=" ").to_owned()
+    // PowerPoint shows a soft hyphen only where it breaks a line itself.
+    let text = if text.has_suffix("\u{AD}") {
+      text.trim_end(chars="\u{AD}").to_owned() + "-"
+    } else {
+      text
+    }
     pieces.pop() |> ignore
     if text != "" {
       pieces.push(Run(text, run_style))
@@ -1636,6 +1779,15 @@ fn spare(paragraphs : Array[Paragraph], used : Double) -> Sides {
 }
 
 ///|
+/// Whether a paragraph can go in the box of `group` and wrap as they do.
+fn wraps_alike(group : Array[Paragraph], next : Paragraph) -> Bool {
+  // A box wraps all its lines or none: a filled line must not wrap
+  // (`TextBoxPlan::filled`), a line Typst wrapped must.
+  let all = [..group, next]
+  !(all.iter().any(p => p.filled) && all.iter().any(p => p.wraps))
+}
+
+///|
 /// Whether a paragraph can go in the box of `group` without the box's
 /// widening moving any of them: a paragraph widened more than it needs on
 /// a side it keeps would move.
@@ -1689,7 +1841,8 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
   let widest = paragraphs.fold(init=0.0, (m, p) => @cmp.maximum(m, p.widest))
   let wraps = paragraphs.iter().any(p => p.wraps)
   let code = paragraphs.iter().all(p => p.container.kind is Code(true))
-  let wrap = wraps || (!code && right - left > widest + 1.0)
+  let filled = paragraphs.iter().any(p => p.filled)
+  let wrap = wraps || (!code && !filled && right - left > widest + 1.0)
   // Turn the box's centre into place; PowerPoint turns the box about it.
   let width = right - left
   let (cx, cy) = (left + width / 2.0, top + height / 2.0)
@@ -1703,6 +1856,7 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
     rotation: normal_turn(first.angle * 180.0 / @math.PI),
     wrap,
     typst_wrapped: wraps,
+    filled,
     code,
     widest,
     role: first.role,
