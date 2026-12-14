@@ -58,11 +58,11 @@ pub fn Arc::append_iter(self : Arc, tolerance : Double) -> ArcAppendIter {
   let scaled_err = fmax(self.radii.x, self.radii.y) / tolerance
   // Number of subdivisions per ellipse based on error tolerance.
   // Note: this may slightly underestimate the error for quadrants.
-  let n_err = fmax(libm_pow(1.1163 * scaled_err, 1.0 / 6.0), 3.999_999)
+  let n_err = fmax(@libm.f64_powf(1.1163 * scaled_err, 1.0 / 6.0), 3.999_999)
   let n = fceil(n_err * fabs(self.sweep_angle) * (1.0 / (2.0 * PI)))
   let angle_step = self.sweep_angle / n
   let n = f64_to_count(n)
-  let arm_len = 4.0 / 3.0 * libm_tan(fabs(0.25 * angle_step)) * sign
+  let arm_len = 4.0 / 3.0 * @libm.f64_tan(fabs(0.25 * angle_step)) * sign
   let angle0 = self.start_angle
   let p0 = sample_ellipse(self.radii, self.x_rotation, angle0)
   {

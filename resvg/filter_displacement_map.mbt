@@ -39,8 +39,12 @@ fn displacement_map_apply(
     }
     let dx = calc_offset(fe.x_channel_selector)
     let dy = calc_offset(fe.y_channel_selector)
-    let ox = f32_to_i32(@skia.roundf(Float::from_int(x) + dx * sx * fe.scale))
-    let oy = f32_to_i32(@skia.roundf(Float::from_int(y) + dy * sy * fe.scale))
+    let ox = f32_to_i32(
+      @libm.f32_round(Float::from_int(x) + dx * sx * fe.scale),
+    )
+    let oy = f32_to_i32(
+      @libm.f32_round(Float::from_int(y) + dy * sy * fe.scale),
+    )
 
     // TODO: we should use some kind of anti-aliasing when offset is on a pixel border
     if x < w && y < h && ox >= 0 && ox < w && oy >= 0 && oy < h {

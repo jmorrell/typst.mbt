@@ -44,7 +44,7 @@ fn inv_arclen_default(
   let t_last : Ref[Double] = { val: 0.0, }
   let arclen_last : Ref[Double] = { val: 0.0, }
   let epsilon = accuracy / total_arclen
-  let n = 1.0 - fmin(fceil(libm_log2(epsilon)), 0.0)
+  let n = 1.0 - fmin(fceil(@libm.f64_log2(epsilon)), 0.0)
   let inner_accuracy = accuracy / n
   let f = fn(t : Double) -> Double {
     let (t0, t1, dir) = if t > t_last.val {

@@ -391,7 +391,7 @@ fn CubicOffset::draw_arc(
   ignore(self)
   // possible optimization: this can probably be done with vectors
   // rather than arctangent
-  let th = libm_atan2(rec.utan1.cross(rec.utan0), rec.utan1.dot(rec.utan0))
+  let th = @libm.f64_atan2(rec.utan1.cross(rec.utan0), rec.utan1.dot(rec.utan0))
   // LLVM merges the adjacent `cos` / `sin` calls into one `sincos`.
   let (half_sin, half_cos) = sin_cos(0.5 * th)
   let a = 2.0 / 3.0 / (1.0 + half_cos) * 2.0 * half_sin
@@ -557,7 +557,7 @@ fn CubicOffset::find_subdivision_point(
   for i in 0..<(tangents.length() - 1) {
     let tan0 = tangents[i]
     let tan1 = tangents[i + 1]
-    let th = libm_atan2(tan0.cross(tan1), tan0.dot(tan1))
+    let th = @libm.f64_atan2(tan0.cross(tan1), tan0.dot(tan1))
     sum += fabs(th)
     arc_angles.push(th)
   }
@@ -571,7 +571,7 @@ fn CubicOffset::find_subdivision_point(
   // the (even) cosine of `target` itself and the sine of the signed angle
   // with separate `cos` / `sin` calls.
   let th = copysign(target, arc_angles[i])
-  let rotation = Vec2::new(libm_cos(target), libm_sin(th))
+  let rotation = Vec2::new(@libm.f64_cos(target), @libm.f64_sin(th))
   let base = tangents[i]
   let tan = base.rotate_scale(rotation)
   let utan0 = if i == 0 { rec.utan0 } else { base.normalize() }

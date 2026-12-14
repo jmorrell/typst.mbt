@@ -30,14 +30,14 @@ fn approx_powf(x : Float, y : Float) -> Float {
     (1.498030302 : Float) * m -
     (1.725879990 : Float) / ((0.3520887068 : Float) + m)
   let x = log2_x * y
-  let f = x - floorf(x)
+  let f = x - @libm.f32_floor(x)
   let mut a = x + (121.274057500 : Float)
   a -= f * (1.490129070 : Float)
   a += (27.728023300 : Float) / ((4.84252568 : Float) - f)
   a *= Float::from_int(1 << 23)
   if a < Float::from_uint(f32_infinity.reinterpret_as_uint()) {
     if a > 0.0 {
-      Float::reinterpret_from_uint(f32_to_u32(roundf(a)))
+      Float::reinterpret_from_uint(f32_to_u32(@libm.f32_round(a)))
     } else {
       0.0
     }

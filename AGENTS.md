@@ -90,7 +90,9 @@ Measure performance changes using [bench/README.md](bench/README.md); use
   of CLI/kit worlds and out of implicit fallback; see
   [doc/fonts/fonts.mbt](doc/fonts/fonts.mbt) and [doc/sans_test.mbt](doc/sans_test.mbt).
 - **Math and SIMD:** Use the matching `libm` ports for Typst's `libm` calls;
-  use `@libm.f64_cbrt` where upstream calls Rust's platform `f64::cbrt`.
+  use `@libm.f64_cbrt` where upstream calls Rust's platform `f64::cbrt`,
+  and the `@libm.f64_*`/`f32_*` wrappers (`libm/std_native.mbt`) for other
+  Rust float methods that call the C library.
   v128 kernels must match the scalar path bit for bit. Prove unchecked
   ranges without overflow and fall back on aliasing or unmet lane contracts.
   Preserve upstream rounding and NaN behavior; do not substitute relaxed
