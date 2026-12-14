@@ -1,6 +1,6 @@
 import {
+  "moonbitlang/typst/internal/rust_fmt",
   "moonbitlang/core/bigint",
-  "moonbitlang/core/math",
 }
 
 import {

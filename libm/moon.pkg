@@ -1,13 +1,20 @@
 import {
   "moonbitlang/typst/moxcms/pxfm",
+  "moonbitlang/core/math",
 }
 
+import {
+  "moonbitlang/core/debug",
+} for "wbtest"
+
 options(
-  "native-stub": [ "f64_stub.c" ],
+  "native-stub": [ "f64_stub.c", "sincos_stub.c" ],
   targets: {
     "f64_native.mbt": [ "native" ],
     "f64_native_wbtest.mbt": [ "native" ],
     "f64_other.mbt": [ "not", "native" ],
     "f64_other_wbtest.mbt": [ "not", "native" ],
+    "std_native.mbt": [ "native" ],
+    "std_other.mbt": [ "not", "native" ],
   },
 )

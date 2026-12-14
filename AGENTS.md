@@ -5,7 +5,7 @@
 - Use `.repos/typst` at `UPSTREAM_REV` as the reference (`scripts/upstream.sh`
   fetches it). Keep upstream structure, names and useful comments. Match
   diagnostics, hints and reprs byte for byte; read the upstream code rather
-  than guessing. Use `library/rust_fmt.mbt` for Rust-style number formatting.
+  than guessing. Use `internal/rust_fmt` for Rust-style float formatting.
 - Syntax spans use UTF-8 byte offsets and lengths, even though MoonBit
   `String` is UTF-16. Use `utf8_len` and `utf8_slice`. Get Unicode properties
   from the generated tables in `unicode/`, not hand-written approximations.
@@ -94,7 +94,9 @@ Measure performance changes using [bench/README.md](bench/README.md); use
   of CLI/kit worlds and out of implicit fallback; see
   [doc/fonts/fonts.mbt](doc/fonts/fonts.mbt) and [doc/sans_test.mbt](doc/sans_test.mbt).
 - **Math and SIMD:** Use the matching `libm` ports for Typst's `libm` calls;
-  use `@libm.f64_cbrt` where upstream calls Rust's platform `f64::cbrt`.
+  use `@libm.f64_cbrt` where upstream calls Rust's platform `f64::cbrt`,
+  and the `@libm.f64_*`/`f32_*` wrappers (`libm/std_native.mbt`) for other
+  Rust float methods that call the C library.
   v128 kernels must match the scalar path bit for bit. Prove unchecked
   ranges without overflow and fall back on aliasing or unmet lane contracts.
   Preserve upstream rounding and NaN behavior; do not substitute relaxed

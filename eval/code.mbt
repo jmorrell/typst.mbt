@@ -128,7 +128,7 @@ pub fn eval_expr(
     Float(v) => Float(v.get())
     Numeric(v) => {
       let (n, unit) = v.get()
-      @library.Value::numeric(n, convert_unit(unit))
+      @library.Value::numeric(n, unit)
     }
     Str(v) => Str(v.get())
     CodeBlock(v) => eval_code_block(vm, v)
@@ -177,21 +177,6 @@ pub fn eval_expr(
   let value = value.spanned(span)
   vm.trace_at(span, value)
   value
-}
-
-///|
-fn convert_unit(unit : @ast.NumericUnit) -> @library.NumericUnit {
-  match unit {
-    Pt => Pt
-    Mm => Mm
-    Cm => Cm
-    In => In
-    Rad => Rad
-    Deg => Deg
-    Em => Em
-    Fr => Fr
-    Percent => Percent
-  }
 }
 
 ///|

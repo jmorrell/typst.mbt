@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/typst/internal/rust_fmt"
+
+// Values
+pub fn rust_debug_f32(Float) -> String
+
+pub fn rust_debug_f64(Double) -> String
+
+pub fn rust_display_f32(Float) -> String
+
+pub fn rust_display_f64(Double) -> String
+
+pub fn rust_fixed_f64(Double, Int32) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

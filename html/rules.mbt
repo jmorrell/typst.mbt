@@ -1076,11 +1076,7 @@ fn image_rule(
   let span = elem.pack().span()
   let image = elem.decode(engine, styles)
   let attrs = @library.HtmlAttrs::new()
-  let src = @library.at(span, () => {
-    @svg.WebImage::new(image).to_base64_url() catch {
-      @svg.WebImageError(msg) => @library.bail(msg)
-    }
-  })
+  let src = @svg.WebImage::new(image).to_base64_url()
   attrs.push(@library.attr_src, src)
   if elem.alt(styles) is Some(alt) {
     attrs.push(@library.attr_alt, alt)

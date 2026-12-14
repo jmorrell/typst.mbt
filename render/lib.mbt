@@ -90,10 +90,10 @@ pub fn render(
   let size = page.frame.size().add_size(bleed.sum_by_axis())
   let pixel_per_pt = Float::from_double(opts.format.ppi) / 72.0
   let pxw = @skia.f32_to_u32(
-    @skia.fmax(@skia.roundf(pixel_per_pt * to_f32(size.x)), 1.0),
+    @skia.fmax(@libm.f32_round(pixel_per_pt * to_f32(size.x)), 1.0),
   )
   let pxh = @skia.f32_to_u32(
-    @skia.fmax(@skia.roundf(pixel_per_pt * to_f32(size.y)), 1.0),
+    @skia.fmax(@libm.f32_round(pixel_per_pt * to_f32(size.y)), 1.0),
   )
   let ts = @path.Transform::from_scale(pixel_per_pt, pixel_per_pt)
   let state = State::new(size, ts, pixel_per_pt)
@@ -123,7 +123,7 @@ pub fn render_merged(
   let opts = opts.resolve(PngFormatOptions::get(document.options()))
   let pixmaps = document.pages().map(page => render(page, opts))
   let pixel_per_pt = Float::from_double(opts.format.ppi) / 72.0
-  let gap = @skia.f32_to_u32(@skia.roundf(pixel_per_pt * to_f32(gap)))
+  let gap = @skia.f32_to_u32(@libm.f32_round(pixel_per_pt * to_f32(gap)))
   let mut pxw = 0U
   let mut pxh = 0U
   for pixmap in pixmaps {

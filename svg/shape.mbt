@@ -224,11 +224,7 @@ fn geometry_bbox(
   match geometry {
     Line(end) =>
       if stroke is Some(stroke) {
-        // `bbox_of_stroked_line`: a single `LineTo` without dashes.
-        let style = { ..kurbo_stroke_style(stroke), dash: None, }
-        kurbo_rect_to_rect(
-          kurbo_stroke_bbox([LineTo(point_to_kurbo(end))], style),
-        )
+        bbox_of_stroked_line(end, stroke)
       } else {
         @library.Rect::new(end.min(zero), end.max(zero))
       }
@@ -248,26 +244,47 @@ fn geometry_bbox(
 }
 
 ///|
+/// The bounding box of a line including the stroke (upstream
+/// `bbox_of_stroked_line`).
+fn bbox_of_stroked_line(
+  end : @library.Point,
+  stroke : @library.FixedStroke,
+) -> @library.Rect {
+  let style = @kurbo.Stroke::new(stroke.thickness.to_raw()).with_caps(
+    kurbo_cap(stroke.cap),
+  )
+  let opts = @kurbo.StrokeOpts::default()
+  let tolerance = 0.01
+  let bbox = @kurbo.stroke(
+    [@kurbo.PathEl::LineTo(point_to_kurbo(end))].iter(),
+    style,
+    opts,
+    tolerance,
+  ).bounding_box()
+  kurbo_rect_to_rect(bbox)
+}
+
+///|
 /// Computes the bounding box of a curve (upstream `Curve::bbox`).
 fn curve_bbox(
   curve : @library.Curve,
   stroke : @library.FixedStroke?,
 ) -> @library.Rect {
-  let path = curve_to_kurbo(curve)
   let bbox = match stroke {
-    Some(stroke) => kurbo_stroke_bbox(path, kurbo_stroke_style(stroke))
-    None => bez_path_bbox(path)
+    Some(stroke) => to_kurbo_stroke(curve, stroke).bounding_box()
+    None => @kurbo.BezPath::from_vec(curve_to_kurbo(curve)).bounding_box()
   }
   kurbo_rect_to_rect(bbox)
 }
 
 ///|
-fn curve_to_kurbo(curve : @library.Curve) -> Array[PathEl] {
+/// Upstream `Curve::to_kurbo`.
+fn curve_to_kurbo(curve : @library.Curve) -> Array[@kurbo.PathEl] {
   curve
   .items()
   .map(item => {
     match item {
-      Move(p) => MoveTo(point_to_kurbo(p))
+      Move(p) => @kurbo.PathEl::MoveTo(point_to_kurbo(p))
       Line(p) => LineTo(point_to_kurbo(p))
       Cubic(p1, p2, p3) =>
         CurveTo(point_to_kurbo(p1), point_to_kurbo(p2), point_to_kurbo(p3))
@@ -277,36 +294,52 @@ fn curve_to_kurbo(curve : @library.Curve) -> Array[PathEl] {
 }
 
 ///|
-fn point_to_kurbo(point : @library.Point) -> KPoint {
-  { x: point.x.to_raw(), y: point.y.to_raw(), }
+/// Upstream `Curve::to_kurbo_stroke`.
+fn to_kurbo_stroke(
+  curve : @library.Curve,
+  stroke : @library.FixedStroke,
+) -> @kurbo.BezPath {
+  let width = stroke.thickness.to_raw()
+  let join : @kurbo.Join = match stroke.join {
+    Miter => Miter
+    Round => Round
+    Bevel => Bevel
+  }
+  let miter_limit = stroke.miter_limit.get()
+  let mut style = @kurbo.Stroke::new(width)
+    .with_caps(kurbo_cap(stroke.cap))
+    .with_join(join)
+    .with_miter_limit(miter_limit)
+  if stroke.dash is Some(dash) {
+    style = style.with_dashes(
+      dash.phase.to_raw(),
+      dash.array.map(d => d.to_raw()),
+    )
+  }
+  let opts = @kurbo.StrokeOpts::default()
+  let tolerance = 0.01
+  @kurbo.stroke(curve_to_kurbo(curve).iter(), style, opts, tolerance)
 }
 
 ///|
-fn kurbo_rect_to_rect(r : KRect) -> @library.Rect {
+fn kurbo_cap(cap : @library.LineCap) -> @kurbo.Cap {
+  match cap {
+    Butt => Butt
+    Round => Round
+    Square => Square
+  }
+}
+
+///|
+/// Upstream `point_to_kurbo`.
+fn point_to_kurbo(point : @library.Point) -> @kurbo.Point {
+  @kurbo.Point::new(point.x.to_raw(), point.y.to_raw())
+}
+
+///|
+fn kurbo_rect_to_rect(r : @kurbo.Rect) -> @library.Rect {
   @library.Rect::new(
     { x: @library.Abs::raw(r.x0), y: @library.Abs::raw(r.y0), },
     { x: @library.Abs::raw(r.x1), y: @library.Abs::raw(r.y1), },
   )
-}
-
-///|
-fn kurbo_stroke_style(stroke : @library.FixedStroke) -> KStroke {
-  {
-    width: stroke.thickness.to_raw(),
-    cap: match stroke.cap {
-      Butt => KButt
-      Round => KRound
-      Square => KSquare
-    },
-    join: match stroke.join {
-      Miter => JMiter
-      Round => JRound
-      Bevel => JBevel
-    },
-    miter_limit: stroke.miter_limit.get(),
-    dash: match stroke.dash {
-      Some(dash) => Some((dash.phase.to_raw(), dash.array.map(d => d.to_raw())))
-      None => None
-    },
-  }
 }

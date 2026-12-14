@@ -111,40 +111,40 @@ pub fn Angle::abs(self : Angle) -> Angle {
 }
 
 ///|
-/// (Upstream uses the `libm` crate, see `libm_trig.mbt`.)
+/// (Upstream uses the `libm` crate, see `libm/trig.mbt`.)
 pub fn Angle::sin(self : Angle) -> Double {
-  libm_sin(self.to_rad())
+  @libm.sin(self.to_rad())
 }
 
 ///|
-/// (Upstream uses the `libm` crate, see `libm_trig.mbt`.)
+/// (Upstream uses the `libm` crate, see `libm/trig.mbt`.)
 pub fn Angle::cos(self : Angle) -> Double {
-  libm_cos(self.to_rad())
+  @libm.cos(self.to_rad())
 }
 
 ///|
 pub fn Angle::tan(self : Angle) -> Double {
-  libm_tan(self.to_rad())
+  @libm.tan(self.to_rad())
 }
 
 ///|
 pub fn Angle::asin(x : Double) -> Angle {
-  Angle::rad(libm_asin(x))
+  Angle::rad(@libm.asin(x))
 }
 
 ///|
 pub fn Angle::acos(x : Double) -> Angle {
-  Angle::rad(libm_acos(x))
+  Angle::rad(@libm.acos(x))
 }
 
 ///|
 pub fn Angle::atan(x : Double) -> Angle {
-  Angle::rad(libm_atan(x))
+  Angle::rad(@libm.atan(x))
 }
 
 ///|
 pub fn Angle::atan2(y : Double, x : Double) -> Angle {
-  Angle::rad(libm_atan2(y, x))
+  Angle::rad(@libm.atan2(y, x))
 }
 
 ///|

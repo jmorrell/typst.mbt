@@ -461,7 +461,7 @@ fn StrokeCtx::do_join(self : StrokeCtx, style : Stroke, tan0 : Vec2) -> Unit {
     let cd = tan0
     let cross = ab.cross(cd)
     let dot = ab.dot(cd)
-    let hypot = libm_hypot(cross, dot)
+    let hypot = @libm.f64_hypot(cross, dot)
     // possible TODO: a minor speedup could be squaring both sides
     if dot <= 0.0 || fabs(cross) >= hypot * self.join_thresh {
       match style.join {
@@ -494,7 +494,7 @@ fn StrokeCtx::do_join(self : StrokeCtx, style : Stroke, tan0 : Vec2) -> Unit {
           self.backward_path.line_to(p0.add_vec(norm))
         }
         Round => {
-          let angle = libm_atan2(cross, dot)
+          let angle = @libm.f64_atan2(cross, dot)
           if angle > 0.0 {
             self.backward_path.line_to(p0.add_vec(norm))
             round_join(self.forward_path, tolerance, p0, norm, angle)

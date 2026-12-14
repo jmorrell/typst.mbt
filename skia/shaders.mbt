@@ -209,7 +209,7 @@ fn Pattern::push_stages(
   }
   if quality == Bilinear {
     if ts.is_translate() {
-      if ts.tx == truncf(ts.tx) && ts.ty == truncf(ts.ty) {
+      if ts.tx == @libm.f32_trunc(ts.tx) && ts.ty == @libm.f32_trunc(ts.ty) {
         // When the matrix is just an integer translate, bilerp == nearest
         // neighbor.
         quality = Nearest

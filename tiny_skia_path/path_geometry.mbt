@@ -338,16 +338,16 @@ fn solve_cubic_poly(
   if r2_minus_q3 < 0.0 {
     // we have 3 real roots
     // the divide/root can, due to finite precisions, be slightly outside of -1...1
-    let theta = libm_acosf(bound(r / q3.sqrt(), -1.0, 1.0))
+    let theta = @libm.f32_acos(bound(r / q3.sqrt(), -1.0, 1.0))
     let neg2_root_q : Float = -2.0 * q.sqrt()
     t_values[0] = NormalizedF32::new_clamped(
-      neg2_root_q * libm_cosf(theta / 3.0) - adiv3,
+      neg2_root_q * @libm.f32_cos(theta / 3.0) - adiv3,
     )
     t_values[1] = NormalizedF32::new_clamped(
-      neg2_root_q * libm_cosf((theta + 2.0 * float_pi) / 3.0) - adiv3,
+      neg2_root_q * @libm.f32_cos((theta + 2.0 * float_pi) / 3.0) - adiv3,
     )
     t_values[2] = NormalizedF32::new_clamped(
-      neg2_root_q * libm_cosf((theta - 2.0 * float_pi) / 3.0) - adiv3,
+      neg2_root_q * @libm.f32_cos((theta - 2.0 * float_pi) / 3.0) - adiv3,
     )
 
     // now sort the roots
@@ -395,7 +395,7 @@ fn collapse_duplicates3(array : Array[NormalizedF32]) -> Int32 {
 
 ///|
 fn scalar_cube_root(x : Float) -> Float {
-  libm_powf(x, 0.3333333)
+  @libm.f32_powf(x, 0.3333333)
 }
 
 ///|

@@ -1,7 +1,7 @@
 import {
+  "moonbitlang/typst/libm",
   "moonbitlang/typst/tiny_skia_path" @path,
   "moonbitlang/typst/codecs",
-  "moonbitlang/core/math",
   "moonbitlang/core/simd",
   "moonbitlang/core/debug",
 }
@@ -11,17 +11,13 @@ import {
 } for "wbtest"
 
 // `@simd` is experimental and unused on wasm-gc/js, which select the
-// `*_scalar.mbt` files (see AGENTS.md: v128 kernels); `core/math` is
-// only used by `libm_other.mbt` (the non-native targets; native calls the
-// C library). moon.pkg has no per-target imports.
+// `*_scalar.mbt` files (see AGENTS.md: v128 kernels).
 
 warnings = "-alert_experimental-unused_package"
 
 options(
   "allow-experimental-packages": [ "moonbitlang/core/simd" ],
   targets: {
-    "libm_native.mbt": [ "native" ],
-    "libm_other.mbt": [ "not", "native" ],
     "pixmap_v128.mbt": [ "native", "wasm" ],
     "simd_guards_wbtest.mbt": [ "native", "wasm" ],
     "pixmap_scalar.mbt": [ "wasm-gc", "js" ],
