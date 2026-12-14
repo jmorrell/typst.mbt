@@ -51,4 +51,9 @@ test "svg_rasterize_filter draws the filtered group with resvg" {
   assert_eq(alpha[at(0, 0)], b'\x00')
   let edge = alpha[at(8, 48)].to_int()
   assert_true(edge > 0 && edge < 255, msg="edge alpha \{edge}")
+  // Demultiplied: the edge is red, not darkened by its alpha.
+  assert_eq(
+    (color[at(8, 48) * 3], color[at(8, 48) * 3 + 1], color[at(8, 48) * 3 + 2]),
+    (b'\xFF', b'\x00', b'\x00'),
+  )
 }

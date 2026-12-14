@@ -125,7 +125,7 @@ fn svg_rasterize_filter(
   // pixel is not opaque (`handle_u8_image`).
   Some(
     krilla_sampled(
-      bytes_key(demultiplied),
+      "\{width}x\{height}:" + bytes_key(demultiplied),
       width,
       height,
       Rgba8,
