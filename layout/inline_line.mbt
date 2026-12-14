@@ -218,14 +218,14 @@ fn collect_items(
     // `reorder` calls `f` once for the whole range; done directly so that
     // the closure is not allocated for every candidate line.
     let from = items.0.length()
-    collect_range(engine, p, start, end, trim, items, fallback)
+    collect_range(engine, p, start, end, trim, items, fallback, None)
     if p.config.dir == RTL {
       items.reorder(from)
     }
   } else {
-    reorder(p, start, end, (s, e, rtl) => {
+    reorder(p, start, end, (s, e, rtl, level) => {
       let from = items.0.length()
-      collect_range(engine, p, s, e, trim, items, fallback)
+      collect_range(engine, p, s, e, trim, items, fallback, level)
       if rtl {
         items.reorder(from)
       }
@@ -269,19 +269,21 @@ fn trim_weak_spacing(items : Items) -> Unit {
 }
 
 ///|
-/// Calls `f` for the BiDi-reordered ranges of a line.
+/// Calls `f` for the BiDi-reordered ranges of a line, with their level
+/// where there is bidirectional text (not upstream; for exporters, see
+/// `@library.Mark::BidiLevel`).
 fn reorder(
   p : Preparation,
   start : Int32,
   end : Int32,
-  f : (Int32, Int32, Bool) -> Unit,
+  f : (Int32, Int32, Bool, Int32?) -> Unit,
 ) -> Unit {
   // If there is nothing bidirectional going on, skip reordering.
-  guard p.bidi is Some(bidi) else { f(start, end, p.config.dir == RTL) }
+  guard p.bidi is Some(bidi) else { f(start, end, p.config.dir == RTL, None) }
 
   // The bidi crate panics for empty lines.
   if start == end {
-    f(start, end, p.config.dir == RTL)
+    f(start, end, p.config.dir == RTL, None)
     return
   }
 
@@ -297,13 +299,17 @@ fn reorder(
   // Call `f` for each run.
   for run in runs {
     let rtl = levels[run.start].is_rtl()
-    f(run.start, run.end, rtl)
+    f(run.start, run.end, rtl, Some(levels[run.start].number()))
   }
 }
 
 ///|
 /// Collects / reshapes all items for the given `subrange` with continuous
 /// direction.
+///
+/// `level` is the subrange's bidi level, after Unicode's rule L1 resets
+/// whitespace at the line's end to the paragraph's (not upstream; for
+/// exporters, see `@library.Mark::BidiLevel`).
 fn collect_range(
   engine : @library.Engine,
   p : Preparation,
@@ -312,6 +318,7 @@ fn collect_range(
   trim : @linebreak.Trim,
   items : Items,
   fallback : Ref[(Int32, ItemEntry)?],
+  level : Int32?,
 ) -> Unit {
   // `p.slice(start, end)` without collecting the indices (performance).
   let first = p.slice_start(start)
@@ -359,6 +366,11 @@ fn collect_range(
       // Otherwise these glyphs would protrude into the margin.
       let layout = trim.layout
       shaped.glyphs.trim(glyph => glyph.range_start >= layout)
+    }
+    // The level it is reordered at: whitespace that ends the line is at the
+    // paragraph's.
+    if level is Some(level) && shaped.level != level {
+      item.text_mut().unwrap().level = level
     }
     items.push(item, idx)
   }

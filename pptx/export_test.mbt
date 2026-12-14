@@ -1998,6 +1998,14 @@ test "text reads in the order of the levels layout set it at" {
       #|EN #h(1fr) #text(lang: "he")[מדריך Typst למתחילים]
       #|
       #|#block(width: 96pt)[Translation: #text(lang: "ar")[سلام *عليكم*]]
+      #|
+      #|#[#set text(lang: "ar"); #text(lang: "en")[#strong[Typst] ]هو نظام تنضيد.]
+      #|
+      #|#text(lang: "ar")[#strong[سلام] ]is Arabic for peace.
+      #|
+      #|#block(width: 90pt)[#set text(lang: "ar"); نص #text(lang: "en")[#strong[Hello] #emph[world] today]]
+      #|
+      #|Example: قيمة $1$ هنا.
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2042,6 +2050,10 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: EN
       #|ltr: מדריך Typst למתחילים
       #|ltr: Translation: سلام عليكم
+      #|rtl: Typst هو نظام تنضيد.
+      #|ltr: سلام is Arabic for peace.
+      #|rtl: نص Hello world today
+      #|ltr: Example: قيمة  هنا.
     ),
   )
 }

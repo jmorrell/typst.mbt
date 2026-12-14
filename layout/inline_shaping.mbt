@@ -194,9 +194,10 @@ priv struct ShapedText {
   text : Utf8Slice
   /// The text direction.
   dir : @library.Dir
-  /// The bidi embedding level it was shaped at, whose parity is `dir`'s,
-  /// for exporters (not upstream; see `@library.Mark::BidiLevel`).
-  level : Int32
+  /// Its bidi embedding level, whose parity is `dir`'s, for exporters (not
+  /// upstream; see `@library.Mark::BidiLevel`): the one it was shaped at,
+  /// and in a line the one it was reordered at (`collect_range`).
+  mut level : Int32
   /// The text language.
   lang : @library.Lang
   /// The text region.

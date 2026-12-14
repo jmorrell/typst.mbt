@@ -545,10 +545,20 @@ fn drawing_order(items : Array[Item]) -> Unit {
   let left = (group : Array[Item]) => {
     group.fold(init=group[0].x, (m, i) => @cmp.minimum(m, i.x))
   }
+  // An item of no width is drawn before one that starts where it is (the
+  // space that ends a line right to left, at its left edge).
+  let after = (a : Array[Item], b : Array[Item]) => {
+    left(a) > left(b) ||
+    (
+      left(a) == left(b) &&
+      a.iter().any(i => i.width > 0.0) &&
+      b.iter().all(i => i.width == 0.0)
+    )
+  }
   // A stable insertion sort: lines have few items.
   for i in 1..<groups.length() {
     let mut j = i
-    while j > 0 && left(groups[j - 1]) > left(groups[j]) {
+    while j > 0 && after(groups[j - 1], groups[j]) {
       groups.swap(j - 1, j)
       j -= 1
     }
@@ -947,11 +957,10 @@ fn restore_script_sizes(line : Line) -> Unit {
 /// to left or not, and of the neutrals between items that layout drew as
 /// spacing (`#h`), by the item they follow.
 ///
-/// An item of the line's paragraph is at the level shaping set it at
+/// An item of the line's paragraph is at the level layout reordered it at
 /// (`@library.Mark::BidiLevel`), which a neutral character alone (a
 /// bracket at the edge of a span in another direction) or an item of one
-/// glyph cannot tell. Whitespace alone at the line's ends is at the
-/// paragraph's level, as layout reorders it (Unicode's rule L1). Text of
+/// glyph cannot tell. Text of
 /// another container, a box's paragraph or an equation, is one neutral
 /// object in the line (a box's U+FFFC, an equation's isolate): at the
 /// lowest level of its own direction from that of the items around it
@@ -1007,18 +1016,9 @@ fn levels(
       at_least + 1
     }
   }
-  let blank = (c : Char) => {
-    c.is_whitespace() ||
-    @bidi.bidi_class(c)
-    is (WS | BN | S | B | LRE | RLE | LRO | RLO | PDF | LRI | RLI | FSI | PDI)
-  }
   let levels = items.mapi((i, item) => {
     if container[i] is Some(_) {
       -1
-    } else if (i == 0 || i == n - 1) &&
-      item.text.length() > 0 &&
-      item.text.iter().all(blank) {
-      base
     } else {
       lifted(item.level, base)
     }

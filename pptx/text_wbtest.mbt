@@ -3306,8 +3306,8 @@ test "marks that Typst gives items of their own are written once" {
       #|slide 2
       #|box 10,6.24 180x14
       #|  par right spacing 14 rtl
-      #|    "ָ" Libertinus Serif 11 #ff4136 he
       #|    "ב" Libertinus Serif 11 #000000 he
+      #|    "ָ" Libertinus Serif 11 #ff4136 he
       #|box 10,26.92 62.75x42
       #|  par left spacing 14
       #|    "alpha" Libertinus Serif 11 #000000 en bold

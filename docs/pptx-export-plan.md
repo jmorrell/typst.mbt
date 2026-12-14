@@ -311,13 +311,13 @@ XML.
     0.3em; an equation's pieces stay together unless layout broke the
     equation there.
   - Reading order undoes Unicode's rule L2 exactly, from each item's bidi
-    level as shaping set it (`Mark::BidiLevel`): the same reversals, from
+    level as layout reordered it (`Mark::BidiLevel`): the same reversals, from
     the lowest odd level up. So a bracket at the edge of a span in another
     direction (`#text(lang: "ar")[(سلام)]` in English) reads with the span,
     and a number in Arabic text in English (level 2) reads left to right in
-    it. Whitespace alone at a line's ends (directional formatting
-    characters with it) is at the paragraph's level, as layout reorders it
-    (L1). An equation or a box in the line is one neutral object, as in
+    it. Whitespace that ends a line is at the paragraph's level (L1); an
+    item of no width (it, trimmed, or a point coloured apart from its
+    letter) comes before the item drawn where it is. An equation or a box in the line is one neutral object, as in
     layout (an isolate, U+FFFC): at the lowest level of its own direction
     from that of the text around it, its own levels on top. Spacing
     (`#h`) between two items above the paragraph's level is a neutral
