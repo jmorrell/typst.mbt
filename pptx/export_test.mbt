@@ -2226,7 +2226,10 @@ test "a list item is on its label's side" {
   // in both, a number before a word read the other way) is in that
   // direction, which PowerPoint can only read it in: its own paragraph's
   // or a box's that holds all of it, not one around its list or a box
-  // among its words.
+  // among its words, on any of its lines; a space beside a box (and an
+  // image) has no direction, and keeps its place in its own paragraph
+  // (after the box, before a wrap), nor does an equation's text. A text
+  // marker set in another direction than its paragraph is marked.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2284,6 +2287,18 @@ test "a list item is on its label's side" {
       #|  #set list(marker: [$ star $])
       #|  - #text(lang: "en")[Hello مرحبا everyone!]
       #|]
+      #|- #box[#text(lang: "ar")[مرحبا Typst اليوم!]] #box(width: 8pt, height: 8pt, fill: red)
+      #|#block[
+      #|  #set text(lang: "ar")
+      #|  #set align(right)
+      #|  - #box[#text(lang: "en")[Type مرحبا here]] \ #box[#text(lang: "en")[Click OK]]
+      #|  - #box[#text(lang: "en")[Compute المساحة below:]] \ $A = pi r^2$
+      #|  #set list(marker: [Tip:])
+      #|  - نص
+      #|  #set list(marker: [#text(lang: "en")[Tip:]])
+      #|  - نص
+      #|]
+      #|#block(width: 140pt, text(size: 14pt)[- #box[#text(lang: "ar")[مرحبا بالجميع!]] apples and bananas])
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2342,6 +2357,17 @@ test "a list item is on its label's side" {
       #|rtl - marL 0 char •: Hello مرحبا everyone!
       #|rtl 1 marL 0 char •: مرحبا Typst اليوم
       #|rtl - marL 0 char ⋆: Hello مرحبا everyone!
+      #|rtl 1 marL 0 char •: مرحبا Typst اليوم!
+      #|rtl - marL 533528 char •: Type مرحبا here Click OK
+      #|rtl - marL 9891 char •: Compute المساحة below:<rlm><rlm>
+      #|rtl - marL 533528 char •: Type مرحبا here Click OK
+      #|rtl - marL 9891 char •: Compute المساحة below:<rlm>𝐴 = 𝜋𝑟²<rlm>
+      #|rtl 1 marL 296583 none: Tip:	نص
+      #|rtl 1 marL 296583 none: <lrm>Tip:<lrm>	نص
+      #|rtl - marL 151308 char •: <rlm>مرحبا بالجميع! <rlm>apples and bananas
+
+
+
     ),
   )
 }

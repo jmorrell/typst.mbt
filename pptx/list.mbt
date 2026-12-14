@@ -363,7 +363,27 @@ fn label_as_text(par : Paragraph) -> Paragraph {
   let plan = par.plan
   let pieces = []
   let tab = if plan.pieces.is_empty() { "" } else { "\t" }
-  push_run(pieces, label_text(par.label) + tab, run_style(par.label[0]))
+  // A label set in another direction than its paragraph's (`Tip:` in
+  // English in an Arabic list) is marked at its ends as words are, to
+  // keep its punctuation on its side; one in its language's is not.
+  let style = run_style(par.label[0])
+  let mark = if par.label[0].lang_rtl == plan.rtl {
+    None
+  } else if plan.rtl {
+    Some("\u{200E}")
+  } else {
+    Some("\u{200F}")
+  }
+  if mark is Some(mark) {
+    push_run(pieces, mark, mark_style(style))
+  }
+  push_run(pieces, label_text(par.label), style)
+  if mark is Some(mark) {
+    push_run(pieces, mark, mark_style(style))
+  }
+  if tab != "" {
+    push_run(pieces, tab, style)
+  }
   for piece in plan.pieces {
     match piece {
       Run(text, style) => push_run(pieces, text, style)

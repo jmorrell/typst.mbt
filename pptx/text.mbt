@@ -703,7 +703,7 @@ fn plan_text(
             _ => rule
           }
         })
-        unit.rtl = base_rtl(unit.items, page.lines)
+        unit.rtl = base_rtl(unit.items, page.lines, [])
         unit.lines = split_lines(
           unit.items,
           unit.rtl,
@@ -719,13 +719,22 @@ fn plan_text(
           order => page.downs.get(order).map(y => y * collector.fit.scale),
           order => page.shifts.get(order).map(y => y * collector.fit.scale),
         )
+        // Its lines say where an item's letters read against their
+        // paragraph (`body_rtl`).
+        let rtl = base_rtl(unit.items, page.lines, unit.lines)
+        if rtl != unit.rtl {
+          unit.rtl = rtl
+          for line in unit.lines {
+            read_line(line, page.lines, rtl)
+          }
+        }
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
         for part in split_at_leaps(unit, sizes) {
           for held in split_at_surfaces(part, shapes, above) {
             for piece in split_at_gaps(held) {
               // A paragraph of its own has its own direction.
-              piece.rtl = base_rtl(piece.items, page.lines)
+              piece.rtl = base_rtl(piece.items, page.lines, piece.lines)
               read_lines(piece, page.lines)
               // DrawingML raises and lowers text only as a superscript or a
               // subscript, smaller.
@@ -1956,15 +1965,19 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 /// body's paragraph may not have (an item of inline code in an Arabic
 /// list); its lines read in their own paragraph's direction, marked where
 /// that is another (`close_mark`), but where an item has letters read
-/// against its paragraph's (`body_rtl`): it is in that paragraph's
-/// direction then, its label on the other side. Where neither says
+/// against its paragraph's on one of its lines `read` (`body_rtl`): it
+/// is in that paragraph's direction then, its label on the other side. Where neither says
 /// (text on no line, a display equation's, or of paragraphs side by side),
 /// whether most of its text, leaving out code, is in a language written
 /// right to left.
-fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
+fn base_rtl(
+  items : Array[Item],
+  lines : Array[Array[MarkedLine]],
+  read : Array[Line],
+) -> Bool {
   let labels = items.filter(item => item.ctx.label)
   if !labels.is_empty() && label_side(items, lines) is Some(rtl) {
-    return body_rtl(items, lines).unwrap_or(rtl)
+    return body_rtl(read, lines).unwrap_or(rtl)
   }
   if text_rtl(items, lines) is Some(rtl) {
     return rtl
@@ -2014,55 +2027,28 @@ fn label_side(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
 }
 
 ///|
-/// The direction of the paragraphs of `items`' list items that have
-/// letters read against it (`Hello مرحبا everyone!` in English, `2026:
-/// مرحبا` or `٢٠٢٦ Hello` too), where those agree: PowerPoint, which has
-/// no embeddings, reads such an item in its paragraph's direction only.
-/// An item is its text in a paragraph inside the paragraphs that all
-/// `items`, labels too, are in (a box of a list in a line of text); it
-/// reads in the deepest paragraph that holds all its text (`par_rtl`, as
-/// its lines do): its own, or a box that holds all of it, not one in it
-/// (a code pill among its words). `None` where no item needs one (the
-/// text of each reads in one direction, which marks keep on its label's
-/// side), or items need both.
-fn body_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
-  // A label is in them even where it is on no line (a display equation);
-  // text of an item is not (a display equation's).
-  let stacks = items.filter_map(item => {
-    match lines.get(item.order) {
-      Some(stack) if item.ctx.label || !stack.is_empty() => Some(stack)
-      None if item.ctx.label => Some([])
-      _ => None
-    }
-  })
-  guard stacks is [first, ..] else { return None }
-  let mut outer = first.length()
-  for stack in stacks {
-    let mut n = 0
-    while n < outer && n < stack.length() && stack[n].par == first[n].par {
-      n += 1
-    }
-    outer = n
-  }
-  // Each item's text, by its paragraph inside them.
-  let groups : Map[Int32, Array[Item]] = Map([])
-  for item in items {
-    guard !item.ctx.label &&
-      lines.get(item.order) is Some(stack) &&
-      stack.get(outer) is Some(par) else {
+/// The direction of the paragraphs of the lines of `items`' list items
+/// that have letters read against it (`Hello مرحبا everyone!` in English,
+/// `2026: مرحبا` or `٢٠٢٦ Hello` too), where those agree: PowerPoint,
+/// which has no embeddings, reads such an item in its paragraph's
+/// direction only. A line reads in the deepest paragraph that holds all
+/// its text but its label (`text_rtl`, as `read_line` reads it): the
+/// item's own, or a box that holds all of it, not one in it (a code pill
+/// among its words). `None` where no line needs one (the text of each
+/// reads in one direction, which marks keep on its label's side), or
+/// lines need both.
+fn body_rtl(lines : Array[Line], par_lines : Array[Array[MarkedLine]]) -> Bool? {
+  let mut dir : Bool? = None
+  for line in lines {
+    let body = line.items.filter(item => !item.ctx.label)
+    guard !body.is_empty() && par_rtl(body, par_lines) is Some(rtl) else {
       continue
     }
-    match groups.get(par.par) {
-      Some(group) => group.push(item)
-      None => groups[par.par] = [item]
-    }
-  }
-  let mut dir : Bool? = None
-  for _, group in groups {
-    guard par_rtl(group, lines) is Some(rtl) else { continue }
-    let against = group
+    // An equation is an object of its own, read in its own order.
+    let against = body
       .iter()
       .any(item => {
+        item.ctx.equation == 0 &&
         item.text
         .iter()
         .any(c => {
@@ -2095,8 +2081,26 @@ fn text_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
 /// The direction layout set the deepest paragraph in (`Mark::Line`) whose
 /// lines hold all of `items`, as a box in a line has a paragraph of its
 /// own; `None` where there is none (text on no line, paragraphs side by
-/// side).
+/// side). Spaces count only where there is nothing else.
 fn par_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  reading_par(items, lines).map(par => par.1.rtl)
+}
+
+///|
+/// The deepest paragraph line whose lines hold all of `items` (`par_rtl`),
+/// with its depth in their paragraph lines.
+fn reading_par(
+  items : Array[Item],
+  lines : Array[Array[MarkedLine]],
+) -> (Int32, MarkedLine)? {
+  // A space between a box and what is beside it (an image) has no
+  // direction: the box's text is all there is.
+  let blank = (item : Item) => item.text.iter().all(c => c.is_whitespace())
+  let items = if items.iter().all(blank) {
+    items
+  } else {
+    items.filter(item => !blank(item))
+  }
   let mut shared : ArrayView[MarkedLine]? = None
   for item in items {
     let stack = lines.get(item.order).unwrap_or([])
@@ -2116,7 +2120,7 @@ fn par_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
     )
   }
   match shared {
-    Some([.., line]) => Some(line.rtl)
+    Some([.., line] as shared) => Some((shared.length() - 1, line))
     _ => None
   }
 }
