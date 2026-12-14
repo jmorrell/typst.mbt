@@ -33,5 +33,7 @@ import {
 
 import {
   "moonbitlang/typst/doc",
+  "moonbitlang/typst/doc/fonts" @edsl_fonts,
+  "moonbitlang/typst/typst_assets/fonts" @assets_fonts,
   "moonbitlang/core/debug",
 } for "wbtest"

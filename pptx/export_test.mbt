@@ -383,7 +383,7 @@ test "text becomes text boxes that PowerPoint can edit" {
   inspect(
     text_body_xml(slide_xml(deck, 0), "TextBox 2"),
     content=(
-      #|<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr><a:lnSpc><a:spcPts val="1400"/></a:lnSpc></a:pPr><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>Body text with </a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100" b="1"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>bold</a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t> and </a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="DejaVu Sans Mono"/><a:ea typeface="DejaVu Sans Mono"/><a:cs typeface="DejaVu Sans Mono"/></a:rPr><a:t>mono</a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>.</a:t></a:r><a:br><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr></a:br><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>Next line.</a:t></a:r><a:endParaRPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
+      #|<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr><a:lnSpc><a:spcPts val="1400"/></a:lnSpc></a:pPr><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>Body text with </a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100" b="1"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>bold</a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t> and </a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="DejaVu Sans Mono" panose="020B0609030804020204" pitchFamily="49" charset="0"/><a:ea typeface="DejaVu Sans Mono" panose="020B0609030804020204" pitchFamily="49" charset="0"/><a:cs typeface="DejaVu Sans Mono" panose="020B0609030804020204" pitchFamily="49" charset="-78"/></a:rPr><a:t>mono</a:t></a:r><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>.</a:t></a:r><a:br><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr></a:br><a:r><a:rPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:rPr><a:t>Next line.</a:t></a:r><a:endParaRPr lang="en" sz="1100" kern="100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:endParaRPr></a:p></p:txBody>
     ),
   )
 }
@@ -571,6 +571,32 @@ test "list markers become bullets and numbers PowerPoint keeps counting" {
       #|<a:pPr lvl="1" marL="241122" indent="-122237"><a:lnSpc><a:spcPts val="1400"/></a:lnSpc><a:buChar char="‣"/></a:pPr>
       #|<a:pPr marL="180353" indent="-180353"><a:lnSpc><a:spcPts val="1400"/></a:lnSpc><a:buAutoNum type="alphaLcParenR"/></a:pPr>
       #|<a:pPr marL="180353" indent="-180353"><a:lnSpc><a:spcPts val="1400"/></a:lnSpc><a:buAutoNum type="alphaLcParenR"/></a:pPr>
+    ),
+  )
+}
+
+///|
+test "a bullet's font carries the hints of its character's slot" {
+  // An Arabic digit in a font of its own: the bullet's font is for Arabic,
+  // as a run's complex-script font would be.
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 400pt, height: 300pt, margin: 20pt)
+      #|#list(marker: text(font: "DejaVu Sans Mono", lang: "ar")[١])[First]
+      #|#list(marker: text(font: "DejaVu Sans Mono")[--])[Second]
+    ),
+  )
+  debug_inspect(warnings, content="[]")
+  let xml = slide_xml(deck.unwrap(), 0)
+  inspect(
+    xml
+    .split("<a:buFont")
+    .drop(1)
+    .map(f => "<a:buFont" + between(f.to_owned(), "", "/>") + "/>")
+    .join("\n"),
+    content=(
+      #|<a:buFont typeface="DejaVu Sans Mono" panose="020B0609030804020204" pitchFamily="49" charset="-78"/>
+      #|<a:buFont typeface="DejaVu Sans Mono" panose="020B0609030804020204" pitchFamily="49" charset="0"/>
     ),
   )
 }

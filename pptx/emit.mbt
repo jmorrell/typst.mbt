@@ -886,22 +886,32 @@ fn paragraph(
 fn marker_properties(marker : Marker?) -> @slide.ParagraphProperties {
   let none = @slide.ParagraphProperties::default()
   let styled = (bullet : @slide.Bullet, style : MarkerStyle) => {
-    ..none,
-    bullet: Some(bullet),
-    bullet_font: style.font.map(typeface => {
-      @slide.BulletFont::BulletFontTypeface({
-        typeface,
-        panose: None,
-        pitch_family: None,
-        charset: None,
-      })
-    }),
-    bullet_size: style.size.map(size => {
-      @slide.BulletSize::BulletSizePercent(Percentage(size))
-    }),
-    bullet_color: style.color.map(color => {
-      @slide.BulletColor::BulletColorOf(color_of(color))
-    }),
+    // The slot of a bullet's character, as for a run's.
+    let slot = match bullet {
+      Char(mark) =>
+        match mark.iter().next() {
+          Some(c) => char_slot(c, style.lang)
+          None => Latin
+        }
+      // Circled numbers are of no script, as `①` is.
+      AutoNum(CircleNumDbPlain, _) => char_slot('①', style.lang)
+      _ => Latin
+    }
+    {
+      ..none,
+      bullet: Some(bullet),
+      bullet_font: style.font.map(typeface => {
+        @slide.BulletFont::BulletFontTypeface(
+          text_font(typeface, style.hints, slot, style.lang),
+        )
+      }),
+      bullet_size: style.size.map(size => {
+        @slide.BulletSize::BulletSizePercent(Percentage(size))
+      }),
+      bullet_color: style.color.map(color => {
+        @slide.BulletColor::BulletColorOf(color_of(color))
+      }),
+    }
   }
   match marker {
     None => none
@@ -954,9 +964,24 @@ fn run_properties(
   let hyperlink_target = writer.hyperlink(style.link)
   let linked = hyperlink_target is Some(_)
   let (latin, ea, cs) = match writer.fonts {
-    Some(fonts) if fonts.minor == style.font => ("+mn-lt", "+mn-ea", "+mn-cs")
-    Some(fonts) if fonts.major == style.font => ("+mj-lt", "+mj-ea", "+mj-cs")
-    _ => (style.font, style.font, style.font)
+    Some(fonts) if fonts.minor == style.font =>
+      (
+        @slide.TextFont::new("+mn-lt"),
+        @slide.TextFont::new("+mn-ea"),
+        @slide.TextFont::new("+mn-cs"),
+      )
+    Some(fonts) if fonts.major == style.font =>
+      (
+        @slide.TextFont::new("+mj-lt"),
+        @slide.TextFont::new("+mj-ea"),
+        @slide.TextFont::new("+mj-cs"),
+      )
+    _ =>
+      (
+        text_font(style.font, style.hints, Latin, style.lang),
+        text_font(style.font, style.hints, EastAsian, style.lang),
+        text_font(style.font, style.hints, Complex, style.lang),
+      )
   }
   {
     ..@slide.RunProperties::default(),
@@ -1013,5 +1038,27 @@ fn[T] set(differs : Bool, value : T, default : T, full~ : Bool) -> T? {
     Some(default)
   } else {
     None
+  }
+}
+
+///|
+/// A typeface for a run's slot, with what PowerPoint picks a substitute by
+/// where it is not installed (`FontHints`): the character set is the one
+/// for the slot and the run's language among those the font covers.
+fn text_font(
+  typeface : String,
+  hints : FontHints?,
+  slot : Slot,
+  lang : String,
+) -> @slide.TextFont {
+  match hints {
+    None => @slide.TextFont::new(typeface)
+    Some(hints) =>
+      {
+        typeface,
+        panose: hints.panose,
+        pitch_family: Some(hints.pitch_family),
+        charset: charset_of(hints, slot, lang),
+      }
   }
 }
