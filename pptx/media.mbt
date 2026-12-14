@@ -105,16 +105,7 @@ fn prepare(
         warnings,
       )
     Pdf(_) => {
-      let web = @svg.WebImage::new(image) catch {
-        _ => {
-          warnings.once(
-            span,
-            "failed to convert a PDF image to SVG",
-            hint="the image is left out",
-          )
-          return None
-        }
-      }
+      let web = @svg.WebImage::new(image)
       vector(image, web.data, span, warnings)
     }
   }

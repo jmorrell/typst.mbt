@@ -101,13 +101,13 @@ fn impl_calc_pow(
           ])
       }
       let result = if a == f64_consts_e {
-        libm_exp(b.float())
+        @libm.exp(b.float())
       } else if a == 2.0 {
-        libm_exp2(b.float())
+        @libm.exp2(b.float())
       } else if b is Int(b) {
         Scalar::new(a).powi(b.to_int()).get()
       } else {
-        libm_pow(a, b.float())
+        @libm.pow(a, b.float())
       }
       if result.is_nan() {
         bail_at(span, "the result is not a real number")
@@ -130,7 +130,7 @@ fn impl_calc_exp(
       bail_at(exponent.span, "exponent may not be infinite, subnormal, or NaN")
     _ => ()
   }
-  let result = libm_exp(exponent.v.float())
+  let result = @libm.exp(exponent.v.float())
   if result.is_nan() {
     bail_at(span, "the result is not a real number")
   }
@@ -163,10 +163,10 @@ fn impl_calc_root(
         "negative numbers do not have a real nth root when n is even",
       )
     } else {
-      -libm_pow(-radicand, 1.0 / index.v.to_double())
+      -@libm.pow(-radicand, 1.0 / index.v.to_double())
     }
   } else {
-    libm_pow(radicand, 1.0 / index.v.to_double())
+    @libm.pow(radicand, 1.0 / index.v.to_double())
   }
 }
 
@@ -175,8 +175,8 @@ fn impl_calc_root(
 fn impl_calc_sin(angle_ : AngleLike) -> Double {
   match angle_ {
     Angle(a) => a.sin()
-    Int(n) => libm_sin(n.to_double())
-    Float(n) => libm_sin(n)
+    Int(n) => @libm.sin(n.to_double())
+    Float(n) => @libm.sin(n)
   }
 }
 
@@ -185,8 +185,8 @@ fn impl_calc_sin(angle_ : AngleLike) -> Double {
 fn impl_calc_cos(angle_ : AngleLike) -> Double {
   match angle_ {
     Angle(a) => a.cos()
-    Int(n) => libm_cos(n.to_double())
-    Float(n) => libm_cos(n)
+    Int(n) => @libm.cos(n.to_double())
+    Float(n) => @libm.cos(n)
   }
 }
 
@@ -195,8 +195,8 @@ fn impl_calc_cos(angle_ : AngleLike) -> Double {
 fn impl_calc_tan(angle_ : AngleLike) -> Double {
   match angle_ {
     Angle(a) => a.tan()
-    Int(n) => libm_tan(n.to_double())
-    Float(n) => libm_tan(n)
+    Int(n) => @libm.tan(n.to_double())
+    Float(n) => @libm.tan(n)
   }
 }
 
@@ -235,25 +235,25 @@ fn impl_calc_atan2(x_ : Num, y_ : Num) -> Angle {
 ///|
 /// Calculates the hyperbolic sine of a hyperbolic angle.
 fn impl_calc_sinh(value_ : Double) -> Double {
-  libm_sinh(value_)
+  @libm.sinh(value_)
 }
 
 ///|
 /// Calculates the hyperbolic cosine of a hyperbolic angle.
 fn impl_calc_cosh(value_ : Double) -> Double {
-  libm_cosh(value_)
+  @libm.cosh(value_)
 }
 
 ///|
 /// Calculates the hyperbolic tangent of a hyperbolic angle.
 fn impl_calc_tanh(value_ : Double) -> Double {
-  libm_tanh(value_)
+  @libm.tanh(value_)
 }
 
 ///|
 /// Calculates the inverse hyperbolic sine of a number.
 fn impl_calc_asinh(value_ : Double) -> Double {
-  libm_asinh(value_)
+  @libm.asinh(value_)
 }
 
 ///|
@@ -265,7 +265,7 @@ fn impl_calc_acosh(
   if val < 1.0 {
     bail_at(value_.span, "value must be greater than or equal to 1")
   }
-  libm_acosh(val)
+  @libm.acosh(val)
 }
 
 ///|
@@ -277,7 +277,7 @@ fn impl_calc_atanh(
   if val <= -1.0 || val >= 1.0 {
     bail_at(value_.span, "value must be between -1 and 1 (exclusive)")
   }
-  libm_atanh(val)
+  @libm.atanh(val)
 }
 
 ///|
@@ -301,13 +301,13 @@ fn impl_calc_log(
     bail_at(base_.span, "base may not be zero, NaN, infinite, or subnormal")
   }
   let result = if base_.v == f64_consts_e {
-    libm_log(number)
+    @libm.log(number)
   } else if base_.v == 2.0 {
-    libm_log2(number)
+    @libm.log2(number)
   } else if base_.v == 10.0 {
-    libm_log10(number)
+    @libm.log10(number)
   } else {
-    libm_log(number) / libm_log(base_.v)
+    @libm.log(number) / @libm.log(base_.v)
   }
   if result.is_inf() || result.is_nan() {
     bail_at(span, "the result is not a real number")
@@ -325,7 +325,7 @@ fn impl_calc_ln(
   if number <= 0.0 {
     bail_at(value_.span, "value must be strictly positive")
   }
-  let result = libm_log(number)
+  let result = @libm.log(number)
   if result.is_inf() {
     bail_at(span, "result close to -inf")
   }
@@ -335,7 +335,14 @@ fn impl_calc_ln(
 ///|
 /// Calculates the error function of a number.
 fn impl_calc_erf(value_ : Double) -> Double {
-  libm_erf(value_)
+  @libm.erf(value_)
+}
+
+///|
+/// The libm crate's `erf`, now in the `libm` package.
+#deprecated("use `@libm.erf`")
+pub fn libm_erf(x : Double) -> Double {
+  @libm.erf(x)
 }
 
 ///|
@@ -862,9 +869,9 @@ fn impl_calc_norm(
     // `x_i^p` directly, to avoid overflowing.
     let mut sum = -0.0
     for v in abs {
-      sum = sum + libm_pow(v / max, p.v)
+      sum = sum + @libm.pow(v / max, p.v)
     }
-    max * libm_pow(sum, 1.0 / p.v)
+    max * @libm.pow(sum, 1.0 / p.v)
   }
 }
 

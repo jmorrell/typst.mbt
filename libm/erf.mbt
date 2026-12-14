@@ -1,5 +1,5 @@
 // `erf` of the `libm` crate, which MoonBit's `@math` lacks (`calc.erf`), so
-// results match upstream bit for bit. See `libm_trig.mbt` for the other
+// results match upstream bit for bit. See `trig.mbt` for the other
 // `libm` ports.
 
 // origin: FreeBSD /usr/src/lib/msun/src/s_erf.c (via the `libm` crate)
@@ -236,12 +236,12 @@ fn erfc2(ix : UInt32, x : Double) -> Double {
   }
   // `with_set_low_word(x, 0)`
   let z = (x.reinterpret_as_uint64() & 0xFFFF_FFFF_0000_0000UL).reinterpret_as_double()
-  libm_exp(-z * z - 0.5625) * libm_exp((z - x) * (z + x) + r / big_s) / x
+  exp(-z * z - 0.5625) * exp((z - x) * (z + x) + r / big_s) / x
 }
 
 ///|
 /// The error function (`libm::erf`).
-pub fn libm_erf(x : Double) -> Double {
+pub fn erf(x : Double) -> Double {
   let mut ix = (x.reinterpret_as_uint64() >> 32).to_uint()
   let sign = ix >> 31
   ix = ix & 0x7fffffffU

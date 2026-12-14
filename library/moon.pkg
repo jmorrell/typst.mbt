@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/typst/libm",
   "moonbitlang/typst/internal/rust_fmt",
   "moonbitlang/typst/syntax",
   "moonbitlang/typst/unicode",

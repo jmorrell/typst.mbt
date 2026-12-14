@@ -22,7 +22,7 @@ pub fn decode_webp(BytesView) -> WebpImage raise ImageError
 
 pub fn decode_webp_image(BytesView) -> (ImageInfo, Bytes) raise ImageError
 
-pub fn encode_png(BytesView, Int32, Int32, PngColorType) -> Bytes
+pub fn encode_png(BytesView, Int32, Int32, PngColorType, icc_profile? : BytesView) -> Bytes
 
 pub fn encode_png_balanced(BytesView, Int32, Int32, PngColorType) -> Bytes
 
