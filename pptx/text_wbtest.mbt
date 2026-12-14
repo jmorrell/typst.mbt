@@ -4313,3 +4313,122 @@ test "a leader's room goes where nothing else takes it" {
     ),
   )
 }
+
+///|
+test "a leader beside an image, in a card or with an equation that breaks" {
+  // The room before a copy that starts with a space is the image's when
+  // an image is before it; a card's single leader line stays at its inset,
+  // not centred; an entry whose equation breaks wraps where PowerPoint
+  // breaks the equation.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 260pt, height: 400pt, margin: 10pt)
+        #|Ocean#h(3pt)#box(width: 10pt, height: 8pt, fill: blue)#box(width: 1fr, repeat(" ."))7
+        #|
+        #|#rect(width: 240pt, inset: 12pt, fill: luma(240))[Total #box(width: 1fr, repeat[.]) \$42]
+        #|#block(width: 140pt)[#outline(title: none)]
+        #|#pagebreak()
+        #|= Boundary conditions for the recurrence $a_n = a_(n-1) + a_(n-2) + a_(n-3)$
+      ),
+    ),
+    content=(
+      #|slide 1
+      #|box 10,7 240x14 nowrap
+      #|  par left spacing 14
+      #|    "Ocean" Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 10.25
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 0.06
+      #|    " .7" Libertinus Serif 11 #000000 en
+      #|box 10,39.44 240x14 nowrap
+      #|  par left spacing 14 indent 12
+      #|    "Total " Libertinus Serif 11 #000000 en
+      #|    "......................................................................" Libertinus Serif 11 #000000 en tracking 0.01
+      #|    ". $42" Libertinus Serif 11 #000000 en
+      #|box 10,71.88 142.75x43.98 link page 2
+      #|  par left spacing 14.66 as 111.06%
+      #|    "Boundary conditions for the recurrence " Libertinus Serif 11 #000000 en
+      #|    inline "𝑎ₙ = 𝑎ₙ₋₁ + 𝑎ₙ₋₂ + 𝑎ₙ₋₃" NewComputerModernMath 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "................" Libertinus Serif 11 #000000 en tracking 1.89
+      #|    ". ⁠2" Libertinus Serif 11 #000000 en
+      #|slide 2
+      #|box 10,4.53 216.33x61.59 heading [title]
+      #|  par left spacing 20.53 as 111.09%
+      #|    "Boundary conditions for the recurrence " Libertinus Serif 15.4 #000000 en bold
+      #|    inline "𝑎ₙ = 𝑎ₙ₋₁ + 𝑎ₙ₋₂ + 𝑎ₙ₋₃" NewComputerModernMath 15.4 #000000 en
+      #|
+    ),
+  )
+}

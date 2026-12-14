@@ -795,7 +795,17 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   let mut wraps = false
   let mut slack = @double.infinity
   let mut tracked : Double? = None
-  let filled_par = lines.iter().any(Line::filled)
+  // A paragraph with a line a `repeat` fills keeps Typst's breaks, unless
+  // an equation goes on across one: PowerPoint breaks it there itself.
+  let filled_par = lines.iter().any(Line::filled) &&
+    !(0)
+    .until(n - 1)
+    .any(i => {
+      let end = lines[i].logical[lines[i].logical.length() - 1]
+      end.ctx.equation != 0 &&
+      next_start(lines, i + 1) is [first, ..] &&
+      first.ctx.equation == end.ctx.equation
+    })
   // Whether PowerPoint breaks the line before this one itself.
   let mut soft_before = false
   for i, line in lines {
@@ -940,7 +950,14 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
         None => {
           // Whole graphemes: a mark stays with its letter.
           let text = String::from_array(chars)
-          let lead = fill.map(fill => fill.lead).unwrap_or(0.0)
+          // An image before the copy takes the room to it as a space of its
+          // own.
+          let image_before = j > 0 &&
+            image_gap(unit.holes, line, line.logical[j - 1], item) is Some(_)
+          let lead = match fill {
+            Some({ lead, .. }) if !image_before => lead
+            _ => 0.0
+          }
           let first = if lead != 0.0 && text != "" {
             @unicode.grapheme_end(text, 0)
           } else {

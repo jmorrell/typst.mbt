@@ -431,13 +431,15 @@ XML.
     narrower than Typst, and only Typst's `repeat` takes up the
     difference, so a paragraph with such a line breaks where Typst does
     and its box does not wrap, nor shares one with a paragraph Typst
-    wrapped; in a table cell it stays a text box over the cell, as
-    PowerPoint wraps a cell's text. A `repeat` is never a gap that splits
+    wrapped, unless an equation goes on across one of its breaks
+    (PowerPoint breaks an equation itself). Such a line tells no
+    alignment, not even alone in a card; in a table cell it stays a
+    text box over the cell, as PowerPoint wraps a cell's text. A `repeat` is never a gap that splits
     its line into boxes; one that is not on the line of the text around
     it (a divider between a stack's children) is a block. The room
     before the copies goes on a space: the text's last, or else the
     copy's first, never on a letter (Arabic joins it, a decoration would
-    grow); a copy's last grapheme takes the room whole. At a break
+    grow), and an image just before them keeps it; a copy's last grapheme takes the room whole. At a break
     PowerPoint is given, a soft hyphen becomes a hyphen and a hyphen
     that the language repeats stays. Tracking inside a copy
     and room between its items are kept however small. Copies that are
