@@ -3278,3 +3278,93 @@ test "an outline's dots keep Typst's pitch, and its entries their indent" {
     ),
   )
 }
+
+///|
+test "only a repeat's copies take its room, after each copy" {
+  // A body of two characters takes the room after its last; a wide gap
+  // keeps the copies in one line; the room up to the copies is a space,
+  // their box's inset included; right to left, the copy read last is the
+  // leftmost. Equal neighbours that no `repeat` laid out (sizes, code
+  // tokens, digits) keep their alignment and spacing.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 300pt, margin: 10pt)
+        #|Two #box(width: 1fr, repeat(gap: 3pt)[-·]) 1
+        #|
+        #|Wide #box(width: 1fr, repeat(gap: 1.5em)[.]) 2
+        #|
+        #|Inset#box(width: 1fr, inset: (x: .2em), repeat[.])4
+        #|
+        #|#text(lang: "he")[שלום #box(width: 1fr, repeat(gap: 2pt)[.]) 3]
+        #|
+        #|#align(right)[#text(12pt)[A]#text(18pt)[A]#text(24pt)[A]]
+        #|
+        #|#align(right)[`f(g(h(x)))` and $1000$]
+      ),
+    ),
+    content=(
+      #|box 10,6.24 200x125.39 nowrap
+      #|  par left spacing 14
+      #|    "Two -" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-" Libertinus Serif 11 #000000 en
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.13
+      #|    "-· 1" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 6
+      #|    "Wide " Libertinus Serif 11 #000000 en
+      #|    "........" Libertinus Serif 11 #000000 en tracking 17.96
+      #|    ". 2" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 7
+      #|    "Inset" Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -0.55
+      #|    "...................................................................." Libertinus Serif 11 #000000 en tracking 0.02
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -0.55
+      #|    "4" Libertinus Serif 11 #000000 en
+      #|  par right spacing 14 before 6 rtl
+      #|    "שלום " Libertinus Serif 11 #000000 he
+      #|    "....................................." Libertinus Serif 11 #000000 he tracking 2.07
+      #|    ". 3" Libertinus Serif 11 #000000 he
+      #|  par right spacing 31 before 3
+      #|    "A" Libertinus Serif 12 #000000 en
+      #|    "A" Libertinus Serif 18 #000000 en
+      #|    "A" Libertinus Serif 24 #000000 en
+      #|  par right spacing 14.39 as 109% before 2
+      #|    "f(g(h(x)))" DejaVu Sans Mono 8.8 #000000 en
+      #|    " and " Libertinus Serif 11 #000000 en
+      #|    inline "1000" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}

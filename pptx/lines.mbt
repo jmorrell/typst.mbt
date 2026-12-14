@@ -793,12 +793,16 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   let pieces = [[line.items[0]]]
   for i in 1..<line.items.length() {
     let (a, b) = (line.items[i - 1], line.items[i])
-    // A list item's label stays with its text, whatever the indent.
+    // A list item's label stays with its text, whatever the indent, and
+    // the copies of a `repeat` stay together, whatever their gap.
     // An image between them is in the text (see `image_gap`).
     let apart = line.gap(a, a.x + a.width, b, b.x) >
       gap_apart * @cmp.maximum(a.size, b.size) &&
       image_gap(unit.holes, line, a, b) is None &&
       (b.ctx.equation == 0 || b.ctx.equation != a.ctx.equation) &&
+      !(a.ctx.repeat is Some(r) &&
+      b.ctx.repeat is Some(s) &&
+      physical_equal(r, s)) &&
       !(a.ctx.label || b.ctx.label)
     if apart {
       pieces.push([b])
@@ -929,48 +933,73 @@ fn Line::trailing_space(self : Line) -> Double {
 }
 
 ///|
-/// An item repeated to fill a line: the copies that `repeat` lays out (an
-/// outline's dots).
+/// An item that is a copy, or part of a copy, of the body that `repeat`
+/// lays out to fill its room (an outline entry's dots).
 priv struct Fill {
-  /// Which run of copies on the line the item is in.
-  run : Int32
-  /// The room that layout leaves after the copy beyond its width, in
-  /// points: the gap and what justification adds, the same after each
-  /// copy but the last, which has none.
-  spacing : Double
+  /// The `repeat` block the item is in.
+  repeat : Block
+  /// The room after the item that layout leaves before the next copy in
+  /// reading order, in points (its gap and what justification adds), if
+  /// the item ends a copy; else 0.
+  room : Double
 }
 
 ///|
-/// The items of the line that are repeated to fill it, by index in
-/// `items`: runs of at least three items with the same text, one after
-/// the other. Such a line reaches the end of its column whatever its
-/// alignment.
+/// The items of the line that are copies of a `repeat`'s body, by index in
+/// `items`. The copies of one `repeat` are the same frame placed side by
+/// side, so its items on the line repeat with the period of the body's
+/// items; the room after a copy is the space up to the next one in reading
+/// order. In hundredths of a point, as PowerPoint keeps letter spacing.
+/// The last copy in reading order has none: what follows it is the line's.
 fn Line::fills(self : Line) -> Array[Fill?] {
   let items = self.items
   let n = items.length()
   let fills : Array[Fill?] = Array::make(n, None)
-  let mut start = 0
-  let mut run = 0
-  for i in 1..<=n {
-    guard i == n || items[i].text != items[start].text else { continue }
-    let count = i - start
-    if count >= 3 {
-      let (first, last) = (items[start], items[i - 1])
-      let pitch = (last.x - first.x) / (count - 1).to_double()
-      // In hundredths of a point, as PowerPoint keeps letter spacing.
-      let spacing = ((pitch - first.width) * 100.0).round() / 100.0
-      for k in start..<i {
-        fills[k] = Some({ run, spacing: if k < i - 1 { spacing } else { 0.0 }, })
-      }
-      run += 1
+  let repeat_of = (k : Int32) => {
+    match items[k].ctx {
+      { repeat: Some(block), equation: 0, .. } => Some(block)
+      _ => None
     }
-    start = i
+  }
+  let mut start = 0
+  while start < n {
+    guard repeat_of(start) is Some(repeat) else {
+      start += 1
+      continue
+    }
+    let mut end = start + 1
+    while end < n && repeat_of(end) is Some(b) && physical_equal(b, repeat) {
+      end += 1
+    }
+    let count = end - start
+    // The body's items: the shortest period of the items' texts.
+    let period = (1)
+      .until(count, inclusive=true)
+      .find_first(p => {
+        count % p == 0 &&
+        start.until(end - p).all(k => items[k].text == items[k + p].text)
+      })
+      .unwrap_or(count)
+    let gap = (a : Int32, b : Int32) => {
+      ((items[b].x - items[a].x - items[a].width) * 100.0).round() / 100.0
+    }
+    for k in start..<end {
+      fills[k] = Some({ repeat, room: 0.0, })
+    }
+    for c in 1..<(count / period) {
+      let next = start + c * period
+      // The room between copies c - 1 and c follows the copy read first:
+      // its last item, the leftmost of copy c if they are right to left.
+      let ends = if self.rtl[next] { next } else { next - 1 }
+      fills[ends] = Some({ repeat, room: gap(next - 1, next), })
+    }
+    start = end
   }
   fills
 }
 
 ///|
-/// Whether some items of the line are repeated to fill it.
+/// Whether a `repeat` fills part of the line.
 fn Line::filled(self : Line) -> Bool {
   self.fills().iter().any(f => f is Some(_))
 }
@@ -980,9 +1009,10 @@ fn Line::filled(self : Line) -> Bool {
 /// reading order, if a space stands for it: they are next to each other on
 /// the line, far enough apart, and neither has a space there. The gap of
 /// an item in an inline box that the other is not in starts at the box's
-/// edge: the box's inset is no space. Items repeated to fill a line (an
-/// outline's dots) are not spaced: a space is wider than their gaps, and
-/// the line would no longer fit.
+/// edge: the box's inset is no space. The copies of a `repeat` (an
+/// outline's dots) are not spaced: the room after each is its letter
+/// spacing (`Line::fills`). The room before and after them is a space
+/// however narrow, inset included: they fill their box.
 fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
   let items = self.items
   let n = items.length()
@@ -990,11 +1020,25 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
   let gaps = Array::makei(n - 1, i => {
     let (a, b) = (items[i], items[i + 1])
     let (fa, fb) = (a.region.frame(), b.region.frame())
-    let right = if fb.within(fa) { a.x + a.width } else { a.frame_x.right }
-    let left = if fa.within(fb) { b.x } else { b.frame_x.left }
+    // A `repeat`'s copies fill its box, so the room up to them is the
+    // box's inset too, and any of it is kept.
+    let (copy_a, copy_b) = (fills[i] is Some(_), fills[i + 1] is Some(_))
+    let right = if fb.within(fa) || copy_a {
+      a.x + a.width
+    } else {
+      a.frame_x.right
+    }
+    let left = if fa.within(fb) || copy_b { b.x } else { b.frame_x.left }
     let gap = self.gap(a, right, b, left)
-    let spaced = gap > space_gap * @cmp.maximum(a.size, b.size) &&
-      !(fills[i] is Some(f) && fills[i + 1] is Some(g) && f.run == g.run) &&
+    let least = if copy_a != copy_b {
+      position_tolerance
+    } else {
+      space_gap * @cmp.maximum(a.size, b.size)
+    }
+    let spaced = gap > least &&
+      !(fills[i] is Some(f) &&
+      fills[i + 1] is Some(g) &&
+      physical_equal(f.repeat, g.repeat)) &&
       !a.text.has_suffix(" ") &&
       !b.text.has_prefix(" ")
     if spaced {

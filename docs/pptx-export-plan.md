@@ -380,10 +380,12 @@ XML.
     column's end by chance. With a margin (a hanging indent), the last line must stop short
     of the column's end, or the lines are right-aligned.
   - Right: every line ends at the column end and some start elsewhere.
-    A line that items repeated to fill it reach the end with (an outline
-    entry's dots, `repeat`) ends there at any alignment, so it tells
-    nothing: some other line must end there too. An indented outline
-    entry is a left-aligned paragraph set in.
+    A line with a `repeat` (an outline entry's dots) ends there at any
+    alignment, so it tells nothing: some other line must end there too,
+    and such a last line does not stop a paragraph being justified. An
+    indented outline entry is a left-aligned paragraph set in. A
+    right-aligned line whose `repeat` has a fixed width is left-aligned
+    and set in, which looks the same.
   - Otherwise left.
   - Left and justified paragraphs take `marL` from the smallest start of
     the lines after the first, clamped at 0, and `indent` from the first
@@ -415,12 +417,15 @@ XML.
     The gap of an item in an inline box the other is not in starts at the
     box's edge, as its inset is no space. The space keeps the next run's
     font but none of its decorations.
-    Items repeated to fill a line (three or more in a row with the same
-    text: an outline's dots, `repeat`) are not spaced. They keep the
-    pitch Typst set them at, gap and justification included: each copy
-    but the last has the room after it as letter spacing (`spc`, rounded
-    to its hundredths of a point), so the line ends where Typst's does.
-    DrawingML's tab stops have no leaders, so the dots stay text.
+    The copies that `repeat` lays out (an outline's dots; the walker
+    keeps the `repeat` as a block) are not spaced, whatever their gap,
+    and are not set apart. They keep the pitch Typst set them at, gap and
+    justification included: the room after each copy but the last in
+    reading order is the letter spacing (`spc`, in hundredths of a point)
+    of its last character, so the line ends where Typst's does. The
+    copies are the `repeat`'s items on the line, split by the period of
+    their texts. DrawingML's tab stops have no leaders, so the dots stay
+    text.
   - Typst wraps text against the paragraph's direction in directional
     embeddings (U+202A to U+202C), not always both in one item. They are
     dropped: runs are in reading order, and PowerPoint finds their

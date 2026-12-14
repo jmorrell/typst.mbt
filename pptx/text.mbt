@@ -274,6 +274,8 @@ priv struct Context {
   label : Bool
   /// The innermost link the item is in.
   link : LinkPlan?
+  /// The `repeat` the item is a copy of its body in.
+  repeat : Block?
 }
 
 ///|
@@ -462,6 +464,7 @@ fn plan_text(
     list: None,
     label: false,
     link: None,
+    repeat: None,
   }
   collector.walk(page.root, page.root, ctx)
   // The text of a cell of PowerPoint's table is on what the table draws
@@ -695,8 +698,12 @@ fn Collector::walk(
           // Inline content continues the text around it. Text with no
           // paragraph has an image only in an inline box: a block image
           // would make paragraphs of the text around it.
-          Inline(_) | Footnote | Code(false) | Quote(false) | Image =>
-            self.walk(sub, container, self.within(sub, ctx))
+          Inline(_)
+          | Footnote
+          | Code(false)
+          | Quote(false)
+          | Image
+          | Artifact(Repeat) => self.walk(sub, container, self.within(sub, ctx))
           // Other blocks keep their text in boxes of their own. Each kind
           // is named, so a new kind needs a decision here.
           Root
@@ -1320,6 +1327,7 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
     Code(_) => { ..ctx, code: true, }
     Artifact(Background | Watermark) =>
       { ..ctx, backdrop: true, artifact: true, }
+    Artifact(Repeat) => { ..ctx, artifact: true, repeat: Some(block), }
     Artifact(_) => { ..ctx, artifact: true, }
     List(Bullet | Numbered | Bibliography as kind) =>
       {

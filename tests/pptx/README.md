@@ -90,7 +90,7 @@ The harness is not in CI: it needs PowerPoint and a logged-in user.
 
 ### Results (PowerPoint 16.115, macOS)
 
-22 of 37 pages pass (the first run passed 9 of the 24 pages it had). The
+21 of 37 pages pass (the first run passed 9 of the 24 pages it had). The
 rest differ in these ways:
 
 - **Whole points** (`lines` 1–3). PowerPoint rounds exact line spacing
@@ -130,9 +130,10 @@ rest differ in these ways:
   - A superscript in a display equation (`lines` 5) is drawn a little
     lower than the 0.15em of headroom the line model gives it: 0.6pt,
     and the line below is 1.4pt high.
-- **Outline leaders** (`outline` p1): the page numbers of Typst's own
-  outline end 1.5 to 2.5pt right of Typst's. The dots keep Typst's pitch
-  (§3.2), and the entries built as touying builds them (p2) match.
+- **Outline leaders** (`outline` p1, p2): the dots keep Typst's pitch
+  (§3.2), but PowerPoint sets each Aptos dot about 0.055pt wider than
+  Typst does, whatever its letter spacing, so a line of 30 to 66 dots
+  ends 1.5 to 3.8pt right of Typst's.
 - **Links** (`terms` p3): PowerPoint draws hyperlinks underlined in the
   theme's hyperlink colour, a known limit (§3.4). The underline of the
   wrapped URL is an extra band.

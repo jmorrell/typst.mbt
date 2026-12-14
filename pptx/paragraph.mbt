@@ -795,8 +795,8 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   let mut tracked : Double? = None
   for i, line in lines {
     let spaced = line.spaced()
-    // Copies repeated to fill the line keep the pitch Typst set them at:
-    // the room after each but the last is its letter spacing.
+    // The copies of a `repeat` keep the pitch Typst set them at: the room
+    // after a copy is the letter spacing of its last character.
     let fills = line.fills()
     let fill_of = (item : Item) => {
       match line.items.search_by(i => physical_equal(i, item)) {
@@ -840,12 +840,19 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
             )
           // As wide as Typst made it: a space between words that Typst set
           // apart, or the room of `h` or a term's separator.
+          // The room around a `repeat`'s box is no break opportunity.
           None =>
             if spaced(before, item) is Some(width) {
+              let space = if fill_of(before) is Some(_) ||
+                fill_of(item) is Some(_) {
+                '\u{A0}'
+              } else {
+                ' '
+              }
               push_run(
                 pieces,
-                " ",
-                gap_run(gap_style(Some(before)), item, ' ', width),
+                space.to_string(),
+                gap_run(gap_style(Some(before)), item, space, width),
               )
             }
         }
@@ -878,23 +885,29 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       }
       // An item too short to show its tracking (a hyphen) has that of the
       // text before it, not of the spaces for gaps and images.
-      let style = match (fill_of(item), item.tracking, tracked) {
-        (Some(fill), _, _) => {
-          let style = run_style(item)
-          { ..style, tracking: style.tracking + fill.spacing, }
-        }
-        (None, None, Some(tracking)) => { ..run_style(item), tracking, }
+      let style = match (item.tracking, tracked) {
+        (None, Some(tracking)) => { ..run_style(item), tracking, }
         _ => run_style(item)
       }
-      if fill_of(item) is None {
-        tracked = Some(style.tracking)
-      }
-      match equation {
-        Some(equation) => {
+      tracked = Some(style.tracking)
+      let room = fill_of(item).map(fill => fill.room).unwrap_or(0.0)
+      match (equation, room) {
+        (Some(equation), _) => {
           equation.placed = true
           pieces.push(Math(equation, math_style(unit, item)))
         }
-        None => push_run(pieces, text, style)
+        (None, 0.0) => push_run(pieces, text, style)
+        (None, room) => {
+          let chars : Array[Char] = text.iter().collect()
+          let last = chars.pop()
+          push_run(pieces, String::from_array(chars), style)
+          if last is Some(last) {
+            push_run(pieces, last.to_string(), {
+              ..style,
+              tracking: style.tracking + room,
+            })
+          }
+        }
       }
     }
     guard i < n - 1 else { break }
@@ -1020,7 +1033,11 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     above: set.above,
     ink,
     size,
-    widest: lines.fold(init=0.0, (m, l) => @cmp.maximum(m, l.x1 - l.x0)),
+    // A line with a `repeat` reaches across its column, from its start:
+    // PowerPoint must not wrap it where its measure differs a little.
+    widest: lines.fold(init=0.0, (m, l) => {
+      @cmp.maximum(m, if l.filled() { right - left } else { l.x1 - l.x0 })
+    }),
     wraps,
     // On the side the lines grow to.
     keeps: match (align, rtl) {
@@ -1067,11 +1084,12 @@ fn alignment(
     0.0
   }
   // With the lines after the first set in from the column's start, the
-  // last line stops short of its end: else the lines are right-aligned.
+  // last line stops short of its end, unless a `repeat` fills it: else the
+  // lines are right-aligned.
   let justified = stretched &&
     n >= 2 &&
     margin >= 0.0 &&
-    (margin <= tol || ends[n - 1] > tol) &&
+    (margin <= tol || ends[n - 1] > tol || filled[n - 1]) &&
     starts[1:].iter().all(a => a - margin <= tol) &&
     full >= (if framed { 1 } else { 2 }) &&
     (0).until(n - 1).all(i => ends[i] <= tol || !shown[i])
