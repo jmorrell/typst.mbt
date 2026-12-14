@@ -396,6 +396,9 @@ priv enum Column {
   Frame(Extent)
   /// The page's column, between margins that the page's paragraphs show.
   Page
+  /// A column of a page or a `columns` element, inside an inset that its
+  /// paragraphs show.
+  InColumn(InColumn)
   /// The extent of the paragraph's lines.
   Lines
 }
@@ -458,8 +461,7 @@ fn assign_columns(
           // Columns laid out in the cell: text right in one has it.
           (_, Some(column)) if column.laid.cell is Some(c) &&
             physical_equal(c, cell) &&
-            physical_equal(column.at, text) =>
-            Frame(in_column(units, column, laid, fit, angle))
+            physical_equal(column.at, text) => InColumn(column)
           (Some(frame), _) =>
             Frame(inset_column(of_cell(cell), column_of(frame, fit, angle)))
           (None, _) => Lines
@@ -473,12 +475,8 @@ fn assign_columns(
             { left: page_left, right: page_right, },
             fit,
             laid_column(unit, laid, fit, angle),
-            laid,
           ) {
-          Page if unit.container.kind is Placed => Lines
-          Frame(_) if unit.container.kind is Placed &&
-            laid_column(unit, laid, fit, angle) is Some(column) &&
-            physical_equal(column.at, frame) => Lines
+          Page | InColumn(_) if unit.container.kind is Placed => Lines
           column => column
         }
     }
@@ -490,10 +488,32 @@ fn assign_columns(
     }
   }
   let page = page_column(on_page, size, fit)
+  // Each column of a page or a `columns` element, inside the inset that
+  // the paragraphs in it show, as the page's.
+  let in_columns : Array[(LaidColumn, Extent)] = []
+  for i in 0..<units.length() {
+    guard columns[i] is InColumn(column) &&
+      !in_columns.iter().any(c => physical_equal(c.0, column.laid)) else {
+      continue
+    }
+    let inside = []
+    for j, other in units {
+      if columns[j] is InColumn(c) && physical_equal(c.laid, column.laid) {
+        inside.push(other)
+      }
+    }
+    in_columns.push((column.laid, inset_column(inside, column.extent)))
+  }
   for i, unit in units {
     let (column, framed) = match columns[i] {
       Frame(column) => (column, true)
       Page => (page, true)
+      InColumn(column) =>
+        match
+          in_columns.iter().find_first(c => physical_equal(c.0, column.laid)) {
+          Some((_, extent)) => (extent, true)
+          None => (column.extent, true)
+        }
       Lines =>
         match unit.cell {
           Some(cell) if !unit.hug =>
@@ -560,30 +580,6 @@ fn laid_column(
     extent: { left: @cmp.minimum(a, b), right: @cmp.maximum(a, b), },
     at: column.region.frame(),
   })
-}
-
-///|
-/// The column of the paragraphs right in a column of a page or a
-/// `columns` element (their frame is the one it was inlined into): the
-/// column, inside an inset its lines show (a `pad`, a soft frame).
-fn in_column(
-  units : Array[TextUnit],
-  column : InColumn,
-  laid : Array[LaidColumn?],
-  fit : PageFit,
-  angle : Double,
-) -> Extent {
-  inset_column(
-    units.filter(unit => {
-      !unit.hug &&
-      !(unit.container.kind is Placed) &&
-      text_frame(unit) is Some((f, _)) &&
-      physical_equal(f, column.at) &&
-      laid_column(unit, laid, fit, angle) is Some(c) &&
-      physical_equal(c.laid, column.laid)
-    }),
-    column.extent,
-  )
 }
 
 ///|
@@ -790,14 +786,13 @@ fn settle(
   page : Extent,
   fit : PageFit,
   laid_in : InColumn?,
-  laid : Array[LaidColumn?],
 ) -> Column {
   let mut region = frame
   while !region.page {
     // Layout inlines a column of a page or a `columns` element into a
     // frame around all of them: there, the text's frame is the column.
     if laid_in is Some(c) && physical_equal(region, c.at) {
-      return Frame(in_column(units, c, laid, fit, angle))
+      return InColumn(c)
     }
     let inside = units.filter(unit => {
       !unit.hug &&
@@ -826,7 +821,7 @@ fn settle(
     region = outer
   }
   match laid_in {
-    Some(c) if c.at.page => Frame(in_column(units, c, laid, fit, angle))
+    Some(c) if c.at.page => InColumn(c)
     _ => Page
   }
 }

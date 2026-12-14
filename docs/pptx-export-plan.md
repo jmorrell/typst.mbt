@@ -387,17 +387,19 @@ XML.
     turned frame is never left, as the frames outside are in another
     space.
   - Layout lays each column of a page or a `columns` element out in a
-    soft frame of its width and inlines it into one frame around all the
-    columns, which says nothing of each; a mark tells where it was
+    soft frame of its width and pushes it into one frame around all the
+    columns, which inlines it (the first always, the others while small;
+    a soft frame left as a group is no frame to `Region::frame` either),
+    so the frames say nothing of each; a mark tells where it was
     (`@library.MarkKind::Column`, `LaidColumn`). For text all of which is
-    in one column (`laid_column`), the frame the column was inlined into
-    is a frame as wide as the column (`settle`): text right in it has the
-    column, inside an inset that the lines of the column's text show (a
-    `pad`, `in_column`; placed text is not in its flow and hugs its
-    lines, as on the page), and text in a frame inside it leaves that
-    frame for the column only where the column keeps its breaks. A turned
-    frame is never left. Columns laid out in a cell of a grid are the
-    cell's (`LaidColumn::cell`).
+    in one column (`laid_column`), the frame the column was pushed into
+    is a frame as wide as the column (`settle`, `Column::InColumn`): text
+    in a frame inside it leaves that frame for the column only where the
+    column keeps its breaks, and a turned frame is never left. The text
+    in a column, as the page's, has the column inside an inset that its
+    lines show together (a `pad`), and placed text is not in its flow and
+    hugs its lines. Columns laid out in a cell of a grid are the cell's
+    (`LaidColumn::cell`).
   - Neither the page's margins nor a block's or cell's inset is in the
     frames, and `block` and `box` have no tags to read them from.
     `inner_column` finds them from the lines inside: an edge that two

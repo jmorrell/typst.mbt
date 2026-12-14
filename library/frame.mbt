@@ -875,8 +875,9 @@ pub(all) enum MarkKind {
   Shift(Abs)
   /// A column of a page or a `columns` element that layout sets in several
   /// (`page_contents`), with its width: its items are laid out at that
-  /// width, from where its start is. Layout inlines a column's frame into
-  /// the frame of all its columns, which is as wide as all of them.
+  /// width, from where its start is. Layout pushes a column's frame into
+  /// the frame of all its columns, which is as wide as all of them, and
+  /// inlines it there (the first always, the others while small).
   Column(Abs)
 }
 

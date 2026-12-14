@@ -6389,6 +6389,29 @@ test "text in a column of a page or a `columns` element has the column" {
         #|#grid(columns: (200pt, 40pt), [#columns(2)[Abstract Summary #colbreak() Results]], [X])
       ),
     ) +
+    // The paragraphs in a column show its inset together, as on the page:
+    // not a grid's cells, but a block or a heading in its own frame.
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 160pt, margin: 10pt, columns: 2)
+        #|#set text(font: "DejaVu Sans Mono", size: 11pt)
+        #|#pad(x: 18pt)[Daily team notes]
+        #|#grid(columns: (1fr, 1fr), [Week], [Revenue])
+        #|#colbreak()
+        #|#block[Abstract Summary]
+        #|#pad(x: 4pt)[Note]
+        #|#place(bottom + right)[#block[Placed]]
+      ),
+    ) +
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 160pt, margin: 10pt, columns: 2)
+        #|#set list(indent: 6pt)
+        #|= Section Heading
+        #|- First bullet
+        #|- Second bullet
+      ),
+    ) +
     // A heading wrapped in a column.
     boxes(
       (
@@ -6453,6 +6476,31 @@ test "text in a column of a page or a `columns` element has the column" {
       #|box 210,6.36 6.62x16 nowrap
       #|  par left spacing 16
       #|    "X" DejaVu Sans Mono 11 #000000 en
+      #|box 28,5.86 35.86x48
+      #|  par left spacing 16
+      #|    "Daily team notes" DejaVu Sans Mono 11 #000000 en
+      #|box 10,58.93 26.49x16 nowrap
+      #|  par left spacing 16
+      #|    "Week" DejaVu Sans Mono 11 #000000 en
+      #|box 58,58.93 46.36x16 nowrap
+      #|  par left spacing 16
+      #|    "Revenue" DejaVu Sans Mono 11 #000000 en
+      #|box 114,6.11 98.75x53
+      #|  par left spacing 16
+      #|    "Abstract Summary" DejaVu Sans Mono 11 #000000 en
+      #|  par left spacing 16 before 5 indent 4
+      #|    "Note" DejaVu Sans Mono 11 #000000 en
+      #|box 170.26,138 39.74x16 nowrap
+      #|  par left spacing 16
+      #|    "Placed" DejaVu Sans Mono 11 #000000 en
+      #|box 10,4.93 134.4x20 heading [title]
+      #|  par left spacing 20
+      #|    "Section Heading" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,24.42 134.4x28
+      #|  par left spacing 14 margin 15.36 indent -9.36 bullet "•"
+      #|    "First bullet" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 margin 15.36 indent -9.36 bullet "•"
+      #|    "Second bullet" Libertinus Serif 11 #000000 en
       #|box 10,4.88 138.25x60 heading [title]
       #|  par left spacing 20
       #|    "A heading that Typst wraps in its column" Libertinus Serif 15.4 #000000 en bold
