@@ -21,8 +21,8 @@ priv enum MediaPlan {
 /// The deck's images, each prepared once.
 priv struct Media {
   prepared : Map[@library.Image, MediaPlan?]
-  /// The longer side of each image where the deck shows it largest, in
-  /// points of the slide (`shown_sizes`).
+  /// The longer side of each image, in points of the slide, as large as
+  /// the deck needs it (`shown_sizes`).
   shown : Map[@library.Image, Double]
 }
 

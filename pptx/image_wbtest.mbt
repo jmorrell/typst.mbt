@@ -346,6 +346,24 @@ test "an SVG image's PNG is as sharp as where the deck shows it largest" {
       #|
     ),
   )
+  // A sparkline stretched to twice its height needs 384 ppi along its
+  // height: its longer side is 300 points as large as the PNG must be,
+  // though it is shown 60 points wide.
+  inspect(
+    pictures(
+      (
+        #|#set page(width: 300pt, height: 200pt, margin: 20pt)
+        #|#let line = bytes("<svg xmlns='http://www.w3.org/2000/svg' width='100' height='10'/>")
+        #|#image(line, width: 90pt)
+        #|#image(line, width: 60pt, height: 30pt, fit: "stretch")
+      ),
+    ),
+    content=(
+      #|picture svg 1600x160px 20,20 90x9
+      #|picture svg 1600x160px 20,42.2 60x30
+      #|
+    ),
+  )
   inspect(fallback_side(None), content="2048")
   inspect(fallback_side(Some(1000.0)), content="2048")
   inspect(fallback_side(Some(0.1)), content="1")

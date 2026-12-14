@@ -46,9 +46,10 @@ fn plan_pictures(
 }
 
 ///|
-/// The longer side of each image where the pages show it largest, in
-/// points of the slide: how sharp its stand-in PNG must be (`Media`). The
-/// walk is `collect_pictures`'.
+/// The longer side of each image, in points of the slide, as large as the
+/// pages need it: how sharp its stand-in PNG must be (`Media`). An image
+/// stretched more along one axis needs its longer side larger than it is
+/// shown. The walk is `collect_pictures`'.
 fn shown_sizes(
   pages : Array[PageModel],
   fits : Array[PageFit],
@@ -63,11 +64,16 @@ fn shown_sizes(
           }
         Sub(sub) => visit(sub, fit)
         Leaf({ item: Image(image, size, _), pos, region, .. }) => {
+          let (w, h) = (image.width(), image.height())
+          guard w > 0.0 && h > 0.0 else { continue }
+          // The PNG keeps the image's proportions: the axis stretched most
+          // decides how sharp it must be.
           let map = Affine::of_item(region, pos, fit)
-          let side = @cmp.maximum(
-            @math.hypot(map.a, map.b) * size.x.to_pt(),
-            @math.hypot(map.c, map.d) * size.y.to_pt(),
+          let stretch = @cmp.maximum(
+            @math.hypot(map.a, map.b) * size.x.to_pt() / w,
+            @math.hypot(map.c, map.d) * size.y.to_pt() / h,
           )
+          let side = stretch * @cmp.maximum(w, h)
           if shown.get(image) is Some(seen) && seen >= side {
             continue
           }
