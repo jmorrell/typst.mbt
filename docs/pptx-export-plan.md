@@ -344,23 +344,26 @@ XML.
   - A paragraph of text is parted where its lines change size
     (`parted`, `part_starts`). PowerPoint sets a paragraph's lines one
     pitch apart; Typst sets each line its top edge (the cap height of its
-    largest text) and the leading below the one before, so one pitch
-    overlaps a line of larger text or misplaces the lines after it. Each
+    largest text, or an inline box that is taller) and the leading below
+    the one before, so one pitch overlaps a line of larger text or
+    misplaces the lines after it. The parts follow the baselines' gaps
+    (`line_gaps`). Each
     part is set at its own exact pitch, the gap between parts is space
     before, and a part of one line is spaced by the paragraph's leading
     and its top edge (`TextUnit::leading`). A part's first line is in no
     gap of it, so a smaller or larger first line parts nothing, and where
-    a smaller line follows a larger one the larger goes first in the new
+    the gap above a line is smaller than the one above the line before
+    (a smaller line after a larger), the line before goes first in the new
     part. The parts are made after the paragraph is planned whole and
-    keep its role, column, surface and list item (`ParPlan::continues`
+    keep its role, column, alignment, surface and list item (`ParPlan::continues`
     joins them whatever the space between, and a box of them is one
     paragraph for a slide's title), and only where every line is where
-    Typst sets it (each part's lines after its first of one top edge) and
-    they stack in one box; else the paragraph stays whole, at one pitch. Only a forced
+    Typst sets it (each part's lines after its first one pitch apart) and
+    they stack in one box, the box before them taking all of them or none; else the paragraph stays whole, at one pitch. Only a forced
     break between lines of text parts a paragraph: across a soft one
     PowerPoint would no longer reflow it as one, nor justify the line
-    before. Headings and titles (whose box must be one paragraph to be
-    the slide's title), text in a cell of PowerPoint's table (whose rows
+    before. Headings and titles (which stay one paragraph of their own),
+    text in a cell of PowerPoint's table (whose rows
     fit one paragraph's pitch) and lines with equations (spaced
     relatively, `nearest_percent`) are not parted.
 - **Columns.**

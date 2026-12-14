@@ -1399,32 +1399,45 @@ fn split_at_leaps(
 }
 
 ///|
-/// Where a paragraph of text is parted at a change of size: the first line
+/// The distance from each line's baseline to the baseline above, per line
+/// of the gap where layout tells it spans empty lines (`marked_span`): the
+/// pitch PowerPoint must set it at. The first line's is 0.
+fn line_gaps(lines : Array[Line]) -> Array[Double] {
+  lines.mapi((i, line) => {
+    if i == 0 {
+      0.0
+    } else {
+      (line.y - lines[i - 1].y) /
+      marked_span(lines[i - 1]).unwrap_or(1).to_double()
+    }
+  })
+}
+
+///|
+/// Where a paragraph of text is parted at a change of pitch: the first line
 /// of each part. PowerPoint sets a paragraph's lines one pitch apart, and
-/// Typst sets each line its top edge (`top_edge`) and the leading below
-/// the line before, so a line whose top edge differs from the line
-/// before's is further apart or nearer than the lines before it. Each part
-/// is set at its own pitch (`parted`). A part's first line is in no gap of
-/// it, so a smaller or larger first line changes nothing, and where a
-/// smaller line follows a larger one, the larger goes first in the new
-/// part: it sets no pitch, and the part before keeps its own.
+/// Typst sets each line its top edge (the cap height of its largest text,
+/// or what it holds that is taller, an inline box) and the leading below
+/// the line before, so a line of another size is further apart or nearer
+/// than the lines before it. Each part is set at its own pitch (`parted`).
+/// A part's first line is in no gap of it, so a smaller or larger first
+/// line changes nothing, and where the gap above a line is smaller than
+/// the gap above the line before (a smaller line after a larger), the line
+/// before goes first in the new part: its gap is in none, and the part
+/// before keeps its pitch.
 ///
 /// Only a forced break between lines of text (`forced`) parts a paragraph:
 /// across a soft one PowerPoint would no longer reflow the paragraph as
 /// one, nor justify the line before.
-fn part_starts(
-  lines : Array[Line],
-  forced : Array[Bool],
-  sizes : Map[Int32, Double],
-) -> Array[Int32] {
-  let top = lines.map(line => top_edge(line, sizes))
+fn part_starts(lines : Array[Line], forced : Array[Bool]) -> Array[Int32] {
+  let gap = line_gaps(lines)
   let starts = [0]
   for i in 1..<lines.length() {
     let start = starts[starts.length() - 1]
-    guard i - start >= 2 && (top[i] - top[i - 1]).abs() > position_tolerance else {
+    guard i - start >= 2 && (gap[i] - gap[i - 1]).abs() > position_tolerance else {
       continue
     }
-    if top[i] < top[i - 1] && forced[i - 2] {
+    if gap[i] < gap[i - 1] && forced[i - 2] {
       starts.push(i - 1)
     } else if forced[i - 1] {
       starts.push(i)

@@ -6293,8 +6293,9 @@ test "a paragraph is parted where its lines change size" {
       page +
       "#table(columns: (160pt,), inset: 2pt, [Revenue \\ #text(24pt)[TOTAL] \\ Forecast], [Next row])",
     ) +
-    // Larger lines in a row, then a smaller one; sizes going down; a
-    // placed block; a numbered list; lines with no space to break at.
+    // Larger lines in a row, then a smaller one; sizes going down, which
+    // would not stack and stay one paragraph; a placed block; a numbered
+    // list; lines with no space to break at.
     boxes(page + "#text(40pt)[ONE \\ TWO \\ THREE] \\ 2026") +
     boxes(page + "#text(48pt)[Title] \\ #text(16pt)[Subtitle] \\ 2026") +
     boxes(
@@ -6304,6 +6305,15 @@ test "a paragraph is parted where its lines change size" {
     boxes(page + "+ Revenue \\ #text(28pt)[TOTAL] \\ Forecast\n+ Costs") +
     boxes(
       page + "#set text(lang: \"ja\")\n売上 \\ #text(40pt)[合計] \\ 予測",
+    ) +
+    // A line made taller by an inline box parts the paragraph as a larger
+    // line does, and a centred paragraph's parts are all centred.
+    boxes(
+      "#set page(width: 400pt, height: 300pt, margin: 24pt)\n#text(40pt)[ANNUAL \\ SALES \\ REPORT] \\\n#box(width: 32pt, height: 32pt, fill: black) Europe \\\n2026",
+    ) +
+    boxes(
+      page +
+      "#place(center + horizon)[#align(center)[#text(48pt)[ANNUAL \\ REPORT] \\ 2026]]",
     ) +
     // A part that a soft break keeps of two sizes: the paragraph stays
     // whole.
@@ -6412,6 +6422,24 @@ test "a paragraph is parted where its lines change size" {
       #|  par left spacing 14 before 20
       #|    "合計" Libertinus Serif 40 #000000 ja
       #|    "予測" Libertinus Serif 11 #000000 ja
+      #|box 24,25.79 352x148
+      #|  par left spacing 33
+      #|    "ANNUAL" Libertinus Serif 40 #000000 en
+      #|    <br>
+      #|    "SALES" Libertinus Serif 40 #000000 en
+      #|    <br>
+      #|    "REPORT" Libertinus Serif 40 #000000 en
+      #|  par left spacing 14 before 21 indent 32
+      #|    " Europe" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
+      #|box 55.39,110.23 189.22x85 nowrap
+      #|  par center spacing 39
+      #|    "ANNUAL" Libertinus Serif 48 #000000 en
+      #|  par center spacing 14 before 18
+      #|    "REPORT" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
       #|box 10,-14.23 139x124
       #|  par left spacing 31
       #|    "Sales" Libertinus Serif 11 #000000 en

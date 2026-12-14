@@ -410,6 +410,9 @@ priv struct TextUnit {
   /// at a change of size (`parted`) and layout tells: its own lines may
   /// not.
   leading : Double?
+  /// The alignment of the paragraph it is a part of (`parted`), in the
+  /// paragraph's direction: a part of one line may not tell it.
+  align : ParAlign?
   /// The places of the images in its lines.
   holes : Array[Hole]
 }
@@ -732,18 +735,35 @@ fn plan_text(
     match entry {
       Barrier => flush()
       Unit(_) => {
-        for _ in parts[unit] {
-          let par = paragraphs[next]
-          next += 1
-          if group.last() is Some(prev) &&
-            !(joins(prev, par) &&
-            widens_alike(group, par) &&
-            wraps_alike(group, par)) {
+        let count = parts[unit].length()
+        let pars = paragraphs[next:next + count]
+        next += count
+        unit += 1
+        let fits = (group : Array[Paragraph], par : Paragraph) => {
+          group.last() is Some(prev) &&
+          joins(prev, par) &&
+          widens_alike(group, par) &&
+          wraps_alike(group, par)
+        }
+        // The parts of one paragraph share a box (`parted`): where the
+        // box so far would take its first part but not a later one, they
+        // start a box of their own.
+        if count > 1 && fits(group, pars[0]) {
+          let joined = group.copy()
+          for par in pars {
+            guard fits(joined, par) else {
+              flush()
+              break
+            }
+            joined.push(par)
+          }
+        }
+        for par in pars {
+          if !group.is_empty() && !fits(group, par) {
             flush()
           }
           group.push(par)
         }
-        unit += 1
       }
     }
   }
@@ -1433,6 +1453,7 @@ fn TextUnit::new(
     par,
     hug: ctx.number,
     leading: None,
+    align: None,
     holes: [],
   }
 }

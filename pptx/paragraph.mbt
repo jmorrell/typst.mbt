@@ -492,16 +492,16 @@ fn assign_columns(
 }
 
 ///|
-/// A paragraph of text whose lines change size, in parts where they do
+/// A paragraph of text whose lines change pitch, in parts where they do
 /// (`part_starts`), each at its own exact pitch and the gap between them
 /// space before; a part of one line is spaced by the paragraph's leading
 /// (`TextUnit::leading`). `par` is the paragraph `unit` makes whole, whose
-/// role, column, surface and cell the parts keep. Only where that sets
-/// every line where Typst does, each part's lines after its first of one
-/// top edge (a soft break may keep lines of two sizes in a part), and
-/// where the parts stack in one box, each joining the parts before; else
-/// the paragraph stays whole, at one pitch. Not headings and titles, whose box must be
-/// one paragraph (`TextBoxPlan::titles`), nor text in a cell of
+/// role, column, alignment, surface and cell the parts keep. Only where
+/// that sets every line where Typst does, each part's lines after its
+/// first one pitch apart (a soft break may keep lines of two sizes in a
+/// part), and where the parts stack in one box, each joining the parts
+/// before; else the paragraph stays whole, at one pitch. Not headings and
+/// titles, which stay one paragraph of their own, nor text in a cell of
 /// PowerPoint's table, whose rows fit one paragraph's pitch, nor lines
 /// with equations, spaced relatively (`nearest_percent`).
 fn parted(
@@ -518,9 +518,9 @@ fn parted(
     unit.items.iter().all(item => item.ctx.equation == 0) else {
     return [par]
   }
-  let starts = part_starts(lines, par.forced, sizes)
+  let starts = part_starts(lines, par.forced)
   guard starts.length() > 1 else { return [par] }
-  let top = lines.map(line => top_edge(line, sizes))
+  let gap = line_gaps(lines)
   for k, start in starts {
     let end = if k + 1 < starts.length() {
       starts[k + 1]
@@ -528,10 +528,21 @@ fn parted(
       lines.length()
     }
     for i in (start + 2)..<end {
-      guard (top[i] - top[start + 1]).abs() <= position_tolerance else {
+      guard (gap[i] - gap[start + 1]).abs() <= position_tolerance else {
         return [par]
       }
     }
+  }
+  // The paragraph's alignment, as its widest line or its margins tell: a
+  // part of one line may tell nothing.
+  let align = if par.plan.rtl {
+    match par.plan.align {
+      Left => Right
+      Right => Left
+      other => other
+    }
+  } else {
+    par.plan.align
   }
   let leading = lines
     .iter()
@@ -553,7 +564,7 @@ fn parted(
     }
     let leading = if leading.is_inf() { None } else { Some(leading) }
     let paragraph = analyse(
-      { ..unit, items, lines, leading, },
+      { ..unit, items, lines, leading, align: Some(align), },
       equations,
       sizes,
     )
@@ -865,6 +876,8 @@ fn analyse(
   }
   let align = if centred is Some(_) {
     Center
+  } else if unit.align is Some(align) {
+    align
   } else {
     alignment(
       starts,
