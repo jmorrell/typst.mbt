@@ -1478,7 +1478,9 @@ test "content placed in an inline box off its line is apart from its paragraph" 
   // is apart from the label at the wire's start, a little off its
   // baseline (quill's, scaled). Badges in boxes of their own stay on their
   // line at any size, also in a box of a heading's lines, and so do a
-  // label's subscript and a badge in a label.
+  // label's subscript and a badge in a label, also in a diagram's node.
+  // Labels in a box that draws nothing else (a badge of two sizes, a
+  // section label over a title) are on no canvas: text of the line.
   let page = "#set page(width: 400pt, height: 150pt, margin: 20pt)\n#set text(size: 20pt)\n"
   inspect(
     boxes(
@@ -1487,6 +1489,7 @@ test "content placed in an inline box off its line is apart from its paragraph" 
         #|Before #box(width: 150pt, height: 60pt, {
         #|  place(top + left, move(dy: 12pt, box(inset: 4pt)[Source]))
         #|  place(top + left, move(dx: 65pt, box(inset: 4pt)[edit]))
+        #|  place(dx: 50pt, dy: 26pt, line(length: 15pt))
         #|}) after.
       ),
     ) +
@@ -1547,6 +1550,22 @@ test "content placed in an inline box off its line is apart from its paragraph" 
         #|See #box(width: 120pt, height: 30pt, { place[GND]; place(dx: 70pt)[V#sub[CC]] })
         #|
         #|See #box(width: 200pt, height: 40pt)[#place(dx: 10pt, dy: 20pt)[Step #badge(1) done]] here.
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|#let badge(n) = box(width: 1em, height: 1em, fill: yellow, radius: 50%)[#place(center + horizon)[#text(0.8em)[#n]]]
+        #|#let change = box(width: 2.6em, height: 1em)[#place(left + horizon)[42]#place(right + horizon)[#text(.75em)[+5%]]]
+        #|= Sales #change
+        #|
+        #|= #box(width: 100%, height: 2em)[#place(top + left)[#text(.7em, blue)[SECTION 01]] #align(bottom)[Introduction]]
+        #|
+        #|#box(width: 240pt, height: 50pt, {
+        #|  place(dx: 0pt, dy: 10pt)[Node A]
+        #|  place(dx: 110pt, dy: 14pt)[#badge[1] Node B]
+        #|  place(dx: 70pt, dy: 20pt, line(length: 35pt))
+        #|})
       ),
     ),
     content=(
@@ -1656,6 +1675,27 @@ test "content placed in an inline box off its line is apart from its paragraph" 
       #|box 252.72,40 45.12x26 nowrap
       #|  par left spacing 26
       #|    " here." Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|slide 1
+      #|box 20,21 360x36 heading [title]
+      #|  par left spacing 36
+      #|    "Sales 42" Libertinus Serif 28 #000000 en bold
+      #|    " " Libertinus Serif 21 #000000 en bold tracking 3.32
+      #|    "+5%" Libertinus Serif 21 #000000 en bold
+      #|slide 2
+      #|box 20,0.82 360x86 heading [title]
+      #|  par left spacing 43
+      #|    "SECTION 01" Libertinus Serif 19.6 #0074d9 en bold
+      #|    <br>
+      #|    "Introduction" Libertinus Serif 28 #000000 en bold
+      #|slide 3
+      #|box 20,23.16 240x26
+      #|  par left spacing 26
+      #|    "Node A" Libertinus Serif 20 #000000 en
+      #|box 20,34 240x26
+      #|  par left spacing 26 indent 116.28
+      #|    "1" Libertinus Serif 16 #000000 en
+      #|    " Node B" Libertinus Serif 20 #000000 en
       #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
     ),

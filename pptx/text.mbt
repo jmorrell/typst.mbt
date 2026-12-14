@@ -329,10 +329,11 @@ priv struct Context {
   link : LinkPlan?
   /// The `repeat` the item is a copy of its body in.
   repeat : Block?
-  /// The innermost content placed with `place` in a paragraph the item is
-  /// in, positioned on its own (a diagram's label on its canvas, which is
-  /// an inline box in the paragraph; not the paragraph of content placed
-  /// as a whole): on a line with text placed apart from it only on a
+  /// The outermost content placed with `place` on a canvas in a paragraph
+  /// the item is in (`on_canvas`), positioned on its own (a diagram's
+  /// label, which is an inline box in the paragraph, with a badge in it;
+  /// not the paragraph of content placed as a whole): on a line with text
+  /// placed apart from it only on a
   /// baseline of the line, and in no paragraph with a line it is not on
   /// of the same line of the paragraph (`continues_line`,
   /// `split_at_leaps`).
@@ -1447,11 +1448,53 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
         } else {
           self.gather(sub, Collector::number_ctx(ctx))
         }
-      Sub({ kind: Placed, .. } as sub) =>
-        self.gather(sub, { ..self.within(sub, ctx), placed: Some(sub), })
+      Sub({ kind: Placed, .. } as sub) => {
+        let placed = match ctx.placed {
+          Some(_) => ctx.placed
+          None => if on_canvas(block, sub) { Some(sub) } else { None }
+        }
+        self.gather(sub, { ..self.within(sub, ctx), placed, })
+      }
       Sub(sub) => self.gather(sub, self.within(sub, ctx))
     }
   }
+}
+
+///|
+/// Whether content placed in a paragraph (`block`) is on a canvas: a frame
+/// that draws shapes other than its own fill and stroke, as a diagram
+/// draws its nodes and edges (`Context::placed`). Badges and labels in a
+/// box that draws nothing else are text of the line.
+fn on_canvas(block : Block, placed : Block) -> Bool {
+  guard placed.start is Some(start) else { return false }
+  let canvas = start.frame()
+  // A box draws its fill and stroke from its corner, as one rectangle or
+  // one outline (with rounded corners).
+  let own = (shape : @library.Shape, pos : @library.Point, region : Region) => {
+    physical_equal(region, canvas) &&
+    pos.x.to_pt().abs() < position_tolerance &&
+    pos.y.to_pt().abs() < position_tolerance &&
+    (match shape.geometry {
+      Rect(size) =>
+        (size.x.to_pt() - region.size.x.to_pt()).abs() < position_tolerance &&
+        (size.y.to_pt() - region.size.y.to_pt()).abs() < position_tolerance
+      Curve(_) => true
+      Line(_) => false
+    })
+  }
+  fn draws(block : Block) -> Bool {
+    block.children
+    .iter()
+    .any(child => {
+      match child {
+        Leaf({ item: Shape(shape, _), pos, region, .. }) =>
+          region.within(canvas) && !own(shape, pos, region)
+        Leaf(_) => false
+        Sub(sub) => draws(sub)
+      }
+    })
+  }
+  draws(block)
 }
 
 ///|
