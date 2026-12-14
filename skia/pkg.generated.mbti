@@ -9,11 +9,17 @@ import {
 }
 
 // Values
+#deprecated
+pub fn acosf(Float) -> Float
+
 pub fn almost_dequal_ulps(Float, Float) -> Bool
 
 pub let alpha_u8_opaque : Int32
 
 pub let alpha_u8_transparent : Int32
+
+#deprecated
+pub fn atan2f(Float, Float) -> Float
 
 pub fn ave(Float, Float) -> Float
 
@@ -21,11 +27,17 @@ pub fn bound(Float, Float, Float) -> Float
 
 pub let bytes_per_pixel : Int32
 
+#deprecated
+pub fn ceilf(Float) -> Float
+
 pub let color_black : Color
 
 pub let color_transparent : Color
 
 pub let color_white : Color
+
+#deprecated
+pub fn cosf(Float) -> Float
 
 pub fn dmax(Double, Double) -> Double
 
@@ -57,9 +69,18 @@ pub fn finite_f32(Float) -> Float?
 
 pub let float_pi : Float
 
+#deprecated
+pub fn floorf(Float) -> Float
+
+#deprecated
+pub fn fmaf(Float, Float, Float) -> Float
+
 pub fn fmax(Float, Float) -> Float
 
 pub fn fmin(Float, Float) -> Float
+
+#deprecated
+pub fn fmodf(Float, Float) -> Float
 
 pub fn half(Float) -> Float
 
@@ -107,11 +128,20 @@ pub fn normalized_f32_exclusive_bounded(Float) -> Float
 
 pub let normalized_f32_exclusive_half : Float
 
+#deprecated
+pub fn powf(Float, Float) -> Float
+
 pub let premultiplied_color_u8_transparent : PremultipliedColorU8
 
 pub fn premultiply_u8(Int32, Int32) -> Int32
 
 pub fn rem_euclid(Float, Float) -> Float
+
+#deprecated
+pub fn rintf(Float) -> Float
+
+#deprecated
+pub fn roundf(Float) -> Float
 
 pub let scalar_max : Float
 
@@ -121,11 +151,20 @@ pub let scalar_root_2_over_2 : Float
 
 pub fn signum(Float) -> Float
 
+#deprecated
+pub fn sinf(Float) -> Float
+
 pub fn sqr(Float) -> Float
+
+#deprecated
+pub fn tanf(Float) -> Float
 
 pub fn to_radians(Float) -> Float
 
 pub let trace_hook : @ref.Ref[((String) -> Unit)?]
+
+#deprecated
+pub fn truncf(Float) -> Float
 
 pub fn u32_to_f32(UInt32) -> Float
 
