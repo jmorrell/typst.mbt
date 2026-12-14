@@ -489,30 +489,16 @@ pub fn Frame::translate_visual(self : Frame, offset : Point) -> Unit {
 /// Marks are kept but those of hidden content: what is hidden now takes the
 /// room of the whole frame (`Mark::Hidden`, pushed by `modify_frame`).
 pub fn Frame::hide(self : Frame) -> Unit {
-  let items = self.make_mut()
-  let kept = []
-  for entry in items {
-    match entry.1 {
+  self.retain(item => {
+    match item {
       Group(group) => {
         group.frame.hide()
-        if !group.frame.is_empty() {
-          kept.push(entry)
-        }
+        !group.frame.is_empty()
       }
-      // Hidden text still separates the text around it where layout
-      // reordered it (not upstream; see `Mark`): its level stays, as an
-      // object that draws nothing.
-      Mark(BidiLevel(level)) => {
-        kept.push((entry.0, Mark(Start(Bidi(level)))))
-        kept.push((entry.0, Mark(End(Bidi(level)))))
-      }
-      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _, _)) =>
-        kept.push(entry)
-      _ => ()
+      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _, _)) => true
+      _ => false
     }
-  }
-  items.clear()
-  items.append(kept)
+  })
 }
 
 ///|
@@ -855,17 +841,20 @@ pub(all) enum Mark {
   /// `Frame::hide` drops it with its text.
   Underline(FixedStroke)
   /// The next item of the frame is text that layout reordered at this bidi
-  /// embedding level, which is not 0 (`ShapedText::build`): right to left
-  /// where it is odd, as the paragraph's direction, a span in another
+  /// embedding level, which is not 0 (`ShapedText::build`), and whose text
+  /// starts at this byte offset of its paragraph's. Right to left where
+  /// the level is odd: as the paragraph's direction, a span in another
   /// (`text(lang:)`, `dir`) or the Unicode bidi algorithm resolved it (a
   /// number in Arabic text in English is at 2), which a neutral character
   /// alone (a bracket at the edge of such a span) does not tell. A line's
   /// trailing whitespace is at the paragraph's (rule L1), the level of the
-  /// line's run it is in (`collect_range`). It comes after the item's
-  /// `Underline` mark and before its `OwnText` mark, if any. `Frame::hide`
-  /// turns it into a pair of `Bidi` marks with nothing between: hidden
-  /// text keeps its place in the line's order.
-  BidiLevel(Int32)
+  /// line's run it is in (`collect_range`). A line's items are in logical
+  /// order, as layout sorts them (`commit`), each text's glyphs in visual
+  /// order: the offsets give the reading order of the items of
+  /// right-to-left texts drawn one after another. It comes after the
+  /// item's `Underline` mark and before its `OwnText` mark, if any.
+  /// `Frame::hide` drops it with its text.
+  BidiLevel(Int32, Int32)
 }
 
 ///|
@@ -901,15 +890,6 @@ pub(all) enum MarkKind {
   /// down by this much (`ShapedText::build`, where it is not zero): what
   /// shaping moves (a mark over a letter) is in their positions too.
   Shift(Abs)
-  /// An item of a line with bidirectional text that is not text (an inline
-  /// box or equation, spacing, an end of the isolate an inline equation is
-  /// in), which layout reordered at this bidi embedding level as one
-  /// neutral object (`commit`): a box or an equation is an object
-  /// replacement character, an `#h` a space. The items between are what it
-  /// draws, none for spacing or an isolate's end; the marks are at its left
-  /// and right edges, on the line's baseline. `Frame::hide` keeps them,
-  /// and a hidden text's `BidiLevel` becomes a pair at its start.
-  Bidi(Int32)
 }
 
 ///|

@@ -16,8 +16,6 @@ fn page(width : Double, height : Double, fill? : @library.Paint) -> PageModel {
     shifts: [],
     underlines: [],
     levels: [],
-    objects: [],
-    spaces: [],
   }
 }
 

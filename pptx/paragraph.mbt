@@ -203,8 +203,9 @@ priv struct Paragraph {
   /// The list the paragraph is in.
   list : ListMark?
   /// The list item's label, in reading order, if the paragraph is the
-  /// item's first.
+  /// item's first, and whether its own paragraph is right to left.
   label : Array[Item]
+  label_rtl : Bool
   /// The paragraph's number, in a numbered list whose labels PowerPoint
   /// can number.
   numbered : Numbered?
@@ -1448,6 +1449,7 @@ fn analyse(
     artifact: unit.artifact,
     list: unit.list,
     label: lines[0].logical.filter(i => i.ctx.label),
+    label_rtl: lines[0].label_rtl,
     numbered: None,
     drawn: Drawn::of(unit.items),
     surface: None,
@@ -1890,11 +1892,28 @@ fn is_mark(text : String) -> Bool {
 /// Close a span of text read in another direction than its paragraph's
 /// with its mark: before the line breaks that end it, after the text and
 /// the hyphen that a break shows (`push_break`), in the style of the text
-/// it closes.
+/// it closes. The spaces that end it are the paragraph's (as at the end of
+/// a line, Unicode's rule L1), and so is the room of an image after it:
+/// PowerPoint would read them in the span's direction where it sets them
+/// on one line with the text after the span, and move them.
 fn close_mark(pieces : Array[Piece], mark : Char) -> Unit {
   let mut at = pieces.length()
   while at > 0 && pieces[at - 1] is LineBreak(_) {
     at -= 1
+  }
+  let blank = (text : String) => {
+    text != "" && text.iter().all(c => c == ' ' || c == '\u{A0}')
+  }
+  while at > 1 && pieces[at - 1] is Run(text, _) && blank(text) {
+    at -= 1
+  }
+  if pieces.get(at - 1) is Some(Run(text, style)) &&
+    !is_mark(text) &&
+    text.trim_end(chars=" ") is kept &&
+    kept.length() < text.length() &&
+    kept != "" {
+    pieces[at - 1] = Run(kept.to_owned(), style)
+    pieces.insert(at, Run(text[kept.length():].to_owned(), style))
   }
   let style = match pieces.get(at - 1) {
     Some(Run(_, style) | Math(_, style) | LineBreak(style)) => style

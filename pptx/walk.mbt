@@ -57,49 +57,10 @@ priv struct PageModel {
   /// The stroke layout underlines each drawn item with
   /// (`@library.Mark::Underline`), by its place in the drawing order.
   underlines : Array[@library.FixedStroke?]
-  /// The bidi level shaping set each drawn item at
-  /// (`@library.Mark::BidiLevel`, else 0), by its place in the drawing
-  /// order.
-  levels : Array[Int32]
-  /// The objects of lines each drawn item is in (`BidiObject`), outermost
-  /// first, by its place in the drawing order.
-  objects : Array[Array[BidiObject]]
-  /// The spacing of its line laid out before each drawn item, in the line
-  /// it is on or one it is in (`BidiSpace`), by its place in the drawing
-  /// order.
-  spaces : Array[Array[BidiSpace]]
-}
-
-///|
-/// An item of a line with bidirectional text that is not text, which
-/// layout reordered at a bidi level as one neutral object
-/// (`@library.MarkKind::Bidi`): an inline box or equation.
-priv struct BidiObject {
-  /// The object, by its id on the page.
-  id : Int32
-  /// The level layout reordered it at.
-  level : Int32
-  /// How many paragraph lines its line is in, itself too.
-  depth : Int32
-  /// How many texts were drawn on the page before it (a shape, a
-  /// highlight's or a box's, is no item of a line), and where it starts.
-  texts : Int32
-  region : Region
-  pos : @library.Point
-}
-
-///|
-/// Spacing in a line with bidirectional text, which layout reordered at a
-/// bidi level as a neutral space (`@library.MarkKind::Bidi`), or an object
-/// that draws nothing.
-priv struct BidiSpace {
-  /// The level layout reordered it at.
-  level : Int32
-  /// How many paragraph lines its line is in, itself too.
-  depth : Int32
-  /// Where it starts.
-  region : Region
-  pos : @library.Point
+  /// The bidi level layout reordered each drawn item at, and where in its
+  /// paragraph's text its own text starts (`@library.Mark::BidiLevel`,
+  /// else 0 and -1), by its place in the drawing order.
+  levels : Array[(Int32, Int32)]
 }
 
 ///|
@@ -149,9 +110,12 @@ priv struct MarkedLine {
   /// box's), is where that line's item has its baseline: the first line
   /// of the first paragraph of a box whose baseline is its content's.
   anchor : Bool
-  /// Whether the line is an equation's (math text), not a box's or a
-  /// paragraph's.
-  math : Bool
+  /// The item of the line around it that it is in (an inline box), by its
+  /// id on the page: lines of paragraphs side by side in one box (a
+  /// repeat's copies, a stack's children) are in one, and a paragraph
+  /// laid out in that line's own frame (a math text) is one of its own;
+  /// -1 for a line in no other.
+  object : Int32
 }
 
 ///|
@@ -198,6 +162,11 @@ priv struct Walker {
   /// How deep in groups the walk is in the line open: at 0, in the line's
   /// own frame, a group is an item of the line.
   mut groups_in_line : Int32
+  /// The items of lines open that are groups (`MarkedLine::object`), with
+  /// how many lines were open, innermost last, and how many items the
+  /// page has.
+  open_objects : Array[(Int32, Int32)]
+  mut object_count : Int32
   /// What `groups_in_line` was outside each line open.
   groups_outside : Array[Int32]
   /// How many paragraph lines and paragraphs the current page has.
@@ -216,17 +185,7 @@ priv struct Walker {
   /// `PageModel::underlines` of the current page.
   underlines : Array[@library.FixedStroke?]
   /// `PageModel::levels` of the current page.
-  levels : Array[Int32]
-  /// `PageModel::objects` and `PageModel::spaces` of the current page, the
-  /// objects open and the spacing not yet before an item, and how many
-  /// objects the page has.
-  objects : Array[Array[BidiObject]]
-  spaces : Array[Array[BidiSpace]]
-  open_objects : Array[BidiObject]
-  pending_spaces : Array[BidiSpace]
-  mut object_count : Int32
-  /// How many texts were drawn on the current page (`BidiObject::texts`).
-  mut texts : Int32
+  levels : Array[(Int32, Int32)]
 }
 
 ///|
@@ -247,6 +206,8 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     pars: [],
     anchoring: false,
     groups_in_line: 0,
+    open_objects: [],
+    object_count: 0,
     groups_outside: [],
     line_count: 0,
     par_count: 0,
@@ -257,12 +218,6 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     open_shifts: [],
     underlines: [],
     levels: [],
-    objects: [],
-    spaces: [],
-    open_objects: [],
-    pending_spaces: [],
-    object_count: 0,
-    texts: 0,
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -295,8 +250,6 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         shifts: walker.shifts.copy(),
         underlines: walker.underlines.copy(),
         levels: walker.levels.copy(),
-        objects: walker.objects.copy(),
-        spaces: walker.spaces.copy(),
       }
     })
     .collect()
@@ -319,6 +272,8 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.pars.clear()
   self.anchoring = false
   self.groups_in_line = 0
+  self.open_objects.clear()
+  self.object_count = 0
   self.groups_outside.clear()
   self.line_count = 0
   self.par_count = 0
@@ -329,12 +284,6 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.open_shifts.clear()
   self.underlines.clear()
   self.levels.clear()
-  self.objects.clear()
-  self.spaces.clear()
-  self.open_objects.clear()
-  self.pending_spaces.clear()
-  self.object_count = 0
-  self.texts = 0
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -396,8 +345,9 @@ fn Walker::visit_frame(
   let mut own = None
   // The stroke the next item is underlined with (`Mark::Underline`).
   let mut underline = None
-  // The bidi level shaping set the next item at (`Mark::BidiLevel`).
-  let mut level = 0
+  // The bidi level the next item is at, and where its text starts
+  // (`Mark::BidiLevel`).
+  let mut level = (0, -1)
   for entry in frame.items() {
     let (pos, item) = entry
     let own_text = own
@@ -422,9 +372,17 @@ fn Walker::visit_frame(
         let item = self.groups_in_line == 0
         self.anchoring = (item || anchoring) && group.frame.has_baseline()
         self.groups_in_line += 1
+        let object = item && !self.open_lines.is_empty()
+        if object {
+          self.object_count += 1
+          self.open_objects.push((self.object_count, self.open_lines.length()))
+        }
         match group.parent {
           Some(parent) => self.visit_detached(group.frame, inner, parent)
           None => self.visit_frame(group.frame, inner)
+        }
+        if object {
+          self.open_objects.pop() |> ignore
         }
         self.groups_in_line -= 1
         self.anchoring = item || (anchoring && self.line_count == before)
@@ -462,9 +420,6 @@ fn Walker::visit_frame(
         self.start_line(index, dir is RTL)
       }
       Mark(End(Line(_, _, empty, _))) => {
-        // Spacing at the line's end is before no item of it.
-        let depth = self.open_lines.length()
-        self.pending_spaces.retain(space => space.depth < depth)
         // The mark is at the line's bottom, the start at its top.
         if (self.open_lines.pop(), self.line_tops.pop())
           is (Some(line), Some((top, baseline))) {
@@ -492,29 +447,6 @@ fn Walker::visit_frame(
         self.open_shifts.push(shift.to_pt() * vertical)
       }
       Mark(End(Shift(_))) => self.open_shifts.pop() |> ignore
-      // Nor is an object of a line, or its spacing.
-      Mark(Start(Bidi(level))) => {
-        self.object_count += 1
-        self.open_objects.push({
-          id: self.object_count,
-          level,
-          depth: self.open_lines.length(),
-          texts: self.texts,
-          region,
-          pos,
-        })
-      }
-      Mark(End(Bidi(_))) =>
-        if self.open_objects.pop() is Some(object) && object.texts == self.texts {
-          // It holds no text, which is what lines are read of: spacing, a
-          // neutral where it starts, as is a shape or an image.
-          self.pending_spaces.push({
-            level: object.level,
-            depth: object.depth,
-            region: object.region,
-            pos: object.pos,
-          })
-        }
       Mark(Start(kind)) => {
         if kind is EquationNumber {
           self.beside_number.push(self.set_aside())
@@ -553,7 +485,7 @@ fn Walker::visit_frame(
                 // what is open in it.
                 EquationPiece(_) => open.each(entry => self.reopen(entry))
                 // No block (above).
-                Line(_, _, _, _) | Shift(_) | Bidi(_) => ()
+                Line(_, _, _, _) | Shift(_) => ()
               }
               break
             }
@@ -562,7 +494,7 @@ fn Walker::visit_frame(
           }
         }
       Mark(Underline(stroke)) => underline = Some(stroke)
-      Mark(BidiLevel(n)) => level = n
+      Mark(BidiLevel(n, offset)) => level = (n, offset)
       // Room has no place in the drawing order.
       Mark(Hidden(_, _) | InlineEquation(_, _, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
@@ -575,7 +507,7 @@ fn Walker::visit_frame(
         text.width().to_pt() < 0.0 &&
         self.equation() is None => {
         underline = None
-        level = 0
+        level = (0, -1)
       }
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         let (item, pos) = match (item, own_text) {
@@ -594,30 +526,17 @@ fn Walker::visit_frame(
         self.downs.push(down(region, pos))
         self.shifts.push(self.open_shifts.fold(init=0.0, (a, b) => a + b))
         self.underlines.push(if item is Text(_) { underline } else { None })
-        self.levels.push(if item is Text(_) { level } else { 0 })
-        self.objects.push(
-          if self.open_objects.is_empty() {
-            []
-          } else {
-            self.open_objects.copy()
-          },
-        )
-        // Spacing goes to the next text, not a shape before it (a
-        // highlight's, a box's background).
-        self.spaces.push(
-          if self.pending_spaces.is_empty() || !(item is Text(_)) {
-            []
-          } else {
-            let spaces = self.pending_spaces.copy()
-            self.pending_spaces.clear()
-            spaces
+        // Where its own text starts, where it shares clusters.
+        self.levels.push(
+          match (item, level, own_text) {
+            (Text(_), (n, offset), Some((start, _, _))) if offset >= 0 =>
+              (n, offset + start)
+            (Text(_), level, _) => level
+            _ => (0, -1)
           },
         )
         underline = None
-        level = 0
-        if item is Text(_) {
-          self.texts += 1
-        }
+        level = (0, -1)
         self.drawn += 1
       }
     }
@@ -775,15 +694,15 @@ fn Walker::start_line(self : Walker, index : Int32, rtl : Bool) -> Unit {
     index,
     rtl,
     anchor: depth > 0 && self.anchoring,
-    // In a piece of an inline equation or a row of a display one: not
-    // only in its element, whose start tag may come before a box's line
-    // that it starts (a box of equations only).
-    math: self.stack
-    .iter()
-    .any(entry => {
-      entry.1.kind
-      is Marked(EquationPiece(_) | EquationRow(_) | EquationPart(..))
-    }),
+    object: if depth == 0 {
+      -1
+    } else if self.open_objects.last() is Some((object, lines)) &&
+      lines == depth {
+      object
+    } else {
+      self.object_count += 1
+      self.object_count
+    },
   }
   self.line_count += 1
   self.open_lines.push(line)

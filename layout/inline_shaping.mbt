@@ -584,7 +584,6 @@ fn ShapedText::build(
   let size = @library.TextElem::size_in(self.styles).resolve(self.styles)
   let shift = @library.TextElem::baseline_in(self.styles).resolve(self.styles)
   let decos = @library.TextElem::deco_in(self.styles)
-  let hidden = @library.HideElem::hidden_in(self.styles)
   let fill = @library.TextElem::fill_in(self.styles)
   let stroke = @library.TextElem::stroke_in(self.styles).map(s => {
     s.resolve(self.styles).unwrap_or_default()
@@ -699,11 +698,10 @@ fn ShapedText::build(
     if underline_stroke(decos, item) is Some(stroke) {
       frame.push(pos, Mark(Underline(stroke)))
     }
-    // The bidi level shaping set it at, for exporters (not upstream; see
-    // `@library.Mark`): also level 0 of hidden text, which still separates
-    // the text around it (`Frame::hide`).
-    if self.level != 0 || hidden {
-      frame.push(pos, Mark(BidiLevel(self.level)))
+    // The bidi level shaping set it at and where its text starts, for
+    // exporters (not upstream; see `@library.Mark`).
+    if self.level != 0 {
+      frame.push(pos, Mark(BidiLevel(self.level, range_start)))
     }
     // How far the font raised the item off its run's baseline (a mark
     // over a letter, a glyph of a cascading word): not a script's shift,

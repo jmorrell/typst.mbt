@@ -331,9 +331,7 @@ fn collect_range(
 
     // All non-text items are just kept, they can't be split.
     guard item is Text(shaped) else {
-      let entry = ItemEntry::borrowed(item)
-      entry.level = level
-      items.push(entry, idx)
+      items.push(ItemEntry::borrowed(item), idx)
       continue
     }
 
@@ -627,47 +625,18 @@ fn commit(
   let mut bottom = @library.Abs::zero()
 
   // Build the frames and determine the height and baseline.
-  // With the level of an item that is not text, in a line with
-  // bidirectional text (not upstream; see `@library.MarkKind::Bidi`).
-  let frames : Array[(@library.Abs, @library.Frame, Int32, Int32?)] = []
-  // How far right the items laid out so far reach, where any is (not
-  // upstream; see `space`).
-  let mut laid : @library.Abs? = None
-  let push = (frame : @library.Frame, idx : Int32, level : Int32?) => {
+  let frames : Array[(@library.Abs, @library.Frame, Int32)] = []
+  let push = (frame : @library.Frame, idx : Int32) => {
     let width = frame.width()
-    laid = Some(laid.unwrap_or(offset).max(offset + width))
     top = top.max(frame.baseline())
     bottom = bottom.max(frame.size().y - frame.baseline())
-    frames.push((offset, frame, idx, level))
+    frames.push((offset, frame, idx))
     offset = offset + width
-  }
-  // Spacing, which has no frame, is an empty one for exporters, between
-  // what is laid out before it and after it: where laying it out starts,
-  // also where it goes left over what is before it (negative spacing, a
-  // hanging indent at the end of a right-to-left line), but not left of
-  // what is laid out (a first-line indent after a hanging indent there),
-  // and at the line's start where nothing is (a hanging indent that a
-  // left-to-right line starts after). Kept apart from the frames, so that their order stays
-  // upstream's; none where its amount is not finite, which no frame can
-  // be.
-  let spaces : Array[(@library.Abs, @library.Frame, Int32, Int32?)] = []
-  let space = (amount : @library.Abs, idx : Int32, level : Int32?) => {
-    if level is Some(_) && amount.is_finite() {
-      let size = @library.Axes::new(amount.abs(), @library.Abs::zero())
-      let at = match laid {
-        Some(end) => offset.max(end)
-        None => offset.min(offset + amount)
-      }
-      spaces.push((at, @library.Frame::soft(size), idx, level))
-    }
   }
   for entry in line.items.0 {
     let (idx, item) = entry
     match item.item {
-      Absolute(v, _) => {
-        space(v, idx, item.level)
-        offset = offset + v
-      }
+      Absolute(v, _) => offset = offset + v
       Fractional(v, elem) => {
         let amount = v.share(fr, remaining)
         if elem is Some((elem, loc, styles)) {
@@ -676,9 +645,8 @@ fn commit(
             layout_box(elem, engine, loc.relayout(), styles, region)
           })
           apply_shift(engine.world, frame, styles)
-          push(frame, idx, item.level)
+          push(frame, idx)
         } else {
-          space(amount, idx, item.level)
           offset = offset + amount
         }
       }
@@ -689,16 +657,15 @@ fn commit(
           justification_ratio,
           extra_justification,
         )
-        push(frame, idx, None)
+        push(frame, idx)
       }
-      Frame(frame) => push(frame.clone(), idx, item.level)
+      Frame(frame) => push(frame.clone(), idx)
       Tag(tag) => {
         let frame = @library.Frame::soft(@library.Axes::zero_size())
         frame.push(@library.Point::zero(), Tag(tag))
-        frames.push((offset, frame, idx, None))
+        frames.push((offset, frame, idx))
       }
-      // An inline equation's isolate, whose ends are neutrals too.
-      Skip(_) => space(@library.Abs::zero(), idx, item.level)
+      Skip(_) => ()
     }
   }
 
@@ -717,24 +684,6 @@ fn commit(
   // visual order. This is important because it affects the order of
   // elements during introspection and thus things like counters.
   frames.sort_by_key(entry => entry.2)
-  // Each spacing after the frames before it in logical order (not
-  // upstream; see `@library.MarkKind::Bidi`).
-  let frames = if spaces.is_empty() {
-    frames
-  } else {
-    spaces.sort_by_key(entry => entry.2)
-    let merged = []
-    let mut k = 0
-    for entry in frames {
-      while k < spaces.length() && spaces[k].2 < entry.2 {
-        merged.push(spaces[k])
-        k += 1
-      }
-      merged.push(entry)
-    }
-    merged.append(spaces[k:])
-    merged
-  }
 
   // Construct the line's frame.
   // The line's items, for exporters (not upstream; see `@library.Mark`),
@@ -762,18 +711,10 @@ fn commit(
     Mark(Start(Line(index, top, empty, p.config.dir))),
   )
   for entry in frames {
-    let (offset, frame, _, level) = entry
+    let (offset, frame, _) = entry
     let x = offset + p.config.align.position(remaining)
     let y = top - frame.baseline()
-    match level {
-      Some(level) => {
-        let width = frame.width()
-        output.push(@library.Point::new(x, top), Mark(Start(Bidi(level))))
-        output.push_frame(@library.Point::new(x, y), frame)
-        output.push(@library.Point::new(x + width, top), Mark(End(Bidi(level))))
-      }
-      None => output.push_frame(@library.Point::new(x, y), frame)
-    }
+    output.push_frame(@library.Point::new(x, y), frame)
   }
   output.push(
     @library.Point::new(width, top + bottom),
@@ -1009,20 +950,16 @@ priv struct ItemEntry {
   /// Whether the item is owned by this entry (upstream `ItemEntry::Box`)
   /// rather than borrowed from the preparation (`ItemEntry::Ref`).
   mut owned : Bool
-  /// The bidi level a line with bidirectional text reordered an item that
-  /// is not text at (not upstream; for exporters, see
-  /// `@library.MarkKind::Bidi`).
-  mut level : Int32?
 }
 
 ///|
 fn ItemEntry::owned(item : InlineItem) -> ItemEntry {
-  { item, owned: true, level: None, }
+  { item, owned: true, }
 }
 
 ///|
 fn ItemEntry::borrowed(item : InlineItem) -> ItemEntry {
-  { item, owned: false, level: None, }
+  { item, owned: false, }
 }
 
 ///|

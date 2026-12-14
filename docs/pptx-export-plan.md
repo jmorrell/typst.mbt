@@ -310,28 +310,31 @@ XML.
     when it is a line down (0.9em), or left of the line's end and lower by
     0.3em; an equation's pieces stay together unless layout broke the
     equation there.
-  - Reading order undoes Unicode's rule L2 exactly, from each item's bidi
-    level as layout reordered it (`Mark::BidiLevel`): the same reversals, from
-    the lowest odd level up. So a bracket at the edge of a span in another
-    direction (`#text(lang: "ar")[(سلام)]` in English) reads with the span,
-    and a number in Arabic text in English (level 2) reads left to right in
-    it. Whitespace that ends a line is at the paragraph's level (L1); an
-    item of no width (it, trimmed, or a point coloured apart from its
-    letter) comes before the item drawn where it is. An equation or a box
-    in the line is one neutral object, at the level layout reordered it at
-    (`MarkKind::Bidi`; where the line has no bidirectional text, the
-    lowest of the text around it): it ends the runs around it, and its
-    text is on top, at the lowest level of its own direction from there; a
-    box's paragraph is read so in turn, with its own objects and spacing
-    (`3#box[km]` in a box in Arabic). An image or a shape alone in a box
-    is such an object too.
-    Spacing (`#h`, from where layout starts laying it out, not left of
-    what is laid out before it, also negative spacing and a hanging
-    indent; it goes after the items that end there), the ends of the
-    isolate an equation is in and hidden text (`1#hide[+]2`, not a hidden
-    equation's glyphs, which are no paragraph's) are neutrals at the
-    levels layout reordered them at (`MarkKind::Bidi`): `3#h(0.3em)km` in Arabic reads `3 km`, also
-    before a highlight, `Windows#h(0.3em)11` reads `Windows 11`, and
+  - Reading order is layout's. A line's items are drawn in logical order
+    (`commit` sorts them so), so the items of one paragraph's lines are
+    read in the order drawn, but texts laid out right to left, whose
+    glyphs and items are drawn from the right: texts drawn one after
+    another that layout reordered go by where their text starts in their
+    paragraph's (`Mark::BidiLevel`), as do the pieces of one text that a
+    line's end splits (its trailing whitespace at the paragraph's level,
+    rule L1). So spacing, negative or an indent, hidden text and an accent
+    past its letter change nothing. A box with one paragraph is read where
+    it is in the line, its paragraph so in turn; a box of paragraphs side
+    by side (a repeat's copies, a stack's children) is read as drawn: that
+    undoes Unicode's rule L2 from each item's direction. An item's
+    direction is its level's (a bracket at the edge of a span in another
+    direction, `#text(lang: "ar")[(سلام)]` in English, reads with the span,
+    and a number in Arabic text in English, at level 2, left to right);
+    of text no paragraph has, from its glyphs, whose clusters run backwards
+    in right-to-left text, or its first strong character, a neutral taking
+    its neighbours' direction when those agree (N1), otherwise the
+    paragraph's. Items next to each other in reading order have a space
+    for the gap between them where they are next to each other on the
+    line; where they are not (numbers in Arabic text that the Unicode
+    bidi algorithm reversed around `h` between them), for the gap next to
+    one of them between items that are not next to each other in reading
+    order: `3#h(0.3em)km` in Arabic reads `3 km`, `Windows#h(0.3em)11`
+    reads `Windows 11`, `12#h(0.3em)34` reads `12 34`, and
     `2$pi$` reads `2π`. The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item
@@ -352,7 +355,10 @@ XML.
     the style of the text it closes): `` `--help` `` in an Arabic list, an
     Arabic sentence ending in a full stop in an English one. A span goes
     across the lines PowerPoint wraps itself and ends before a forced
-    break, after the hyphen that the break shows; a display equation is
+    break, after the hyphen that the break shows, and before the spaces
+    (and an image's room) that end it, which are the paragraph's: set on
+    one line with what follows, PowerPoint would read them in the span's
+    direction and move them. A display equation is
     not marked, and a box whose text is all one link stays a link. Marks
     fix only the ends: PowerPoint 16.115 has no embeddings (it shows LRE,
     RLE and PDF as glyphs), so a list item with letters read against its
@@ -362,11 +368,16 @@ XML.
     text of a line of it, as the line reads in: its own or a box's that
     holds all of it, not one around its list (a box of a list in a line)
     nor a box among its words (a code pill); a space beside a box (an
-    image after it) has no direction and keeps its place in its own
-    paragraph, and an equation's text needs none; where lines need both
-    directions, the list stays on its labels' side. A text marker set in
-    another direction than its paragraph (`text(lang: "en")[Tip:]` in an
-    Arabic list) is marked at its ends. A box whose
+    image after it) has no direction, and an equation PowerPoint shows
+    needs none (one shown as text has its letters). A space beside a box
+    that a line reads in, outside the box, keeps its place in its own
+    paragraph where it ends the line (PowerPoint wraps there), else is set
+    on the side it is drawn on (after a shape before the box). Where lines
+    need both directions, the list stays on its labels' side. A text
+    marker whose own paragraph is in another direction than its
+    paragraph's (`text(lang: "en")[Tip:]` in an Arabic list) is marked at
+    its ends; one in the list's is not, whatever the language of its words
+    (`[#text(lang: "en")[Tip]:]`, whose colon is Arabic). A box whose
     text is all one link is linked as a whole only if its equations are
     in that link too. The
     items of a list level share one indent only where their text starts

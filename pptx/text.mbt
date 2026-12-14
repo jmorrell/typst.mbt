@@ -388,14 +388,13 @@ priv struct Item {
   underline : Bool
   underline_color : Rgba?
   underline_width : Double?
-  /// The bidi level shaping set it at (`@library.Mark::BidiLevel`): 0 for
+  /// The bidi level layout reordered it at (`@library.Mark::BidiLevel`):
+  /// 0 for left-to-right text of a paragraph that has no other and for
   /// text not shaped as a paragraph's (an equation's glyphs).
   level : Int32
-  /// The objects of lines it is in (`PageModel::objects`), outermost first.
-  objects : Array[BidiObject]
-  /// The spacing laid out before it (`PageModel::spaces`): where each
-  /// starts along the baseline, its level and its line's depth.
-  spaces : Array[(Double, Int32, Int32)]
+  /// Where its text starts in its paragraph's, where its level is not 0;
+  /// else -1.
+  offset : Int32
 }
 
 ///|
@@ -491,10 +490,8 @@ priv struct Collector {
   links : Links
   /// `PageModel::underlines`.
   underlines : Array[@library.FixedStroke?]
-  /// `PageModel::levels`, `PageModel::objects` and `PageModel::spaces`.
-  levels : Array[Int32]
-  objects : Array[Array[BidiObject]]
-  spaces : Array[Array[BidiSpace]]
+  /// `PageModel::levels`.
+  levels : Array[(Int32, Int32)]
   entries : Array[Entry]
   /// The unit that receives text: the paragraph being gathered, or the
   /// text found directly in a block.
@@ -552,8 +549,6 @@ fn plan_text(
     links: page.links,
     underlines: page.underlines,
     levels: page.levels,
-    objects: page.objects,
-    spaces: page.spaces,
     entries: [],
     open: None,
     side: None,
@@ -703,7 +698,7 @@ fn plan_text(
             _ => rule
           }
         })
-        unit.rtl = base_rtl(unit.items, page.lines, [])
+        unit.rtl = base_rtl(unit.items, page.lines, [], collector.equations)
         unit.lines = split_lines(
           unit.items,
           unit.rtl,
@@ -721,7 +716,12 @@ fn plan_text(
         )
         // Its lines say where an item's letters read against their
         // paragraph (`body_rtl`).
-        let rtl = base_rtl(unit.items, page.lines, unit.lines)
+        let rtl = base_rtl(
+          unit.items,
+          page.lines,
+          unit.lines,
+          collector.equations,
+        )
         if rtl != unit.rtl {
           unit.rtl = rtl
           for line in unit.lines {
@@ -734,7 +734,12 @@ fn plan_text(
           for held in split_at_surfaces(part, shapes, above) {
             for piece in split_at_gaps(held) {
               // A paragraph of its own has its own direction.
-              piece.rtl = base_rtl(piece.items, page.lines, piece.lines)
+              piece.rtl = base_rtl(
+                piece.items,
+                page.lines,
+                piece.lines,
+                collector.equations,
+              )
               read_lines(piece, page.lines)
               // DrawingML raises and lowers text only as a superscript or a
               // subscript, smaller.
@@ -964,8 +969,7 @@ fn Collector::walk(
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // No block (`Walker::visit_frame`).
-          Marked(Line(_, _, _, _) | Shift(_) | Bidi(_)) =>
-            self.walk(sub, container, ctx)
+          Marked(Line(_, _, _, _) | Shift(_)) => self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))
@@ -1886,18 +1890,8 @@ fn Collector::item(
     region,
     order,
     underline,
-    level: self.levels.get(order).unwrap_or(0),
-    objects: self.objects.get(order).unwrap_or([]),
-    spaces: self.spaces
-    .get(order)
-    .unwrap_or([])
-    .map(space => {
-      (
-        to_box(space.region, space.pos, self.fit, angle).0,
-        space.level,
-        space.depth,
-      )
-    }),
+    level: self.levels.get(order).unwrap_or((0, -1)).0,
+    offset: self.levels.get(order).unwrap_or((0, -1)).1,
     underline_color,
     underline_width,
   }
@@ -1974,10 +1968,11 @@ fn base_rtl(
   items : Array[Item],
   lines : Array[Array[MarkedLine]],
   read : Array[Line],
+  equations : Array[EquationPlan?],
 ) -> Bool {
   let labels = items.filter(item => item.ctx.label)
   if !labels.is_empty() && label_side(items, lines) is Some(rtl) {
-    return body_rtl(read, lines).unwrap_or(rtl)
+    return body_rtl(read, lines, equations).unwrap_or(rtl)
   }
   if text_rtl(items, lines) is Some(rtl) {
     return rtl
@@ -2036,19 +2031,23 @@ fn label_side(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
 /// item's own, or a box that holds all of it, not one in it (a code pill
 /// among its words). `None` where no line needs one (the text of each
 /// reads in one direction, which marks keep on its label's side), or
-/// lines need both.
-fn body_rtl(lines : Array[Line], par_lines : Array[Array[MarkedLine]]) -> Bool? {
+/// lines need both. An equation PowerPoint shows (`equations`) is an
+/// object of its own, read in its own order; one shown as text is text.
+fn body_rtl(
+  lines : Array[Line],
+  par_lines : Array[Array[MarkedLine]],
+  equations : Array[EquationPlan?],
+) -> Bool? {
   let mut dir : Bool? = None
   for line in lines {
     let body = line.items.filter(item => !item.ctx.label)
     guard !body.is_empty() && par_rtl(body, par_lines) is Some(rtl) else {
       continue
     }
-    // An equation is an object of its own, read in its own order.
     let against = body
       .iter()
       .any(item => {
-        item.ctx.equation == 0 &&
+        equation_of(equations, item) is None &&
         item.text
         .iter()
         .any(c => {

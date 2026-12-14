@@ -66,6 +66,8 @@ priv struct Line {
   /// Whether it is read right to left: its paragraph's direction
   /// (`read_line`).
   mut reads_rtl : Bool
+  /// Whether its list label is: its own paragraph's (`read_line`).
+  mut label_rtl : Bool
   mut x0 : Double
   mut x1 : Double
   /// The baseline: that of the line's text, not of raised or lowered parts.
@@ -245,6 +247,7 @@ fn split_lines(
           rtl: [],
           logical: [],
           reads_rtl: false,
+          label_rtl: false,
           equations: [],
           x0: item.x,
           x1: item.x + item.width,
@@ -413,6 +416,7 @@ fn read_line(
   defer place_outer_spaces(line, par_lines)
   let labels = line.items.filter(item => item.ctx.label)
   if labels.is_empty() || labels.length() == line.items.length() {
+    line.label_rtl = base
     let (rtl, logical) = read(line.items, base, par_lines)
     line.rtl = rtl
     line.logical = logical
@@ -420,6 +424,7 @@ fn read_line(
   }
   let body = line.items.filter(item => !item.ctx.label)
   let label_base = par_rtl(labels, par_lines).unwrap_or(base)
+  line.label_rtl = label_base
   let (label_rtl, label_logical) = read(labels, label_base, par_lines)
   let (body_rtl, body_logical) = read(body, base, par_lines)
   let mut l = 0
@@ -437,10 +442,25 @@ fn read_line(
 }
 
 ///|
-/// Keep a space at an end of a line that is of a paragraph around the one
-/// the line reads in (`reading_par`: a space after a box read the other
-/// way, before an image or a wrap) where its own paragraph reads it:
-/// before the text read in the other, or after it.
+/// Whether each item of a line is written right to left, and the items in
+/// reading order (`directions`, `reading_order`).
+fn read(
+  items : Array[Item],
+  base_rtl : Bool,
+  par_lines : Array[Array[MarkedLine]],
+) -> (Array[Bool], Array[Item]) {
+  let rtl = directions(items, base_rtl, par_lines)
+  (rtl, reading_order(items, rtl, base_rtl, par_lines))
+}
+
+///|
+/// Set a space at an end of a line that is of a paragraph around the one
+/// the line reads in (`reading_par`: a space between a shape or an image
+/// and a box read the other way) on the side it is drawn on: at the
+/// line's left, first in a line read left to right and last in one read
+/// right to left; at its right, the other way. One that ends the line in
+/// its own paragraph's order (`reading_order`) stays last: the line wraps
+/// there.
 fn place_outer_spaces(
   line : Line,
   par_lines : Array[Array[MarkedLine]],
@@ -450,19 +470,15 @@ fn place_outer_spaces(
     reading_par(body, par_lines) is Some((depth, reading)) else {
     return
   }
-  // Its own paragraph's direction, where it is a space outside that one.
   let outer = (item : Item) => {
     let stack = par_lines.get(item.order).unwrap_or([])
-    guard item.text.iter().all(c => c.is_whitespace()) &&
-      !(stack.get(depth) is Some(par) && par.par == reading.par) &&
-      stack is [.., own] else {
-      return None
-    }
-    Some(own.rtl)
+    item.text.iter().all(c => c.is_whitespace()) &&
+    !(stack.get(depth) is Some(par) && par.par == reading.par)
   }
   let labels = line.logical.filter(item => item.ctx.label).length()
   let place = (item : Item, after : Bool) => {
-    guard line.logical.search_by(i => physical_equal(i, item)) is Some(k) else {
+    guard line.logical.search_by(i => physical_equal(i, item)) is Some(k) &&
+      k < line.logical.length() - 1 else {
       return
     }
     line.logical.remove(k) |> ignore
@@ -472,13 +488,11 @@ fn place_outer_spaces(
       line.logical.insert(labels, item)
     }
   }
-  // Drawn at the right, a space is after the text in a paragraph read left
-  // to right; at the left, in one read right to left.
-  if outer(last) is Some(rtl) {
-    place(last, !rtl)
+  if outer(last) {
+    place(last, !line.reads_rtl)
   }
-  if !physical_equal(first, last) && outer(first) is Some(rtl) {
-    place(first, rtl)
+  if !physical_equal(first, last) && outer(first) {
+    place(first, line.reads_rtl)
   }
 }
 
@@ -1036,283 +1050,195 @@ fn restore_script_sizes(line : Line) -> Unit {
 }
 
 ///|
-/// The bidi level of each item of a line, in a paragraph written right
-/// to left or not, and the neutrals between items: each before the item
-/// at its position, with its level.
+/// Whether each item is written right to left.
 ///
-/// An item of the line's paragraph is at the level layout reordered it at
+/// An item of a paragraph is at the level layout reordered it at
 /// (`@library.Mark::BidiLevel`), which a neutral character alone (a
 /// bracket at the edge of a span in another direction) or an item of one
-/// glyph cannot tell. Text of another container, a box's paragraph or an
-/// equation, is in one neutral object of the line (a box's U+FFFC, an
-/// equation's isolate) at the level layout reordered it at
-/// (`@library.MarkKind::Bidi`), where the line has bidirectional text,
-/// else at the lowest of those of the items around it; the object ends
-/// the runs around it, and its text is on top, at the lowest level of its
-/// own direction from there. Spacing (`#h`) is a neutral at the level
-/// layout reordered it at.
-fn levels(
-  items : Array[Item],
-  base_rtl : Bool,
-  par_lines : Array[Array[MarkedLine]],
-) -> (Array[Int32], Array[(Int32, Int32)]) {
-  let stacks = items.map(item => par_lines.get(item.order).unwrap_or([]))
-  // The line's own paragraph: as deep as all its text but labels shares,
-  // an equation's no deeper than the text around it (its own text has a
-  // paragraph of its own).
-  let shared = (
-    depth : Int32,
-    stack : Array[MarkedLine],
-    first : Array[MarkedLine],
-  ) => {
-    let mut d = 0
-    while d < depth && d < stack.length() && stack[d].par == first[d].par {
-      d += 1
-    }
-    d
-  }
-  let text = items
-    .iter()
-    .filter(item => !item.ctx.label && item.ctx.equation == 0)
-    .map(item => par_lines.get(item.order).unwrap_or([]))
-    .collect()
-  let depth = match text {
-    [] => 0
-    [first, .. rest] => {
-      let depth = rest.fold(init=first.length(), (d, stack) => {
-        shared(d, stack, first)
-      })
-      items.foldi(init=depth, (k, d, item) => {
-        if item.ctx.label || item.ctx.equation == 0 {
-          d
-        } else {
-          shared(d, stacks[k], first)
-        }
-      })
-    }
-  }
-  let all = Array::makei(items.length(), k => k)
-  container_levels(items, stacks, all, depth, if base_rtl { 1 } else { 0 })
-}
-
-///|
-/// The levels of the items `at` (`levels`), on lines of one paragraph at
-/// `depth` of their stacks (`Line::marked`), whose own text is at `base`
-/// and up: its items at the levels layout set, a box's paragraph or an
-/// equation's text in one object at its level, and the box's own objects
-/// and spacing in it. The neutrals are at positions among `at`.
-fn container_levels(
-  items : Array[Item],
-  stacks : Array[Array[MarkedLine]],
-  at : Array[Int32],
-  depth : Int32,
-  base : Int32,
-) -> (Array[Int32], Array[(Int32, Int32)]) {
-  let n = at.length()
-  // The paragraphs of boxes in the line: not an equation's lines of math
-  // text, which its text is on also in a box (that of a box of equations
-  // only is a box's).
-  let boxes = at
-    .iter()
-    .filter(k => stacks[k].length() > depth && !stacks[k][depth].math)
-    .map(k => stacks[k][depth].par)
-    .collect()
-  // Text of another container: its key, its own direction, and the level
-  // of its object where layout gives it. An equation's text is left to
-  // right (layout isolates it so).
-  let boxed = at.map(k => {
-    stacks[k].length() > depth && boxes.contains(stacks[k][depth].par)
-  })
-  let container = at.mapi((i, k) => {
-    let item = items[k]
-    let stack = stacks[k]
-    let own = if boxed[i] && stack[depth].rtl { 1 } else { 0 }
-    match item.objects.iter().find_first(object => object.depth == depth) {
-      Some(object) => Some((object.id, own, Some(object.level)))
-      None =>
-        if boxed[i] {
-          Some((stack[depth].par, own, None))
-        } else if item.ctx.equation != 0 {
-          Some((-1 - item.ctx.equation, 0, None))
-        } else if stack.length() > depth {
-          Some((stack[depth].par, own, None))
-        } else {
-          None
-        }
-    }
-  })
-  let levels = Array::makei(n, i => {
-    if container[i] is Some(_) {
-      -1
-    } else {
-      lifted(items[at[i]].level, base)
-    }
-  })
-  let neutrals : Array[(Int32, Int32)] = []
-  // The level of the line's text before a container, as it goes.
-  let mut before = base
-  let mut i = 0
-  while i < n {
-    guard container[i] is Some((key, own, level)) else {
-      before = levels[i]
-      i += 1
-      continue
-    }
-    let mut j = i + 1
-    while j < n && container[j] is Some((k, _, _)) && k == key {
-      j += 1
-    }
-    let object = match level {
-      Some(level) => level
-      None => {
-        let mut after = base
-        for k in j..<n {
-          if container[k] is None {
-            after = levels[k]
-            break
-          }
-        }
-        @cmp.minimum(before, after)
-      }
-    }
-    let lift = lifted(own, object) - own
-    // A box's paragraph, with its own objects and spacing; an equation's
-    // text at the levels layout set.
-    let (inner, inner_neutrals) = if boxed[i:j].iter().any(b => b) {
-      container_levels(items, stacks, at[i:j].to_owned(), depth + 1, own)
-    } else {
-      (at[i:j].map(k => lifted(items[k].level, own)), [])
-    }
-    for k in i..<j {
-      levels[k] = lifted(inner[k - i], own) + lift
-    }
-    neutrals.push((i, object))
-    for neutral in inner_neutrals {
-      neutrals.push((i + neutral.0, lifted(neutral.1, own) + lift))
-    }
-    neutrals.push((j, object))
-    i = j
-  }
-  // Spacing goes after the items that end where it starts, or before:
-  // what follows negative spacing starts left of it, over what is before
-  // it, but ends past it.
-  let ends = at.map(k => items[k].x + items[k].width)
-  for k in at {
-    for space in items[k].spaces {
-      let (x, level, line) = space
-      guard line == depth else { continue }
-      neutrals.push(
-        (ends.iter().filter(e => e <= x + position_tolerance).count(), level),
-      )
-    }
-  }
-  (levels, neutrals)
-}
-
-///|
-/// `level`, or the lowest level from `at_least` up of its direction.
-fn lifted(level : Int32, at_least : Int32) -> Int32 {
-  if level >= at_least {
-    level
-  } else if (at_least - level) % 2 == 0 {
-    at_least
-  } else {
-    at_least + 1
-  }
-}
-
-///|
-/// Whether each item of a line is written right to left, and the items in
-/// reading order (`levels`, `reading_order`).
-fn read(
-  items : Array[Item],
-  base_rtl : Bool,
-  par_lines : Array[Array[MarkedLine]],
-) -> (Array[Bool], Array[Item]) {
-  let (levels, neutrals) = levels(items, base_rtl, par_lines)
-  (
-    levels.map(level => level % 2 == 1),
-    in_reading_order(items, levels, neutrals),
-  )
-}
-
-///|
-/// Whether each item of a line is written right to left (`levels`).
+/// glyph cannot tell: right to left where it is odd, else left to right
+/// unless its glyphs are stored right to left (text layout did not mark).
+/// Of other text, layout shapes each item in one direction: glyphs of
+/// right-to-left text are stored right to left, so their clusters go
+/// backwards. An item of one glyph has the direction of its first strong
+/// character, and one without strong characters (spaces, punctuation) that
+/// of the items around it if they agree, else the paragraph's (Unicode's
+/// rule N1).
 fn directions(
   items : Array[Item],
   base_rtl : Bool,
   par_lines : Array[Array[MarkedLine]],
 ) -> Array[Bool] {
-  levels(items, base_rtl, par_lines).0.map(level => level % 2 == 1)
+  let own = items.map(item => {
+    // Glyphs of text another item has (`Mark::OwnText`) have their
+    // clusters clamped to the item's text, empty at the end they were
+    // past: in order still, by where they start and then end (a point
+    // before a parenthesis of its own, right to left).
+    let glyphs = item.source.glyphs
+    let n = glyphs.length()
+    let key = (k : Int32) => (glyphs[k].range_start, glyphs[k].range_end)
+    if item.level != 0 {
+      Some(item.level % 2 == 1)
+    } else if n >= 2 && key(0) != key(n - 1) {
+      Some(key(0) > key(n - 1))
+    } else if par_lines.get(item.order) is Some([_, ..]) {
+      Some(false)
+    } else {
+      match @bidi.get_base_direction(item.text) {
+        Ltr => Some(false)
+        Rtl => Some(true)
+        Mixed => None
+      }
+    }
+  })
+  own.mapi((i, dir) => {
+    match dir {
+      Some(rtl) => rtl
+      None => {
+        let mut before = None
+        for j = i - 1; j >= 0 && before is None; j = j - 1 {
+          before = own[j]
+        }
+        let mut after = None
+        for j = i + 1; j < own.length() && after is None; j = j + 1 {
+          after = own[j]
+        }
+        match (before, after) {
+          (Some(a), Some(b)) if a == b => a
+          _ => base_rtl
+        }
+      }
+    }
+  })
 }
 
 ///|
 /// The items of a line in reading order.
 ///
-/// Undoes Unicode's reordering (rule L2), which reverses each run of items
-/// at a level or higher, from the highest level to the lowest odd one: the
-/// same reversals, from the lowest odd level up (a number in Arabic text
-/// in English reads left to right in the Arabic, which reads right to
-/// left). The neutrals between items that `levels` gives end runs.
+/// Items of one paragraph's lines are in the order layout drew them, which
+/// is logical (`@library.Mark::BidiLevel`), and so are the items of a box
+/// with one paragraph in the line, where the box is (`laid_order`). Other
+/// items (paragraphs side by side in a box, a repeat's copies) are read
+/// as drawn: it undoes Unicode's reordering (rule L2) for a paragraph with
+/// runs of text against its direction, as a left-to-right paragraph
+/// reverses its right-to-left runs, and a right-to-left one reverses the
+/// whole line and then its left-to-right runs.
 fn reading_order(
   items : Array[Item],
+  rtl : Array[Bool],
   base_rtl : Bool,
   par_lines : Array[Array[MarkedLine]],
 ) -> Array[Item] {
-  let (levels, neutrals) = levels(items, base_rtl, par_lines)
-  in_reading_order(items, levels, neutrals)
+  let stacks = items.map(item => par_lines.get(item.order).unwrap_or([]))
+  match stacks {
+    [first, ..] if stacks.iter().all(stack => !stack.is_empty()) => {
+      let depth = stacks.fold(init=first.length(), (d, stack) => {
+        let mut n = 0
+        while n < d && n < stack.length() && stack[n].par == first[n].par {
+          n += 1
+        }
+        n
+      })
+      if depth > 0 {
+        let drawn = Array::makei(items.length(), k => k)
+        drawn.sort_by_key(k => items[k].order)
+        return laid_order(items, rtl, stacks, drawn, depth - 1).map(k => {
+          items[k]
+        })
+      }
+    }
+    _ => ()
+  }
+  as_drawn(Array::makei(items.length(), k => k), rtl, base_rtl).map(k => {
+    items[k]
+  })
 }
 
 ///|
-/// The items of a line at `levels` in reading order, with `neutrals`
-/// between them (`reading_order`).
-fn in_reading_order(
+/// The items `at` of lines of one paragraph, at `depth` of their stacks
+/// (`Line::marked`), in drawing order, in reading order (`reading_order`):
+/// the paragraph's own in the order drawn, but texts laid out right to
+/// left drawn one after another, and the pieces of one that the line's
+/// end splits (trailing whitespace at the paragraph's level), by where
+/// their text starts in its paragraph's; each box's where it is.
+fn laid_order(
   items : Array[Item],
-  levels : Array[Int32],
-  neutrals : Array[(Int32, Int32)],
-) -> Array[Item] {
-  // Items, and the neutrals between them (-1).
-  let before = Array::make(levels.length() + 1, [])
-  for neutral in neutrals {
-    if before[neutral.0].is_empty() {
-      before[neutral.0] = [neutral.1]
-    } else {
-      before[neutral.0].push(neutral.1)
-    }
-  }
-  let order : Array[Int32] = []
-  let at : Array[Int32] = []
-  for i in 0..<=levels.length() {
-    for level in before[i] {
-      order.push(-1)
-      at.push(level)
-    }
-    if i < levels.length() {
-      order.push(i)
-      at.push(levels[i])
-    }
-  }
-  let highest = at.fold(init=0, @cmp.maximum)
-  let lowest = at.fold(init=highest, @cmp.minimum)
-  let entries = order.mapi((k, i) => (i, at[k]))
-  for k = lowest | 1; k <= highest; k = k + 1 {
-    let mut i = 0
-    while i < entries.length() {
-      guard entries[i].1 >= k else {
+  rtl : Array[Bool],
+  stacks : Array[Array[MarkedLine]],
+  at : Array[Int32],
+  depth : Int32,
+) -> Array[Int32] {
+  let order = []
+  let mut i = 0
+  while i < at.length() {
+    let stack = stacks[at[i]]
+    let mut j = i + 1
+    if stack.length() == depth + 1 {
+      // The paragraph's own text.
+      guard items[at[i]].offset >= 0 else {
+        order.push(at[i])
         i += 1
         continue
       }
-      let mut j = i
-      while j < entries.length() && entries[j].1 >= k {
+      while j < at.length() &&
+            stacks[at[j]].length() == depth + 1 &&
+            items[at[j]].offset >= 0 {
         j += 1
       }
-      for a = i, b = j - 1; a < b; a = a + 1, b = b - 1 {
-        entries.swap(a, b)
+      // In drawing order where they start alike (copies of a repeat).
+      let run = at[i:j].mapi((n, k) => (items[k].offset, n, k))
+      run.sort_by_key(entry => (entry.0, entry.1))
+      for entry in run {
+        order.push(entry.2)
       }
-      i = j
+    } else {
+      // A box's.
+      let object = stack[depth + 1].object
+      while j < at.length() &&
+            stacks[at[j]].length() > depth + 1 &&
+            stacks[at[j]][depth + 1].object == object {
+        j += 1
+      }
+      let inner = at[i:j].to_owned()
+      let par = stack[depth + 1].par
+      if inner.iter().all(k => stacks[k][depth + 1].par == par) {
+        order.append(laid_order(items, rtl, stacks, inner, depth + 1))
+      } else {
+        inner.sort_by_key(k => (items[k].x, k))
+        order.append(as_drawn(inner, rtl, stacks[at[i]][depth].rtl))
+      }
     }
+    i = j
   }
-  entries.filter(e => e.0 >= 0).map(e => items[e.0])
+  order
+}
+
+///|
+/// The items `at`, in drawing order, in reading order (`reading_order`).
+fn as_drawn(
+  at : Array[Int32],
+  rtl : Array[Bool],
+  base_rtl : Bool,
+) -> Array[Int32] {
+  let order = at.copy()
+  if base_rtl {
+    order.rev_in_place()
+  }
+  let mut i = 0
+  while i < order.length() {
+    guard rtl[order[i]] != base_rtl else {
+      i += 1
+      continue
+    }
+    let mut j = i
+    while j < order.length() && rtl[order[j]] != base_rtl {
+      j += 1
+    }
+    for a = i, b = j - 1; a < b; a = a + 1, b = b - 1 {
+      order.swap(a, b)
+    }
+    i = j
+  }
+  order
 }
 
 ///|
@@ -1811,6 +1737,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       rtl: directions(items, unit.rtl, []),
       logical: [],
       reads_rtl: unit.rtl,
+      label_rtl: unit.rtl,
       x0: items.fold(init=items[0].x, (m, i) => @cmp.minimum(m, i.x)),
       x1: items.fold(init=items[0].x + items[0].width, (m, i) => {
         @cmp.maximum(m, i.x + i.width)
@@ -1837,7 +1764,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       .iter()
       .any(item => item.lift is Some(lift) && lift.abs() <= position_tolerance)
     piece.y = if piece.laid { line.y } else { baseline(piece, unit.pieces) }
-    piece.logical = reading_order(items, unit.rtl, [])
+    piece.logical = reading_order(items, piece.rtl, unit.rtl, [])
     {
       ..unit,
       items,
@@ -2212,14 +2139,22 @@ fn Line::filled(self : Line) -> Bool {
 /// edge: the box's inset is no space. The copies of a `repeat` (an
 /// outline's dots) are not spaced: the room after each is its letter
 /// spacing (`Line::fills`). The room before and after them is a space
-/// however narrow, inset included: they fill their box.
+/// however narrow, inset included: they fill their box. Items that show
+/// nothing (no text of their own and no width: a mark whose cluster
+/// another item has) are between none. Items next to each other in
+/// reading order that are not on the line (runs that the Unicode bidi
+/// algorithm reversed around spacing between them: numbers in Arabic text
+/// with `h` between them) have the gap next to one of them that is
+/// between items not next to each other in reading order.
 fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
   let items = self.items
-  let n = items.length()
   let (reach_left, reach_right) = equation_reach(items)
   let fills = self.fills()
-  let gaps = Array::makei(n - 1, i => {
-    let (a, b) = (items[i], items[i + 1])
+  let empty = (item : Item) => item.text.is_empty() && item.width == 0.0
+  let shown = Array::makei(items.length(), k => k).filter(k => !empty(items[k]))
+  let gaps = Array::makei(@cmp.maximum(shown.length() - 1, 0), s => {
+    let (i, i1) = (shown[s], shown[s + 1])
+    let (a, b) = (items[i], items[i1])
     let (fa, fb) = (a.region.frame(), b.region.frame())
     // Where the items' frames end, or an equation's whole width where
     // its ink reaches further (a fraction's narrow numerator in a frame
@@ -2228,7 +2163,7 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
     // kept.
     let apart = a.ctx.equation != b.ctx.equation
     let copy = (fill : Fill?) => fill is Some({ repeat: Some(_), .. })
-    let (copy_a, copy_b) = (copy(fills[i]), copy(fills[i + 1]))
+    let (copy_a, copy_b) = (copy(fills[i]), copy(fills[i1]))
     let right = if fb.within(fa) || copy_a {
       a.x + a.width
     } else {
@@ -2259,7 +2194,7 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
     } else {
       a.text.has_suffix(" ")
     }
-    let b_space = if self.rtl[i + 1] {
+    let b_space = if self.rtl[i1] {
       b.text.has_suffix(" ")
     } else {
       b.text.has_prefix(" ")
@@ -2275,7 +2210,35 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
     }
   })
   let index = (item : Item) => {
-    items.search_by(i => physical_equal(i, item)).unwrap_or(-1)
+    shown.search_by(k => physical_equal(items[k], item)).unwrap_or(-1)
+  }
+  let read = self.logical
+    .filter(item => !empty(item) && !item.ctx.label)
+    .map(index)
+  let claimed = Array::make(gaps.length(), false)
+  for n in 1..<read.length() {
+    let (i, j) = (read[n - 1], read[n])
+    if i >= 0 && j >= 0 && (i - j).abs() == 1 {
+      claimed[@cmp.minimum(i, j)] = true
+    }
+  }
+  let moved : Map[(Int32, Int32), Double] = Map([])
+  for n in 1..<read.length() {
+    let (i, j) = (read[n - 1], read[n])
+    guard i >= 0 &&
+      j >= 0 &&
+      (i - j).abs() != 1 &&
+      !items[shown[i]].text.has_suffix(" ") &&
+      !items[shown[j]].text.has_prefix(" ") else {
+      continue
+    }
+    for k in [i - 1, i, j - 1, j] {
+      if k >= 0 && k < gaps.length() && !claimed[k] && gaps[k] is Some(gap) {
+        claimed[k] = true
+        moved[(i, j)] = gap
+        break
+      }
+    }
   }
   (a, b) => {
     let (i, j) = (index(a), index(b))
@@ -2283,7 +2246,7 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
     if i >= 0 && j >= 0 && (i - j).abs() == 1 {
       gaps[k]
     } else {
-      None
+      moved.get((i, j))
     }
   }
 }

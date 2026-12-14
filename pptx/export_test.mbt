@@ -1968,16 +1968,15 @@ test "an inline equation alone on its line stays inline" {
 test "text reads in the order of the levels layout set it at" {
   // Typst sets a span in another direction (`text(lang:)`) as an embedding,
   // its brackets with it: they read in its order, though a bracket alone
-  // has no direction of its own. An equation or a box in a span is one
-  // object in it, spacing a neutral between what it separates. Numbers
-  // read left to right where the
-  // text around them reads right to left, in either paragraph. Spacing
-  // before a highlight or a shape, a box's own objects and spacing (of a
-  // box of equations only too), hidden text (at level 0 too), negative
-  // spacing and a hanging indent (at a right-to-left line's end, also
-  // with a first-line indent) keep their places, before what follows
-  // negative spacing however narrow; spacing that is not finite is no
-  // neutral, nor are a hidden equation's glyphs.
+  // has no direction of its own. An equation or a box in a span is where
+  // it is in it, and so is the text of a box with a paragraph read the
+  // other way. Numbers read left to right where the text around them
+  // reads right to left, in either paragraph. Layout draws a line's items
+  // in its order, texts laid out right to left from the right: spacing
+  // (negative, an indent, before a highlight or a shape), hidden text, an
+  // accent past its letter and a ligature's empty mark change nothing;
+  // nor does a box of paragraphs side by side, read as drawn. Spacing
+  // between texts in both directions is a space.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2062,6 +2061,26 @@ test "text reads in the order of the levels layout set it at" {
       #|#text(lang: "ar")[مثال 1: #box[$1$#h(0.5em)$2$]]
       #|
       #|ab אב#h(float.inf * 1pt)ef
+      #|
+      #|#par(first-line-indent: (amount: 1em, all: true), hanging-indent: 3em)[שלום *עולם* – hello]
+      #|
+      #|#text(lang: "ar")[جرّب i#strong[OS]#h(-0.25em)!]
+      #|
+      #|Hello#h(0.3em)أهلاً and Hello#hide[x]أهلاً
+      #|
+      #|#text(lang: "ar")[2$hat(f)$ هنا و 3$tilde(f)$]
+      #|
+      #|Hello #h(-0.2em)قبل *ا* world
+      #|
+      #|#text(lang: "ar")[قبل #box[i #strong[OS]]#h(-0.5em) بعد]
+      #|
+      #|See $#box[قبل] #box[بعد]$ here.
+      #|
+      #|#text(lang: "ar")[الرمز 12#h(0.3em)#strong[3]4]
+      #|
+      #|#text(lang: "ar")[النص #box[#text(lang: "en")[Type مرحبا here]]]
+      #|
+      #|#text(lang: "ar")[#box[#stack(dir: ltr, spacing: 4pt, [abc], [def])] نص]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2138,8 +2157,16 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: See 1 2 here.
       #|rtl: مثال 1: 1 2
       #|ltr: ab אבef
-
-
+      #|ltr: שלום עולם – hello
+      #|rtl: جرّب iOS!
+      #|ltr: Hello أهلاً and Hello أهلاً
+      #|rtl: 2f هنا و 3f
+      #|ltr: Hello قبل ا world
+      #|rtl: قبل i OS بعد
+      #|ltr: See قبل بعد here.
+      #|rtl: الرمز 12 34
+      #|rtl: النص Type مرحبا here
+      #|rtl: abc def نص
     ),
   )
 }
@@ -2228,8 +2255,12 @@ test "a list item is on its label's side" {
   // or a box's that holds all of it, not one around its list or a box
   // among its words, on any of its lines; a space beside a box (and an
   // image) has no direction, and keeps its place in its own paragraph
-  // (after the box, before a wrap), nor does an equation's text. A text
-  // marker set in another direction than its paragraph is marked.
+  // where it ends the line (a wrap), else on the side it is drawn on (after
+  // a shape), nor does an equation PowerPoint shows (one shown as text
+  // has letters). The mark that ends a span goes before the spaces and an
+  // image's room after it. A text marker whose own paragraph is in
+  // another direction than its paragraph is marked, not one in it with
+  // words in another language.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2299,6 +2330,17 @@ test "a list item is on its label's side" {
       #|  - نص
       #|]
       #|#block(width: 140pt, text(size: 14pt)[- #box[#text(lang: "ar")[مرحبا بالجميع!]] apples and bananas])
+      #|#block(width: 140pt, text(size: 14pt)[- #box[#text(lang: "ar")[مرحبا بالجميع!]] #box(width: 8pt, height: 8pt, fill: red) apples and bananas])
+      #|#block[
+      #|  #set text(lang: "ar")
+      #|  #set align(right)
+      #|  - #box[#text(lang: "en")[Compute المساحة below:]] $x$
+      #|  #set list(marker: [#text(lang: "en")[Tip]:])
+      #|  - مثال لنص طويل هنا
+      #|]
+      #|- #text(lang: "ar")[احسب $x + #box(stroke: 0.5pt, inset: 2pt)[y]$ الآن]
+      #|- #box(width: 8pt, height: 8pt, fill: red) #box[#text(lang: "ar")[مرحبا بالجميع!]]
+      #|#box(width: 8pt, height: 8pt, fill: red) #box[#text(lang: "ar")[مرحبا بالجميع!]]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2364,10 +2406,15 @@ test "a list item is on its label's side" {
       #|rtl - marL 9891 char •: Compute المساحة below:<rlm>𝐴 = 𝜋𝑟²<rlm>
       #|rtl 1 marL 296583 none: Tip:	نص
       #|rtl 1 marL 296583 none: <lrm>Tip:<lrm>	نص
-      #|rtl - marL 151308 char •: <rlm>مرحبا بالجميع! <rlm>apples and bananas
-
-
-
+      #|rtl - marL 151308 char •: <rlm>مرحبا بالجميع!<rlm> apples and bananas
+      #|rtl - marL 151308 char •: <rlm>مرحبا بالجميع!<rlm>   apples and bananas
+      #|rtl 1 marL 0 char •: Compute المساحة below: 
+      #|rtl 1 marL 0 char •: Compute المساحة below: 𝑥
+      #|rtl 1 marL 1406481 none: Tip:	مثال لنص طويل هنا
+      #|rtl 1 marL 0 char •: احسب 𝑥 + y الآن
+      #|rtl - marL 0 none: •
+      #|rtl 1 marL 1563011 none: مرحبا بالجميع!
+      #|rtl 1 marL - none: مرحبا بالجميع!
     ),
   )
 }
