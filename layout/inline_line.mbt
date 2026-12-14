@@ -540,6 +540,7 @@ fn commit(
   engine : @library.Engine,
   p : Preparation,
   line : Line,
+  index : Int32,
   width : @library.Abs,
   full : @library.Abs,
   locator : @library.SplitLocator,
@@ -674,14 +675,14 @@ fn commit(
 
   // Construct the line's frame.
   // The line's items, for exporters (not upstream; see `@library.Mark`).
-  output.push(@library.Point::zero(), Mark(Start(ParLine)))
+  output.push(@library.Point::zero(), Mark(Start(Line(index))))
   for entry in frames {
     let (offset, frame, _) = entry
     let x = offset + p.config.align.position(remaining)
     let y = top - frame.baseline()
     output.push_frame(@library.Point::new(x, y), frame)
   }
-  output.push(@library.Point::with_x(width), Mark(End(ParLine)))
+  output.push(@library.Point::with_x(width), Mark(End(Line(index))))
   output
 }
 

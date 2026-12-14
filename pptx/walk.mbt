@@ -41,10 +41,11 @@ priv struct PageModel {
   /// slide the page shows.
   pdfpc : Array[@library.Value]
   /// The paragraph lines each drawn item is on, by its place in the
-  /// drawing order (`@library.MarkKind::ParLine`): their ids on the page,
-  /// outermost first, as a paragraph in an inline box has lines in its
-  /// line. Empty for an item on none (a display equation's).
-  lines : Array[Array[Int32]]
+  /// drawing order (`@library.MarkKind::Line`): their paragraph's id and
+  /// their own on the page, outermost first, as a paragraph in an inline
+  /// box has lines in its line. Empty for an item on none (a display
+  /// equation's).
+  lines : Array[Array[(Int32, Int32)]]
 }
 
 ///|
@@ -78,13 +79,17 @@ priv struct Walker {
   /// number open (a numbering may hold a numbered equation): they are not
   /// the number's, and go on after it.
   beside_number : Array[Array[(@library.Location?, Block)]]
-  /// The ids of the paragraph lines open, outermost first.
-  open_lines : Array[Int32]
-  /// How many paragraph lines the current page has.
+  /// The paragraph lines open, outermost first: their paragraph's id and
+  /// their own.
+  open_lines : Array[(Int32, Int32)]
+  /// The latest paragraph at each depth of lines.
+  last_par : Array[Int32]
+  /// How many paragraph lines and paragraphs the current page has.
   mut line_count : Int32
+  mut par_count : Int32
   /// The paragraph lines of each item drawn on the current page
   /// (`PageModel::lines`).
-  lines : Array[Array[Int32]]
+  lines : Array[Array[(Int32, Int32)]]
 }
 
 ///|
@@ -101,7 +106,9 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     between: Map([]),
     beside_number: [],
     open_lines: [],
+    last_par: [],
     line_count: 0,
+    par_count: 0,
     lines: [],
   }
   let links = Links::new(document)
@@ -148,7 +155,9 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.drawn = 0
   self.pdfpc.clear()
   self.open_lines.clear()
+  self.last_par.clear()
   self.line_count = 0
+  self.par_count = 0
   self.lines.clear()
   let open = self.stack.copy()
   self.stack.clear()
@@ -253,11 +262,26 @@ fn Walker::visit_frame(
       Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
       // A paragraph's lines tell which items share one; they are no block,
       // as tags may span them.
-      Mark(Start(ParLine)) => {
-        self.open_lines.push(self.line_count)
+      // A paragraph's first line starts it; its next lines at the same
+      // depth go on with it.
+      Mark(Start(Line(index))) => {
+        let depth = self.open_lines.length()
+        self.last_par.truncate(depth + 1)
+        let par = if index > 0 && depth < self.last_par.length() {
+          self.last_par[depth]
+        } else {
+          self.par_count += 1
+          self.par_count - 1
+        }
+        if depth < self.last_par.length() {
+          self.last_par[depth] = par
+        } else {
+          self.last_par.push(par)
+        }
+        self.open_lines.push((par, self.line_count))
         self.line_count += 1
       }
-      Mark(End(ParLine)) => self.open_lines.pop() |> ignore
+      Mark(End(Line(_))) => self.open_lines.pop() |> ignore
       Mark(Start(kind)) => {
         if kind is EquationNumber {
           self.beside_number.push(self.set_aside())
@@ -296,7 +320,7 @@ fn Walker::visit_frame(
                 // what is open in it.
                 EquationPiece(_) => open.each(entry => self.reopen(entry))
                 // No block (above).
-                ParLine => ()
+                Line(_) => ()
               }
               break
             }

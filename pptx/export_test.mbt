@@ -1577,3 +1577,30 @@ test "breaks after an equation alone are at its text's size" {
     ),
   )
 }
+
+///|
+test "an empty line's breaks are at the size it was told by" {
+  // The line's break is at its text's size, the empty line's at the size
+  // of the line below, whose top edge told it (`line_spacing`).
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 16pt)
+      #|#text(size: 12pt)[Note:] \ \ First line $x$
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
+    .collect()
+  inspect(
+    sizes.join(" "),
+    content=(
+      #|1200 1600 1200 1600
+    ),
+  )
+}

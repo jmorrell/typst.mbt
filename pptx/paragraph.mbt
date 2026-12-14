@@ -987,20 +987,21 @@ fn analyse(
     }
     // At the size of an equation's text, as the empty lines are set.
     let last = { ..run_style(end), size: sized(end), }
-    // An empty line between: forced breaks, at the size the empty lines
-    // are set at (`set_lines`).
+    // An empty line between: forced breaks, the line's at the size of its
+    // largest text and the empty lines' at theirs, as they are set
+    // (`set_lines`).
     if spans[i] > 1 {
-      let largest = empties[i]
-      let empty = {
+      let at = (size : Double) => {
         ..last,
         size: if last.size < 0.0 {
-          -largest
+          -size
         } else {
-          largest
+          size
         },
       }
-      for _ in 0..<spans[i] {
-        push_break(pieces, empty)
+      push_break(pieces, at(math[i].largest))
+      for _ in 1..<spans[i] {
+        push_break(pieces, at(empties[i]))
       }
       continue
     }

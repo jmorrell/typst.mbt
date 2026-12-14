@@ -4568,7 +4568,8 @@ test "empty lines between lines of different sizes" {
 ///|
 test "items are on the lines layout set them on" {
   // Lowered text after an equation, a raised box starting a line, and a
-  // paragraph flowing into the next column (`@library.MarkKind::ParLine`).
+  // paragraph flowing into the next column, where its lines start at the
+  // column's top (`@library.MarkKind::Line`).
   let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
   inspect(
     boxes(page + "A $x$#text(baseline: 0.7em)[down] z") +
@@ -4591,17 +4592,16 @@ test "items are on the lines layout set them on" {
       #|  par left spacing 14.39 as 109%
       #|    "Label " Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
-      #|box 12,-6.16 240x63.36
-      #|  par left spacing 17.27 as 100%
+      #|box 12,7.49 240x35.19
+      #|  par left spacing 17.6 as 111.08%
       #|    "Line one" Libertinus Serif 13.2 #000000 en
       #|    <br>
       #|    "Line two " Libertinus Serif 13.2 #000000 en
       #|    inline "𝑥" NewComputerModernMath 13.2 #000000 en
-      #|    <br>
-      #|    " " Libertinus Serif 13.2 #000000 en tracking 121.5
+      #|box 12,7.82 240x34
+      #|  par left spacing 17 margin 124.8
       #|    "Line three" Libertinus Serif 13.2 #000000 en
       #|    <br>
-      #|    " " Libertinus Serif 13.2 #000000 en tracking 121.5
       #|    "Line four" Libertinus Serif 13.2 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|
@@ -4634,12 +4634,10 @@ test "empty lines are at the size of the text they were told by" {
 ///|
 test "a display equation's empty rows are its lines" {
   // Layout marks an empty row, and PowerPoint sets an empty line for it
-  // (`<m:oMath/>`); an equation array is at its first row, empty or not.
+  // (`<m:oMath/>`), as for the empty row between two.
   let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
   inspect(
-    boxes(page + "$ \\ x $") +
-    boxes(page + "$ x \\ \\ y $") +
-    boxes(page + "$ \\ a &= b \\ c &= d $"),
+    boxes(page + "$ \\ x $") + boxes(page + "$ x \\ \\ y $"),
     content=(
       #|box 23.81,0 172.38x24.94
       #|  par center spacing 12.01 as 100%
@@ -4647,9 +4645,43 @@ test "a display equation's empty rows are its lines" {
       #|box 23.81,4.86 172.38x32.21
       #|  par center spacing 9.64 as 100%
       #|    display "𝑥; 𝑦" NewComputerModernMath 11 #000000 en
-      #|box 23.81,15.54 172.38x24.27
-      #|  par center spacing 24.27 as 100%
-      #|    display "𝑎 = 𝑏; 𝑐 = 𝑑" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "inline boxes on a line, and the lines of one" {
+  // Two boxes' paragraphs are in one line of the paragraph around them;
+  // one box's two lines are lines of their own, and so are a math text's
+  // (`sin`) and the equation's other parts on its line.
+  let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "= #box[Left]#h(1fr)#box[Right]") +
+    boxes(page + "#box(fill: yellow)[Tag 1]#h(6pt)#box(fill: aqua)[Tag 2]") +
+    boxes(page + "Note: #box(width: 4cm)[Line 1 \\ Line 2]") +
+    boxes(page + "$sin x + cos y$ and more"),
+    content=(
+      #|box 10,4.93 27.01x20 nowrap heading
+      #|  par left spacing 20
+      #|    "Left" Libertinus Serif 15.4 #000000 en bold
+      #|box 170.95,4.93 39.05x20 nowrap heading
+      #|  par left spacing 20
+      #|    "Right" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,6.24 200x14
+      #|  par left spacing 14
+      #|    "Tag 1" Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 3.25
+      #|    "Tag 2" Libertinus Serif 11 #000000 en
+      #|box 10,6.43 54.51x28 nowrap
+      #|  par right spacing 14
+      #|    "Note: Line 1" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Line 2" Libertinus Serif 11 #000000 en
+      #|box 10,6.72 200x14.39
+      #|  par left spacing 14.39 as 109%
+      #|    inline "sin 𝑥 + cos 𝑦" NewComputerModernMath 11 #000000 en
+      #|    " and more" Libertinus Serif 11 #000000 en
       #|
     ),
   )

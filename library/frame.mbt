@@ -827,10 +827,11 @@ pub(all) enum MarkKind {
   /// paragraph may break the line between two pieces, never in one. Its
   /// room is the `InlineEquation` mark in it.
   EquationPiece(Int32)
-  /// A line of a paragraph (`commit`): the items layout set on it, in
-  /// order. A paragraph in an inline box on the line has lines of its own
-  /// in it.
-  ParLine
+  /// A line of a paragraph, by its index among the paragraph's lines
+  /// (`commit`): the items layout set on it, in order. A paragraph laid out
+  /// in its line (an inline box's, a math text's) has lines of its own in
+  /// it; a paragraph's first line has index 0.
+  Line(Int32)
 }
 
 ///|

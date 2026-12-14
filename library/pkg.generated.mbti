@@ -8323,7 +8323,7 @@ pub(all) enum MarkKind {
   EquationPart(first~ : Int32, end~ : Int32, rows~ : Int32)
   EquationRow(Int32)
   EquationPiece(Int32)
-  ParLine
+  Line(Int32)
 }
 
 pub struct MatElem(Content)

@@ -283,13 +283,14 @@ XML.
 - **Lines.**
   - Items are sorted left to right, keeping an equation's pieces together:
     layout keeps a run against the paragraph's direction in reading order.
-  - Layout marks each line of a paragraph (`ParLine`), and an item is on
-    the line it marks: raised and lowered text, boxes and an equation's
-    pieces stay on their line, a paragraph flowing into the next column
-    starts a line there, and a paragraph in an inline box is on its line
-    unless the box's items are all the unit has. A list item's label, a
-    paragraph of its own, and a display equation's rows, which are on no
-    paragraph line, are told by their place: an item starts a new line
+  - Layout marks each line of a paragraph with its index (`Line`), and an
+    item is on the line it marks (`par_line`): raised and lowered text,
+    boxes and an equation's pieces stay on their line; the paragraphs of
+    inline boxes and math texts in a line are on it, and their own lines
+    are lines of their own; a paragraph flowing into the next column
+    starts a box there (`split_at_leaps`: a paragraph's lines go down). A
+    list item's label, a paragraph of its own, and a display equation's
+    rows, which are on no paragraph line, are told by their place: an item starts a new line
     when it is a line down (0.9em), or left of the line's end and lower by
     0.3em; an equation's pieces stay together unless layout broke the
     equation there.

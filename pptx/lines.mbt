@@ -93,6 +93,31 @@ priv struct Line {
 }
 
 ///|
+/// Whether two items are on one line of a paragraph, by the lines layout
+/// set them on (`PageModel::lines`, `@library.MarkKind::Line`), or `None`
+/// if their paragraphs are apart. Outermost first: on lines of one
+/// paragraph, they are on one if the lines are one, and then by the lines
+/// of paragraphs in that line; on lines of different paragraphs in one
+/// line (two inline boxes, a math text), or only one of them in such a
+/// paragraph, they are on that line.
+fn par_line(a : Array[(Int32, Int32)], b : Array[(Int32, Int32)]) -> Bool? {
+  for k in 0..<@cmp.minimum(a.length(), b.length()) {
+    let ((par_a, line_a), (par_b, line_b)) = (a[k], b[k])
+    if par_a != par_b {
+      return if k == 0 { None } else { Some(true) }
+    }
+    if line_a != line_b {
+      return Some(false)
+    }
+  }
+  if a.is_empty() || b.is_empty() {
+    None
+  } else {
+    Some(true)
+  }
+}
+
+///|
 /// Split a paragraph's items into lines, as Typst drew them: splitting the
 /// paragraph further reads them so (`split_at_leaps`, `split_at_surfaces`,
 /// `split_at_gaps`); `read_lines` then reads each piece's for runs.
@@ -109,7 +134,7 @@ fn split_lines(
   pieces : Array[Double],
   rooms : Array[Room],
   rules : Array[Rule],
-  par_lines : Array[Array[Int32]],
+  par_lines : Array[Array[(Int32, Int32)]],
 ) -> Array[Line] {
   let lines : Array[Line] = []
   // The pieces the last line has, and where each piece starts.
@@ -123,26 +148,11 @@ fn split_lines(
       )
     }
   }
-  // The paragraph line of each item that layout set on one
-  // (`PageModel::lines`): of the paragraph the items are in, not of one in
-  // an inline box in its line, unless all of them are in that box.
-  let depth = items.fold(init=0, (d, item) => {
-    match par_lines.get(item.order) {
-      Some(ids) if ids.length() > 0 && (d == 0 || ids.length() < d) =>
-        ids.length()
-      _ => d
-    }
-  })
-  let line_of = (item : Item) => {
-    match par_lines.get(item.order) {
-      Some(ids) if depth > 0 && ids.length() >= depth => Some(ids[depth - 1])
-      _ => None
-    }
-  }
+  let lines_of = (item : Item) => par_lines.get(item.order).unwrap_or([])
   for i, item in items {
     match lines.last() {
       Some(line) if continues_line(
-          line, items, i, held, pieces, starts, line_of,
+          line, items, i, held, pieces, starts, lines_of,
         ) => {
         line.items.push(item)
         line.x0 = @cmp.minimum(line.x0, item.x)
@@ -371,7 +381,7 @@ fn continues_line(
   held : Set[Int32],
   pieces : Array[Double],
   starts : Map[Int32, Double],
-  line_of : (Item) -> Int32?,
+  lines_of : (Item) -> Array[(Int32, Int32)],
 ) -> Bool {
   let item = items[i]
   // Where the item starts on its line: a piece of an inline equation where
@@ -407,16 +417,19 @@ fn continues_line(
     }
   }
   // Layout tells which items share a line of their paragraph
-  // (`@library.MarkKind::ParLine`). A list item's label is a paragraph of
-  // its own, beside its item's first line, and a display equation's rows
-  // are on none: the geometry below tells for them.
-  if !item.ctx.label && line_of(item) is Some(id) {
-    let on_line = line.items
-      .iter()
-      .find_first(other => !other.ctx.label && line_of(other) is Some(_))
-    if on_line is Some(other) {
-      return line_of(other) == Some(id)
+  // (`par_line`). A list item's label is a paragraph of its own, beside
+  // its item's first line, and a display equation's rows are on none: the
+  // geometry below tells for them.
+  let mut same = false
+  for other in line.items {
+    match par_line(lines_of(other), lines_of(item)) {
+      Some(false) => return false
+      Some(true) => same = true
+      None => ()
     }
+  }
+  if same {
+    return true
   }
   let y = piece_baseline(pieces, item).unwrap_or(item.y)
   if equation != 0 && before.ctx.equation == equation {
@@ -1069,7 +1082,10 @@ fn split_at_leaps(
       lines[i - 1].y -
       equation_growth(lines[i - 1], sizes).1 -
       equation_growth(lines[i], sizes).0
-    if !same && gap > leap_lines * single {
+    // A paragraph's lines go down: a line above the one before is in the
+    // next column.
+    let up = lines[i].y < lines[i - 1].y - position_tolerance
+    if !same && (gap > leap_lines * single || up) {
       pieces.push([lines[i]])
     } else {
       pieces[pieces.length() - 1].push(lines[i])
