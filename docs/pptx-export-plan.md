@@ -312,8 +312,7 @@ XML.
     equation there.
   - Reading order undoes Unicode's rule L2. Each item's direction comes from
     its glyphs, whose clusters run backwards in right-to-left text, or from
-    its first strong character; numbers read left to right (I1, I2).
-    Other neutral items take their neighbours' direction when those agree
+    its first strong character. Neutral items take their neighbours' direction when those agree
     (N1), otherwise the paragraph's. The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item

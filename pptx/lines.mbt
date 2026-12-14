@@ -965,9 +965,6 @@ fn directions(items : Array[Item], base_rtl : Bool) -> Array[Bool] {
       match @bidi.get_base_direction(item.text) {
         Ltr => Some(false)
         Rtl => Some(true)
-        // Numbers are set left to right (I1, I2), in either direction.
-        Mixed if item.text.iter().any(c => @bidi.bidi_class(c) is (EN | AN)) =>
-          Some(false)
         Mixed => None
       }
     }
