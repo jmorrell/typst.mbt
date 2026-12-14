@@ -56,7 +56,7 @@ pub impl Show for F32 with fn output(self, logger) {
     logger.write_string("nan:0x\{upper_hex(self.0.to_uint64())}")
     return
   }
-  logger.write_string(rust_display_f32(self.to_float()))
+  logger.write_string(@rust_fmt.rust_display_f32(self.to_float()))
 }
 
 ///|
@@ -68,7 +68,7 @@ pub impl Debug for F32 with fn to_repr(self) {
   if self.to_float().is_nan() {
     return Repr::literal("nan:0x\{upper_hex(self.0.to_uint64())}")
   }
-  Repr::literal(rust_debug_f32(self.to_float()))
+  Repr::literal(@rust_fmt.rust_debug_f32(self.to_float()))
 }
 
 ///|
@@ -127,7 +127,7 @@ pub impl Show for F64 with fn output(self, logger) {
     logger.write_string("nan:0x\{upper_hex(self.0)}")
     return
   }
-  logger.write_string(rust_display_f64(self.to_float()))
+  logger.write_string(@rust_fmt.rust_display_f64(self.to_float()))
 }
 
 ///|
@@ -139,7 +139,7 @@ pub impl Debug for F64 with fn to_repr(self) {
   if self.to_float().is_nan() {
     return Repr::literal("nan:0x\{upper_hex(self.0)}")
   }
-  Repr::literal(rust_debug_f64(self.to_float()))
+  Repr::literal(@rust_fmt.rust_debug_f64(self.to_float()))
 }
 
 ///|

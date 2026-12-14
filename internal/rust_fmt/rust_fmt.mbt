@@ -1,5 +1,7 @@
-// Rust float formatting (`Display` / `Debug` of `f32` and `f64`), copied
-// from `library/rust_fmt.mbt` (this package cannot depend on `library`).
+// Rust's float formatting (`Display`, `Debug` and `{:.prec}` of `f32` and
+// `f64`, from `core::fmt::float` and `core::num::flt2dec`), reproduced
+// exactly: Typst's reprs and messages, and the outputs of the ported crates
+// (usvg, hayro-svg, wasmi), are built from these.
 
 ///|
 /// The shortest round-trip decimal digits and exponent of a finite, non-zero
@@ -11,6 +13,87 @@
 /// two equally short candidates: when the remaining digits are exactly half
 /// way, it rounds up.
 fn shortest_digits(x : Double) -> (String, Int32) {
+  match shortest_digits_fast(x) {
+    Some(res) => res
+    None => shortest_digits_dragon(x)
+  }
+}
+
+///|
+/// Fast path of [shortest_digits] (not upstream; performance): MoonBit's
+/// `Double::to_string` also prints the shortest round-trip digits, choosing
+/// the candidate closest to the exact value. The two only differ if two
+/// shortest candidates are equally close (Rust rounds up, MoonBit to even),
+/// which requires the shortest representation to have at least 16 digits:
+/// with `n` digits and last-digit weight `10^j`, a tie needs the rounding
+/// interval (about one ulp, at most `x * 2^-52`) to span `10^j`, so
+/// `10^(j + n) > x >= 10^j * 2^52`, i.e. `10^n > 2^52`. So results with at
+/// most 15 digits are taken as is, all others are recomputed exactly.
+fn shortest_digits_fast(x : Double) -> (String, Int32)? {
+  let s = x.abs().to_string()
+  let len = s.length()
+  // Split off the exponent (`1e+21`, `5e-324`).
+  let mut mant_end = len
+  let mut exp10 = 0
+  for i in 0..<len {
+    if s.unsafe_get(i) == 'e' {
+      mant_end = i
+      let mut j = i + 1
+      let mut neg = false
+      if j < len && (s.unsafe_get(j) == '+' || s.unsafe_get(j) == '-') {
+        neg = s.unsafe_get(j) == '-'
+        j += 1
+      }
+      let mut e = 0
+      while j < len {
+        let d = s.unsafe_get(j).to_int() - '0'.to_int()
+        guard d >= 0 && d <= 9 else { return None }
+        e = e * 10 + d
+        j += 1
+      }
+      exp10 = if neg { -e } else { e }
+      break
+    }
+  }
+  // The digits without the point, and the number of integer digits.
+  let digits = StringBuilder()
+  let mut int_len = mant_end
+  let mut leading = 0
+  let mut seen_nonzero = false
+  let mut trailing_zeros = 0
+  for i in 0..<mant_end {
+    let c = s.unsafe_get(i)
+    if c == '.' {
+      int_len = i
+      continue
+    }
+    guard c >= '0' && c <= '9' else { return None }
+    if !seen_nonzero {
+      if c == '0' {
+        leading += 1
+        continue
+      }
+      seen_nonzero = true
+    }
+    if c == '0' {
+      trailing_zeros += 1
+    } else {
+      for _ in 0..<trailing_zeros {
+        digits.write_char('0')
+      }
+      trailing_zeros = 0
+      digits.write_char(c.unsafe_to_char())
+    }
+  }
+  let digits = digits.to_string()
+  guard digits.length() > 0 && digits.length() <= 15 else { return None }
+  Some((digits, int_len - leading + exp10))
+}
+
+///|
+/// The exact computation of [shortest_digits] (Rust's Dragon4 shortest
+/// mode).
+fn shortest_digits_dragon(x : Double) -> (String, Int32) {
   // `flt2dec::decode`: the value is `mant * 2^exp`, its neighbors are
   // `(mant - minus) * 2^exp` and `(mant + plus) * 2^exp` (half way to the
   // adjacent floats), inclusive if the original mantissa is even.
@@ -55,7 +138,7 @@ fn shortest_digits_f32(x : Float) -> (String, Int32) {
 ///|
 /// Rust's `impl Display for f32` (`{}`): shortest round-trip digits (for
 /// `f32`), never using exponent notation.
-fn rust_display_f32(x : Float) -> String {
+pub fn rust_display_f32(x : Float) -> String {
   if x.is_nan() {
     return "NaN"
   }
@@ -185,7 +268,7 @@ fn shortest_digits_decoded(
 ///|
 /// Rust's `impl Display for f64` (`{}`): shortest round-trip digits, never
 /// using exponent notation.
-fn rust_display_f64(x : Double) -> String {
+pub fn rust_display_f64(x : Double) -> String {
   if x.is_nan() {
     return "NaN"
   }
@@ -236,7 +319,7 @@ fn place_point(digits : String, point : Int32, min_frac : Int32) -> String {
 /// Rust's `impl Debug for f64` (`{:?}`): like Display but always with a
 /// fractional part, and in exponent notation when `|x| < 1e-4` or
 /// `|x| >= 1e16`.
-fn rust_debug_f64(x : Double) -> String {
+pub fn rust_debug_f64(x : Double) -> String {
   if x.is_nan() {
     return "NaN"
   }
@@ -267,10 +350,81 @@ fn rust_debug_f64(x : Double) -> String {
 }
 
 ///|
+/// Rust's `{:.prec}` formatting of a double (round half to even on the exact
+/// binary value, like Rust's `format_exact`).
+pub fn rust_fixed_f64(x : Double, prec : Int32) -> String {
+  if x.is_nan() {
+    return "NaN"
+  }
+  let neg = x < 0.0 || (x == 0.0 && 1.0 / x < 0.0)
+  let sign = if neg { "-" } else { "" }
+  if x.is_inf() {
+    return sign + "inf"
+  }
+  sign + exact_fixed(x.abs(), prec)
+}
+
+///|
+/// Exact decimal expansion of a non-negative finite double rounded to `prec`
+/// fractional digits with round-half-to-even.
+fn exact_fixed(a : Double, prec : Int32) -> String {
+  // Decompose a = m * 2^e exactly.
+  let bits = a.reinterpret_as_uint64()
+  let exp_bits = ((bits >> 52) & 0x7FF).to_int()
+  let frac = bits & 0xFFFFFFFFFFFFF
+  let (m, e) = if exp_bits == 0 {
+    (frac, -1074)
+  } else {
+    (frac | (1UL << 52), exp_bits - 1075)
+  }
+  // value = m * 2^e; scaled = value * 10^prec as an exact big rational.
+  let mb = @bigint.BigInt::from_uint64(m)
+  let ten_p = @bigint.BigInt::from_int(10).pow(@bigint.BigInt::from_int(prec))
+  let (num, den) = if e >= 0 {
+    (
+      mb * ten_p * @bigint.BigInt::from_int(2).pow(@bigint.BigInt::from_int(e)),
+      @bigint.BigInt::from_int(1),
+    )
+  } else {
+    (mb * ten_p, @bigint.BigInt::from_int(2).pow(@bigint.BigInt::from_int(-e)))
+  }
+  let q = num / den
+  let r = num - q * den
+  let twice = r * @bigint.BigInt::from_int(2)
+  let q = if twice > den ||
+    (
+      twice == den &&
+      q % @bigint.BigInt::from_int(2) != @bigint.BigInt::from_int(0)
+    ) {
+    q + @bigint.BigInt::from_int(1)
+  } else {
+    q
+  }
+  let digits = q.to_string()
+  if prec == 0 {
+    return digits
+  }
+  let padded = if digits.length() <= prec {
+    let buf = StringBuilder()
+    for _ in 0..<(prec + 1 - digits.length()) {
+      buf.write_char('0')
+    }
+    buf.write_string(digits)
+    buf.to_string()
+  } else {
+    digits
+  }
+  let split = padded.length() - prec
+  padded.unsafe_substring(start=0, end=split) +
+  "." +
+  padded.unsafe_substring(start=split, end=padded.length())
+}
+
+///|
 /// Rust's `impl Debug for f32` (`{:?}`): like Display but always with a
 /// fractional part, and in exponent notation when `|x| < 1e-4` or
 /// `|x| >= 1e16`.
-fn rust_debug_f32(x : Float) -> String {
+pub fn rust_debug_f32(x : Float) -> String {
   if x.is_nan() {
     return "NaN"
   }
