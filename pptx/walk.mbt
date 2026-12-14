@@ -231,10 +231,7 @@ fn Walker::visit_frame(
           }
         }
       }
-      Tag(End(loc, _, flags)) =>
-        if flags.tagged {
-          self.close(loc, end=Some((region, pos)))
-        }
+      Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
       Mark(Start(kind)) => {
         if kind is EquationNumber {
           self.beside_number.push(self.set_aside())
@@ -269,6 +266,9 @@ fn Walker::visit_frame(
                   if self.equation() is Some((_, Some(loc))) {
                     self.between[(loc, kind is EquationRow(_))] = open
                   }
+                // A piece of an inline equation is in its line, and so is
+                // what is open in it.
+                EquationPiece(_) => open.each(entry => self.reopen(entry))
               }
               break
             }
@@ -359,13 +359,7 @@ fn Walker::visit_detached(
 
 ///|
 /// Close the block with the location.
-/// `end`: where the end tag is, unless it closes blocks when their group
-/// ends.
-fn Walker::close(
-  self : Walker,
-  loc : @library.Location,
-  end~ : (Region, @library.Point)? = None,
-) -> Unit {
+fn Walker::close(self : Walker, loc : @library.Location) -> Unit {
   let mut index = -1
   for i = self.stack.length() - 1; i >= 0; i = i - 1 {
     match self.stack[i] {
@@ -387,7 +381,6 @@ fn Walker::close(
   // An end tag whose start is not open (it was in content that is not on
   // a page) is ignored, as upstream does.
   guard index >= 0 else { return }
-  self.stack[index].1.end = end
   self.close_at(index)
 }
 

@@ -574,10 +574,9 @@ XML.
     indices) are written as `sub`/`super`. A lower limit stays on its
     equation's line when it is under the equation's pieces. A line of
     equations alone takes its baseline as `baseline` finds it: that of
-    its largest text; else that of an equation's end tag (below); else
-    the one most of its equations' pieces say (`Line::bases`, below);
-    else `AxisHeight` below a fraction's bar that holds all its largest
-    pieces; else the one most of them share.
+    its largest text; else that of a piece of an equation in it, as
+    layout marks it (below); else the one most of its largest pieces
+    share.
   - Gradients on text use their middle colour, and tilings use black, both
     with a warning. Stroked text and skewed, stretched or mirrored text warn.
 - **Theme fonts.** The heading font (major) is the family with the most
@@ -1111,8 +1110,8 @@ XML.
     room is known glyph by glyph, on each line a break splits it into.
     It is that of the equation's line (`Line::marks`), wherever in it the
     piece is (a numerator, a limit), or, of an equation of several rows,
-    of the row whose baseline it spans, or else of the row within half an
-    em (a hidden limit farther from its row is on none). So no space stands for it beside an
+    of its row's line, as layout marks the row (a row that is all hidden
+    has no line). So no space stands for it beside an
     inline equation, and a display equation is centred with it, and with
     rows that are all hidden, which have no line. The room is the
     equation's whichever paragraph its text goes to, and only where
@@ -1132,17 +1131,24 @@ XML.
     their first item is; a break that layout made inside one is
     PowerPoint's to make. Its size is that of its text
     (`equation_sizes`, as above), and its colour that of most of its
-    glyphs. A line of equations alone is on the baseline of the equation
-    that ends in it: Typst puts an inline element's end tag there
-    (`Block::end`; its start tag, at the start of a line, is on the line
-    before), where no glyph need be (a fraction's parts, a radical's
-    raised sign). A show rule can turn or scale the equation inside its
-    tags: the tag counts only where no group between it and the
-    equation's glyphs transforms them (`Region::moved_from`); else a
-    fraction's bar
-    places it (the equation's math font's `AxisHeight` below, `Rule::below`;
-    of bars as wide, the last drawn: a fraction's bar after its parts; an
-    overline has no `below`), as it does a display equation's.
+    glyphs. An equation's lines are layout's, as it marks them
+    ([export marks](export-marks.md)): each piece of an inline equation
+    that layout gives the paragraph (`Mark::Start(EquationPiece)`), which
+    the paragraph may break a line between and never in, and each row of
+    a display equation (`Mark::Start(EquationRow)`), with its baseline
+    (`Context::piece`, `Collector::pieces`). A piece is on one line, at
+    its baseline, wherever its glyphs are (a fraction's parts, a raised
+    radical sign, a matrix whose assembled delimiters have their
+    baselines at their bottom pieces): an inline equation of several rows
+    is one piece. The pieces of a line have its baseline, where the
+    paragraph aligns them; a piece a line down goes on the next line. A
+    display equation's rows are lines of their own, unless they align: an
+    equation array is one line, at its first row's baseline. Nothing is
+    inferred from sources, so content drawn twice (`#let`), show rules
+    and rebuilt equations make no difference. An equation without marks
+    has its limits and stacked parts told by where they are
+    (`over_equation`), and a tall delimiter that is further right goes
+    on its line.
     An equation raised with `text(baseline:)` keeps the line's baseline,
     where PowerPoint draws it too. A display equation is a paragraph of
     its own, `m:oMathPara` when nothing else is in it (`jc` `center` for
@@ -1150,45 +1156,12 @@ XML.
     ends where the box does and starts where a list item's or indented
     block's text does (within 0.25 em: layout centres the equation with
     the space around its fractions), else aligned to the margin it is at.
-    An equation's lines follow its structure, as its glyphs' sources say
-    (`equation_shape`): Typst breaks an inline equation only between the
-    pieces of its top-level row (`MathRun::into_par_items`), a fenced
-    body's pieces among them (`math/fenced.rs`) and a horizontal
-    fraction's numerator, slash and denominator, so a piece (a fraction,
-    a matrix, an operator with its limits) is on one line, at one
-    baseline (`item_places`): a fraction's is `AxisHeight` below the bar
-    that holds its parts; a piece with a letter or symbol for its base
-    has its base's; another
-    piece, or a glyph that may be off the baseline (a fence's delimiter,
-    stretched about the axis; a large operator, centred on it), is at
-    the baseline of the piece after it in its row, where Typst cannot
-    break between them, else, in the last row, at the equation's end
-    tag's; with a break possible between, it is placed by where it is.
-    The structure is read as the formula is (styles from inside the
-    equation, an `lr`'s pieces by `lr_parts`; source spaces and
-    alignment points are no pieces, and `h` stops automatic spacing, as
-    in `preprocess`). A line's baseline is the one most of its
-    pieces say, where no text and no end tag gives it. Content drawn
-    twice (`#let`) has one source in several places, which tells none of
-    them, and its glyphs are placed by where they are, as an equation
-    not read is (below); not merged into another row of a display
-    equation, but for a fraction's parts on either side of its bar
-    (`across_bar`). An inline equation of several rows is one frame,
-    one line, as is a display equation's equation array; other display
-    rows are lines of their own. An equation not read into a formula has
-    its limits and stacked parts told by where they are
-    (`over_equation`), and a tall delimiter that is further right goes
-    on its line. Text after an equation goes on from its end tag's
-    baseline, as does an equation that ends on the line's, unless the
-    line has text. Where Typst breaks an inline equation, PowerPoint
-    breaks it too, after the same operator, when the box is as narrow as
-    keeps the next pieces up to one Typst may break after
-    (`RowPiece::breaks`: a binary operator or relation as Typst resolves
-    it, so not a unary minus) off the line, with the space after the
-    operator ending the line (`RowPiece::after`, as
-    `math_spacing_between` spaces it: medium around a binary operator,
-    thick around a relation, none in script size or after a horizontal
-    fraction's slash; `equation_segment`). Measured: `equations` p7 within 1pt.
+    Where Typst breaks an inline equation, PowerPoint breaks it too,
+    after the same operator, when the box is as narrow as keeps the next
+    piece off the line, with the spacing after the piece ending the line,
+    which layout gives the paragraph and PowerPoint sets before the next
+    piece: their rooms, as layout marks them (`Mark::InlineEquation`,
+    `equation_segment`). Measured: `equations` p7 within 1pt.
     Whether PowerPoint breaks inside an equation's delimiters, where
     Typst breaks a fenced body, is not measured.
     A delimiter assembled from

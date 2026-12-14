@@ -2730,8 +2730,8 @@ test "reused content of different lengths says nothing of its place" {
       #|box 23.81,4.74 152.38x24.82
       #|  par center spacing 11.89 as 100%
       #|    display "x ; yyyyy" NewComputerModernMath 11 #000000 en
-      #|box 23.81,8.77 152.38x80.99
-      #|  par center spacing 66.06 as 100%
+      #|box 23.81,8.77 152.38x78.06
+      #|  par center spacing 41.08 as 100%
       #|    display "√1; √(𝑎; 𝑏; 𝑐; 𝑑)" NewComputerModernMath 11 #000000 en
       #|
     ),
@@ -2872,10 +2872,10 @@ test "reused content is placed by where it is drawn across rows" {
       narrow + "#let plus = $+$\nZ $mat(a; b; c; d) #plus e #plus f #plus g$",
     ),
     content=(
-      #|box 23.81,8.48 152.38x53.79
-      #|  par center spacing 53.79 as 100%
+      #|box 23.81,8.77 152.38x53.5
+      #|  par center spacing 29.71 as 100%
       #|    display "123/456; 123/456" NewComputerModernMath 11 #000000 en
-      #|box 10,9.56 62.75x68.77
+      #|box 10,3.26 62.49x55.82
       #|  par left spacing 27.41 as 100%
       #|    "Z " Libertinus Serif 11 #000000 en
       #|    inline "(𝑎; 𝑏; 𝑐; 𝑑) + 𝑒 + 𝑓 + 𝑔" NewComputerModernMath 11 #000000 en
@@ -2917,57 +2917,73 @@ test "a text size set on all of an equation inside it is its size" {
 }
 
 ///|
-test "an equation's pieces have Typst's classes, breaks and spaces" {
-  // A minus after a relation or an opening delimiter is unary: no break,
-  // no space; source spaces are no pieces. Two relations in a row break
-  // only after the second; a binary operator before a closing delimiter
-  // does not break; script size has no space; explicit spacing stops
-  // automatic spacing; a final linebreak starts no row.
-  let shape = (math : String) => {
-    let report = @doc.Document([@doc.Markup("$" + math + "$")]).compile_paged(
-      @doc.DocWorld::in_memory(),
-    )
-    let mut found = None
-    fn find(block : Block) -> Unit {
-      if block.elem.bind(@library.EquationElem::of) is Some(eq) {
-        found = Some(equation_shape(eq.body(), whole=false))
-      }
+test "layout marks the pieces an inline equation may break between" {
+  // Typst breaks after a binary operator or a relation, unless a closing
+  // delimiter or another relation follows; a minus after a relation or an
+  // opening delimiter is unary. The spacing after a piece is what layout
+  // gives the paragraph, in points of 18pt text: 18ths of an em.
+  let pieces = (math : String) => {
+    let report = @doc.Document([
+      @doc.Markup("#set text(size: 18pt)\n$" + math + "$"),
+    ]).compile_paged(@doc.DocWorld::in_memory())
+    let out = []
+    fn text_of(block : Block, buf : StringBuilder) -> Unit {
       for child in block.children {
-        if child is Sub(sub) && found is None {
-          find(sub)
+        match child {
+          Leaf({ item: Text(text), .. }) => buf.write_string(text.text)
+          Sub(sub) => text_of(sub, buf)
+          Leaf(_) => ()
         }
       }
     }
+    fn find(block : Block) -> Unit {
+      match block.kind {
+        Marked(EquationPiece(n)) => {
+          let buf = StringBuilder()
+          text_of(block, buf)
+          let after = block.marks.fold(init=0.0, (a, placed) => {
+            match placed.item {
+              Mark(InlineEquation(_, _, after)) => after.to_pt()
+              _ => a
+            }
+          })
+          let after = after.round().to_int()
+          out.push(
+            "\{n}:\{buf.to_string()}" +
+            (if after > 0 { "+\{after}" } else { "" }),
+          )
+        }
+        _ =>
+          for child in block.children {
+            if child is Sub(sub) {
+              find(sub)
+            }
+          }
+      }
+    }
     find(walk(report.unwrap())[0].root)
-    let shape = found.unwrap()
-    let pieces = shape.pieces.map(p => {
-      let breaks = if p.breaks { "|" } else { "" }
-      let after = (p.after * 18.0).round().to_int()
-      "\{@debug.to_string(p.class)}\{breaks}" +
-      (if after > 0 { "+\{after}" } else { "" })
-    })
-    "rows \{shape.rows}: " + pieces.join(" ")
+    out.join(" ")
   }
   inspect(
     [
-      shape("a = - b + c"),
-      shape("a + (- b)"),
-      shape("a = = b"),
-      shape("(a +)"),
-      shape("x_(a + b)"),
-      shape("a + #h(1em) - b"),
-      shape("sin - x"),
-      shape("a + b \\ "),
+      pieces("a = - b + c"),
+      pieces("a + (- b)"),
+      pieces("a = = b"),
+      pieces("(a +)"),
+      pieces("x_(a + b) + 1"),
+      pieces("a + #h(1em) - b"),
+      pieces("abs(-x + y)"),
+      pieces("a mid(|) b"),
     ].join("\n"),
     content=(
-      #|rows 1: Alphabetic+5 Relation|+5 Vary Alphabetic+4 Binary|+4 Alphabetic
-      #|rows 1: Alphabetic+4 Binary|+4 Opening Vary Alphabetic Closing
-      #|rows 1: Alphabetic+5 Relation Relation|+5 Alphabetic
-      #|rows 1: Opening Alphabetic+4 Binary Closing
-      #|rows 1: Alphabetic
-      #|rows 1: Alphabetic+4 Binary| Vary Alphabetic
-      #|rows 1: Large+3 Vary Alphabetic
-      #|rows 1: Alphabetic+4 Binary|+4 Alphabetic
+      #|0:𝑎=+5 1:−𝑏++4 2:𝑐
+      #|0:𝑎++4 1:(−𝑏)
+      #|0:𝑎==+5 1:𝑏
+      #|0:(𝑎+)
+      #|0:𝑥𝑎+𝑏++4 1:1
+      #|0:𝑎++18 1:−𝑏
+      #|0:|−𝑥++4 1:𝑦|
+      #|0:𝑎|+5 1:𝑏
     ),
   )
 }
@@ -3361,14 +3377,14 @@ test "a breakable equation has a number in each region" {
       ),
     ),
     content=(
-      #|box 10,34.86 200x37.16
-      #|  par left spacing 37.16 as 100% indent 45.09
+      #|box 10,34.86 200x37.19
+      #|  par left spacing 12.13 as 100% margin 45.48 indent -0.39
       #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 11 #000000 en
       #|box 91.94,48.77 14.06x15 nowrap
       #|  par left spacing 15
       #|    "(1)" NewComputerModernMath 11 #000000 en
-      #|box 10,7.63 200x22.25
-      #|  par center spacing 22.25 as 100% margin 104
+      #|box 10,7.63 200x25.06
+      #|  par center spacing 12.13 as 100% margin 104
       #|    display "𝑑; 𝑒" NewComputerModernMath 11 #000000 en
       #|box 195.94,12.7 14.06x15 nowrap
       #|  par left spacing 15
@@ -3554,21 +3570,21 @@ test "each region's part of a broken equation is an equation of its own" {
       #|    "(4)" NewComputerModernMath 12.77 #000000 en
       #|slide 5
       #|slide 6
-      #|box 11.61,2.52 111.48x43.47 heading
-      #|  par center spacing 43.47 as 100%
+      #|box 11.61,2.52 111.48x44.76 heading
+      #|  par center spacing 23 as 100%
       #|    display "𝑝; 𝑞" NewComputerModernMath 17.88 #000000 en
       #|box 100.24,16.91 22.86x24 nowrap
       #|  par left spacing 24
       #|    "(5)" NewComputerModernMath 17.88 #000000 en
-      #|box 132.39,2.52 111.48x36.92 heading
-      #|  par center spacing 36.92 as 100%
+      #|box 132.39,2.52 111.48x41.49 heading
+      #|  par center spacing 19.73 as 100%
       #|    display "𝑟; 𝑠" NewComputerModernMath 17.88 #000000 en
       #|box 221.02,13.63 22.86x24 nowrap
       #|  par left spacing 24
       #|    "(5)" NewComputerModernMath 17.88 #000000 en
       #|slide 7
-      #|box 11.61,5.26 232.26x43.54
-      #|  par left spacing 43.54 as 100% indent 52.36
+      #|box 11.61,5.26 232.26x43.58
+      #|  par left spacing 14.09 as 100% margin 52.82 indent -0.45
       #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 12.77 #000000 en
       #|box 106.77,21.57 16.33x17 nowrap
       #|  par left spacing 17
@@ -3580,8 +3596,8 @@ test "each region's part of a broken equation is an equation of its own" {
       #|  par left spacing 17
       #|    "(6)" NewComputerModernMath 12.77 #000000 en
       #|slide 8
-      #|box 11.61,5.26 232.26x29.45
-      #|  par center spacing 29.45 as 100% margin 120.77
+      #|box 11.61,5.26 232.26x32.71
+      #|  par center spacing 17.31 as 100% margin 120.77
       #|    display "𝑎; 𝑏" NewComputerModernMath 12.77 #000000 en
       #|box 227.55,14.52 16.33x17 nowrap
       #|  par left spacing 17
@@ -3751,11 +3767,11 @@ test "a part's rows are layout's, by where their text comes from" {
       #|  par center spacing 24
       #|    "𝑏)" NewComputerModernMath 18 #000000 en
       #|slide 3
-      #|box 8.57,10.35 342.86x24
+      #|box 8.57,22.54 342.86x24
       #|  par center spacing 24
       #|    "1/2" NewComputerModernMath 18 #000000 en
       #|slide 4
-      #|box 8.57,10.35 342.86x24
+      #|box 8.57,22.54 342.86x24
       #|  par center spacing 24
       #|    "2/1" NewComputerModernMath 18 #000000 en
       #|slide 5
@@ -3767,11 +3783,11 @@ test "a part's rows are layout's, by where their text comes from" {
       #|  par center spacing 24
       #|    "𝑏)" NewComputerModernMath 18 #000000 en
       #|slide 7
-      #|box 8.57,10.35 342.86x24
+      #|box 8.57,22.54 342.86x24
       #|  par center spacing 24
       #|    "1/2" NewComputerModernMath 18 #000000 en
       #|slide 8
-      #|box 8.57,10.35 342.86x24
+      #|box 8.57,22.54 342.86x24
       #|  par center spacing 24
       #|    "2/1" NewComputerModernMath 18 #000000 en
       #|slide 9
@@ -3783,11 +3799,11 @@ test "a part's rows are layout's, by where their text comes from" {
       #|  par center spacing 24
       #|    "𝑏)" NewComputerModernMath 18 #000000 en
       #|slide 11
-      #|box 8.57,10.35 342.86x24
+      #|box 8.57,22.54 342.86x24
       #|  par center spacing 24
       #|    "1/2" NewComputerModernMath 18 #000000 en
       #|slide 12
-      #|box 8.57,10.35 342.86x24
+      #|box 8.57,22.54 342.86x24
       #|  par center spacing 24
       #|    "2/1" NewComputerModernMath 18 #000000 en
       #|slide 13
@@ -3799,11 +3815,11 @@ test "a part's rows are layout's, by where their text comes from" {
       #|  par center spacing 24
       #|    "𝑏)" NewComputerModernMath 18 #000000 en
       #|slide 15
-      #|box 8.57,10.35 342.86x24
+      #|box 8.57,22.54 342.86x24
       #|  par center spacing 24
       #|    "1/2" NewComputerModernMath 18 #000000 en
       #|slide 16
-      #|box 8.57,10.35 342.86x24
+      #|box 8.57,22.54 342.86x24
       #|  par center spacing 24
       #|    "2/1" NewComputerModernMath 18 #000000 en
       #|slide 17
@@ -3815,11 +3831,11 @@ test "a part's rows are layout's, by where their text comes from" {
       #|  par center spacing 24
       #|    "𝑏)" NewComputerModernMath 18 #000000 en
       #|slide 19
-      #|box 8.57,10.19 342.86x24
+      #|box 8.57,22.38 342.86x24
       #|  par center spacing 24
       #|    "sin/cos" NewComputerModernMath 18 #000000 en
       #|slide 20
-      #|box 8.57,6.43 342.86x24
+      #|box 8.57,18.61 342.86x24
       #|  par center spacing 24
       #|    "cos/sin" NewComputerModernMath 18 #000000 en
       #|slide 21
@@ -3837,11 +3853,11 @@ test "a part's rows are layout's, by where their text comes from" {
       #|  par center spacing 24
       #|    "𝑎" NewComputerModernMath 18 #000000 en
       #|slide 24
-      #|box 8.57,10.35 342.86x24
+      #|box 8.57,22.54 342.86x24
       #|  par center spacing 24
       #|    "1/2" NewComputerModernMath 18 #000000 en
       #|slide 25
-      #|box 8.57,10.35 342.86x24
+      #|box 8.57,22.54 342.86x24
       #|  par center spacing 24
       #|    "2/1" NewComputerModernMath 18 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
@@ -3871,10 +3887,12 @@ test "what an equation cannot show is told, wherever it is" {
     ),
     content=(
       #|slide 1
-      #|box 9.52,3.93 200.95x48.93
+      #|box 9.52,3.82 200.95x49.93
       #|  par center spacing 15
-      #|    "ad" NewComputerModernMath 11 #000000 en
-      #|  par center spacing 14.66 as 100% before 21
+      #|    "a" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    "d" NewComputerModernMath 11 #000000 en
+      #|  par center spacing 14.66 as 100% before 7
       #|    display "𝑎" NewComputerModernMath 11 #000000 en
       #|box 192.88,39.42 17.12x15 nowrap
       #|  par left spacing 15
@@ -3908,8 +3926,8 @@ test "a part that draws only what PowerPoint cannot hold is told" {
     ),
     content=(
       #|slide 1
-      #|box 11.61,5.26 232.26x43.54
-      #|  par left spacing 43.54 as 100% indent 52.36
+      #|box 11.61,5.26 232.26x43.58
+      #|  par left spacing 14.09 as 100% margin 52.82 indent -0.45
       #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 12.77 #000000 en
       #|box 11.61,32.36 232.26x17
       #|  par center spacing 17 margin 120.77
@@ -4078,13 +4096,13 @@ test "what a wrapped piece cannot show is in its row" {
       ),
     ),
     content=(
-      #|box 11.61,-11.55 232.26x76
-      #|  par left spacing 38 margin 52.91 indent -0.55
+      #|box 11.61,25.56 232.26x34
+      #|  par left spacing 17 margin 52.91 indent -0.55
       #|    "𝑎" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "𝑏" NewComputerModernMath 12.77 #000000 en
-      #|box 11.61,5.26 232.26x29.45
-      #|  par center spacing 29.45 as 100% margin 120.77
+      #|box 11.61,5.26 232.26x32.71
+      #|  par center spacing 17.31 as 100% margin 120.77
       #|    display "𝑐; 𝑑" NewComputerModernMath 12.77 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|warning: PowerPoint's equations cannot hold `box` (the equation is text)

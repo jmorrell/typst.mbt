@@ -29,11 +29,6 @@ priv struct Block {
   mut start : Region?
   /// Where the start tag is in its region: a table cell's top left corner.
   mut start_at : @library.Point
-  /// The region the block's end tag is in, and where in it, if it was
-  /// seen. An inline element's end tag is on the baseline of the line it
-  /// ends in (`commit` in `inline/line.rs`); its start tag, at the start of
-  /// a line, is on the line before.
-  mut end : (Region, @library.Point)?
   children : Array[Child]
   /// The room that layout marks in the block, with its size: what it hid
   /// (`@library.Mark::Hidden`) and the pieces of an inline equation
@@ -79,8 +74,7 @@ priv struct Region {
   /// frame around them, and only when they are small, so a soft frame says
   /// nothing reliable about the text's column.
   hard : Bool
-  /// Whether the group transforms its frame: turns or scales it (`move`
-  /// shifts a frame's items instead, `translate_visual`).
+  /// Whether the group turns or scales its frame.
   turned : Bool
   /// The outline the group clips its frame to, in the region's
   /// coordinates.
@@ -109,27 +103,6 @@ fn Region::common(self : Region, other : Region) -> Region {
     region = parent
   }
   region
-}
-
-///|
-/// Whether a group transforms the region's items from where items in
-/// `other` are: a group that turns or scales its frame below the regions'
-/// common one, on either side. (`move` shifts a frame's items without a
-/// group, `translate_visual`.)
-fn Region::moved_from(self : Region, other : Region) -> Bool {
-  let common = self.common(other)
-  let turned = (from : Region) => {
-    let mut region = from
-    while !physical_equal(region, common) {
-      if region.turned {
-        return true
-      }
-      guard region.parent is Some(parent) else { return false }
-      region = parent
-    }
-    false
-  }
-  turned(self) || turned(other)
 }
 
 ///|
@@ -178,8 +151,9 @@ priv enum BlockKind {
   Image
   /// An equation; `true` if it is a block.
   Equation(Bool)
-  /// What layout marks (`@library.Mark::Start`): an equation's number, or
-  /// the part of a broken equation that a region holds.
+  /// What layout marks (`@library.Mark::Start`): an equation's number,
+  /// the part of a broken equation that a region holds, a row of an
+  /// equation or a piece of an inline one.
   Marked(@library.MarkKind)
   Table
   /// A table cell; `true` for a repeated header or footer cell, which a
@@ -248,7 +222,6 @@ fn Block::new(kind : BlockKind, elem : @library.Content?) -> Block {
     continued: false,
     start: None,
     start_at: @library.Point::zero(),
-    end: None,
     children: [],
     marks: [],
   }
@@ -293,7 +266,6 @@ fn Block::continuation(self : Block, start : Region?) -> Block {
     continued: true,
     start,
     start_at: @library.Point::zero(),
-    end: None,
     children: [],
     marks: [],
   }

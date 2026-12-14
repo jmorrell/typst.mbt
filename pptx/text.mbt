@@ -215,9 +215,6 @@ priv struct EquationDrawing {
   mut plain : @library.MathConstants?
   /// The rules it draws (`Rule`): fractions' bars among them.
   rules : Array[Rule]
-  /// Whether a group turns or scales a glyph of it from where its end tag
-  /// is (`EquationEnd`).
-  mut moved : Bool
   /// Whether it draws a shape or a picture.
   mut graphics : Bool
 }
@@ -270,10 +267,16 @@ priv struct Context {
   equation : Int32
   /// Whether the equation is a block of its own, which is a paragraph.
   display : Bool
-  /// The row of a broken equation the item is in, as layout marks it
+  /// The row of a display equation the item is in, as layout marks it
   /// (`EquationRow`), -1 if none or if PowerPoint shows the equation: the
   /// rows of an equation that is text are lines of their own.
   row : Int32
+  /// The piece of its equation the item is in, as layout marks it, by its
+  /// index among the page's (`Collector::pieces`), -1 if none: a piece of
+  /// an inline equation that layout gives its line
+  /// (`@library.MarkKind::EquationPiece`), or a row of a display one
+  /// (`EquationRow`). A piece is on one line, at its baseline.
+  piece : Int32
   /// Whether the item is in a display equation's number, whose units hug
   /// their text (`Collector::number_unit`).
   number : Bool
@@ -353,9 +356,9 @@ priv struct TextUnit {
   mut rules : Array[Rule]
   /// The hidden pieces of its equations, as `rules`.
   mut rooms : Array[Room]
-  /// Where the sources of the page's equations are in their structure
-  /// (`Collector::shapes`, shared): known once they are read.
-  shapes : Map[Int32, EquationShape]
+  /// The baseline of each piece of the page's equations
+  /// (`Collector::pieces`, shared).
+  pieces : Array[Double]
   /// The items' lines, once they are all collected.
   mut lines : Array[Line]
   /// Whether the paragraph is written right to left, once it is known.
@@ -424,14 +427,16 @@ priv struct Collector {
   mut last_par : TextUnit?
   /// The page's equations, by number, if PowerPoint can show them.
   equations : Array[EquationPlan?]
-  /// Where the sources of each equation PowerPoint shows are in its
-  /// structure, by equation (`equation_shape`).
-  shapes : Map[Int32, EquationShape]
+  /// The baseline of each piece of the page's equations, by its index
+  /// (`Context::piece`): of a row, where layout marks it; of a piece of an
+  /// inline equation, its room's (`Collector::marked_room`).
+  pieces : Array[Double]
+  /// The index of each piece among `pieces`, by its equation and its row's
+  /// or its own index in it (`Collector::piece_id`).
+  piece_ids : Map[(Int32, Int32, Int32), Int32]
   /// What Typst drew for the page's equations, by number, until they are
   /// checked.
   drawings : Array[EquationDrawing?]
-  /// Where each inline equation's end tag is, by number (`EquationEnd`).
-  ends : Map[Int32, EquationEnd]
   /// The lines drawn in the page's equations, and their hidden pieces:
   /// they are the equations', whichever paragraph their text goes to.
   rules : Array[Rule]
@@ -467,8 +472,8 @@ fn plan_text(
     last_par: None,
     equations: [],
     drawings: [],
-    shapes: Map([]),
-    ends: Map([]),
+    pieces: [],
+    piece_ids: Map([]),
     rules: [],
     rooms: [],
     rows,
@@ -483,6 +488,7 @@ fn plan_text(
     equation: 0,
     display: false,
     row: -1,
+    piece: -1,
     number: false,
     cell: None,
     code: false,
@@ -535,21 +541,38 @@ fn plan_text(
           }),
         ]
         // Layout's rows are lines of their own where the equation is text;
-        // an equation PowerPoint shows is one line.
+        // an equation PowerPoint shows is one line. Its rows are lines of
+        // its own unless they align: an equation array is one line, at its
+        // first row's baseline (`display_lines`).
+        let first_rows : Map[Int32, Int32] = Map([])
         for i, item in unit.items {
-          if item.ctx.row >= 0 &&
-            collector.equations[item.ctx.equation - 1] is Some(_) {
-            unit.items[i] = { ..item, ctx: { ..item.ctx, row: -1, }, }
+          guard item.ctx.equation != 0 &&
+            collector.equations[item.ctx.equation - 1] is Some(plan) else {
+            continue
+          }
+          let mut ctx = item.ctx
+          if ctx.row >= 0 {
+            if display_lines(plan.formula) is [_] {
+              let first = match first_rows.get(ctx.equation) {
+                Some(first) => first
+                None => {
+                  first_rows[ctx.equation] = ctx.piece
+                  ctx.piece
+                }
+              }
+              ctx = { ..ctx, piece: first, }
+            }
+            ctx = { ..ctx, row: -1, }
+          }
+          if !physical_equal(ctx, item.ctx) {
+            unit.items[i] = { ..item, ctx, }
           }
         }
         unit.rtl = base_rtl(unit.items)
         unit.lines = split_lines(
           unit.items,
           unit.rtl,
-          unit.rules,
-          collector.ends,
-          collector.shapes,
-          sizes,
+          collector.pieces,
           unit.rooms,
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
@@ -633,7 +656,7 @@ fn Collector::walk(
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
         let item = self.item(text, pos, region, order, ctx)
-        self.draw(item, region)
+        self.draw(item)
         // Text outside paragraphs goes on while it stays in the frame it
         // started in (an inline box is in it, another block is not), or
         // goes on the same line out of the inline box it started in.
@@ -702,8 +725,9 @@ fn Collector::walk(
             self.check(part.equation)
             self.start(container, ctx, Body, None)
           }
-          // A row is in its part.
-          Marked(EquationRow(_)) =>
+          // A row is in its equation or its part, a piece in its inline
+          // equation.
+          Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
@@ -716,7 +740,7 @@ fn Collector::walk(
             self.close()
             self.flush_label()
             let ctx = self.within(sub, ctx)
-            let label = TextUnit::new(container, ctx, Body, None, self.shapes)
+            let label = TextUnit::new(container, ctx, Body, None, self.pieces)
             self.open = Some(label)
             self.gather(sub, ctx)
             self.close()
@@ -812,23 +836,6 @@ priv struct Rule {
   /// fraction's bar is its math font's `FractionRuleThickness` at the size
   /// of the text around the fraction.
   thickness : Double
-  /// How far below it a fraction's baseline is, were it a fraction's bar:
-  /// the equation's math font's `AxisHeight` at the size its thickness
-  /// says (`layout_fraction`), once the equation is read
-  /// (`Collector::check`).
-  mut below : Double?
-}
-
-///|
-/// Where an inline equation's end tag is: the baseline of the line it ends
-/// in (`Block::end`), in the region the tag is in. A show rule can turn
-/// or scale the equation inside its tags (`box(rotate(90deg, it))`): the
-/// tag then says nothing of its glyphs' baseline, and is dropped
-/// (`Collector::check`). One that moves it (`move`) shifts its glyphs
-/// without a group, which the layout does not tell.
-priv struct EquationEnd {
-  y : Double
-  region : Region
 }
 
 ///|
@@ -839,6 +846,8 @@ priv struct EquationEnd {
 /// `bottom` are its top and bottom.
 priv struct Room {
   equation : Int32
+  /// The piece of the equation it is in (`Context::piece`), -1 if none.
+  piece : Int32
   x0 : Double
   x1 : Double
   y : Double
@@ -926,6 +935,29 @@ fn Collector::note_drawn(
 }
 
 ///|
+/// The index of a row or of a piece of an inline equation among the
+/// page's pieces (`Context::piece`), by the equation and the row's or the
+/// piece's index in it: a tag that spans pieces splits a piece's block,
+/// whose parts are one piece.
+fn Collector::piece_id(
+  self : Collector,
+  equation : Int32,
+  row? : Int32,
+  index? : Int32,
+) -> Int32 {
+  let key = (equation, row.unwrap_or(-1), index.unwrap_or(-1))
+  match self.piece_ids.get(key) {
+    Some(id) => id
+    None => {
+      let id = self.pieces.length()
+      self.pieces.push(@double.not_a_number)
+      self.piece_ids[key] = id
+      id
+    }
+  }
+}
+
+///|
 /// Note the room that layout marks in a block of an equation: its hidden
 /// pieces (`@library.Mark::Hidden`) and, of an inline equation, its pieces
 /// on their lines (`@library.Mark::InlineEquation`), with the spacing at
@@ -963,8 +995,12 @@ fn Collector::marked_room(
     let (c, _) = at(size.x + after, baseline)
     let (_, top) = at(@library.Abs::zero(), @library.Abs::zero())
     let (_, bottom) = at(@library.Abs::zero(), size.y)
+    if !hidden && ctx.piece >= 0 {
+      self.pieces[ctx.piece] = y
+    }
     self.rooms.push({
       equation: ctx.equation,
+      piece: ctx.piece,
       x0: @cmp.minimum(a, b),
       x1: @cmp.maximum(a, b),
       y,
@@ -1017,7 +1053,6 @@ fn Collector::rule(
     x1: @cmp.maximum(a, b),
     y,
     thickness: (thick * det.abs().sqrt() * self.fit.scale).abs(),
-    below: None,
   }
   self.rules.push(rule)
   if self.drawings.get(ctx.equation - 1) is Some(Some(drawing)) {
@@ -1100,7 +1135,7 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
         let item = self.item(text, pos, region, order, ctx)
-        self.draw(item, region)
+        self.draw(item)
         self.add(item)
       }
       Leaf({ item: Shape(shape, span), pos, region, .. }) if ctx.equation != 0 =>
@@ -1185,12 +1220,12 @@ fn TextUnit::new(
   ctx : Context,
   role : TextRole,
   par : @library.Content?,
-  shapes : Map[Int32, EquationShape],
+  pieces : Array[Double],
 ) -> TextUnit {
   {
     items: [],
     rules: [],
-    shapes,
+    pieces,
     rooms: [],
     lines: [],
     rtl: false,
@@ -1218,7 +1253,7 @@ fn Collector::start(
   role : TextRole,
   par : @library.Content?,
 ) -> Unit {
-  let unit = TextUnit::new(container, ctx, role, par, self.shapes)
+  let unit = TextUnit::new(container, ctx, role, par, self.pieces)
   match self.label {
     Some(label) if physical_equal(label.container, container) &&
       (match (label.cell, ctx.cell) {
@@ -1395,23 +1430,26 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           math: None,
           plain: None,
           rules: [],
-          moved: false,
           graphics: false,
         }),
       )
       let equation = self.equations.length()
-      if !display && block.end is Some((region, at)) {
+      { ..ctx, equation, display, row: -1, piece: -1, }
+    }
+    // A row of an equation, at its baseline, where its marks are.
+    Marked(EquationRow(row)) => {
+      let piece = self.piece_id(ctx.equation, row~)
+      if block.start is Some(region) && self.pieces[piece].is_nan() {
         let ts = region.ts
         let angle = @math.atan2(ts.ky.get(), ts.sx.get())
-        self.ends[equation] = {
-          y: to_box(region, at, self.fit, angle).1,
-          region,
-        }
+        self.pieces[piece] = to_box(region, block.start_at, self.fit, angle).1
       }
-      { ..ctx, equation, display, row: -1, }
+      { ..ctx, row, piece, }
     }
-    // A row of a broken equation.
-    Marked(EquationRow(row)) => { ..ctx, row, }
+    // A piece of an inline equation, at its room's baseline
+    // (`Collector::marked_room`).
+    Marked(EquationPiece(index)) =>
+      { ..ctx, piece: self.piece_id(ctx.equation, index~), }
     // The rows of the equation that a region holds.
     Marked(EquationPart(first~, end~, rows~)) => {
       let drawing = if ctx.equation != 0 {
@@ -1430,7 +1468,6 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
           math: None,
           plain: None,
           rules: [],
-          moved: false,
           graphics: false,
         }),
       )
@@ -1634,14 +1671,10 @@ fn Collector::paint(
 
 ///|
 /// Note an equation's item: its characters, and where its glyphs are.
-fn Collector::draw(self : Collector, item : Item, region : Region) -> Unit {
+fn Collector::draw(self : Collector, item : Item) -> Unit {
   guard item.ctx.equation != 0 &&
     self.drawings[item.ctx.equation - 1] is Some(drawing) else {
     return
-  }
-  if self.ends.get(item.ctx.equation) is Some(end) &&
-    region.moved_from(end.region) {
-    drawing.moved = true
   }
   let text = item.source
   drawing.drawn.write_string(text.text)
@@ -1702,9 +1735,6 @@ fn Collector::draw(self : Collector, item : Item, region : Region) -> Unit {
 fn Collector::check(self : Collector, equation : Int32) -> Unit {
   guard self.drawings[equation - 1] is Some(drawing) else { return }
   self.drawings[equation - 1] = None
-  if drawing.moved {
-    self.ends.remove(equation)
-  }
   let drawn = drawing.drawn.to_string()
   // What draws nothing (it is hidden, or its parts draw it) is no equation,
   // and tells nothing.
@@ -1727,14 +1757,12 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
     None => (0.7, 0.5)
   }
   // The size of each fraction's text, which its bar is the math font's
-  // `FractionRuleThickness` of, and where its baseline is: `AxisHeight`
-  // below the bar (`layout_fraction`).
-  // A fraction drawn twice at different sizes (content reused) says
-  // nothing.
+  // `FractionRuleThickness` of (`layout_fraction`). A fraction drawn twice
+  // at different sizes (content reused) says nothing.
   let fractions : Map[@syntax.Span, (Double, Double)] = Map([])
-  let (rule, axis) = match math {
-    Some(math) => (math.fraction_rule_thickness.get(), math.axis_height.get())
-    None => (0.0, 0.0)
+  let rule = match math {
+    Some(math) => math.fraction_rule_thickness.get()
+    None => 0.0
   }
   if rule > 0.0 {
     for bar in drawing.rules {
@@ -1791,12 +1819,6 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
             hint="what it draws is left out",
           )
         Some(formula) => {
-          // Only a fraction's bar places a baseline.
-          for bar in drawing.rules {
-            if rule > 0.0 && read.fractions.contains(bar.span) {
-              bar.below = Some(axis * bar.thickness / rule)
-            }
-          }
           for what in read.lost {
             self.warnings.once(
               span,
@@ -1812,14 +1834,6 @@ fn Collector::check(self : Collector, equation : Int32) -> Unit {
             style: read.style,
             size: read.size,
           })
-          // A part of a broken equation holds only some of its rows.
-          if rows is None {
-            self.shapes[equation] = equation_shape(
-              drawing.equation.body(),
-              whole=formula is Aligned(_) &&
-                (!drawing.display || display_lines(formula) is [_]),
-            )
-          }
         }
         None =>
           self.warnings.once(

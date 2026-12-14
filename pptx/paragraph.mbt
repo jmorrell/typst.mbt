@@ -960,11 +960,7 @@ fn analyse(
         let next = line.x1 -
           line.x0 +
           shrunk[i] +
-          equation_segment(
-            end,
-            next_start(lines, i + 1),
-            unit.shapes.get(end.ctx.equation),
-          )
+          equation_segment(end, next_start(lines, i + 1), unit.rooms)
         slack = @cmp.minimum(slack, next - available(i))
       }
       continue
@@ -1213,10 +1209,11 @@ fn rows_apart(line : Line, next : ArrayView[Item]) -> Bool {
 
 ///|
 /// Whether PowerPoint could break between a line and the next by itself:
-/// their text has a line break opportunity there (UAX #14), or an equation
-/// goes on (a space is added where layout broke it). A forced break (`\`)
-/// takes the space before it along, so letters meet where Typst was told
-/// to break.
+/// their text has a line break opportunity there (UAX #14), or an inline
+/// equation goes on (a space is added where layout broke it). A forced
+/// break (`\`) takes the space before it along, so letters meet where
+/// Typst was told to break; a display equation's rows are lines of their
+/// own.
 fn breakable(line : Line, next : ArrayView[Item]) -> Bool {
   guard next is [first, ..] else { return false }
   if rows_apart(line, next) {
@@ -1224,7 +1221,7 @@ fn breakable(line : Line, next : ArrayView[Item]) -> Bool {
   }
   let end = line.logical[line.logical.length() - 1]
   if end.ctx.equation != 0 && first.ctx.equation == end.ctx.equation {
-    return true
+    return !end.ctx.display
   }
   let before = run_text(end.text)
   let breaks = @linebreak.default_segmenter().segment_str(
@@ -1265,47 +1262,51 @@ fn next_segment(unit : TextUnit, i : Int32) -> Double {
   match next {
     [first, ..] if end.ctx.equation != 0 &&
       first.ctx.equation == end.ctx.equation =>
-      equation_segment(end, next, unit.shapes.get(end.ctx.equation))
+      equation_segment(end, next, unit.rooms)
     _ => line.trailing_space() + first_segment(next)
   }
 }
 
 ///|
 /// The width an inline equation's next line would add to the line ending
-/// at `end`, up to where Typst may break it again
-/// (`RowPiece::breaks`): the space after the piece ending the line
-/// (`RowPiece::after`), which Typst counts in it and PowerPoint sets
-/// before the next piece, and the pieces up to and with the next it may
-/// break after. Pieces whose sources do not tell them go on to the line's
-/// end.
+/// at `end`, up to where Typst may break it again: the spacing after the
+/// piece ending the line, which layout gives the paragraph (after an
+/// operator) and PowerPoint sets before the next piece, and the next piece
+/// (`Context::piece`), which layout gives the paragraph whole: their
+/// rooms, as layout marks them (`Room`). Where no room tells, the items of
+/// the piece, or of the equation up to the line's end, without spacing.
 fn equation_segment(
   end : Item,
   items : ArrayView[Item],
-  shape : EquationShape?,
+  rooms : Array[Room],
 ) -> Double {
   guard items is [first, ..] else { return 0.0 }
-  let piece = (item : Item) => shape.bind(shape => shape.piece_of(item))
-  let after = match (shape, piece(end)) {
-    (Some(shape), Some(id)) => shape.pieces[id].after
-    _ => 4.0 / 18.0
+  let room = (item : Item) => {
+    guard item.ctx.piece >= 0 else { return None }
+    rooms
+    .iter()
+    .find_first(r => {
+      !r.hidden && r.equation == item.ctx.equation && r.piece == item.ctx.piece
+    })
+  }
+  let after = match room(end) {
+    Some({ after: Some(after), .. }) => after.width()
+    _ => 0.0
+  }
+  if room(first) is Some(next) {
+    return after + next.x1 - next.x0
   }
   let mut x0 = first.x
   let mut x1 = first.x + first.width
-  let mut last : Int32? = None
   for item in items {
-    guard item.ctx.equation == first.ctx.equation else { break }
-    let mine = piece(item)
-    if last is Some(_) && mine != last {
+    guard item.ctx.equation == first.ctx.equation &&
+      item.ctx.piece == first.ctx.piece else {
       break
     }
     x0 = @cmp.minimum(x0, item.x)
     x1 = @cmp.maximum(x1, item.x + item.width)
-    if shape is Some(shape) && mine is Some(id) && shape.pieces[id].breaks {
-      last = mine
-    }
   }
-  // In em of the operator's text, as Typst spaces it.
-  after * end.size.abs() + x1 - x0
+  after + x1 - x0
 }
 
 ///|

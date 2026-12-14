@@ -103,6 +103,7 @@ fn kind_name(kind : BlockKind) -> String {
     Marked(EquationPart(first~, end~, rows~)) =>
       "equation-part \{first}..\{end} of \{rows}"
     Marked(EquationRow(row)) => "equation-row \{row}"
+    Marked(EquationPiece(piece)) => "equation-piece \{piece}"
     Table => "table"
     TableCell(false) => "cell"
     TableCell(true) => "cell(repeated)"
@@ -263,11 +264,13 @@ test "figures, images, equations and raw" {
       #|  par
       #|    "Inline "
       #|    equation
-      #|      <room 1>
-      #|      "𝑥2"
+      #|      equation-piece 0
+      #|        <room 1>
+      #|        "𝑥2"
       #|    " and display:"
       #|  equation
-      #|    "𝑎+𝑏"
+      #|    equation-row 0
+      #|      "𝑎+𝑏"
       #|  raw-block
       #|    raw-line
       #|      "fn main() {}"
@@ -291,9 +294,10 @@ test "an equation's number and hidden pieces are what layout marks" {
     content=(
       #|page 1
       #|  equation
-      #|    "𝑎+"
-      #|    artifact(other)
-      #|      <room 2>
+      #|    equation-row 0
+      #|      "𝑎+"
+      #|      artifact(other)
+      #|        <room 2>
       #|    equation-number
       #|      "(1"
       #|      artifact(other)
@@ -662,8 +666,9 @@ test "blocks inside underlined text keep their structure" {
       #|    underline
       #|      "a "
       #|      equation
-      #|        <room 1>
-      #|        "𝑥"
+      #|        equation-piece 0
+      #|          <room 1>
+      #|          "𝑥"
       #|      " b"
       #|
     ),
@@ -1003,7 +1008,8 @@ test "an equation in a number has a number of its own" {
       #|          "𝑐"
       #|      equation-number
       #|        equation
-      #|          "1"
+      #|          equation-row 0
+      #|            "1"
       #|          equation-number
       #|            "[2]"
       #|    equation-part 3..5 of 5
@@ -1014,7 +1020,8 @@ test "an equation in a number has a number of its own" {
       #|        "𝑒"
       #|      equation-number
       #|        equation
-      #|          "1"
+      #|          equation-row 0
+      #|            "1"
       #|          equation-number
       #|            "[2]"
       #|

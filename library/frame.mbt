@@ -819,9 +819,14 @@ pub(all) enum MarkKind {
   /// `end`, of `rows` in all, counted from zero where layout breaks the
   /// equation into rows.
   EquationPart(first~ : Int32, end~ : Int32, rows~ : Int32)
-  /// A row of a display equation broken across regions, by its index among
-  /// the equation's rows (`layout_equation_block`).
+  /// A row of a display equation, by its index among the equation's rows
+  /// (`layout_equation_block`). Its marks are on the row's baseline.
   EquationRow(Int32)
+  /// A piece of an inline equation that layout gives its line, by its
+  /// index among the equation's pieces (`layout_equation_inline`): the
+  /// paragraph may break the line between two pieces, never in one. Its
+  /// room is the `InlineEquation` mark in it.
+  EquationPiece(Int32)
 }
 
 ///|
