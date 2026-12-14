@@ -1070,26 +1070,27 @@ fn analyse(
   let mut soft_before = false
   // PowerPoint sets what is at the ends of text read in another direction
   // than its paragraph's (punctuation, brackets) by the paragraph's; marks
-  // of the text's direction around each span of such lines keep it as
-  // Typst sets it. The span's open mark and its style.
-  let mut open : (Char, RunStyle)? = None
+  // of the text's direction (LRM, RLM) around each span of such lines keep
+  // it as Typst sets it. PowerPoint 16.115 shows an embedding's controls
+  // (LRE, RLE, PDF) as glyphs, and does not embed. The span's mark.
+  let mut open : Char? = None
   for i, line in lines {
     let mark = if line.reads_rtl { '\u{200F}' } else { '\u{200E}' }
-    // A span ends where the direction changes, at a forced break (which
-    // PowerPoint's reordering resets to the paragraph's level) and at the
-    // paragraph's end.
-    if open is Some((m, style)) &&
+    // A span ends at a forced break and at the paragraph's end, and where
+    // the direction changes; it opens again after a break.
+    if open is Some(m) &&
       (
         line.reads_rtl == rtl ||
         m != mark ||
         pieces.last() is Some(LineBreak(_))
       ) {
-      close_mark(pieces, m, style)
+      close_mark(pieces, m)
       open = None
     }
     // The span's first line opens it before its first text, after the
-    // space that sets the line in.
-    let mut opens = line.reads_rtl != rtl && open is None
+    // space that sets the line in; not in a display equation, which is a
+    // paragraph's one piece.
+    let mut opens = !display && line.reads_rtl != rtl && open is None
     let spaced = line.spaced()
     // The copies of a `repeat` keep the pitch Typst set them at: the room
     // after a copy is the letter spacing of its last character (`Fill`).
@@ -1224,9 +1225,12 @@ fn analyse(
         None => style.tracking
       }
       if opens {
-        let style = mark_style(style)
-        pieces.push(Run(mark.to_string(), style))
-        open = Some((mark, style))
+        let style = match equation {
+          Some(_) => math_style(unit, item, sized(item))
+          None => style
+        }
+        pieces.push(Run(mark.to_string(), mark_style(style)))
+        open = Some(mark)
         opens = false
       }
       match equation {
@@ -1343,8 +1347,8 @@ fn analyse(
       push_break(pieces, last)
     }
   }
-  if open is Some((m, style)) {
-    close_mark(pieces, m, style)
+  if open is Some(m) {
+    close_mark(pieces, m)
   }
   let count = if rows is [] {
     spans.fold(init=1, (sum, k) => sum + k)
@@ -1852,8 +1856,9 @@ fn run_style(item : Item) -> RunStyle {
 fn push_run(pieces : Array[Piece], text : String, style : RunStyle) -> Unit {
   guard text != "" else { return }
   match pieces.last() {
-    Some(Run(prev, prev_style)) if prev_style == style && !is_mark(prev) =>
-      pieces[pieces.length() - 1] = Run(prev + text, style)
+    Some(Run(prev, prev_style)) if prev_style == style &&
+      !is_mark(prev) &&
+      !is_mark(text) => pieces[pieces.length() - 1] = Run(prev + text, style)
     _ => pieces.push(Run(text, style))
   }
 }
@@ -1875,8 +1880,8 @@ fn mark_style(style : RunStyle) -> RunStyle {
 }
 
 ///|
-/// Whether a run is a directional mark alone (`close_mark`), which no
-/// text joins.
+/// Whether a run is a directional mark alone (`close_mark`), which no text
+/// joins.
 fn is_mark(text : String) -> Bool {
   text == "\u{200E}" || text == "\u{200F}"
 }
@@ -1884,13 +1889,18 @@ fn is_mark(text : String) -> Bool {
 ///|
 /// Close a span of text read in another direction than its paragraph's
 /// with its mark: before the line breaks that end it, after the text and
-/// the hyphen that a break shows (`push_break`).
-fn close_mark(pieces : Array[Piece], mark : Char, style : RunStyle) -> Unit {
+/// the hyphen that a break shows (`push_break`), in the style of the text
+/// it closes.
+fn close_mark(pieces : Array[Piece], mark : Char) -> Unit {
   let mut at = pieces.length()
   while at > 0 && pieces[at - 1] is LineBreak(_) {
     at -= 1
   }
-  pieces.insert(at, Run(mark.to_string(), style))
+  let style = match pieces.get(at - 1) {
+    Some(Run(_, style) | Math(_, style) | LineBreak(style)) => style
+    None => return
+  }
+  pieces.insert(at, Run(mark.to_string(), mark_style(style)))
 }
 
 ///|

@@ -1955,14 +1955,16 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 /// its label, as Typst places a label by its list's direction, which its
 /// body's paragraph may not have (an item of inline code in an Arabic
 /// list); its lines read in their own paragraph's direction, marked where
-/// that is another (`close_mark`). Where neither says
+/// that is another (`close_mark`), but where an item has letters read
+/// against its paragraph's (`body_rtl`): it is in that paragraph's
+/// direction then, its label on the other side. Where neither says
 /// (text on no line, a display equation's, or of paragraphs side by side),
 /// whether most of its text, leaving out code, is in a language written
 /// right to left.
 fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
   let labels = items.filter(item => item.ctx.label)
   if !labels.is_empty() && label_side(items, lines) is Some(rtl) {
-    return rtl
+    return body_rtl(items, lines).unwrap_or(rtl)
   }
   if text_rtl(items, lines) is Some(rtl) {
     return rtl
@@ -2009,6 +2011,58 @@ fn label_side(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
       middle(items.iter().filter(item => !item.ctx.label)),
     )
   }
+}
+
+///|
+/// The direction of the paragraphs of `items`' list items that have
+/// letters read against it (`Hello مرحبا everyone!` in English, `2026:
+/// مرحبا` too), where those agree: PowerPoint, which has no embeddings,
+/// reads such an item in its paragraph's direction only. An item's
+/// paragraph is its stack's first one inside the paragraphs that all
+/// `items`, labels too, are in (a box of a list in a line of text): not
+/// a box in it, nor the paragraph around the list. `None` where no item
+/// needs one (the text of each reads in one direction, which marks keep
+/// on its label's side), or items need both.
+fn body_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  let stacks = items.filter_map(item => {
+    match lines.get(item.order) {
+      Some(stack) if !stack.is_empty() => Some(stack)
+      _ => None
+    }
+  })
+  guard stacks is [first, ..] else { return None }
+  let mut outer = first.length()
+  for stack in stacks {
+    let mut n = 0
+    while n < outer && n < stack.length() && stack[n].par == first[n].par {
+      n += 1
+    }
+    outer = n
+  }
+  let mut dir : Bool? = None
+  for item in items {
+    guard !item.ctx.label &&
+      lines.get(item.order) is Some(stack) &&
+      stack.get(outer) is Some(par) else {
+      continue
+    }
+    let against = item.text
+      .iter()
+      .any(c => {
+        match @bidi.bidi_class(c) {
+          L => par.rtl
+          R | AL => !par.rtl
+          _ => false
+        }
+      })
+    guard against else { continue }
+    match dir {
+      None => dir = Some(par.rtl)
+      Some(d) if d != par.rtl => return None
+      _ => ()
+    }
+  }
+  dir
 }
 
 ///|

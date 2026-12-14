@@ -346,10 +346,21 @@ XML.
     of text read in another direction than its paragraph's (punctuation,
     brackets) by the paragraph's, so each span of lines read in another
     direction is marked with its own at its ends (U+200E or U+200F, runs
-    of their own with no link, tracking or decoration): `` `--help` `` in
-    an Arabic list, an Arabic sentence ending in a full stop in an English
-    one. A span goes across the lines PowerPoint wraps itself and ends
-    before a forced break, after the hyphen that the break shows. The
+    of their own with no link, tracking or decoration, the closing one in
+    the style of the text it closes): `` `--help` `` in an Arabic list, an
+    Arabic sentence ending in a full stop in an English one. A span goes
+    across the lines PowerPoint wraps itself and ends before a forced
+    break, after the hyphen that the break shows; a display equation is
+    not marked, and a box whose text is all one link stays a link. Marks
+    fix only the ends: PowerPoint 16.115 has no embeddings (it shows LRE,
+    RLE and PDF as glyphs), so a list item with letters read against its
+    own paragraph's direction (`Hello مرحبا everyone!` or `2026: مرحبا`
+    in English in an Arabic list) is in that direction, its label on the
+    other side then. Its own paragraph is not one around its list (a box
+    of a list in a line) nor a box in it (a code pill); where items need
+    both directions, the list stays on its labels' side. A box whose
+    text is all one link is linked as a whole only if its equations are
+    in that link too. The
     items of a list level share one indent only where their text starts
     at one margin (within 0.5pt) from one side: an item whose text Typst
     right-aligns keeps its own. Where there is none (text on no line, a display equation's, or
