@@ -133,13 +133,14 @@ fn pdf_compile(
 fn make_live(
   doc : @layout.PagedDocument,
   untagged~ : Bool = false,
+  pages? : @library.PageRanges?,
 ) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] {
   let doc_opts = @pdf.PdfFormatOptions::get(doc.options())
   let standards = doc_opts.standard.v.standards()
   match standards {
-    [] => generate_pdf(doc, Some([]), untagged~)
-    [V_1_7, UA_1] => generate_pdf(doc, Some([UA_1]))
-    _ => generate_pdf(doc, None, untagged~)
+    [] => generate_pdf(doc, Some([]), untagged~, pages?)
+    [V_1_7, UA_1] => generate_pdf(doc, Some([UA_1]), pages?)
+    _ => generate_pdf(doc, None, untagged~, pages?)
   }
 }
 
@@ -148,6 +149,7 @@ fn generate_pdf(
   doc : @layout.PagedDocument,
   standards : Array[@library.PdfStandard]?,
   untagged~ : Bool = false,
+  pages? : @library.PageRanges?,
 ) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] {
   let standard = match standards {
     Some(s) =>
@@ -163,6 +165,7 @@ fn generate_pdf(
     creator: Custom(Some("Typst Test Runner")),
     format: {
       ..@pdf.PartialPdfFormatOptions::default(),
+      pages,
       standard,
       tagged: if untagged {
         Some(Custom(false))

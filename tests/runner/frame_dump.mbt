@@ -25,6 +25,9 @@ priv struct FrameEncoder {
   dumper : Dumper
   fonts : Map[String, Int32]
   images : Map[String, Int32]
+  /// The images by the fields of their `image-resource` record (`key`), for
+  /// the replay stages' fallback (see `compiled_images`).
+  image_kinds : Map[String, @library.ImageKind]
   contents : Map[String, Int32]
   keys : Map[@library.U128, Int32]
 }
@@ -46,6 +49,7 @@ fn FrameEncoder::new(
     dumper: Dumper::new(),
     fonts: {},
     images: {},
+    image_kinds: {},
     contents: {},
     keys: {},
   }
@@ -522,6 +526,7 @@ fn FrameEncoder::image(self : FrameEncoder, image : @library.Image) -> Int32 {
   }
   let id = self.images.length()
   self.images[key] = id
+  self.image_kinds[key] = image.kind()
   self.out.write_string("[\{json_str("image-resource")},\{id},\{key}]\n")
   id
 }
