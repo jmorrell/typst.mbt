@@ -267,10 +267,14 @@ fn overlap(a : Item, b : Item) -> Bool {
 /// be a numerator.
 fn baseline(line : Line) -> Double {
   let mut best : Item? = None
+  // An item whose text another item has (`Mark::OwnText`) keeps only its
+  // room: a vowel point that shaping set apart is not on the baseline.
   for item in line.items {
     if item.script == 0 && item.ctx.equation == 0 {
       match best {
-        Some(b) if b.size >= item.size => ()
+        Some(b) if b.size >= item.size && (b.text != "" || item.text == "") =>
+          ()
+        Some(b) if b.text != "" && item.text == "" => ()
         _ => best = Some(item)
       }
     }

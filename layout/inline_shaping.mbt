@@ -330,6 +330,9 @@ priv struct ShapedGlyph {
   mut is_justifiable : Bool
   /// The script of the glyph.
   script : String
+  /// The tracking `track_and_space` added to the advance. Not upstream:
+  /// `own_texts` compares glyphs as the font set them.
+  mut tracking : @library.Em
 }
 
 ///|
@@ -583,7 +586,7 @@ fn ShapedText::build(
   let all = self.glyphs.all()
   // The text of each item that is its own, where items share clusters
   // (not upstream; see `Mark::OwnText`).
-  let owns = own_texts(all, self.styles)
+  let owns = own_texts(all)
   let mut group_index = 0
   let mut gstart = 0
   while gstart < all.length() {
@@ -719,10 +722,7 @@ fn ShapedText::build(
 /// back or on a little), the first of those if several do: the one whose
 /// room it takes. `None` if no item shares a cluster, without allocating: this is
 /// every run's path.
-fn own_texts(
-  all : ArrayView[ShapedGlyph],
-  styles : @library.StyleChain,
-) -> Array[(Int32, Int32)?]? {
+fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?]? {
   let same = (a : ShapedGlyph, b : ShapedGlyph) => {
     a.font == b.font && a.y_offset == b.y_offset && a.size == b.size
   }
@@ -752,18 +752,10 @@ fn own_texts(
   }
   let owner : Array[Int32] = Array::make(hi - lo, -1)
   let most : Array[Double] = Array::make(hi - lo, 0.0)
-  // Without the tracking that `track_and_space` gives a cluster's last
+  // Without the tracking that `track_and_space` gave a cluster's last
   // glyph (a raised accent after a narrow letter).
-  let tracking = @library.TextElem::tracking_in(styles).resolve(styles)
   for k, glyph in all {
-    let last = k + 1 == all.length() ||
-      all[k + 1].range_start != glyph.range_start
-    let advance = glyph.x_advance.get() -
-      (if last {
-        @library.Em::from_abs(tracking, glyph.size).get()
-      } else {
-        0.0
-      })
+    let advance = (glyph.x_advance - glyph.tracking).get()
     for b in glyph.range_start..<glyph.range_end {
       if owner[b - lo] < 0 || advance > most[b - lo] {
         owner[b - lo] = items[k]
@@ -1036,6 +1028,7 @@ fn ShapedText::hyphen(
           c,
           is_justifiable: false,
           script: "Common",
+          tracking: @library.Em::zero(),
         },
       ]),
     })
@@ -1618,6 +1611,7 @@ fn shape_segment(
           @library.Em::zero(),
         ),
         script,
+        tracking: @library.Em::zero(),
       })
     } else {
       // First, search for the end of the tofu sequence.
@@ -1794,6 +1788,7 @@ fn shape_tofus(
         @library.Em::zero(),
       ),
       script,
+      tracking: @library.Em::zero(),
     })
   }
   // `text.char_indices()` (reversed for RTL) without collecting them.
@@ -1836,6 +1831,7 @@ fn track_and_space(ctx : ShapingContext) -> Unit {
     }
     if i + 1 < glyphs.length() && glyph.range_start != glyphs[i + 1].range_start {
       glyph.x_advance = glyph.x_advance + tracking
+      glyph.tracking = tracking
     }
   }
 }

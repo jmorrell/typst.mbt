@@ -3309,3 +3309,75 @@ test "marks that Typst gives items of their own are written once" {
     ),
   )
 }
+
+///|
+/// The items of the first page's units, as the collector gathers them.
+fn gathered(markup : String) -> Array[Array[Item]] raise {
+  let (document, _) = planned(markup)
+  let pages = walk(document)
+  let page = pages[0]
+  let warnings = Warnings::new()
+  let (width, height) = plan_sizes(pages, warnings)
+  let collector = {
+    fit: page_fit(page.size, width, height),
+    warnings,
+    faces: Map([]),
+    links: page.links,
+    entries: [],
+    open: None,
+    side: None,
+    drawn_over: false,
+    last_par: None,
+    equations: [],
+    drawings: [],
+    rules: [],
+    rooms: [],
+    rows: equation_rows(pages),
+    label: None,
+  }
+  let ctx = {
+    deco: Decorations::none(),
+    underline: false,
+    strike: false,
+    highlight: None,
+    script: 0,
+    equation: 0,
+    display: false,
+    row: -1,
+    number: false,
+    cell: None,
+    code: false,
+    backdrop: false,
+    artifact: false,
+    list: None,
+    label: false,
+    link: None,
+  }
+  collector.walk(page.root, page.root, ctx)
+  collector.close()
+  collector.entries.filter_map(entry => {
+    match entry {
+      Unit(unit) => Some(unit.items)
+      Barrier => None
+    }
+  })
+}
+
+///|
+test "an item that keeps only its room does not set the baseline" {
+  // Right to left, shaping can put a vowel point that another item's text
+  // holds (`Mark::OwnText`) first on the line, off the baseline.
+  let items = gathered(
+      (
+        #|#set text(size: 20pt, tracking: 2pt)
+        #|x\u{0302}y
+      ),
+    )[0]
+  guard items is [base, mark, after] && mark.text == "" else {
+    fail("no mark of its own")
+  }
+  // Left of its letter, as right to left text places it.
+  let mark = { ..mark, x: base.x - mark.width, }
+  let lines = split_lines([mark, base, after], false, [], [])
+  inspect((baseline(lines[0]) - base.y).abs() < 1.0e-6, content="true")
+}
