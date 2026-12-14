@@ -363,6 +363,8 @@ fn split_at_surfaces(
     for line in lines {
       items.append(line.logical)
     }
+    // A piece's last line has no next line in it.
+    lines[lines.length() - 1].gap = None
     { ..unit, items, lines, }
   })
 }

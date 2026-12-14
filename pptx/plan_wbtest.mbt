@@ -12,6 +12,7 @@ fn page(width : Double, height : Double, fill? : @library.Paint) -> PageModel {
     pdfpc: [],
     lines: [],
     extents: Map([]),
+    downs: [],
   }
 }
 

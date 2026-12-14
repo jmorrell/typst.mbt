@@ -98,6 +98,8 @@ priv struct Line {
   /// between them, where layout tells (`PageModel::extents`): the lines
   /// are of one paragraph.
   mut gap : Gap?
+  /// Whether the baseline is layout's (`laid_baseline`).
+  mut laid : Bool
 }
 
 ///|
@@ -208,6 +210,7 @@ fn split_lines(
   rules : Array[Rule],
   par_lines : Array[Array[MarkedLine]],
   extents : (Int32, Int32) -> LineExtent?,
+  downs : (Int32) -> Double?,
 ) -> Array[Line] {
   let lines : Array[Line] = []
   // The pieces the last line has, and where each piece starts.
@@ -247,6 +250,7 @@ fn split_lines(
           bare: [],
           marked: [],
           gap: None,
+          laid: false,
         })
       }
     }
@@ -257,13 +261,15 @@ fn split_lines(
   for line in lines {
     drawing_order(line.items)
     line.equations = equation_ink(line.items)
-    // Text in a box on the line is where the box puts it: the line's own
-    // text is on its baseline.
-    let depth = (item : Item) => lines_of(item).length()
-    let least = line.items.fold(init=2147483647, (m, item) => {
-      @cmp.minimum(m, depth(item))
-    })
-    line.y = baseline(line, pieces, item => depth(item) == least)
+    // Where layout set the line's text, unless raised or lowered; else as
+    // its items tell (`baseline`).
+    match laid_baseline(line, lines_of, extents, downs) {
+      Some(y) => {
+        line.y = y
+        line.laid = true
+      }
+      None => line.y = baseline(line, pieces)
+    }
     line.marked = line.items
       .iter()
       .filter(item => !item.ctx.label)
@@ -444,6 +450,44 @@ fn read_lines(unit : TextUnit) -> Unit {
 }
 
 ///|
+/// The first item that layout raised or lowered on its line, which the
+/// line sets on its baseline (`Line::laid`): text with letters or digits
+/// more than a fifth of its size off it (not a mark that shaping moves), or
+/// a piece of an equation (in a raised box). Scripts are no such text.
+fn shifted(unit : TextUnit) -> Item? {
+  for line in unit.lines {
+    guard line.laid else { continue }
+    for item in line.items {
+      guard !item.ctx.label && item.script == 0 else { continue }
+      let y = if item.ctx.equation != 0 {
+        guard piece_baseline(unit.pieces, item) is Some(y) else { continue }
+        y
+      } else {
+        guard item.text.iter().any(is_letter_or_digit) else { continue }
+        item.y
+      }
+      if (y - line.y).abs() > shift_shown * item.size.abs() {
+        return Some(item)
+      }
+    }
+  }
+  None
+}
+
+///|
+/// How far off its line's baseline, in ems, text is raised or lowered (see
+/// `shifted`): further than shaping moves a mark.
+let shift_shown = 0.2
+
+///|
+/// Whether a character is a letter or a decimal digit (General_Category L*
+/// or Nd, in `@unicode.rb_general_category`'s numbering).
+fn is_letter_or_digit(c : Char) -> Bool {
+  let gc = @unicode.rb_general_category(c.to_int())
+  (gc >= 5 && gc <= 9) || gc == 13
+}
+
+///|
 /// Sort a line's items left to right. Layout keeps a run of text against
 /// the paragraph's direction in reading order. An equation's pieces stay
 /// together, where its leftmost piece is.
@@ -578,41 +622,69 @@ fn overlap(a : Item, b : Item) -> Bool {
 }
 
 ///|
-/// The baseline of a line: that most of its largest text is on, leaving
-/// out subscripts, superscripts and equations, of its own text (`own`)
-/// where it has any; else that of a piece of an
+/// The baseline of a line as layout set it (`LineExtent::baseline`), where
+/// all its items are on paragraph lines: of the innermost one they are on (an inline box's, if
+/// the line is all in it), carried to the items' frame by one of them
+/// (`downs`): text that layout raised or lowered is off it.
+fn laid_baseline(
+  line : Line,
+  lines_of : (Item) -> Array[MarkedLine],
+  extents : (Int32, Int32) -> LineExtent?,
+  downs : (Int32) -> Double?,
+) -> Double? {
+  // Every item is on one, or layout does not tell (a display equation's
+  // rows, with math texts on lines of their own).
+  let marked = line.items
+    .iter()
+    .filter(item => !item.ctx.label)
+    .map(lines_of)
+    .collect()
+  guard marked is [first, ..] && marked.iter().all(lines => !lines.is_empty()) else {
+    return None
+  }
+  let mut depth = 0
+  while marked
+        .iter()
+        .all(lines => {
+          lines.length() > depth && lines[depth].id == first[depth].id
+        }) {
+    depth += 1
+  }
+  guard depth > 0 else { return None }
+  let at = first[depth - 1]
+  guard extents(at.par, at.index) is Some(extent) else { return None }
+  // The item nearest the baseline carries it, against rounding.
+  let mut best : (Double, Double)? = None
+  for item in line.items {
+    if downs(item.order) is Some(down) {
+      let off = extent.baseline - down
+      match best {
+        Some((o, _)) if o.abs() <= off.abs() => ()
+        _ => best = Some((off, item.y + off))
+      }
+    }
+  }
+  best.map(pair => pair.1)
+}
+
+///|
+/// The baseline of a line: that of its largest text, leaving out
+/// subscripts, superscripts and equations; else that of a piece of an
 /// equation in it, where layout marks it (`Context::piece`), wherever its
 /// glyphs are: a fraction's parts are above and below it, a radical's sign
 /// is raised. Else, the baseline that most of its largest pieces share.
-fn baseline(
-  line : Line,
-  pieces : Array[Double],
-  own : (Item) -> Bool,
-) -> Double {
-  // Of the largest of the line's own text, the baseline most of it is on:
-  // text raised or lowered on the line (`text(baseline:)`) is off it.
-  let plain = line.items.filter(item => {
-    item.script == 0 && item.ctx.equation == 0
-  })
-  let mine = plain.filter(own)
-  let text = if mine.is_empty() { plain } else { mine }
-  if !text.is_empty() {
-    // A negative size draws the text turned; its size is its magnitude.
-    let size = text.fold(init=0.0, (m, i) => @cmp.maximum(m, i.size.abs()))
-    let largest = text.filter(i => i.size.abs() >= size - 1.0e-6)
-    let on = (y : Double) => {
-      largest
-      .iter()
-      .filter(i => (i.y - y).abs() <= position_tolerance)
-      .fold(init=0, (n, i) => n + i.text.length())
+fn baseline(line : Line, pieces : Array[Double]) -> Double {
+  let mut best : Item? = None
+  for item in line.items {
+    if item.script == 0 && item.ctx.equation == 0 {
+      match best {
+        Some(b) if b.size >= item.size => ()
+        _ => best = Some(item)
+      }
     }
-    return largest.fold(init=largest[0], (m, i) => {
-        if on(i.y) > on(m.y) {
-          i
-        } else {
-          m
-        }
-      }).y
+  }
+  if best is Some(item) {
+    return item.y
   }
   for item in line.items {
     if piece_baseline(pieces, item) is Some(y) {
@@ -1326,7 +1398,8 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       spacing: line.spacing.filter(mark => own(mark.0)),
       bare: line.bare.filter(room => own(room.equation)),
       marked: line.marked,
-      gap: line.gap,
+      gap: None,
+      laid: line.laid,
       y: 0.0,
       equations: line.equations.filter(ink => own(ink.0)),
     }
@@ -1334,9 +1407,14 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       piece.x0 = @cmp.minimum(piece.x0, mark.1.left)
       piece.x1 = @cmp.maximum(piece.x1, mark.1.right)
     }
-    piece.y = baseline(piece, unit.pieces, item => {
-      (item.y - line.y).abs() <= position_tolerance
-    })
+    // A piece of a line is on its baseline where layout tells and some of
+    // it is on it; a piece set apart raised or lowered is where it is.
+    piece.y = if line.laid &&
+      items.iter().any(i => (i.y - line.y).abs() <= position_tolerance) {
+      line.y
+    } else {
+      baseline(piece, unit.pieces)
+    }
     piece.logical = reading_order(items, piece.rtl, unit.rtl)
     {
       ..unit,

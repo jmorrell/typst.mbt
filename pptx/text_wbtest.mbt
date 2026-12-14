@@ -1435,8 +1435,8 @@ test "a word wider than its block widens the box, which keeps its lines" {
 
 ///|
 test "raised and lowered text stays on its line" {
-  // With its offset: DrawingML's baseline, in hundredths of its size
-  // (`raised`).
+  // On the line's baseline, with a warning: DrawingML's baseline offset
+  // makes text a superscript or a subscript, smaller (`shifted`).
   inspect(
     boxes(
       (
@@ -1447,11 +1447,8 @@ test "raised and lowered text stays on its line" {
     content=(
       #|box 10,6.24 180x14
       #|  par left spacing 14
-      #|    "x" Libertinus Serif 11 #000000 en
-      #|    "up" Libertinus Serif 11 #000000 en baseline 70
-      #|    " y" Libertinus Serif 11 #000000 en
-      #|    "down" Libertinus Serif 11 #000000 en baseline -70
-      #|    " z" Libertinus Serif 11 #000000 en
+      #|    "xup ydown z" Libertinus Serif 11 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
     ),
   )
@@ -2833,6 +2830,7 @@ test "an equation in a raised box keeps the text's line" {
       #|    "A " Libertinus Serif 11 #000000 en
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
       #|    " B" Libertinus Serif 11 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
     ),
   )
@@ -4589,17 +4587,18 @@ test "items are on the lines layout set them on" {
       #|  par left spacing 14.39 as 109%
       #|    "A " Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
-      #|    "down" Libertinus Serif 11 #000000 en baseline -70
-      #|    " z" Libertinus Serif 11 #000000 en
+      #|    "down z" Libertinus Serif 11 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|box 10,9.09 200x25.17
       #|  par left spacing 14.39 as 109%
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
       #|    " B" Libertinus Serif 11 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|box 10,14.7 200x14.39
       #|  par left spacing 14.39 as 109%
-      #|    "Label" Libertinus Serif 11 #000000 en baseline 75
-      #|    " " Libertinus Serif 11 #000000 en
+      #|    "Label " Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|box 12,7.49 240x35.19
       #|  par left spacing 17.6 as 111.08%
       #|    "Line one" Libertinus Serif 13.2 #000000 en
@@ -4895,6 +4894,43 @@ test "lines as layout set them: turned, custom edges, a column's tall top" {
       #|    <br>
       #|    <br>
       #|    "B" Libertinus Serif 24 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "the line's baseline is layout's, however long a raised word" {
+  // Layout tells the line's baseline (`laid_baseline`): a raised label,
+  // short or long, moves neither the equation nor the box; nor does a
+  // raised box against an equation, or a raised list marker.
+  let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n#set text(size: 20pt)\n"
+  inspect(
+    boxes(page + "A $x$ #text(baseline: -0.5em)[R]") +
+    boxes(page + "A $x$ #text(baseline: -0.5em)[Raised words]") +
+    boxes(page + "#box(baseline: -0.75em)[Label]$x$") +
+    boxes(page + "#set list(marker: text(baseline: -0.3em)[•])\n- First item"),
+    content=(
+      #|box 10,4.04 200x26.16
+      #|  par left spacing 26.16 as 109%
+      #|    "A " Libertinus Serif 20 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 20 #000000 en
+      #|    " R" Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 10,4.04 200x26.16
+      #|  par left spacing 26.16 as 109%
+      #|    "A " Libertinus Serif 20 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 20 #000000 en
+      #|    " Raised words" Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 10,18.54 55.42x26.16 nowrap
+      #|  par left spacing 26.16 as 109%
+      #|    "Label" Libertinus Serif 20 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 10,3.16 200x26
+      #|  par left spacing 26 margin 17.02 indent -17.02 bullet "•"
+      #|    "First item" Libertinus Serif 20 #000000 en
       #|
     ),
   )

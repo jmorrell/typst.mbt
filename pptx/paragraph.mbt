@@ -964,12 +964,6 @@ fn analyse(
         (None, Some(tracking)) => { ..run_style(item), tracking, }
         _ => run_style(item)
       }
-      // Text that layout raised or lowered on its line (`text(baseline:)`)
-      // keeps its offset, in hundredths of its size.
-      let style = match raised(line, item) {
-        Some(baseline) => { ..style, baseline, }
-        None => style
-      }
       tracked = Some(style.tracking)
       match equation {
         Some(equation) => {
@@ -1472,19 +1466,6 @@ fn width_before(item : Item, end : Int32) -> Double {
       w
     }
   })
-}
-
-///|
-/// How far text that is no script nor equation is raised on its line
-/// (lowered, if negative), in hundredths of its size, as DrawingML's
-/// baseline offset has it; `None` if it is on the line's baseline.
-fn raised(line : Line, item : Item) -> Int32? {
-  guard item.script == 0 && item.ctx.equation == 0 && item.size != 0.0 else {
-    return None
-  }
-  let dy = line.y - item.y
-  guard dy.abs() > position_tolerance else { return None }
-  Some((dy / item.size.abs() * 100.0).round().to_int())
 }
 
 ///|

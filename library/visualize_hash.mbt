@@ -682,9 +682,10 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
             state.write_discriminant(3)
             state.write_usize(piece)
           }
-          Line(index, empty) => {
+          Line(index, baseline, empty) => {
             state.write_discriminant(4)
             state.write_usize(index)
+            state.write_abs(baseline)
             match empty {
               Some(size) => {
                 state.write_discriminant(1)

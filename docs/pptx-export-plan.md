@@ -291,10 +291,11 @@ XML.
     others (a box's next lines and paragraphs, a stack's) are placed by
     geometry. The walker tells them from the frames (`MarkedLine::anchor`):
     a box's baseline is its first line's unless its frame has none. The
-    line's baseline is the one most of its own largest text is on; text
-    raised or lowered from it (`text(baseline:)`, a raised box's) keeps
-    its offset as the run's baseline, in hundredths of its size
-    (`raised`). A
+    line's baseline is layout's (the mark's, `laid_baseline`) where all
+    its items are on paragraph lines. Text raised or lowered from it
+    (`text(baseline:)`, a raised box's) is set on it with a warning:
+    DrawingML's baseline offset makes a run a superscript or subscript,
+    smaller (`shifted`). A
     paragraph flowing into the next column starts a box there
     (`split_at_leaps`: a paragraph's lines go down). A
     list item's label, a paragraph of its own, and a display equation's

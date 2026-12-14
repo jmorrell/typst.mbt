@@ -635,6 +635,7 @@ fn plan_text(
             .get((par, index))
             .map(extent => extent.scaled(collector.fit.scale))
           },
+          order => page.downs.get(order).map(y => y * collector.fit.scale),
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
@@ -642,6 +643,16 @@ fn plan_text(
           for held in split_at_surfaces(part, shapes, above) {
             for piece in split_at_gaps(held) {
               read_lines(piece)
+              // DrawingML raises and lowers text only as a superscript or a
+              // subscript, smaller.
+              if shifted(piece) is Some(item) &&
+                item.source.glyphs.get(0) is Some(glyph) {
+                collector.warnings.once(
+                  glyph.span,
+                  "PowerPoint cannot raise or lower text in a line without making it smaller",
+                  hint="text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline",
+                )
+              }
               entries.push(Unit(piece))
             }
           }
@@ -791,7 +802,7 @@ fn Collector::walk(
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // No block (`Walker::visit_frame`).
-          Marked(Line(_, _)) => self.walk(sub, container, ctx)
+          Marked(Line(_, _, _)) => self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))

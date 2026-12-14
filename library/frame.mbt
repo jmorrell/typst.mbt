@@ -830,10 +830,10 @@ pub(all) enum MarkKind {
   /// A line of a paragraph, by its index among the paragraph's lines
   /// (`commit`): the items layout set on it, in order. A paragraph laid out
   /// in its line (an inline box's, a math text's) has lines of its own in
-  /// it; a paragraph's first line has index 0. The size of its text where
-  /// it draws nothing (an empty line, which is as tall as its text's
-  /// edges).
-  Line(Int32, Abs?)
+  /// it; a paragraph's first line has index 0. Then how far its baseline is
+  /// below its top, and the size of its text where it draws nothing (an
+  /// empty line, which is as tall as its text's edges).
+  Line(Int32, Abs, Abs?)
 }
 
 ///|

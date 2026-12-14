@@ -47,6 +47,9 @@ priv struct PageModel {
   /// Where each paragraph line on the page is, by its paragraph and its
   /// index (`MarkedLine`).
   extents : Map[(Int32, Int32), LineExtent]
+  /// How far down each drawn item is, by its place in the drawing order,
+  /// along its frame's vertical, as `LineExtent` has it.
+  downs : Array[Double]
 }
 
 ///|
@@ -56,6 +59,8 @@ priv struct PageModel {
 priv struct LineExtent {
   top : Double
   bottom : Double
+  /// Where its text is, unless raised or lowered.
+  baseline : Double
   empty : Double?
 }
 
@@ -65,6 +70,7 @@ fn LineExtent::scaled(self : LineExtent, scale : Double) -> LineExtent {
   {
     top: self.top * scale,
     bottom: self.bottom * scale,
+    baseline: self.baseline * scale,
     empty: self.empty.map(size => size * scale),
   }
 }
@@ -121,10 +127,10 @@ priv struct Walker {
   /// number open (a numbering may hold a numbered equation): they are not
   /// the number's, and go on after it.
   beside_number : Array[Array[(@library.Location?, Block)]]
-  /// The paragraph lines open, outermost first, with where their tops are
-  /// on the page.
+  /// The paragraph lines open, outermost first, with where their tops and
+  /// baselines are on the page (`down`).
   open_lines : Array[MarkedLine]
-  line_tops : Array[Double]
+  line_tops : Array[(Double, Double)]
   /// The paragraphs that a next line may go on, at each depth of lines:
   /// their ids, and their last lines' indices.
   pars : Array[Array[(Int32, Int32)]]
@@ -144,6 +150,8 @@ priv struct Walker {
   lines : Array[Array[MarkedLine]]
   /// `PageModel::extents` of the current page.
   extents : Map[(Int32, Int32), LineExtent]
+  /// `PageModel::downs` of the current page.
+  downs : Array[Double]
 }
 
 ///|
@@ -169,6 +177,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     par_count: 0,
     lines: [],
     extents: Map([]),
+    downs: [],
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -197,6 +206,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         pdfpc: walker.pdfpc.copy(),
         lines: walker.lines.copy(),
         extents: walker.extents.copy(),
+        downs: walker.downs.copy(),
       }
     })
     .collect()
@@ -224,6 +234,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.par_count = 0
   self.lines.clear()
   self.extents.clear()
+  self.downs.clear()
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -336,14 +347,16 @@ fn Walker::visit_frame(
       Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
       // A paragraph's lines tell which items share one; they are no block,
       // as tags may span them.
-      Mark(Start(Line(index, _))) => {
-        self.line_tops.push(down(region, pos))
+      Mark(Start(Line(index, baseline, _))) => {
+        self.line_tops.push(
+          (down(region, pos), down(region, { ..pos, y: pos.y + baseline, })),
+        )
         self.start_line(index)
       }
-      Mark(End(Line(_, empty))) => {
+      Mark(End(Line(_, _, empty))) => {
         // The mark is at the line's bottom, the start at its top.
         if (self.open_lines.pop(), self.line_tops.pop())
-          is (Some(line), Some(top)) {
+          is (Some(line), Some((top, baseline))) {
           let ts = region.ts
           let scale = (ts.sx.get() * ts.sy.get() - ts.kx.get() * ts.ky.get())
             .abs()
@@ -351,6 +364,7 @@ fn Walker::visit_frame(
           self.extents[(line.par, line.index)] = {
             top,
             bottom: down(region, pos),
+            baseline,
             empty: empty.map(size => size.to_pt() * scale),
           }
         }
@@ -397,7 +411,7 @@ fn Walker::visit_frame(
                 // what is open in it.
                 EquationPiece(_) => open.each(entry => self.reopen(entry))
                 // No block (above).
-                Line(_, _) => ()
+                Line(_, _, _) => ()
               }
               break
             }
@@ -413,6 +427,7 @@ fn Walker::visit_frame(
           Leaf({ item, pos, region, order: self.drawn, }),
         )
         self.lines.push(self.open_lines.copy())
+        self.downs.push(down(region, pos))
         self.drawn += 1
       }
     }
