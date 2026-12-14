@@ -229,6 +229,8 @@ priv struct EquationDrawing {
 priv struct RunStyle {
   /// The face's family, as PowerPoint names it (see `Face`).
   font : String
+  /// What PowerPoint picks a substitute for the family by.
+  hints : FontHints?
   /// The size, in points.
   size : Double
   bold : Bool
@@ -1251,7 +1253,9 @@ fn tracking_of(text : @library.TextItem) -> Double? {
       font.x_advance(glyph.id) is Some(natural) else {
       continue
     }
-    match char_at(text.text, glyph.range_start.to_int()) {
+    match glyph_char(text, glyph) {
+      // A glyph of text another item has (`Mark::OwnText`).
+      None => continue
       Some(' ' | '\u{A0}' | '\u{3000}') => continue
       Some(c) if is_ideograph(c) => continue
       _ => changes.push(glyph.x_advance.get() - natural.get())
