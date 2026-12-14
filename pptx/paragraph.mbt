@@ -1413,6 +1413,10 @@ fn breakable(lines : Array[Line], i : Int32) -> Bool {
   if equation_goes_on(lines, i) {
     return !end.ctx.display
   }
+  // Items whose text another item has (`Mark::OwnText`) keep only their
+  // room: the break is between the text around them.
+  let end = line.last_text()
+  let first = next.iter().find_first(item => item.text != "").unwrap_or(first)
   let before = run_text(end.text)
   let breaks = @linebreak.default_segmenter().segment_str(
     before + run_text(first.text),

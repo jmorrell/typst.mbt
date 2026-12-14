@@ -23,7 +23,7 @@ the inference relies on. Only layout knows for sure, so layout states it.
   - Renderers and PDF tagging skip it.
   - `Frame::hide` keeps it, as it keeps tags, but a `Hidden` mark: what
     is hidden takes the room of the whole frame now, which `modify_frame`
-    marks. An `InlineEquation` mark stays: the piece still takes its room.
+    marks; and an `OwnText` mark, which goes with its text. An `InlineEquation` mark stays: the piece still takes its room.
   - A transform that layout skips on a frame with nothing else to group
     still moves its marks (`Frame::transform_marks`).
 - **Layout decides as if there were no marks.**
@@ -69,6 +69,7 @@ the inference relies on. Only layout knows for sure, so layout states it.
 | `Hidden(size, baseline)` | `modify_frame`, after `Frame::hide` | content of that size and baseline was laid out here and hidden; its top left corner is at the mark |
 | `Start(Shift(shift))` … `End(..)` | `ShapedText::build`, around the items of a shaped text whose baseline shift (`text(baseline:)`) is not zero | the items that the shift moves `shift` down; what shaping moves (a mark over a letter) is in their positions too, so an exporter tells a shifted text from a shaped one by this |
 | `InlineEquation(size, baseline, after, shift)` | `layout_equation_inline`, in each frame it gives the paragraph | the room of that piece of the equation on its line, with the spacing at its ends; its top left corner is at the mark. `after`: the spacing after it that layout gives the paragraph as items of their own (after an operator), merged as the paragraph merges them, which a line's end trims. `shift`: how far below that baseline its glyphs are, the text's baseline shift (`text(baseline:)`) that each glyph takes |
+| `OwnText(start, end, rise)` | `ShapedText::build`, before a text item that shares clusters with another item of the run, or that the font raised (a glyph of a cascading Nastaliq word) | the part of the next item's text, by UTF-8 offsets, that is its own: a cluster whose glyphs fall in several items (a letter and its raised accent, a base and a mark from a fallback font) is the own text of the item with the glyph of it that advances most, of those the font has (not tofu), the first of those (it may come later, right to left); empty if none of its text is its own, and the item keeps its room; all of it for a raised item that shares none. The item is drawn `rise` above its run's baseline (its glyphs' y offset, which layout puts in its position, without a synthesized sub- or superscript's shift, which raises the whole run) |
 
 ## Adding a mark
 

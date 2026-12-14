@@ -486,6 +486,14 @@ XML.
     embeddings (U+202A to U+202C), not always both in one item. They are
     dropped: runs are in reading order, and PowerPoint finds their
     direction from their letters.
+  - Typst gives glyphs that shaping raises or lowers (a combining
+    circumflex, Arabic and Hebrew points), or that come from another font,
+    items of their own, each with the text of all its clusters (upstream's
+    `ShapedText::build` groups a run's glyphs by font, vertical offset and
+    size). Layout marks the text that is an item's own
+    (`Mark::OwnText`, [export marks](export-marks.md)): each item keeps
+    only its own text and its room, so a cluster is written once, with
+    the letter whose room it takes, and PowerPoint places its marks.
 - **Line spacing.**
   - `lnSpc` is in exact points: the most common gap between adjacent
     baselines. Single-line paragraphs use `0.65em + cap height`, Typst's
@@ -1495,7 +1503,8 @@ cannot hide anything.
   unnumbered paragraph, an empty one included, restarts them. It skips the
   `mc:Fallback` of equations, nested or empty ones included, and phantoms
   with `m:show` off, which show nothing. Mathematical
-  alphanumerics count as their plain letters.
+  alphanumerics count as their plain letters. On the page side, an item
+  that shares clusters counts only its own text (`Mark::OwnText`).
 - The lints that are implemented:
   - unique shape ids, the slide tree's own included, outside equation
     fallbacks, which repeat their shape as PowerPoint does;
