@@ -41,11 +41,24 @@ priv struct PageModel {
   /// slide the page shows.
   pdfpc : Array[@library.Value]
   /// The paragraph lines each drawn item is on, by its place in the
-  /// drawing order (`@library.MarkKind::Line`): their paragraph's id and
-  /// their own on the page, outermost first, as a paragraph in an inline
-  /// box has lines in its line. Empty for an item on none (a display
-  /// equation's).
-  lines : Array[Array[(Int32, Int32)]]
+  /// drawing order, outermost first, as a paragraph in an inline box has
+  /// lines in its line. Empty for an item on none (a display equation's).
+  lines : Array[Array[MarkedLine]]
+}
+
+///|
+/// A line of a paragraph that layout marks (`@library.MarkKind::Line`).
+priv struct MarkedLine {
+  /// The line's paragraph, by its id on the page.
+  par : Int32
+  /// The line, by its id on the page.
+  id : Int32
+  /// The line's index among its paragraph's lines.
+  index : Int32
+  /// Whether the line, in a paragraph laid out in another line (an inline
+  /// box's), is where that line's item has its baseline: the first line
+  /// of the first paragraph of a box whose baseline is its content's.
+  anchor : Bool
 }
 
 ///|
@@ -79,17 +92,25 @@ priv struct Walker {
   /// number open (a numbering may hold a numbered equation): they are not
   /// the number's, and go on after it.
   beside_number : Array[Array[(@library.Location?, Block)]]
-  /// The paragraph lines open, outermost first: their paragraph's id and
-  /// their own.
-  open_lines : Array[(Int32, Int32)]
-  /// The latest paragraph at each depth of lines.
-  last_par : Array[Int32]
+  /// The paragraph lines open, outermost first.
+  open_lines : Array[MarkedLine]
+  /// The paragraphs that a next line may go on, at each depth of lines:
+  /// their ids, and their last lines' indices.
+  pars : Array[Array[(Int32, Int32)]]
+  /// Whether the next line to start is where an item of the line open has
+  /// its baseline (`MarkedLine::anchor`).
+  mut anchoring : Bool
+  /// How deep in groups the walk is in the line open: at 0, in the line's
+  /// own frame, a group is an item of the line.
+  mut groups_in_line : Int32
+  /// What `groups_in_line` was outside each line open.
+  groups_outside : Array[Int32]
   /// How many paragraph lines and paragraphs the current page has.
   mut line_count : Int32
   mut par_count : Int32
   /// The paragraph lines of each item drawn on the current page
   /// (`PageModel::lines`).
-  lines : Array[Array[(Int32, Int32)]]
+  lines : Array[Array[MarkedLine]]
 }
 
 ///|
@@ -106,7 +127,10 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     between: Map([]),
     beside_number: [],
     open_lines: [],
-    last_par: [],
+    pars: [],
+    anchoring: false,
+    groups_in_line: 0,
+    groups_outside: [],
     line_count: 0,
     par_count: 0,
     lines: [],
@@ -155,7 +179,10 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.drawn = 0
   self.pdfpc.clear()
   self.open_lines.clear()
-  self.last_par.clear()
+  self.pars.clear()
+  self.anchoring = false
+  self.groups_in_line = 0
+  self.groups_outside.clear()
   self.line_count = 0
   self.par_count = 0
   self.lines.clear()
@@ -231,10 +258,19 @@ fn Walker::visit_frame(
           clip: group.clip,
           parent: Some(region),
         }
+        // An item of a line has its baseline where its frame's is: a
+        // box's is its content's first line's (in a block in it or not),
+        // unless it has none (a stack's). One line of an item is.
+        let (anchoring, before) = (self.anchoring, self.line_count)
+        let item = self.groups_in_line == 0
+        self.anchoring = (item || anchoring) && group.frame.has_baseline()
+        self.groups_in_line += 1
         match group.parent {
           Some(parent) => self.visit_detached(group.frame, inner, parent)
           None => self.visit_frame(group.frame, inner)
         }
+        self.groups_in_line -= 1
+        self.anchoring = item || (anchoring && self.line_count == before)
       }
       Tag(Start(elem, flags)) => {
         if flags.introspectable && pdfpc_mark(elem) is Some(value) {
@@ -262,26 +298,14 @@ fn Walker::visit_frame(
       Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
       // A paragraph's lines tell which items share one; they are no block,
       // as tags may span them.
-      // A paragraph's first line starts it; its next lines at the same
-      // depth go on with it.
-      Mark(Start(Line(index))) => {
-        let depth = self.open_lines.length()
-        self.last_par.truncate(depth + 1)
-        let par = if index > 0 && depth < self.last_par.length() {
-          self.last_par[depth]
-        } else {
-          self.par_count += 1
-          self.par_count - 1
-        }
-        if depth < self.last_par.length() {
-          self.last_par[depth] = par
-        } else {
-          self.last_par.push(par)
-        }
-        self.open_lines.push((par, self.line_count))
-        self.line_count += 1
+      Mark(Start(Line(index))) => self.start_line(index)
+      Mark(End(Line(_))) => {
+        self.open_lines.pop() |> ignore
+        self.groups_in_line = self.groups_outside.pop().unwrap_or(0)
+        // A paragraph laid out in the line's own frame (a math text) is an
+        // item of it; in an item, its other lines are not where it is.
+        self.anchoring = self.groups_in_line == 0
       }
-      Mark(End(Line(_))) => self.open_lines.pop() |> ignore
       Mark(Start(kind)) => {
         if kind is EquationNumber {
           self.beside_number.push(self.set_aside())
@@ -399,7 +423,12 @@ fn Walker::visit_detached(
     }
   }
   self.deferred.push([])
+  // Its paragraphs are its own.
+  let pars = self.pars.copy()
+  self.pars.clear()
   self.visit_frame(frame, region)
+  self.pars.clear()
+  self.pars.append(pars)
   // Keep what is still open for the next group with the same parent.
   if self.stack.length() > depth + 1 {
     self.unfinished[parent.location] = self.stack[depth + 1:].to_owned()
@@ -408,6 +437,48 @@ fn Walker::visit_detached(
   for loc in self.deferred.pop().unwrap_or([]) {
     self.close(loc)
   }
+}
+
+///|
+/// Start a line of a paragraph. A paragraph's first line starts it; a next
+/// line goes on with the latest paragraph at its depth whose last line is
+/// the one before it, as lines of other paragraphs may come between (a
+/// paragraph flowing into the next column past a footnote's). A box's
+/// paragraphs are in one line.
+fn Walker::start_line(self : Walker, index : Int32) -> Unit {
+  let depth = self.open_lines.length()
+  while self.pars.length() <= depth {
+    self.pars.push([])
+  }
+  self.pars.truncate(depth + 1)
+  let pars = self.pars[depth]
+  let mut par = -1
+  if index > 0 {
+    for k = pars.length() - 1; k >= 0; k = k - 1 {
+      if pars[k].1 == index - 1 {
+        par = pars[k].0
+        pars.remove(k) |> ignore
+        break
+      }
+    }
+  }
+  if par < 0 {
+    par = self.par_count
+    self.par_count += 1
+  }
+  pars.push((par, index))
+  let line = {
+    par,
+    id: self.line_count,
+    index,
+    anchor: depth > 0 && self.anchoring,
+  }
+  self.line_count += 1
+  self.open_lines.push(line)
+  // Its own items may have their baselines on it.
+  self.groups_outside.push(self.groups_in_line)
+  self.groups_in_line = 0
+  self.anchoring = true
 }
 
 ///|

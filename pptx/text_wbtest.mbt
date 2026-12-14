@@ -4480,7 +4480,7 @@ test "an overline is ink of its line" {
 ///|
 test "lines of different sizes are no empty lines" {
   // The gap to a line of larger text takes its larger top edge; an
-  // equation in a raised box is on its line, as its room overlaps it.
+  // equation in a raised box is on its line, the box's first.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
   inspect(
     boxes(page + "A \\\n$x$ \\\n#text(size: 32pt)[$mat(a; b; c; d; e)$]") +
@@ -4682,6 +4682,109 @@ test "inline boxes on a line, and the lines of one" {
       #|  par left spacing 14.39 as 109%
       #|    inline "sin 𝑥 + cos 𝑦" NewComputerModernMath 11 #000000 en
       #|    " and more" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "lines in an inline box that are not where it is" {
+  // A box's baseline is its first line's: its next paragraphs and blocks
+  // are below, and a stack's lines are where it places them; two boxes of
+  // two lines each are pieces of their own (`MarkedLine::anchor`).
+  let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "Total: #box[Revenue#parbreak()Expenses]") +
+    boxes(page + "#box[#block[Line 1]#block[Line 2]]") +
+    boxes(page + "Note: #box(stack(dir: ttb, spacing: 4pt)[Title][Subtitle])") +
+    boxes(
+      page +
+      "#box(width: 3cm)[Left 1 \\ Left 2]#h(1fr)#box(width: 3cm)[Right 1 \\ Right 2]",
+    ),
+    content=(
+      #|box 10,2.46 200x40
+      #|  par left spacing 20 margin 28.17 indent -28.17
+      #|    "Total: Revenue" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Expenses" Libertinus Serif 11 #000000 en
+      #|box 10,2.46 27.53x40 nowrap
+      #|  par left spacing 20
+      #|    "Line 1" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Line 2" Libertinus Serif 11 #000000 en
+      #|box 10,17.48 200x14
+      #|  par left spacing 14
+      #|    "Note:" Libertinus Serif 11 #000000 en
+      #|box 10,9.36 200x22
+      #|  par left spacing 11 margin 26.97
+      #|    "Title" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Subtitle" Libertinus Serif 11 #000000 en
+      #|box 10,6.43 147.16x28
+      #|  par left spacing 14
+      #|    "Left 1" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Left 2" Libertinus Serif 11 #000000 en
+      #|box 10,6.43 147.16x28
+      #|  par right spacing 14
+      #|    "Right 1" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Right 2" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a paragraph's line in the next column at the same height" {
+  // Each column holds one line (`split_at_leaps`).
+  inspect(
+    boxes(
+      "#set page(width: 300pt, height: 90pt, margin: (x: 10pt, y: 36pt), columns: 2)\nLeft $x$ \\ Right $y$",
+    ),
+    content=(
+      #|box 10,32.72 280x14.39
+      #|  par left spacing 14.39 as 109%
+      #|    "Left " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|box 10,32.72 280x14.39
+      #|  par left spacing 14.39 as 109% indent 145.6
+      #|    "Right " Libertinus Serif 11 #000000 en
+      #|    inline "𝑦" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "layout tells how many empty lines are between" {
+  // From the lines' indices (`marked_span`), whatever their sizes.
+  let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(
+      page + "#set text(size: 16pt)\n#text(size: 32pt)[Result] \\ \\ Next $x$",
+    ) +
+    boxes(
+      page +
+      "#set text(size: 16pt)\nIntro $x$ \\ #text(size: 24pt)[Result] \\ \\ #text(size: 24pt)[Summary]",
+    ),
+    content=(
+      #|box 10,1.78 200x76.8
+      #|  par left spacing 41.86 as 100%
+      #|    "Result" Libertinus Serif 32 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    "Next " Libertinus Serif 16 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 16 #000000 en
+      #|box 10,1.18 200x105.6
+      #|  par left spacing 26.19 as 100%
+      #|    "Intro " Libertinus Serif 16 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 16 #000000 en
+      #|    <br>
+      #|    "Result" Libertinus Serif 24 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    "Summary" Libertinus Serif 24 #000000 en
       #|
     ),
   )

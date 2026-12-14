@@ -285,10 +285,14 @@ XML.
     layout keeps a run against the paragraph's direction in reading order.
   - Layout marks each line of a paragraph with its index (`Line`), and an
     item is on the line it marks (`par_line`): raised and lowered text,
-    boxes and an equation's pieces stay on their line; the paragraphs of
-    inline boxes and math texts in a line are on it, and their own lines
-    are lines of their own; a paragraph flowing into the next column
-    starts a box there (`split_at_leaps`: a paragraph's lines go down). A
+    boxes and an equation's pieces stay on their line. Of the lines of
+    paragraphs laid out in a line, those where its items have their
+    baselines are on it (an inline box's first line, a math text's); the
+    others (a box's next lines and paragraphs, a stack's) are placed by
+    geometry. The walker tells them from the frames (`MarkedLine::anchor`):
+    a box's baseline is its first line's unless its frame has none. A
+    paragraph flowing into the next column starts a box there
+    (`split_at_leaps`: a paragraph's lines go down). A
     list item's label, a paragraph of its own, and a display equation's
     rows, which are on no paragraph line, are told by their place: an item starts a new line
     when it is a line down (0.9em), or left of the line's end and lower by
@@ -309,11 +313,12 @@ XML.
     equation reach into (`equation_growth`). The leading is the least
     gap less those; what a gap has beyond it holds empty lines, each a
     leading and a top edge at the size of the line above or below (within
-    5%), so a tall matrix or larger text is no empty line. A paragraph of
-    two lines takes Typst's default leading instead, so a wide leading
-    there reads as an empty line, which looks the same. An
-    empty line's forced breaks are at the size of the line's largest
-    text, as the empty line is set (`set_lines`).
+    5%), so a tall matrix or larger text is no empty line. Where the
+    lines are of one paragraph, their indices tell how many empty lines
+    are between (`marked_span`), and the empty lines take the size that
+    fits their room best. A paragraph of two lines takes Typst's default
+    leading. The break ending a line is at the size of its largest text,
+    an empty line's at the size it is set at (`set_lines`).
   - A one-line paragraph whose items are more than 1em apart (a footer's
     `h(1fr)`) is split into pieces with hugging boxes, so each part stays
     in place.

@@ -90,31 +90,57 @@ priv struct Line {
   /// glyph (a hidden term the line wraps to): the line goes on with their
   /// equation though none of its items is in it (`equation_goes_on`).
   bare : Array[Room]
+  /// The paragraph lines that layout set the line's items on, outermost
+  /// first (`PageModel::lines`): its first item's that is on one, not a
+  /// list item's label.
+  mut marked : Array[MarkedLine]
 }
 
 ///|
 /// Whether two items are on one line of a paragraph, by the lines layout
-/// set them on (`PageModel::lines`, `@library.MarkKind::Line`), or `None`
-/// if their paragraphs are apart. Outermost first: on lines of one
-/// paragraph, they are on one if the lines are one, and then by the lines
-/// of paragraphs in that line; on lines of different paragraphs in one
-/// line (two inline boxes, a math text), or only one of them in such a
-/// paragraph, they are on that line.
-fn par_line(a : Array[(Int32, Int32)], b : Array[(Int32, Int32)]) -> Bool? {
-  for k in 0..<@cmp.minimum(a.length(), b.length()) {
-    let ((par_a, line_a), (par_b, line_b)) = (a[k], b[k])
-    if par_a != par_b {
-      return if k == 0 { None } else { Some(true) }
+/// set them on (`PageModel::lines`, `@library.MarkKind::Line`), outermost
+/// first, or `None` where layout does not tell. On different lines of one
+/// paragraph, they are not. On one line, they are if they are on it, or on
+/// the lines of paragraphs in it where its items have their baselines
+/// (`MarkedLine::anchor`: an inline box's first line, raised or not). Other
+/// lines in it are the item's own (a box's next lines and paragraphs, a
+/// stack's), placed in its frame, and items on paragraphs apart (a list
+/// item's label) are where they are drawn: geometry tells.
+fn par_line(a : Array[MarkedLine], b : Array[MarkedLine]) -> Bool? {
+  let n = @cmp.minimum(a.length(), b.length())
+  for k in 0..<n {
+    if a[k].par != b[k].par {
+      guard k > 0 else { return None }
+      return if anchored(a, k) && anchored(b, k) { Some(true) } else { None }
     }
-    if line_a != line_b {
+    if a[k].id != b[k].id {
       return Some(false)
     }
   }
-  if a.is_empty() || b.is_empty() {
-    None
-  } else {
-    Some(true)
+  guard n > 0 && anchored(a, n) && anchored(b, n) else { return None }
+  Some(true)
+}
+
+///|
+/// Whether each of the lines from the `k`th on is where the item on the
+/// line before it has its baseline.
+fn anchored(lines : Array[MarkedLine], k : Int32) -> Bool {
+  lines[k:].iter().all(line => line.anchor)
+}
+
+///|
+/// How many lines of their paragraph layout set from one line to the next
+/// (`Line::marked`): one, or more with empty lines between. `None` where
+/// layout does not tell: the lines are of paragraphs apart.
+fn marked_span(a : Line, b : Line) -> Int32? {
+  for k in 0..<@cmp.minimum(a.marked.length(), b.marked.length()) {
+    let (la, lb) = (a.marked[k], b.marked[k])
+    guard la.par == lb.par else { return None }
+    if la.id != lb.id {
+      return if lb.index > la.index { Some(lb.index - la.index) } else { None }
+    }
   }
+  None
 }
 
 ///|
@@ -134,7 +160,7 @@ fn split_lines(
   pieces : Array[Double],
   rooms : Array[Room],
   rules : Array[Rule],
-  par_lines : Array[Array[(Int32, Int32)]],
+  par_lines : Array[Array[MarkedLine]],
 ) -> Array[Line] {
   let lines : Array[Line] = []
   // The pieces the last line has, and where each piece starts.
@@ -172,6 +198,7 @@ fn split_lines(
           reach: (0.0, 0.0),
           spacing: [],
           bare: [],
+          marked: [],
         })
       }
     }
@@ -183,6 +210,12 @@ fn split_lines(
     drawing_order(line.items)
     line.equations = equation_ink(line.items)
     line.y = baseline(line, pieces)
+    line.marked = line.items
+      .iter()
+      .filter(item => !item.ctx.label)
+      .map(lines_of)
+      .find_first(marked => !marked.is_empty())
+      .unwrap_or([])
   }
   // A room is on the line that holds the items of its piece. A hidden
   // piece of a display equation is on its row's line; a row that is all
@@ -381,7 +414,7 @@ fn continues_line(
   held : Set[Int32],
   pieces : Array[Double],
   starts : Map[Int32, Double],
-  lines_of : (Item) -> Array[(Int32, Int32)],
+  lines_of : (Item) -> Array[MarkedLine],
 ) -> Bool {
   let item = items[i]
   // Where the item starts on its line: a piece of an inline equation where
@@ -945,8 +978,23 @@ fn line_spacing(
   let rests = Array::makei(lines.length() - 1, i => {
     lines[i + 1].y - lines[i].y - growth[i].1 - growth[i + 1].0 - edges[i + 1]
   })
-  let leading = if rests.length() >= 2 {
-    rests.iter().filter(r => r >= 0.0).fold(init=@double.infinity, @cmp.minimum)
+  // How many lines each gap spans, where layout tells (`marked_span`).
+  let known = Array::makei(rests.length(), i => {
+    marked_span(lines[i], lines[i + 1])
+  })
+  let least = (pick : (Int32) -> Bool) => {
+    rests
+    .iter()
+    .mapi((i, r) => (i, r))
+    .filter(entry => entry.1 >= 0.0 && pick(entry.0))
+    .fold(init=@double.infinity, (m, entry) => @cmp.minimum(m, entry.1))
+  }
+  // The leading: the least gap of lines one after the other, else of any.
+  let leading = least(i => known[i] is Some(1))
+  let leading = if !leading.is_inf() {
+    leading
+  } else if rests.length() >= 2 {
+    least(i => known[i] is None)
   } else {
     @double.infinity
   }
@@ -964,6 +1012,17 @@ fn line_spacing(
   let sides = rests.map(_ => 0)
   let spans = rests.mapi((i, rest) => {
     let extra = rest - leading
+    // Layout's count; the empty lines at the size of the line above or
+    // below, whichever their room fits.
+    if known[i] is Some(span) {
+      if span > 1 {
+        let miss = (side : Int32) => {
+          (extra - (span - 1).to_double() * (leading + edges[i + side])).abs()
+        }
+        sides[i] = if miss(1) < miss(0) { 1 } else { 0 }
+      }
+      return span
+    }
     let mut span = 1
     for side in 0..<2 {
       let pitch = leading + edges[i + side]
@@ -1082,9 +1141,9 @@ fn split_at_leaps(
       lines[i - 1].y -
       equation_growth(lines[i - 1], sizes).1 -
       equation_growth(lines[i], sizes).0
-    // A paragraph's lines go down: a line above the one before is in the
-    // next column.
-    let up = lines[i].y < lines[i - 1].y - position_tolerance
+    // A paragraph's lines go down: a line not below the one before is in
+    // the next column.
+    let up = lines[i].y <= lines[i - 1].y + position_tolerance
     if !same && (gap > leap_lines * single || up) {
       pieces.push([lines[i]])
     } else {
@@ -1151,6 +1210,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       reach: line.reach,
       spacing: line.spacing.filter(mark => own(mark.0)),
       bare: line.bare.filter(room => own(room.equation)),
+      marked: line.marked,
       y: 0.0,
       equations: line.equations.filter(ink => own(ink.0)),
     }
