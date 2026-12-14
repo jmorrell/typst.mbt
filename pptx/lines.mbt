@@ -1077,14 +1077,17 @@ fn Line::fills(self : Line) -> Array[Fill?] {
         })
       }
     }
+    // Where a space faces the room, no space stands for it
+    // (`Line::spaced`): it is letter spacing.
     if after >= 0 && after < n && repeat_of(after) is None {
-      if items[after].text.has_prefix(" ") && fills[last] is Some(fill) {
+      if (items[after].text.has_prefix(" ") || items[last].text.has_suffix(" ")) &&
+        fills[last] is Some(fill) {
         let room = if rtl { gap(after, last) } else { gap(last, after) }
         fills[last] = Some({ ..fill, room: round(fill.room + room), })
       }
     }
     if before >= 0 && before < n && repeat_of(before) is None {
-      if items[before].text.has_suffix(" ") {
+      if items[before].text.has_suffix(" ") || items[first].text.has_prefix(" ") {
         let room = if rtl { gap(first, before) } else { gap(before, first) }
         fills[before] = Some({
           repeat: None,

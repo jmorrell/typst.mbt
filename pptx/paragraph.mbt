@@ -1108,8 +1108,15 @@ fn alignment(
   // A line that a `repeat` fills reaches the column's end at any
   // alignment: it tells nothing.
   let telling = (0).until(n).filter(i => !filled[i]).collect()
+  // A filled line of centred text spans the column (its last character
+  // may hang): an indented one is not centred.
   let balanced = telling.iter().any(i => starts[i] > tol) &&
-    telling.iter().all(i => (starts[i] - ends[i]).abs() <= 2.0 * tol)
+    telling.iter().all(i => (starts[i] - ends[i]).abs() <= 2.0 * tol) &&
+    (0)
+    .until(n)
+    .all(i => {
+      !filled[i] || starts[i] <= tol || (starts[i] - ends[i]).abs() <= 2.0 * tol
+    })
   // Layout stretched a line, every line but the last fills the column
   // unless a forced break ends it, and the lines after the first start at
   // the margin. A ragged line can end at the column's end too.
