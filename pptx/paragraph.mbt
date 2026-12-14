@@ -1076,7 +1076,7 @@ fn analyse(
   // (LRE, RLE, PDF) as glyphs, and does not embed. The span's mark.
   let mut open : Char? = None
   for i, line in lines {
-    mark_runs(line)
+    mark_runs(line, lines.get(i + 1))
     let mark = if line.reads_rtl { '\u{200F}' } else { '\u{200E}' }
     // A span ends at a forced break and at the paragraph's end, and where
     // the direction changes; it opens again after a break.
@@ -1900,9 +1900,9 @@ fn run_lang(item : Item) -> String {
 /// a run with the words before it, PowerPoint would set it at their level
 /// (a space after an English word before Arabic on the word's other side).
 /// The spaces that end a line are at the paragraph's level (rule L1), but
-/// not where PowerPoint breaks the line otherwise: they go with what is
-/// before them.
-fn mark_runs(line : Line) -> Unit {
+/// not where PowerPoint breaks the line otherwise: they are left to right
+/// between left-to-right text before them and on the next line.
+fn mark_runs(line : Line, next : Line?) -> Unit {
   let blank = (item : Item) => {
     item.text.iter().all(c => @bidi.bidi_class(c) is (WS | BN | S))
   }
@@ -1912,8 +1912,19 @@ fn mark_runs(line : Line) -> Unit {
   }
   for k, item in line.logical {
     item.ltr_run = if k >= end && k > 0 {
+      // Between the text before it and the next line's, as it is where
+      // PowerPoint wraps elsewhere.
       let before = line.logical[k - 1]
-      item.lang_rtl && (before.ltr_run || !before.lang_rtl)
+      let after = match next {
+        Some({ logical: [first, ..], .. }) =>
+          !first.lang_rtl ||
+          (
+            first.text.iter().any(c => @bidi.bidi_class(c) is (L | EN)) &&
+            !first.text.iter().any(c => @bidi.bidi_class(c) is (R | AL))
+          )
+        _ => true
+      }
+      item.lang_rtl && (before.ltr_run || !before.lang_rtl) && after
     } else {
       item.lang_rtl &&
       (if line.reads_rtl { item.level % 2 == 0 } else { item.level == 0 }) &&
@@ -2146,6 +2157,9 @@ fn settle_order(
     // A unit is no letter to the digits after it: they take the direction
     // of the letters before it (rules W2 and W7).
     let seen : Array[Char] = text.copy()
+    // The text before rule W7: numbers join (W4, W5) before digits after
+    // letters take their direction.
+    let numbered : Array[Char] = text.copy()
     let mut before : @bidi.BidiClass? = None
     for k, c in text {
       guard !(kinds[k] is Some(Atom)) else { continue }
@@ -2155,7 +2169,10 @@ fn settle_order(
           match before {
             Some(L) => seen[k] = 'a'
             None if !rtl => seen[k] = 'a'
-            Some(AL) => seen[k] = '\u{0661}'
+            Some(AL) => {
+              seen[k] = '\u{0661}'
+              numbered[k] = '\u{0661}'
+            }
             _ => ()
           }
         _ => ()
@@ -2173,7 +2190,9 @@ fn settle_order(
     // and a unit is in the direction of the neutral's run; but those of a
     // run in a right-to-left language are right to left.
     let is_number = (k : Int32) => {
-      k >= 0 && k < seen.length() && @bidi.bidi_class(seen[k]) is (EN | AN)
+      k >= 0 &&
+      k < numbered.length() &&
+      @bidi.bidi_class(numbered[k]) is (EN | AN)
     }
     let joins = (k : Int32) => {
       match @bidi.bidi_class(seen[k]) {
@@ -2301,7 +2320,9 @@ fn settle_order(
       if read(at) {
         options.push((at, c, true))
       }
-      if read(at - 1) && at - 1 >= from {
+      // Inside a run, both sides are one place.
+      let inside = runs.search_by(run => run.0 < at && at < run.1) is Some(_)
+      if read(at - 1) && at - 1 >= from && !(inside && read(at)) {
         options.push((at, c, false))
       }
     }

@@ -2200,7 +2200,7 @@ test "text reads in the order of the levels layout set it at" {
       #|rtl: الطول 3 km الجديد و 3‏km و 2π
       #|ltr: Translation: לפני 3 ימים in English.
       #|rtl: المسافة 3 km و 1 2
-      #|rtl: الرمز ‎1 2
+      #|rtl: الرمز 1 ‏2
       #|rtl: مثال 3‏km و 3 km و 2π اليوم
       #|ltr: Distance: المسافة 3km هنا.
       #|ltr: See قبل 3 أيام here.
@@ -2246,6 +2246,7 @@ test "text reads in the order of the levels layout set it at" {
       #|rtl: الحالة Result 12 Done
       #|rtl: 𝑎 +أول ثاني+ x
       #|ltr: Press حفظ 2026 here
+
     ),
   )
 }

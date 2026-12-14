@@ -2298,7 +2298,6 @@ test "numbers on the left, right to left, or as equations stay apart" {
       #|    "3" NewComputerModernMath 11 #000000 en
       #|    ")" NewComputerModernMath 11 #000000 ar
       #|
-
     ),
   )
 }
