@@ -929,6 +929,53 @@ fn Line::trailing_space(self : Line) -> Double {
 }
 
 ///|
+/// An item repeated to fill a line: the copies that `repeat` lays out (an
+/// outline's dots).
+priv struct Fill {
+  /// Which run of copies on the line the item is in.
+  run : Int32
+  /// The room that layout leaves after the copy beyond its width, in
+  /// points: the gap and what justification adds, the same after each
+  /// copy but the last, which has none.
+  spacing : Double
+}
+
+///|
+/// The items of the line that are repeated to fill it, by index in
+/// `items`: runs of at least three items with the same text, one after
+/// the other. Such a line reaches the end of its column whatever its
+/// alignment.
+fn Line::fills(self : Line) -> Array[Fill?] {
+  let items = self.items
+  let n = items.length()
+  let fills : Array[Fill?] = Array::make(n, None)
+  let mut start = 0
+  let mut run = 0
+  for i in 1..<=n {
+    guard i == n || items[i].text != items[start].text else { continue }
+    let count = i - start
+    if count >= 3 {
+      let (first, last) = (items[start], items[i - 1])
+      let pitch = (last.x - first.x) / (count - 1).to_double()
+      // In hundredths of a point, as PowerPoint keeps letter spacing.
+      let spacing = ((pitch - first.width) * 100.0).round() / 100.0
+      for k in start..<i {
+        fills[k] = Some({ run, spacing: if k < i - 1 { spacing } else { 0.0 }, })
+      }
+      run += 1
+    }
+    start = i
+  }
+  fills
+}
+
+///|
+/// Whether some items of the line are repeated to fill it.
+fn Line::filled(self : Line) -> Bool {
+  self.fills().iter().any(f => f is Some(_))
+}
+
+///|
 /// The width of the gap between two items that follow each other in
 /// reading order, if a space stands for it: they are next to each other on
 /// the line, far enough apart, and neither has a space there. The gap of
@@ -939,17 +986,15 @@ fn Line::trailing_space(self : Line) -> Double {
 fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
   let items = self.items
   let n = items.length()
+  let fills = self.fills()
   let gaps = Array::makei(n - 1, i => {
     let (a, b) = (items[i], items[i + 1])
-    let repeated = (k : Int32) => {
-      k >= 0 && k + 1 < n && items[k].text == items[k + 1].text
-    }
     let (fa, fb) = (a.region.frame(), b.region.frame())
     let right = if fb.within(fa) { a.x + a.width } else { a.frame_x.right }
     let left = if fa.within(fb) { b.x } else { b.frame_x.left }
     let gap = self.gap(a, right, b, left)
     let spaced = gap > space_gap * @cmp.maximum(a.size, b.size) &&
-      !(repeated(i) && (repeated(i - 1) || repeated(i + 1))) &&
+      !(fills[i] is Some(f) && fills[i + 1] is Some(g) && f.run == g.run) &&
       !a.text.has_suffix(" ") &&
       !b.text.has_prefix(" ")
     if spaced {

@@ -1613,7 +1613,9 @@ test "a heading's number keeps its space; an outline's dots are not spaced" {
       #|  par left spacing 14
       #|    "1." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 2.75
-      #|    "Introduction ........................ ⁠1" Libertinus Serif 11 #000000 en
+      #|    "Introduction " Libertinus Serif 11 #000000 en
+      #|    "......................." Libertinus Serif 11 #000000 en tracking 1.82
+      #|    ". ⁠1" Libertinus Serif 11 #000000 en
       #|box 10,31.97 180x20 heading
       #|  par left spacing 20
       #|    "1." Libertinus Serif 15.4 #000000 en bold
@@ -1856,7 +1858,9 @@ test "a link inside a link is the inner one's, and the rest the outer one's" {
       #|  par left spacing 14
       #|    "Intro to " Libertinus Serif 11 #000000 en link page 2
       #|    "Typst" Libertinus Serif 11 #000000 en link https://typst.app
-      #|    " .............................................. ⁠2" Libertinus Serif 11 #000000 en link page 2
+      #|    " " Libertinus Serif 11 #000000 en link page 2
+      #|    "............................................." Libertinus Serif 11 #000000 en link page 2 tracking 1.69
+      #|    ". ⁠2" Libertinus Serif 11 #000000 en link page 2
       #|box 20,36.68 260x14
       #|  par left spacing 14
       #|    "B" Libertinus Serif 11 #000000 en link https://b.org
@@ -3215,6 +3219,61 @@ test "what a wrapped piece cannot show is in its row" {
       #|    display "𝑐; 𝑑" NewComputerModernMath 12.77 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|warning: PowerPoint's equations cannot hold `box` (the equation is text)
+      #|
+    ),
+  )
+}
+
+///|
+test "an outline's dots keep Typst's pitch, and its entries their indent" {
+  // The dots fill each entry's line, which reaches the column's end at any
+  // indent: the entries stay left-aligned, set in. The dots are spread to
+  // fill the line, which the letter spacing of all but the last keeps. A
+  // line that does not fill tells the alignment.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 140pt, margin: 10pt)
+        #|#outline(title: none)
+        #|= Introduction
+        #|== Methods
+        #|=== A deeper part
+        #|#pagebreak()
+        #|#set align(right)
+        #|Filled #box(width: 1fr, repeat[.]) 2 \
+        #|a line that tells
+      ),
+    ),
+    content=(
+      #|slide 1
+      #|box 10,6.24 200x43 nowrap
+      #|  par left spacing 14
+      #|    "Introduction " Libertinus Serif 11 #000000 en
+      #|    "................................" Libertinus Serif 11 #000000 en tracking 1.66
+      #|    ". ⁠1" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 indent 13.2
+      #|    "Methods " Libertinus Serif 11 #000000 en
+      #|    "................................." Libertinus Serif 11 #000000 en tracking 1.66
+      #|    ". ⁠1" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 1 indent 26.4
+      #|    "A deeper part " Libertinus Serif 11 #000000 en
+      #|    "........................" Libertinus Serif 11 #000000 en tracking 1.7
+      #|    ". ⁠1" Libertinus Serif 11 #000000 en
+      #|box 10,60.75 200x20 heading
+      #|  par left spacing 20
+      #|    "Introduction" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,87.1 200x17 heading
+      #|  par left spacing 17
+      #|    "Methods" Libertinus Serif 13.2 #000000 en bold
+      #|box 10,112.04 200x14 heading
+      #|  par left spacing 14
+      #|    "A deeper part" Libertinus Serif 11 #000000 en bold
+      #|slide 2
+      #|box 10,6.43 200x28 nowrap
+      #|  par right spacing 14
+      #|    "Filled .................................................................... 2" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "a line that tells" Libertinus Serif 11 #000000 en
       #|
     ),
   )

@@ -715,7 +715,14 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   let align = if centred is Some(_) {
     Center
   } else {
-    alignment(starts, ends, shown, unit.framed, stretched)
+    alignment(
+      starts,
+      ends,
+      shown,
+      lines.map(Line::filled),
+      unit.framed,
+      stretched,
+    )
   }
   // In a list, the margin is where the item's text starts, and the first
   // line starts at the label.
@@ -788,6 +795,15 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   let mut tracked : Double? = None
   for i, line in lines {
     let spaced = line.spaced()
+    // Copies repeated to fill the line keep the pitch Typst set them at:
+    // the room after each but the last is its letter spacing.
+    let fills = line.fills()
+    let fill_of = (item : Item) => {
+      match line.items.search_by(i => physical_equal(i, item)) {
+        Some(k) => fills[k]
+        None => None
+      }
+    }
     for j, item in line.logical {
       // The label becomes the paragraph's bullet or number.
       guard !item.ctx.label else { continue }
@@ -862,11 +878,17 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       }
       // An item too short to show its tracking (a hyphen) has that of the
       // text before it, not of the spaces for gaps and images.
-      let style = match (item.tracking, tracked) {
-        (None, Some(tracking)) => { ..run_style(item), tracking, }
+      let style = match (fill_of(item), item.tracking, tracked) {
+        (Some(fill), _, _) => {
+          let style = run_style(item)
+          { ..style, tracking: style.tracking + fill.spacing, }
+        }
+        (None, None, Some(tracking)) => { ..run_style(item), tracking, }
         _ => run_style(item)
       }
-      tracked = Some(style.tracking)
+      if fill_of(item) is None {
+        tracked = Some(style.tracking)
+      }
       match equation {
         Some(equation) => {
           equation.placed = true
@@ -1019,12 +1041,15 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
 ///|
 /// The alignment of lines that start and end `starts` and `ends` from the
 /// start and end of their column; `shown[i]` tells whether line `i` ends
-/// in a break that its text shows. In a column that is just the extent of
-/// the lines (not `framed`), the widest line reaches its end anyway.
+/// in a break that its text shows, `filled[i]` whether items repeated to
+/// fill it make it reach the end (an outline entry's dots), whatever its
+/// alignment. In a column that is just the extent of the lines (not
+/// `framed`), the widest line reaches its end anyway.
 fn alignment(
   starts : Array[Double],
   ends : Array[Double],
   shown : Array[Bool],
+  filled : Array[Bool],
   framed : Bool,
   stretched : Bool,
 ) -> ParAlign {
@@ -1054,7 +1079,9 @@ fn alignment(
     Center
   } else if justified {
     Justify
-  } else if ends.iter().all(b => b <= tol) && starts.iter().any(a => a > tol) {
+  } else if ends.iter().all(b => b <= tol) &&
+    starts.iter().any(a => a > tol) &&
+    filled.iter().any(f => !f) {
     Right
   } else {
     Left
