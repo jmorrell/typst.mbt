@@ -1691,3 +1691,57 @@ test "an empty line's break is at its size, turned or with other edges" {
     ),
   )
 }
+
+///|
+test "an inline equation alone on its line stays inline" {
+  // PowerPoint would set it as a display equation, centred in its cell: a
+  // zero-width space with no link follows an equation alone on its line,
+  // and none follows one with text beside it or a display equation.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: 300pt)
+      #|#table(columns: (1fr, 1fr), [$x^2 + y^2$], [Text])
+      #|
+      #|#table(columns: (1fr, 1fr), [$a$ and text], [#link("https://example.org")[$b$]])
+      #|
+      #|#table(columns: (1fr, 1fr), [$ c $], [$d$ \ $e$])
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  // The fallback for viewers without math repeats each table.
+  let xml = slide_xml(deck, 0)
+    .split("<mc:Fallback>")
+    .mapi((k, part) => {
+      if k == 0 {
+        part.to_owned()
+      } else {
+        part.to_owned().split("</mc:Fallback>").drop(1).collect().join("")
+      }
+    })
+    .collect()
+    .join("")
+  inspect(
+    xml
+    .split("<a:tc>")
+    .drop(1)
+    .map(cell => {
+      let cell = cell.to_owned()
+      let spaces = cell.split("<a:t>\u{200B}</a:t>").count() - 1
+      let linked = cell
+        .split("<a:r>")
+        .filter(r => r.contains("\u{200B}") && r.contains("hlinkClick"))
+        .count()
+      let display = cell.contains("m:oMathPara")
+      "spaces \{spaces}, linked \{linked}, display \{display}"
+    })
+    .join("\n"),
+    content=(
+      #|spaces 1, linked 0, display false
+      #|spaces 0, linked 0, display false
+      #|spaces 0, linked 0, display false
+      #|spaces 1, linked 0, display false
+      #|spaces 0, linked 0, display true
+      #|spaces 2, linked 0, display false
+    ),
+  )
+}

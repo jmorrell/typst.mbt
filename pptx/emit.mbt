@@ -795,7 +795,22 @@ fn paragraph(
   let run = (style : RunStyle) => {
     run_properties(style, writer, full=placeholder)
   }
-  let content : Array[@slide.ParagraphContent] = plan.pieces.map(piece => {
+  // PowerPoint sets an equation alone on its line as a display equation,
+  // centred in the box (a table cell): a zero-width space after it keeps
+  // it in the line, where Typst has it.
+  let display = plan.display_math()
+  let pieces : Array[Piece] = []
+  for k, piece in plan.pieces {
+    pieces.push(piece)
+    if !display &&
+      piece is Math(_, style) &&
+      (k == 0 || plan.pieces[k - 1] is LineBreak(_)) &&
+      (k + 1 == plan.pieces.length() || plan.pieces[k + 1] is LineBreak(_)) {
+      // Nothing to click.
+      pieces.push(Run("\u{200B}", { ..style, link: None, }))
+    }
+  }
+  let content : Array[@slide.ParagraphContent] = pieces.map(piece => {
     match piece {
       Run(text, style) =>
         RunContent({ properties: run(style), text, extension: [], })
@@ -824,7 +839,7 @@ fn paragraph(
   // The paragraph's end takes the last piece's look, but not its link:
   // PowerPoint keeps no hyperlink there, and text typed after the link
   // would take the link's hidden underline.
-  let last = match plan.pieces.last() {
+  let last = match pieces.last() {
     Some(Run(_, style) | LineBreak(style) | Math(_, style)) =>
       Some(run({ ..style, link: None, }))
     None => None
