@@ -2046,7 +2046,9 @@ test "a list item is on its label's side" {
   // in both, a number before a word read the other way) is in that
   // direction, which PowerPoint can only read it in: its own paragraph's
   // or a box's that holds all of it, not one around its list or a box
-  // among its words.
+  // among its words, on any of its lines; a space beside a box (and an
+  // image) has no direction. A text marker read against its paragraph
+  // is marked.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2103,6 +2105,14 @@ test "a list item is on its label's side" {
       #|  #set align(right)
       #|  #set list(marker: [$ star $])
       #|  - #text(lang: "en")[Hello مرحبا everyone!]
+      #|]
+      #|- #box[#text(lang: "ar")[مرحبا Typst اليوم!]] #box(width: 8pt, height: 8pt, fill: red)
+      #|#block[
+      #|  #set text(lang: "ar")
+      #|  #set align(right)
+      #|  - #box[#text(lang: "en")[Type مرحبا here]] \ #box[#text(lang: "en")[Click OK]]
+      #|  #set list(marker: [#text(lang: "en")[Tip:]])
+      #|  - نص
       #|]
     ),
   )
@@ -2162,6 +2172,10 @@ test "a list item is on its label's side" {
       #|rtl - marL 0 char •: Hello مرحبا everyone!
       #|rtl 1 marL 0 char •: مرحبا Typst اليوم
       #|rtl - marL 0 char ⋆: Hello مرحبا everyone!
+      #|rtl 1 marL 0 char •:  مرحبا Typst اليوم!
+      #|rtl - marL 0 char •: Type مرحبا here Click OK
+      #|rtl 1 marL 2054843 none: <lrm>Tip:<lrm>	نص
+
     ),
   )
 }

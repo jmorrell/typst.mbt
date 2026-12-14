@@ -363,7 +363,15 @@ fn label_as_text(par : Paragraph) -> Paragraph {
   let plan = par.plan
   let pieces = []
   let tab = if plan.pieces.is_empty() { "" } else { "\t" }
-  push_run(pieces, label_text(par.label) + tab, run_style(par.label[0]))
+  // A label read against its paragraph (`Tip:` in Arabic) is marked as
+  // its words are, to keep its punctuation on its side.
+  let text = label_text(par.label)
+  let mark = match @bidi.get_base_direction(text) {
+    Ltr if plan.rtl => "\u{200E}"
+    Rtl if !plan.rtl => "\u{200F}"
+    _ => ""
+  }
+  push_run(pieces, mark + text + mark + tab, run_style(par.label[0]))
   for piece in plan.pieces {
     match piece {
       Run(text, style) => push_run(pieces, text, style)
