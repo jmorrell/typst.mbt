@@ -1485,6 +1485,12 @@ test "content placed in an inline box off its line is apart from its paragraph" 
       ),
     ) +
     boxes(page + "See #box(width: 0.75em, height: 0.65em)[#place[X]] here.") +
+    boxes(page + "See #box(width: 0.75em, height: 1em)[#place[X]] here.") +
+    boxes(
+      page +
+      "= Release #box(width: 1em, height: 1em, fill: yellow, radius: 50%)[#place(center + horizon)[#text(0.8em)[2]]]",
+    ) +
+    boxes(page + "= Release #box(width: 1.1em, height: 0.65em)[#place[$x^2$]]") +
     boxes(
       page +
       "= Release #box(width: 1em, height: 1em, fill: yellow, radius: 50%)[#place(center + horizon)[2]]",
@@ -1494,10 +1500,10 @@ test "content placed in an inline box off its line is apart from its paragraph" 
     ) +
     boxes(
       page +
-      "#set enum(numbering: n => box(width: 1em, height: 0.65em)[#place[#n.]])\n+ First\n+ Second",
+      "#set enum(numbering: n => box(width: 1em, height: 1em)[#place[#n.]])\n+ First\n+ Second",
     ),
     content=(
-      #|box 20,60 58.2x26 nowrap
+      #|box 20,60 360x26
       #|  par left spacing 26
       #|    "Before" Libertinus Serif 20 #000000 en
       #|box 78.2,29.16 150x26
@@ -1506,12 +1512,26 @@ test "content placed in an inline box off its line is apart from its paragraph" 
       #|box 78.2,17.16 150x26
       #|  par left spacing 26 indent 69
       #|    "edit" Libertinus Serif 20 #000000 en
-      #|box 228.2,60 45.66x26 nowrap
-      #|  par left spacing 26
+      #|box 20,60 360x26
+      #|  par left spacing 26 indent 208.2
       #|    " after." Libertinus Serif 20 #000000 en
       #|box 20,13.16 360x26
       #|  par left spacing 26
       #|    "See X here." Libertinus Serif 20 #000000 en
+      #|box 20,20 360x26
+      #|  par left spacing 26
+      #|    "See X here." Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,21 131.35x36 heading [title]
+      #|  par left spacing 36
+      #|    "Release " Libertinus Serif 28 #000000 en bold
+      #|    "2" Libertinus Serif 22.4 #000000 en bold
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,11 134.15x36.26 heading [title]
+      #|  par left spacing 36.26 as 107.92%
+      #|    "Release " Libertinus Serif 28 #000000 en bold
+      #|    inline "𝑥²" NewComputerModernMath 28 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|box 20,21 131.35x36 heading [title]
       #|  par left spacing 36
       #|    "Release 2" Libertinus Serif 28 #000000 en bold
@@ -1521,10 +1541,10 @@ test "content placed in an inline box off its line is apart from its paragraph" 
       #|    "Tip first" Libertinus Serif 20 #000000 en
       #|  par left spacing 26 before 11 margin 17.02 indent -17.02 bullet "•"
       #|    "second" Libertinus Serif 20 #000000 en
-      #|box 20,13.16 360x52
+      #|box 20,20 360x59
       #|  par left spacing 26 margin 30 indent -30 number ArabicPeriod from 1
       #|    "First" Libertinus Serif 20 #000000 en
-      #|  par left spacing 26 margin 30 indent -30 number ArabicPeriod from 1
+      #|  par left spacing 26 before 7 margin 30 indent -30 number ArabicPeriod from 1
       #|    "Second" Libertinus Serif 20 #000000 en
       #|
     ),
@@ -3465,7 +3485,6 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
     side: None,
     drawn_over: false,
     last_par: None,
-    extents: page.extents,
     equations: [],
     drawings: [],
     pieces: [],
@@ -3494,6 +3513,7 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
     label: false,
     link: None,
     repeat: None,
+    placed: None,
   }
   collector.walk(page.root, page.root, ctx)
   collector.close()

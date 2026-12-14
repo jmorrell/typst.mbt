@@ -587,6 +587,18 @@ fn continues_line(
     before.ctx.row != item.ctx.row {
     return false
   }
+  // Text placed on its own (`Context::placed`) is on a line with text
+  // placed apart from it only on its baseline: a diagram's labels at other
+  // heights are not, however near. With the text of the line it is placed
+  // in (a badge in a heading), it is as text raised or lowered is.
+  if item.ctx.placed is Some(_) &&
+    line.items
+    .iter()
+    .any(other => other.ctx.placed is Some(_) && !same_placed(other, item)) &&
+    (piece_baseline(pieces, item).unwrap_or(item.y) - line.y).abs() >
+    position_tolerance {
+    return false
+  }
   if item.ctx.piece >= 0 {
     // A piece is on one line: an inline equation of several rows, a
     // fraction's parts, a limit.
@@ -636,6 +648,29 @@ fn continues_line(
   dy < line_down * size &&
   dy > -line_up * size &&
   !(x < line.x1 - line_back * size && dy > line_step * size)
+}
+
+///|
+/// Whether two items are in the same content placed on its own, or both in
+/// none (`Context::placed`).
+fn same_placed(a : Item, b : Item) -> Bool {
+  match (a.ctx.placed, b.ctx.placed) {
+    (None, None) => true
+    (Some(x), Some(y)) => physical_equal(x, y)
+    _ => false
+  }
+}
+
+///|
+/// Whether two lines have no text placed on its own in common, and one has
+/// some (`Context::placed`): they are where each was placed, not lines of
+/// one paragraph.
+fn placed_apart(a : Line, b : Line) -> Bool {
+  (
+    a.items.iter().any(item => item.ctx.placed is Some(_)) ||
+    b.items.iter().any(item => item.ctx.placed is Some(_))
+  ) &&
+  !a.items.iter().any(x => b.items.iter().any(y => same_placed(x, y)))
 }
 
 ///|
@@ -1393,7 +1428,15 @@ fn split_at_leaps(
           false,
         )
     }
-    if parted || (!same && (gap > leap_lines * single || up)) {
+    if parted ||
+      (
+        !same &&
+        (
+          gap > leap_lines * single ||
+          up ||
+          placed_apart(lines[i - 1], lines[i])
+        )
+      ) {
       pieces.push([lines[i]])
     } else {
       pieces[pieces.length() - 1].push(lines[i])
