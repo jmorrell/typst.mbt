@@ -890,7 +890,7 @@ fn marker_properties(marker : Marker?) -> @slide.ParagraphProperties {
     let slot = match bullet {
       Char(mark) =>
         match mark.iter().next() {
-          Some(c) => char_slot(c)
+          Some(c) => char_slot(c, style.lang)
           None => Latin
         }
       _ => Latin

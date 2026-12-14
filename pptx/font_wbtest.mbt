@@ -60,8 +60,9 @@ test "a run's character set is the one of its slot and language" {
   let pick = (hints : FontHints, slot : Slot, lang : String) => {
     charset_of(hints, slot, lang).map(c => c.to_string()).unwrap_or("-")
   }
-  // The language's, also by its three-letter code; Cantonese is
-  // traditional.
+  // The language's, also by its three-letter code, for East Asian and
+  // complex scripts; Cantonese is traditional. Latin text is Latin 1
+  // whatever its language (Serbian is written in two scripts).
   inspect(
     [
       pick(hints, Latin, "en"),
@@ -76,7 +77,7 @@ test "a run's character set is the one of its slot and language" {
       pick(hints, Complex, "heb"),
       pick(hints, Complex, "ar"),
     ].join(" "),
-    content="0 -52 -52 -128 -122 -120 -120 -120 -79 -79 -78",
+    content="0 0 0 -128 -122 -120 -120 -120 -79 -79 -78",
   )
   // Without the language's, several of the slot's tell no script: Latin's.
   inspect(
@@ -90,7 +91,15 @@ test "a run's character set is the one of its slot and language" {
   )
   // A font of one of the slot's is for it, whatever the language.
   let japanese = { ..hints, code_pages: Some((1U << 0) | (1U << 17)), }
-  inspect(pick(japanese, EastAsian, "en"), content="-128")
+  // Korean's two code pages are one script.
+  let korean = {
+    ..hints,
+    code_pages: Some((1U << 0) | (1U << 19) | (1U << 21)),
+  }
+  inspect(
+    [pick(japanese, EastAsian, "en"), pick(korean, EastAsian, "en")].join(" "),
+    content="-128 -127",
+  )
   // A font in the symbol encoding is the symbol character set in every
   // slot; a font with no code pages has none.
   let symbol = { ..hints, code_pages: Some(1U << 31), symbol: true, }
@@ -102,5 +111,27 @@ test "a run's character set is the one of its slot and language" {
       pick({ ..hints, code_pages: None, }, Latin, "en"),
     ].join(" "),
     content="2 2 - -",
+  )
+}
+
+///|
+test "a character is in the slot of its script, else of its language" {
+  let slot = (c : Char, lang : String) => {
+    match char_slot(c, lang) {
+      Latin => "latin"
+      EastAsian => "ea"
+      Complex => "cs"
+    }
+  }
+  inspect(
+    [
+      slot('a', "ja"),
+      slot('甲', "en"),
+      slot('١', "en"),
+      slot('・', "ja"),
+      slot('・', "en"),
+      slot('•', "he"),
+    ].join(" "),
+    content="latin ea cs ea latin cs",
   )
 }

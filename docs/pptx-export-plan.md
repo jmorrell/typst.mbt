@@ -504,14 +504,15 @@ XML.
     has Wingdings) and `charset`. The character set is the symbol one for
     a font whose `cmap` is in the symbol encoding, which shaping maps
     characters through; else, from the font's code pages, the run's
-    language's where the font covers it (two- or three-letter codes:
-    Central European, Cyrillic, Greek, Turkish, Baltic or Vietnamese for
-    Latin; Japanese, Korean, Chinese by script or region for East Asian,
-    Cantonese traditional; Hebrew, Arabic or Thai for complex scripts),
-    else the slot's one where the font covers only one (a Japanese font),
-    Latin 1 first for Latin, else Latin's. A bullet's font gets them too,
-    for its character's slot and the marker's language. Theme fonts get
-    none, nor does the theme.
+    language's where the font covers it, for East Asian and complex
+    scripts (two- or three-letter codes: Japanese, Korean, Chinese by
+    region, Cantonese traditional; Hebrew, Arabic or Thai), else the
+    slot's one where the font covers only one (a Japanese font; Korean's
+    two count as one), Latin 1 first for Latin (a language does not tell
+    Latin's: Serbian is written in two scripts), else Latin's. A bullet's
+    font gets them too, for its character's slot (a character of no
+    script, `・`, in its language's) and the marker's language. Theme
+    fonts get none, nor does the theme.
   - Size, colour with alpha, and BCP-47 `lang` (`lang-REGION`) are written
     on every run. Adjacent pieces with equal style merge into one run.
   - Every run sets `kern="100"`: Typst kerns text of every size, PowerPoint's

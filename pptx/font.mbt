@@ -90,6 +90,8 @@ fn hints_of(ttf : @otf.Face) -> FontHints? {
         }
       3 => FF_SCRIPT
       4 => FF_DECORATIVE
+      // Pictorial.
+      5 => 0
       _ => by_class
     }
   }
@@ -158,9 +160,10 @@ let charsets : ReadOnlyArray[(Int32, Int32)] = [
 ///|
 /// The character set a slot's font is for: the symbol one for a font in
 /// the symbol encoding; else, among the code pages the font covers, the
-/// one of the run's language; else the slot's one (a Japanese font), or
-/// the first of Latin's for Latin; else the first of Latin's; `None`
-/// where the font names no code page.
+/// one of the run's language for East Asian and complex scripts; else
+/// the slot's one (a Japanese font, Korean's two counting as one), or the
+/// first of Latin's for Latin; else the first of Latin's; `None` where
+/// the font names no code page.
 fn charset_of(hints : FontHints, slot : Slot, lang : String) -> Int32? {
   if hints.symbol {
     return Some(2)
@@ -175,16 +178,10 @@ fn charset_of(hints : FontHints, slot : Slot, lang : String) -> Int32? {
   }
   let parts = lang.split("-").map(p => p.to_owned()).collect()
   let primary = language_alias(parts.get(0).unwrap_or("").to_lower())
+  // Text has a language and a region, no script.
   let traditional = primary == "yue" ||
-    parts[1:].iter().any(p => p is ("Hant" | "TW" | "HK" | "MO"))
+    parts[1:].iter().any(p => p is ("TW" | "HK" | "MO"))
   let own = match (slot, primary) {
-    (Latin, "pl" | "cs" | "sk" | "hu" | "ro" | "hr" | "sl" | "bs" | "sq") => [1]
-    (Latin, "ru" | "uk" | "bg" | "sr" | "be" | "mk" | "kk" | "ky" | "tg" | "mn") =>
-      [2]
-    (Latin, "el") => [3]
-    (Latin, "tr" | "az") => [4]
-    (Latin, "lt" | "lv" | "et") => [7]
-    (Latin, "vi") => [8]
     (EastAsian, "ja") => [17]
     (EastAsian, "ko") => [19, 21]
     (EastAsian, "zh" | "yue") => if traditional { [20] } else { [18] }
@@ -199,13 +196,15 @@ fn charset_of(hints : FontHints, slot : Slot, lang : String) -> Int32? {
       return set(bit)
     }
   }
+  // Korean's two code pages are one script.
   let covered = (match slot {
     Latin => latin
-    EastAsian => [17, 18, 20, 19, 21]
+    EastAsian => [17, 18, 20, if covers(19) { 19 } else { 21 }]
     Complex => [6, 5, 16]
   }).filter(covers)
   // Several Chinese, Japanese and Korean pages, or Arabic and Hebrew,
-  // tell no script.
+  // tell no script; nor does a language for Latin (Serbian is written
+  // in two).
   if covered.length() == 1 || (slot is Latin && covered.length() > 0) {
     return set(covered[0])
   }
@@ -232,40 +231,24 @@ fn language_alias(code : String) -> String {
     "snd" => "sd"
     "uig" => "ug"
     "tha" => "th"
-    "rus" => "ru"
-    "ukr" => "uk"
-    "bul" => "bg"
-    "srp" => "sr"
-    "bel" => "be"
-    "mkd" | "mac" => "mk"
-    "kaz" => "kk"
-    "kir" => "ky"
-    "tgk" => "tg"
-    "mon" => "mn"
-    "ell" | "gre" => "el"
-    "tur" => "tr"
-    "aze" => "az"
-    "pol" => "pl"
-    "ces" | "cze" => "cs"
-    "slk" | "slo" => "sk"
-    "hun" => "hu"
-    "ron" | "rum" => "ro"
-    "hrv" => "hr"
-    "slv" => "sl"
-    "bos" => "bs"
-    "sqi" | "alb" => "sq"
-    "lit" => "lt"
-    "lav" => "lv"
-    "est" => "et"
-    "vie" => "vi"
     code => code
   }
 }
 
 ///|
-/// The slot of a run PowerPoint sets a character in, by its script.
-fn char_slot(c : Char) -> Slot {
+/// The slot of a run PowerPoint sets a character in, by its script; a
+/// character of no script (`・`) is in its language's.
+fn char_slot(c : Char, lang : String) -> Slot {
   match @unicode.script(c) {
+    "Common" | "Inherited" =>
+      match
+        language_alias(
+          lang.split("-").next().unwrap_or("").to_lower().to_owned(),
+        ) {
+        "ja" | "ko" | "zh" | "yue" => EastAsian
+        "he" | "yi" | "ar" | "fa" | "ur" | "ps" | "sd" | "ug" | "th" => Complex
+        _ => Latin
+      }
     "Han" | "Hiragana" | "Katakana" | "Hangul" | "Bopomofo" | "Yi" => EastAsian
     "Arabic"
     | "Hebrew"
