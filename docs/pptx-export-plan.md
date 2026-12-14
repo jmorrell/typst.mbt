@@ -489,15 +489,21 @@ XML.
   - The face is named by its legacy family (name ID 1) plus `b`/`i`. Static
     weights other than regular and bold have their own legacy family (e.g.
     "Inter SemiBold"), so they keep their weight. A variable font at a
-    named instance (`fvar`) takes the legacy family Windows lists for it:
-    the typographic family (name ID 16, else 1) and the instance's name,
-    less "Regular", "Italic" or "Oblique" and a "Bold" at weight 700, which
-    are `b`/`i` ("Cantarell Light", "Cantarell" bold). The optical size
-    axis counts at its default, as PowerPoint does not set it by size, and
-    axes Typst does not set at theirs. Other instances count as bold from
-    a `wght` of 600 and warn at weights other than 400 and 700. How
-    PowerPoint on macOS resolves an instance's legacy family is not yet
-    checked.
+    named instance (`fvar`) takes the legacy family Windows builds for it:
+    the typographic family (name ID 16, else 1) and the names the style
+    table (`STAT`) gives the instance's coordinates, in its axis order and
+    less the elidable ones, a weight of 400 or 700 and italic, which are
+    `b`/`i` ("Cantarell Light", "Bahnschrift SemiCondensed" bold, "Fraunces
+    9pt SemiBold"); without a style table, the instance's own name less
+    those words. Coordinates are clamped to the axes' ranges; the optical
+    size counts at its default where an instance has it, as PowerPoint
+    does not set it by size, else at Typst's. Names are in English where
+    the font has them. Other coordinates take the nearest of regular and
+    bold (bold from a `wght` of 600; italic from `ital` or `slnt`) and
+    warn at weights other than 400 and 700. Known limits: GDI names stop
+    at 31 characters ("Source Serif 4 Variable Semibold" is 32), and how
+    PowerPoint resolves an instance's legacy family, on Windows and on
+    macOS, is not yet checked.
   - Size, colour with alpha, and BCP-47 `lang` (`lang-REGION`) are written
     on every run. Adjacent pieces with equal style merge into one run.
   - Every run sets `kern="100"`: Typst kerns text of every size, PowerPoint's

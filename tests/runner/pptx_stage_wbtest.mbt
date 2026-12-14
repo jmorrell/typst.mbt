@@ -431,15 +431,25 @@ fn pptx_faces(fonts : Array[String], body : String) -> String? {
 ///|
 test "a variable font's named instances keep their legacy families" {
   guard pptx_faces(
-      ["Cantarell-VF.otf", "SourceSerif4Variable-Roman.otf"],
+      [
+        "Cantarell-VF.otf", "SourceSerif4Variable-Roman.otf", "MonaSansVF[wdth,wght,opsz,ital].ttf",
+        "Fraunces[SOFT,WONK,opsz,wght].ttf",
+      ],
       (
         #|#set text(font: "Cantarell")
         #|#text(weight: 300)[Light] #text(weight: 700)[Bold] #text(weight: 800)[Extra]
+        #|#text(variations: (wght: 900))[Heavy]
         #|
         #|#text(weight: 500)[Medium]
         #|
         #|#set text(font: "Source Serif 4")
-        #|#text(weight: 600)[Semibold] #text(weight: 400, style: "normal")[Regular]
+        #|#text(weight: 600)[Semibold] #text(weight: 400)[Regular]
+        #|
+        #|#set text(font: "Mona Sans", size: 20pt)
+        #|#text(weight: 600)[Semibold] #text(style: "italic")[Italic] #text(weight: 700, stretch: 87.5%)[Bold]
+        #|
+        #|#set text(font: "Fraunces", size: 11pt)
+        #|#text(weight: 600)[SemiBold]
       ),
     )
     is Some(faces) else {
@@ -454,9 +464,17 @@ test "a variable font's named instances keep their legacy families" {
       #|+mn-lt
       #|Cantarell Extra Bold
       #|+mn-lt
+      #|Cantarell Extra Bold
+      #|+mn-lt
       #|Source Serif 4 Variable Semibold
       #|Source Serif 4 Variable
-      #|warning: PowerPoint shows a variable font at regular or bold weight only
+      #|Mona Sans VF Display SemiBold
+      #|Mona Sans VF Display
+      #|Mona Sans VF Display +i
+      #|Mona Sans VF Display
+      #|Mona Sans VF SemiCondensed +b
+      #|Fraunces 9pt SemiBold
+      #|warning: PowerPoint shows a variable font only at its named instances
     ),
   )
 }

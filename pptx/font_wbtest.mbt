@@ -50,51 +50,51 @@ test "a variable font's named instance is the one its variations select" {
     (301, [600.0, 8.0]),
     (302, [400.0, 20.0]),
     (303, [600.0, 20.0]),
+    (304, [1000.0, 30.0]),
   ])
-  let pick = (set : Array[(String, Double)]) => {
+  let pick = (fvar : Bytes, set : Array[(String, Double)]) => {
     match instance_of(fvar[:], set) {
-      Some({ subfamily, weight: Some(weight), }) =>
-        "\{subfamily} at \{weight.to_int()}"
-      Some({ subfamily, weight: None, }) => "\{subfamily}"
+      Some(i) => {
+        let coords = i.coords.map(c => c.to_string()).join("/")
+        "\{i.subfamily} at \{coords}"
+      }
       None => "none"
     }
   }
   inspect(
     [
       // Optical size is the default, whatever the text's size.
-      pick([("wght", 600.0), ("opsz", 11.0)]),
+      pick(fvar, [("wght", 600.0), ("opsz", 11.0)]),
       // Unset axes are at their defaults.
-      pick([("opsz", 30.0)]),
+      pick(fvar, [("opsz", 9.0)]),
       // A weight with no instance.
-      pick([("wght", 500.0)]),
+      pick(fvar, [("wght", 500.0)]),
       // A later variation wins.
-      pick([("wght", 500.0), ("wght", 600.0)]),
+      pick(fvar, [("wght", 500.0), ("wght", 600.0)]),
+      // Within the axis's range.
+      pick(fvar, [("wght", 1200.0), ("opsz", 30.0)]),
     ].join(", "),
-    content="303 at 600, 302 at 400, none, 303 at 600",
+    content="303 at 600/20, 302 at 400/20, none, 303 at 600/20, 304 at 1000/30",
   )
-  // A table cut short has no instances.
-  inspect(instance_of(fvar[:30], [("wght", 600.0)]) is None, content="true")
-}
-
-///|
-test "a named instance's legacy family takes the instance's name, less regular, bold and italic" {
-  let face = (subfamily : String, weight : Double?) => {
-    let (family, bold, italic) = instance_face(
-      "Family", subfamily, weight, false,
-    )
-    "\{family}\{if bold { " +b" } else { "" }}\{if italic { " +i" } else { "" }}"
-  }
+  // No instance at the default optical size: Typst's.
+  let display = fvar_of([("wght", 400.0), ("opsz", 0.0)], [
+    (300, [400.0, 20.0]),
+    (301, [600.0, 20.0]),
+  ])
+  inspect(
+    pick(display, [("wght", 600.0), ("opsz", 20.0)]),
+    content="301 at 600/20",
+  )
+  // A table cut short, with no axes or of another version has none.
   inspect(
     [
-      face("Regular", Some(400.0)),
-      face("SemiBold", Some(600.0)),
-      face("Bold", Some(700.0)),
-      face("Bold Italic", Some(700.0)),
-      face("Light Italic", Some(300.0)),
-      face("Condensed Bold", Some(700.0)),
-      face("Extra Bold", Some(800.0)),
-      face("Display Condensed", Some(400.0)),
+      pick(fvar[:30].to_owned(), [("wght", 600.0)]),
+      pick(fvar_of([], [(300, [])]), []),
+      pick(
+        Bytes::makei(fvar.length(), i => if i == 1 { b'\x02' } else { fvar[i] }),
+        [("wght", 600.0)],
+      ),
     ].join(", "),
-    content="Family, Family SemiBold, Family +b, Family +b +i, Family Light +i, Family Condensed +b, Family Extra Bold, Family Display Condensed",
+    content="none, none, none",
   )
 }
