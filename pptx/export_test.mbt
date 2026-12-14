@@ -1753,7 +1753,8 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
   // phrase keeps its bullet on the left, and an Arabic paragraph with an
   // English word is right to left. A list label, paragraphs side by side,
   // boxes in a line and an equation with a boxed word in it do not decide
-  // it; numbers read left to right in either direction.
+  // it; numbers read left to right in either direction. Paragraphs that
+  // share a PowerPoint paragraph each read in their own direction.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -1775,6 +1776,8 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|#box[#text(lang: "ar")[سلام]]#h(6pt)#box[Welcome to Typst]
       #|
       #|$ #box(stroke: 0.5pt, inset: 2pt)[#text(lang: "ar")[سعر]] = x + y + 100 $
+      #|
+      #|#stack(spacing: 0.5em, [Many English words come first here], [#text(lang: "ar")[مرحبا بكم في Typst اليوم]])
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -1806,6 +1809,7 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|rtl: 202|6
       #|ltr: سلام| |Welcome to Typst
       #|ltr: سعر| |=| |𝑥| |+| |𝑦| |+| |100
+      #|ltr: Many English words come first here|مرحبا| |بكم| |في| Typst |اليوم
     ),
   )
 }

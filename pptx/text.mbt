@@ -660,7 +660,7 @@ fn plan_text(
             for piece in split_at_gaps(held) {
               // A paragraph of its own has its own direction.
               piece.rtl = base_rtl(piece.items, page.lines)
-              read_lines(piece)
+              read_lines(piece, page.lines)
               // DrawingML raises and lowers text only as a superscript or a
               // subscript, smaller.
               if shifted(piece) is Some(item) &&
@@ -1811,6 +1811,32 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 /// whether most of its text, leaving out code, is in a language written
 /// right to left.
 fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
+  if par_rtl(items, lines) is Some(rtl) {
+    return rtl
+  }
+  let mut rtl = 0
+  let mut ltr = 0
+  for item in items {
+    guard !item.ctx.code else { continue }
+    let n = item.text.length()
+    if item.lang_rtl {
+      rtl += n
+    } else {
+      ltr += n
+    }
+  }
+  if rtl == ltr {
+    items[0].lang_rtl
+  } else {
+    rtl > ltr
+  }
+}
+
+///|
+/// The direction layout set the deepest paragraph in (`Mark::Line`) whose
+/// lines hold all of `items` but a list label's; `None` where there is
+/// none (text on no line, paragraphs side by side).
+fn par_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
   let body = items.filter(item => !item.ctx.label)
   let body = if body.is_empty() { items } else { body }
   let mut shared : ArrayView[MarkedLine]? = None
@@ -1831,24 +1857,9 @@ fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
       },
     )
   }
-  if shared is Some([.., line]) {
-    return line.rtl
-  }
-  let mut rtl = 0
-  let mut ltr = 0
-  for item in items {
-    guard !item.ctx.code else { continue }
-    let n = item.text.length()
-    if item.lang_rtl {
-      rtl += n
-    } else {
-      ltr += n
-    }
-  }
-  if rtl == ltr {
-    items[0].lang_rtl
-  } else {
-    rtl > ltr
+  match shared {
+    Some([.., line]) => Some(line.rtl)
+    _ => None
   }
 }
 

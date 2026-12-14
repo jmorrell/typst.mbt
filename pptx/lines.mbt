@@ -387,9 +387,12 @@ fn split_lines(
       rule.y + rule.thickness / 2.0,
     )
   }
+  // A line is read in its paragraph's direction, which a PowerPoint
+  // paragraph of several may not have.
   for line in lines {
-    line.rtl = directions(line.items, base_rtl)
-    line.logical = reading_order(line.items, line.rtl, base_rtl)
+    let base = par_rtl(line.items, par_lines).unwrap_or(base_rtl)
+    line.rtl = directions(line.items, base)
+    line.logical = reading_order(line.items, line.rtl, base)
   }
   lines
 }
@@ -469,7 +472,7 @@ fn piece_baseline(pieces : Array[Double], item : Item) -> Double? {
 /// (`linear_stacks`), and synthesized scripts at the size of the text
 /// beside them in their piece (`restore_script_sizes`). Until then the
 /// lines are as Typst drew them (`split_lines`).
-fn read_lines(unit : TextUnit) -> Unit {
+fn read_lines(unit : TextUnit, par_lines : Array[Array[MarkedLine]]) -> Unit {
   for line in unit.lines {
     // An equation raised or lowered on a line on layout's baseline is on
     // it in PowerPoint (`shifted`): its ink is where it is drawn.
@@ -488,8 +491,9 @@ fn read_lines(unit : TextUnit) -> Unit {
     linear_stacks(line, unit.rules)
     equation_scripts(line)
     restore_script_sizes(line)
-    line.rtl = directions(line.items, unit.rtl)
-    line.logical = reading_order(line.items, line.rtl, unit.rtl)
+    let base = par_rtl(line.items, par_lines).unwrap_or(unit.rtl)
+    line.rtl = directions(line.items, base)
+    line.logical = reading_order(line.items, line.rtl, base)
   }
 }
 

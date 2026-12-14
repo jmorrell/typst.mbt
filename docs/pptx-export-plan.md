@@ -322,7 +322,8 @@ XML.
     line are paragraphs of their own); each paragraph split off has its
     own. Where there is none (text on no line, a display equation's, or
     paragraphs that share a PowerPoint paragraph), it is the direction of
-    the language of most of the text outside code. Known limit: a neutral item
+    the language of most of the text outside code; each line still reads
+    in its own paragraph's direction. Known limit: a neutral item
     at the edge of a span in another direction (the brackets of
     `#text(lang: "ar")[(سلام)]` in English) cannot tell its direction, as
     it has no strong letter and one glyph.
