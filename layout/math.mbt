@@ -34,7 +34,7 @@ pub fn layout_equation_inline(
   if items.is_empty() {
     items.push(Frame(@library.Frame::soft(@library.Axes::zero_size())))
   }
-  for item in items {
+  for i, item in items {
     guard item is Frame(frame) else { continue }
     let slack = @library.ParElem::leading_in(styles).resolve(styles).times(0.7)
     let { top: t, bottom: b, } = font.edges(
@@ -47,6 +47,27 @@ pub fn layout_equation_inline(
     let descent = b.max(frame.descent() - slack)
     frame.translate(@library.Point::with_y(ascent - frame.baseline()))
     frame.set_size({ ..frame.size(), y: ascent + descent, })
+    // The equation's room on its line (not upstream; see `@library.Mark`).
+    // As the paragraph has it: weak spacing next to weak spacing is the
+    // widest of them (`InlineCollector::push_item`).
+    let mut after = @library.Abs::zero()
+    let mut weak_run : @library.Abs? = None
+    for space in items[i + 1:] {
+      match space {
+        Space(width, true) =>
+          weak_run = Some(weak_run.map(w => w.max(width)).unwrap_or(width))
+        Space(width, false) => {
+          after = after + weak_run.unwrap_or_default() + width
+          weak_run = None
+        }
+        Frame(_) => break
+      }
+    }
+    after = after + weak_run.unwrap_or_default()
+    frame.push(
+      @library.Point::zero(),
+      Mark(InlineEquation(frame.size(), frame.baseline(), after)),
+    )
   }
   items
 }
@@ -148,8 +169,10 @@ pub fn layout_equation_block(
   } else {
     [full_equation_builder]
   }
+  mark_equation_rows(equation_builders)
   guard elem.numbering(styles) is Some(numbering) else {
     let frames = equation_builders.map(b => b.build_aligned())
+    mark_equation_parts(frames, equation_builders)
     return @library.Fragment::frames(frames)
   }
   let pod = @library.LayoutRegion::new(
@@ -198,7 +221,49 @@ pub fn layout_equation_block(
       full_number_width,
     )
   })
+  mark_equation_parts(frames, equation_builders)
   @library.Fragment::frames(frames)
+}
+
+///|
+/// Mark each row of an equation broken across regions (not upstream; see
+/// `@library.Mark`), in its own frame, before the regions' frames are built
+/// of them.
+fn mark_equation_rows(builders : Array[MathRunFrameBuilder]) -> Unit {
+  let rows = builders.fold(init=0, (n, b) => n + b.frames.length())
+  guard builders.iter().all(b => b.frames.length() < rows) else { return }
+  let mut row = 0
+  for builder in builders {
+    for entry in builder.frames {
+      let (frame, _) = entry
+      let kind : @library.MarkKind = EquationRow(row)
+      frame.prepend(@library.Point::zero(), Mark(Start(kind)))
+      frame.push(@library.Point::with_x(frame.width()), Mark(End(kind)))
+      row += 1
+    }
+  }
+}
+
+///|
+/// Mark the rows that each region holds of an equation broken across
+/// regions (not upstream; see `@library.Mark`). An empty region holds none,
+/// and an equation that one region holds whole is not broken.
+fn mark_equation_parts(
+  frames : Array[@library.Frame],
+  builders : Array[MathRunFrameBuilder],
+) -> Unit {
+  guard frames.length() > 1 else { return }
+  let rows = builders.fold(init=0, (n, b) => n + b.frames.length())
+  let mut first = 0
+  for i, frame in frames {
+    let end = first + builders[i].frames.length()
+    if end > first && end - first < rows {
+      let kind : @library.MarkKind = EquationPart(first~, end~, rows~)
+      frame.prepend(@library.Point::zero(), Mark(Start(kind)))
+      frame.push(@library.Point::with_x(frame.width()), Mark(End(kind)))
+    }
+    first = end
+  }
 }
 
 ///|
@@ -262,7 +327,15 @@ fn add_equation_number(
       End => align_baselines(last, number)
     }
   }
+  // The number is not part of the equation; layout marks it for exporters
+  // that need to tell (not upstream; see `@library.Mark`).
+  let number_width = number.width()
+  equation.push(@library.Point::new(x, y), Mark(Start(EquationNumber)))
   equation.push_frame(@library.Point::new(x, y), number)
+  equation.push(
+    @library.Point::new(x + number_width, y),
+    Mark(End(EquationNumber)),
+  )
   equation
 }
 

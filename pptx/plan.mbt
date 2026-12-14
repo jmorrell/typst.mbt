@@ -123,6 +123,7 @@ fn plan_deck(
   pages : Array[PageModel],
   options : PptxOptions,
   warnings : Warnings,
+  rows? : EquationRows,
 ) -> DeckPlan {
   let (width, height) = plan_sizes(pages, warnings)
   let fills = plan_fills(pages, warnings)
@@ -132,6 +133,8 @@ fn plan_deck(
   let master_background = if shared { fills[0] } else { None }
   let media = Media::new()
   let columns = table_columns(pages)
+  // What the rows of broken equations draw, on every page walked.
+  let rows = rows.unwrap_or_else(() => equation_rows(pages))
   let marks = pages.map(page => PageMarks::of(page.pdfpc))
   // The hidden heading that the first subslide of a slide shows as its
   // title. Touying hides the heading on that subslide only, and hides what
@@ -142,7 +145,7 @@ fn plan_deck(
     let geoms = plan_shapes(page, fit, warnings)
     let tables = plan_tables(page, fit, columns, geoms, warnings)
     let pictures = plan_pictures(page, fit, media, warnings)
-    let boxes = plan_text(page, fit, geoms, tables.slots, warnings)
+    let boxes = plan_text(page, fit, geoms, tables.slots, rows, warnings)
     let seated = seat_cells(boxes, tables, geoms, pictures)
     let later = continues(marks, i)
     let hidden = if later {

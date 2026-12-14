@@ -236,10 +236,13 @@ fn PptxText::frame(self : PptxText, frame : @library.Frame) -> Int32 {
 /// The text a slide shows: its runs and its equations, the numbers of its
 /// numbered paragraphs and its letter or digit bullets. The fallback that
 /// `mc:AlternateContent` holds for viewers without equations is not
-/// counted: it repeats the equation.
+/// counted: it repeats the equation. Nor is a phantom's (`m:phant`) with
+/// `m:show` off, which takes room and shows nothing.
 fn PptxText::slide(self : PptxText, xml : String) -> Unit {
   // The depth of `mc:Fallback` elements: inside one, nothing counts.
   let mut fallback = 0
+  // The phantoms the text is in: whether each shows its content.
+  let phantoms : Array[Bool] = []
   let mut text = false
   // A paragraph's level and numbering scheme (its type and start).
   let mut level = 0
@@ -261,7 +264,7 @@ fn PptxText::slide(self : PptxText, xml : String) -> Unit {
   while at < xml.length() {
     guard xml[at:].find("<") is Some(offset) else { break }
     let start = at + offset
-    if text && fallback == 0 {
+    if text && fallback == 0 && phantoms.iter().all(shown => shown) {
       self.add(pptx_unescape(xml[at:start].to_owned()))
     }
     guard xml[start:].find(">") is Some(close) else { break }
@@ -273,6 +276,12 @@ fn PptxText::slide(self : PptxText, xml : String) -> Unit {
       "mc:Fallback" => if !empty { fallback += 1 }
       "/mc:Fallback" => if fallback > 0 { fallback -= 1 }
       _ if fallback > 0 => ()
+      "m:phant" => if !empty { phantoms.push(true) }
+      "/m:phant" => phantoms.pop() |> ignore
+      // A phantom's own property; `m:show` is on unless it says off.
+      "m:show" if phantoms.last() is Some(_) =>
+        phantoms[phantoms.length() - 1] = !(pptx_attr(tag, "m:val")
+          is Some("0" | "off" | "false"))
       "a:t" | "m:t" => text = !empty
       "/a:t" | "/m:t" => text = false
       "p:txBody" | "a:txBody" => numbers = Array::make(9, None)

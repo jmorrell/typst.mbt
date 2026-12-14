@@ -602,6 +602,10 @@ pub impl Fingerprint for Destination with fn fingerprint(self, state) {
 /// Upstream keeps the items in a `LazyHash`; frames are mutable objects
 /// here, so the items are hashed on every call (owners of immutable frames
 /// cache the result, like [Tiling]).
+///
+/// Marks are left out (not upstream; see [Mark]): what is derived from a
+/// frame's fingerprint, such as the location of an element holding a
+/// tiling, is upstream's.
 pub impl Fingerprint for Frame with fn fingerprint(self, state) {
   state.write_size(self.size)
   match self.baseline {
@@ -611,10 +615,12 @@ pub impl Fingerprint for Frame with fn fingerprint(self, state) {
       state.write_abs(baseline)
     }
   }
-  state.write_usize(self.items.length())
+  state.write_usize(self.content_len())
   for entry in self.items {
-    state.write(entry.0)
-    state.write(entry.1)
+    if !(entry.1 is Mark(_)) {
+      state.write(entry.0)
+      state.write(entry.1)
+    }
   }
   state.write_discriminant(
     match self.kind {
@@ -655,6 +661,46 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
     Tag(tag) => {
       state.write_discriminant(5)
       state.write(tag)
+    }
+    // Not upstream ([Mark]).
+    Mark(mark) => {
+      state.write_discriminant(6)
+      let kind = (kind : MarkKind) => {
+        match kind {
+          EquationNumber => state.write_discriminant(0)
+          EquationPart(first~, end~, rows~) => {
+            state.write_discriminant(1)
+            state.write_usize(first)
+            state.write_usize(end)
+            state.write_usize(rows)
+          }
+          EquationRow(row) => {
+            state.write_discriminant(2)
+            state.write_usize(row)
+          }
+        }
+      }
+      match mark {
+        Start(k) => {
+          state.write_discriminant(0)
+          kind(k)
+        }
+        End(k) => {
+          state.write_discriminant(1)
+          kind(k)
+        }
+        Hidden(size, baseline) => {
+          state.write_discriminant(2)
+          state.write_size(size)
+          state.write_abs(baseline)
+        }
+        InlineEquation(size, baseline, after) => {
+          state.write_discriminant(3)
+          state.write_size(size)
+          state.write_abs(baseline)
+          state.write_abs(after)
+        }
+      }
     }
   }
 }

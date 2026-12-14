@@ -14,6 +14,10 @@
   preserve shared nodes and their spans. `synthesize` and `synthesize_ranges`
   are for fresh trees, not nodes in a `Source`. See the contract in
   [syntax/node.mbt](syntax/node.mbt) and the `reparse` stage.
+- Frames may carry marks (`@library.Mark`, not upstream): structure that
+  layout states for exporters. Marks must not change any decision layout
+  makes, nor upstream's frames once they are left out. See
+  [the contract](docs/export-marks.md) before adding one.
 - Frames are mutable with copy-on-write items. Translate upstream
   `frame.clone()` literally and do not reuse a frame after moving it into a
   group or fragment. `Regions` are immutable (`regions = regions.next()`).

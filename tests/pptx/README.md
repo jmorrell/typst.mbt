@@ -89,7 +89,7 @@ The harness is not in CI: it needs PowerPoint and a logged-in user.
 
 ### Results (PowerPoint 16.115, macOS)
 
-20 of 34 pages pass (the first run passed 9 of the 24 pages it had). The
+21 of 34 pages pass (the first run passed 9 of the 24 pages it had). The
 rest differ in these ways:
 
 - **Whole points** (`lines` 1–3). PowerPoint rounds exact line spacing
@@ -105,24 +105,66 @@ rest differ in these ways:
   is 2pt higher than Typst's, and the rows keep Typst's heights. They
   grew 1.7pt each before, moving every row below.
 - **Inline fractions** (`spacing` 11): PowerPoint draws an inline
-  fraction larger than Typst (about 1.15em above the baseline against
-  0.72em at 16pt), and grows the line for it: the first line is 4.5pt
-  low, the second 6.9pt.
+  fraction as Typst does (its ink is 23.3pt tall on both sides), but
+  grows the line further than the ink and the headroom the line model
+  gives it: the first line is 4.5pt low, the second 6.9pt. Its line box
+  follows Cambria Math's metrics rather than the ink: at 20pt the
+  fraction `1/2` reaches its numerator's baseline plus the font's ascent
+  (0.778em of the numerator) above the baseline, within 0.3pt.
 - **Display equations** (`equations`, `lines` 4–8) land within 1pt where
   PowerPoint sets the equation as Typst does (`equations` p2–p4, `lines`
   4, 6–8). The rest is PowerPoint's own math layout:
-  - A nested fraction is not shrunk, so p1's equation is taller.
-  - Matrix delimiters hug their entries, and columns are spaced wider:
-    `cGp`/`cSp` are ignored, a known limit (p3).
-  - Inline matrices and cases are not shrunk, a known limit (p3).
+  - Parts that Typst sets smaller than PowerPoint would (a display
+    equation's nested fractions, inline matrices and cases) are written
+    at Typst's size (`m:argSz`), so p1's equation is as tall as Typst's,
+    within 0.5pt, where it was 14pt taller. PowerPoint sets it 12pt
+    narrower than Typst, spacing it tighter around its fractions (6pt
+    each side, 4.8pt before the smaller nested fraction), and the
+    inline fractions below it grow their lines (see above).
+  - Matrix delimiters hug their entries, and columns and rows are
+    spaced PowerPoint's way: `cGp`, `cSp`, `rSp` and their rules are
+    ignored, a known limit (p3, and the cases on p4).
   - Brace labels sit further from the brace (p5, about 12pt).
   - The second aligned equation on p6 is 3.6pt shorter.
   - A superscript in a display equation (`lines` 5) is drawn a little
     lower than the 0.15em of headroom the line model gives it: 0.6pt,
     and the line below is 1.4pt high.
-- **Links** (`terms` p3): PowerPoint draws hyperlinks underlined in the
-  theme's hyperlink colour, a known limit (§3.4). The underline of the
-  wrapped URL is an extra band.
 
 PowerPoint doesn't hyphenate, a known limit (§3.2). The fixtures leave
 hyphenation off (no justified text), so it doesn't show here.
+
+### Real decks
+
+The harness also takes any document. The touying decks of the `packages`
+stage (`tests/packages/docs/touying/`, after `scripts/packages.sh`) run
+through it unchanged except for their fonts: a wrapper per deck sets the
+text, code and math fonts to ones PowerPoint has, then includes the deck.
+
+```sh
+mkdir -p target/pptx-real/src
+for f in tests/packages/docs/touying/*.typ; do
+  n=$(basename "$f" .typ); [ "$n" = error-heading-level ] && continue
+  printf '#set text(font: "Calibri")\n#show raw: set text(font: "Consolas")\n#show math.equation: set text(font: "Cambria Math")\n#include "/%s"\n' \
+    "$f" >"target/pptx-real/src/$n.typ"
+done
+TYPST_ROOT=$PWD TYPST_PACKAGE_PATH=$PWD/.repos/typst-packages \
+  scripts/pptx_powerpoint.sh target/pptx-real/src/*.typ
+```
+
+The decks aren't in the reference, so the run ends in "new fixture" lines
+and exit status 1. The first run (12 decks, 354 pages) passed 186 pages.
+Two causes seen on the failing pages were fixed since (the pages weren't
+counted by cause): a numbered equation in touying, which rebuilds
+equations at one call site, fell back to text, and so did every equation
+with `#pause` on its earlier subslides (`hide`, now a phantom). The
+largest cause left was the link colour: touying's outlines, navigation
+bars and sidebars are internal links, which PowerPoint drew blue and
+underlined. Links now keep Typst's look (§3.4): `long-generated` went
+from 2 to 57 of its 87 pages, `theme-aqua` from 14 to 15 of 21, and
+`theme-dewdrop`'s links match, though its pages still differ in the
+navigation bar's extent. What remains:
+
+- **Outline entries:** fewer leader dots, and PowerPoint wraps the entries
+  elsewhere (`long-generated` p3).
+- **Aligned equations:** rows 1–2pt closer each, as in `equations` p6.
+- **Small offsets** of 1 to 3pt: lines with inline math, title baselines.

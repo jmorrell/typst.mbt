@@ -454,10 +454,11 @@ XML.
     100%: its text lines keep their places, and a line with a taller
     equation grows instead of running into the line above. Each line
     grows as a display equation's does, to its equations' ink and
-    headroom (`set_lines`), which places the paragraphs after it; an
-    inline fraction PowerPoint draws larger than Typst (about 1.15em
-    above the baseline against Typst's 0.72em at 16pt), which no model
-    of Typst's ink sees.
+    headroom (`set_lines`), which places the paragraphs after it. An
+    inline fraction's line PowerPoint grows beyond its ink and that
+    headroom: its line box follows Cambria Math's metrics, not the ink
+    (tests/pptx/README.md), which this model of Typst's ink does not
+    see.
   - Viewers put the first baseline at `box top + line height − descent`,
     where the descent is their own, not the font's. PowerPoint 16.115 puts
     it a quarter of the line's height above its bottom, with exact and
@@ -881,9 +882,11 @@ XML.
       character; matrices and vectors are `m:m` in their delimiters, cases
       an `m:eqArr` after a brace, each row aligned at its start (`&`
       first, as Typst starts the rows at the left) unless the rows align
-      themselves; PowerPoint 16.115 spaces a matrix's columns its own
-      way, ignoring `cGp`, `cGpRule` and `cSp` (measured: wider than
-      Typst's 0.5em, the same with any of them), so none are written;
+      themselves; PowerPoint 16.115 spaces a matrix's columns and the
+      rows of matrices and equation arrays its own way, ignoring `cGp`,
+      `cGpRule`, `cSp`, `rSp` and `rSpRule` (measured: columns wider than
+      Typst's 0.5em, rows 1.17em apart at 24pt, the same with any of
+      them), so none are written;
       fractions are `m:f` (`skw`, `lin` with
       the parentheses layout puts back, `noBar` for a binomial); roots,
       accents, over/underlines (`m:bar`), braces (`m:groupChr`, with the
@@ -903,11 +906,44 @@ XML.
       Typst keeps it:
       beside text or a fence, where neither piece's class spaces them; a
       `text` fill inside the equation colours its runs;
-    - PowerPoint scales math by TeX's styles, at Cambria Math's factors
-      (73%, 60%): scripts, limits and inline fractions a level smaller, a
-      root's degree at script-script, matrices not at all. It never scales
-      `m:nor` text, so text is written at the size of the math at its
-      place (`MathText::scaled`);
+    - sizes are Typst's. Where Typst sets a part at another size than
+      what is around it (a fraction's or binomial's parts, scripts and
+      limits, a brace's label, cells, a root's index, `script(..)` and
+      the like), the reader marks each of its pieces with that size from
+      Typst's style chain (`Formula::Sized`, `MathReader::sized_atoms`),
+      as Typst's styles are on each item: its line breaks, alignment
+      points and operators stay pieces of the row, and neighbours of one
+      size are one piece (`join_runs`); sizes set inside delimiters stay. A size is
+      Typst's, not a step: a part set inside another keeps its own
+      (`at_size`). The writer tracks the level PowerPoint
+      sets each argument at and, where Typst's differs, writes `m:argSz`
+      on the argument (`MathText::enter`), or puts a piece of a row in an
+      `m:box` that does. PowerPoint's own levels, measured in PowerPoint
+      16.115 at Cambria Math's factors (73%, 60%): scripts, limits and an
+      `m:nary`'s limits a level smaller; a fraction's parts (`m:f` with a
+      bar, `noBar` or `skw`) at the fraction's level in a display
+      equation, nested or in a script, unlike TeX, and a level smaller in
+      an inline one; a linear fraction's parts, matrix cells and
+      equation-array rows at their level; a root's degree at
+      script-script. `m:argSz` moves an argument that many levels from
+      where PowerPoint would set it, up or down, to script-script at the
+      smallest (measured: down on scripts, fractions, matrix cells and
+      boxes, up on scripts, fractions and boxes). So a display
+      equation's nested fractions and its fractions in scripts, an inline
+      matrix's cells and cases' rows are written a level smaller, a
+      bottom accent (a limit to PowerPoint) and an inline `display(..)`
+      fraction's parts a level larger. An operator's name given a size of
+      its own keeps it (`m:fName`'s `m:argSz`). A large operator given
+      one is set at it with an operand at that size (`script(sum x)`, in
+      an `m:box`); one whose operand is outside it keeps the size around
+      it, as `m:nary` gives its sign no size apart from its operand's,
+      and its limits keep theirs (`with_operand`).
+      PowerPoint never scales `m:nor` text, under `m:argSz` neither, so
+      text is written at its size in Typst (`MathText::scaled`), by
+      Typst's math font's factors (New Computer Modern Math's 70% and
+      50%, `EquationPlan::scales`). So levels match Typst's, and math
+      glyphs' sizes match within Cambria Math's factors against the
+      font's, while text matches in points;
     - a box holding a display equation alone is its line as PowerPoint
       sets it (`math_line`), anchored at the middle: PowerPoint sets the
       equation to heights of its own, and centred it stays beside its
@@ -924,8 +960,75 @@ XML.
     structure for (`box`, `context`, images), keeps the equation as text
     (linearised runs, §3.2) with a warning; so do warnings for what OMML
     leaves out only when the equation is OMML. A numbered equation's
-    number is the text whose glyphs come from none of the equation's
-    content: it stays text beside the equation.
+    number is not part of it: layout lays the number out apart and adds
+    it after the content in each region (`add_equation_number`), and
+    marks it there (`Mark::Start(EquationNumber)` … `Mark::End`, see
+    [export marks](export-marks.md)). The walker makes the marked items an
+    `EquationNumber` block. Nothing is inferred from spans, characters or
+    places, so show rules, `context`, numbering functions of any kind and
+    rebuilt equations (touying) make no difference. The number is a
+    paragraph of its own whose box hugs it, beside an equation of several
+    lines, in a heading, in a grid cell or laid out as a block too. An
+    equation in a number (a numbering may give one) stays an inline
+    equation; what a number draws (a box's fill) is drawn, and what it
+    hides is not the equation's.
+  - A display equation broken across regions (columns, pages) is an
+    equation in each, where Typst lays out its part: layout marks the rows
+    each region holds of all its rows (`Mark::Start(EquationPart(..))`),
+    and each part is the formula of those lines, with its number if it
+    has one, in a heading too. The lines are the reader's only if they are
+    as many as layout's rows (a line break at the end makes none, after
+    spaces, weak spacing and what layout ignores, and an element that is
+    no piece of the formula keeps its row), and each line draws what
+    layout's row draws (`rows_drawn`): layout marks each row of a broken
+    equation (`Mark::Start(EquationRow(..))`), and what each draws, on
+    every page, is known before the pages are planned (`equation_rows`).
+    Otherwise the equation is text. The count is not enough: layout may
+    break where the reader does not (a fence around a line break, an
+    equation in it), and with as many rows one region could show another's,
+    whatever its source (a `let`, an operator's name). Every line must
+    tell: one that holds what the reader cannot read may break where the
+    reader does not (`context`), so the whole equation is text; its rows
+    stay lines of their own, as layout marks them. A part
+    that draws nothing but what PowerPoint cannot hold is told, and what draws nothing (hidden) tells nothing. An
+    equation that draws no text has nothing to be placed by, and is told. A tag that spans a line break
+    (touying's `#hide`) goes on in the next part, and the number takes
+    nothing from it, nor from an equation in it.
+  - `hide` in an equation is a phantom (`m:phant` with `m:show` off),
+    which takes the room Typst lays the hidden piece out in and shows
+    nothing: touying hides what a later subslide shows this way. Typst
+    keeps a hidden piece's items in their row, so each is a phantom of its
+    own, spaced by its class, with its size inside (`script(#hide[..])`
+    and `#hide[$script(..)$]` are alike). Neighbouring ones are one
+    `m:phant`, in which PowerPoint spaces operators as Typst does in the
+    row (a phantom each, an `=` alone, loses its spacing). Alignment
+    points and line breaks in it still align and break, and a hidden
+    operator takes the hidden start of its operand. A hidden base is a
+    group (its tags are items too), which has no limits: its attachments
+    are scripts. Limits are judged from the top and bottom attachments
+    that are all shown and whose corner is free (a top one also when it
+    joins primes there). Hidden glyphs are not in the frame; layout marks
+    each hidden frame with its size and baseline (`Mark::Hidden`), so the
+    room is known glyph by glyph, on each line a break splits it into.
+    It is that of the equation's line (`Line::marks`), wherever in it the
+    piece is (a numerator, a limit), or, of an equation of several rows,
+    of the row whose baseline it spans, or else of the row within half an
+    em (a hidden limit farther from its row is on none). So no space stands for it beside an
+    inline equation, and a display equation is centred with it, and with
+    rows that are all hidden, which have no line. The room is the
+    equation's whichever paragraph its text goes to, and only where
+    PowerPoint shows it as an equation. The fallback leaves out what is
+    hidden, and the operators and separators of hidden scripts, indices
+    and lines. Spacing at an inline equation's ends, shown or hidden, is
+    in the equation: layout marks each piece it gives a line, with that
+    spacing and the spacing after it that the paragraph holds as an item
+    of its own (after an operator; `Mark::InlineEquation`), and no space
+    beside it, nor one for a picture beside it, stands for it again.
+    Known limit: the paragraph merges weak spacing after an operator to
+    the widest (`$x=#h(1em)#h(1em)$`), and the formula holds both. The piece bounds the line
+    too, so spacing at a paragraph's start is no indent, with or without
+    a glyph on the baseline (a fraction alone). Known limit: the boxes take the room's width, not yet
+    its height, which the marks also give.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is
     PowerPoint's to make. Its size is that of its largest text, or of the
@@ -953,8 +1056,11 @@ XML.
   - Known limits: cancel lines at an angle, matrix augmentation lines and
     `lr(size:)` are not kept. Other `set math.*` rules from outside the
     equation that keep its characters (`cancel(cross:)`, `mat(align:)`,
-    `cases(gap:)`) are not seen, and a display style on an inline equation
-    only moves its limits (OMML has no display style inline). A display
+    `cases(gap:)`) are not seen, and a display style set on an inline
+    equation from outside it only moves its limits (OMML has no display
+    style inline; `display(..)` inside it sets its parts' sizes). A line
+    break inside delimiters is not kept: Typst sets each line with its own
+    part of the fence (`expand_multiline_fence`), which `m:d` cannot. A display
     equation kept as text is its runs in drawing order (a matrix reads by
     column). An absolute `h` in an equation is in em of the equation's own
     `text` size.
@@ -992,10 +1098,17 @@ XML.
   - `Links::page` maps a position to its page; `DeckPlan::slide_of_page`
     maps a page to its slide, which page selection (`--pages`) and merged
     subslides change.
-  - Known limit: PowerPoint draws hyperlink text in the theme's hyperlink
-    colour, underlined. Keeping Typst's colour needs the
-    `ahyp:hlinkClr val="tx"` extension in `a:hlinkClick`, which office.mbt
-    cannot write yet (follow-up there).
+  - A link run keeps Typst's look. PowerPoint draws hyperlinked text in the
+    theme's hyperlink colour, underlined, whatever the run says. The colour
+    is the run's own with the Office 2019 extension
+    `ahyp:hlinkClr val="tx"` in `a:hlinkClick` (office.mbt's
+    `with_hyperlink_color(HlinkColorText)`, since `pptx@0.3.0`). The underline can't be turned
+    off: PowerPoint 16.115 ignores `u="none"` on hyperlinked text. It draws
+    that underline with the run's underline fill, though, so a link Typst
+    doesn't underline gets `<a:uFill><a:noFill/></a:uFill>`; an underlined
+    link keeps `u="sng"` and the text's colour. Measured in PowerPoint
+    through the clipboard (`terms` p3, §6.6). Someone who underlines such a
+    link in PowerPoint sees no underline until they set its colour.
 
 ### 3.5 Presentation features and assembly (`present.mbt`)
 
@@ -1174,7 +1287,8 @@ cannot hide anything.
   `a:buAutoNum`, rendered per scheme. Numbers continue per level of a text
   body while the scheme and its `startAt` stay the same. A shallower or an
   unnumbered paragraph, an empty one included, restarts them. It skips the
-  `mc:Fallback` of equations, nested or empty ones included. Mathematical
+  `mc:Fallback` of equations, nested or empty ones included, and phantoms
+  with `m:show` off, which show nothing. Mathematical
   alphanumerics count as their plain letters.
 - The lints that are implemented:
   - unique shape ids, the slide tree's own included, outside equation
@@ -1301,9 +1415,15 @@ repository.
   Cambria, Arial and Verdana, display equations sat 3 to 9pt low, and
   table rows grew. Measured there, whole-point layout (§3.2), the
   equation line (§3.4) and the row rule (tables) bring it to 15 of the
-  24, and the `lines` fixture records them: 20 of 34 pages pass. The
+  24, and the `lines` fixture records them: 20 of 34 pages pass, 21 since
+  links keep Typst's look (§3.4). The
   rest are PowerPoint's own math layout and the limits of whole points;
   `tests/pptx/README.md` lists them.
+  The touying decks of the corpus run through it too, in fonts PowerPoint
+  has: 186 of 354 pages passed at first. They found numbered and paused
+  equations in touying falling back to text (fixed), and outlines and
+  navigation drawn in PowerPoint's hyperlink colour, underlined (fixed,
+  §3.4).
 - **Merged subslides:** the merged slide must match the last page of its run,
   and the plan's builds are snapshot-tested (`present_wbtest.mbt`). That
   each click shows what the matching page shows is checked by hand in a

@@ -417,6 +417,7 @@ fn handle_frame(
         if flags.tagged {
           tags_handle_end(gc, fc, surface)
         }
+      Mark(_) => ()
     }
     fc.pop()
   }

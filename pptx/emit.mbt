@@ -799,20 +799,18 @@ fn paragraph(
     match piece {
       Run(text, style) =>
         RunContent({ properties: run(style), text, extension: [], })
-      LineBreak(style) => Break(run(style))
+      // A break has no text to click: it takes the look of the line before
+      // it but not its link, as the paragraph's end does below.
+      LineBreak(style) => Break(run({ ..style, link: None, }))
       Math(equation, style) => {
-        let text = {
-          size: style.size,
-          color: style.color,
-          lang: style.lang,
-          level: TextLevel,
-        }
-        let omml = omml_of(
-          equation.formula,
-          text,
+        let text = MathText::new(
+          size=style.size,
+          color=style.color,
+          lang=style.lang,
           display=plan.display_math(),
-          align=plan.align,
+          scales=equation.scales,
         )
+        let omml = omml_of(equation.formula, text, align=plan.align)
         MathContent(
           @slide.MathZone::new(
             omml,
@@ -823,8 +821,12 @@ fn paragraph(
       }
     }
   })
+  // The paragraph's end takes the last piece's look, but not its link:
+  // PowerPoint keeps no hyperlink there, and text typed after the link
+  // would take the link's hidden underline.
   let last = match plan.pieces.last() {
-    Some(Run(_, style) | LineBreak(style) | Math(_, style)) => Some(run(style))
+    Some(Run(_, style) | LineBreak(style) | Math(_, style)) =>
+      Some(run({ ..style, link: None, }))
     None => None
   }
   // A list's levels have margins of their own in the master's styles.
@@ -938,11 +940,19 @@ fn auto_number(scheme : NumberScheme) -> @slide.AutoNumType {
 /// for the body font, `+mj-lt` for the heading font), so that changing the
 /// theme's fonts restyles it. The font is set for all three scripts: Typst
 /// drew every character of the run with it.
+///
+/// A link keeps the run's colour (`ahyp:hlinkClr val="tx"`), where
+/// PowerPoint would draw it in the theme's hyperlink colour. PowerPoint
+/// underlines hyperlinked text too, ignoring `u="none"`, but draws that
+/// underline with the run's underline fill: a link Typst doesn't underline
+/// gets an underline without fill.
 fn run_properties(
   style : RunStyle,
   writer : Writer,
   full~ : Bool,
 ) -> @slide.RunProperties {
+  let hyperlink_target = writer.hyperlink(style.link)
+  let linked = hyperlink_target is Some(_)
   let (latin, ea, cs) = match writer.fonts {
     Some(fonts) if fonts.minor == style.font => ("+mn-lt", "+mn-ea", "+mn-cs")
     Some(fonts) if fonts.major == style.font => ("+mj-lt", "+mj-ea", "+mj-cs")
@@ -978,7 +988,17 @@ fn run_properties(
     complex_script: Some(cs),
     fill: Some(SolidFill(color_of(style.color))),
     highlight: style.highlight.map(c => color_of(over_white(c))),
-    hyperlink_target: writer.hyperlink(style.link),
+    underline_fill: if linked && !style.underline {
+      Some(UnderlineFillOf(NoFill))
+    } else {
+      None
+    },
+    hyperlink_color: if linked {
+      Some(HlinkColorText)
+    } else {
+      None
+    },
+    hyperlink_target,
   }
 }
 

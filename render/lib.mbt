@@ -242,7 +242,7 @@ fn render_frame(
       Shape(shape, _) => render_shape(canvas, state.pre_translate(pos), shape)
       Image(image, size, _) =>
         render_image(canvas, state.pre_translate(pos), image, size)
-      Link(_, _) => ()
+      Link(_, _) | Mark(_) => ()
       Tag(_) => ()
     }
   }
