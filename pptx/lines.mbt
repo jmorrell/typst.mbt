@@ -1170,7 +1170,7 @@ fn char_at(text : String, offset : Int32) -> Char? {
 /// line above or below, the leading is the least of the gaps less the next
 /// line's extent, and a paragraph of two lines takes Typst's default, 0.65em
 /// of its largest text, as there is nothing else to tell a wide leading
-/// from an empty line. A part of a paragraph (`TextUnit::leading`) takes
+/// from an empty line. A part of a paragraph (`Whole::leading`) takes
 /// the paragraph's leading instead of Typst's default, and a part of one
 /// line is spaced by it and its top edge, as Typst set it.
 fn line_spacing(

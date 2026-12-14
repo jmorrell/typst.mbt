@@ -6273,10 +6273,10 @@ test "shaping's offsets, shifts apart, a shifted piece set apart" {
 ///|
 test "a paragraph is parted where its lines change size" {
   // Exact spacing gives every line one pitch, which a line of larger text
-  // would overlap: the paragraph is parted where a line's top edge changes,
-  // each part at its own pitch and the gap between them space before, a
-  // line of larger text first in its part (`part_starts`), where the
-  // parts stack in one box (`parted`). In a list item and a placed block
+  // would overlap: the paragraph is parted where the gap between its
+  // baselines changes, each part at its own pitch and the gap between them
+  // space before, a line of larger text first in its part (`part_starts`),
+  // where the parts stack in one box (`parted`). In a list item and a placed block
   // too; text in a cell, a heading and parts that would not stack stay
   // one paragraph.
   let page = "#set page(width: 300pt, height: 300pt, margin: 10pt)\n"
@@ -6314,6 +6314,17 @@ test "a paragraph is parted where its lines change size" {
     boxes(
       page +
       "#place(center + horizon)[#align(center)[#text(48pt)[ANNUAL \\ REPORT] \\ 2026]]",
+    ) +
+    // A list item's parts keep its margin, though its first line starts
+    // after a swatch: the next item's bullet stays where it is.
+    boxes(
+      page +
+      "- #box(width: 20pt, height: 7pt, fill: blue)Revenue \\\n  #text(28pt)[TOTAL] \\\n  Forecast\n- Costs",
+    ) +
+    // A box that would take a parted paragraph's first part but not its
+    // second (a leader's line, a wrapped one) takes none of them.
+    boxes(
+      "#set page(width: 150pt, height: 300pt, margin: 10pt)\nSoup #box(width: 1fr, repeat[.]) 8\n\nRevenue \\\n#text(28pt)[TOTAL] \\\nForecast text that wraps over the lines of this narrow column",
     ) +
     // A part that a soft break keeps of two sizes: the paragraph stays
     // whole.
@@ -6440,6 +6451,28 @@ test "a paragraph is parted where its lines change size" {
       #|    "REPORT" Libertinus Serif 48 #000000 en
       #|    <br>
       #|    "2026" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x14
+      #|  par left spacing 14 indent -9.36 no-marker
+      #|    "•" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x68
+      #|  par left spacing 14 margin 9.36 indent 20 no-marker
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 12 margin 9.36 no-marker
+      #|    "TOTAL" Libertinus Serif 28 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
+      #|    "Costs" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 130x14 nowrap
+      #|  par left spacing 14
+      #|    "Soup ........................................ 8" Libertinus Serif 11 #000000 en
+      #|box 10,26.68 130.15x82
+      #|  par left spacing 14
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 12
+      #|    "TOTAL" Libertinus Serif 28 #000000 en
+      #|    <br>
+      #|    "Forecast text that wraps over the lines of this narrow column" Libertinus Serif 11 #000000 en
       #|box 10,-14.23 139x124
       #|  par left spacing 31
       #|    "Sales" Libertinus Serif 11 #000000 en

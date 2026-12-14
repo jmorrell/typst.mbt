@@ -494,9 +494,10 @@ fn assign_columns(
 ///|
 /// A paragraph of text whose lines change pitch, in parts where they do
 /// (`part_starts`), each at its own exact pitch and the gap between them
-/// space before; a part of one line is spaced by the paragraph's leading
-/// (`TextUnit::leading`). `par` is the paragraph `unit` makes whole, whose
-/// role, column, alignment, surface and cell the parts keep. Only where
+/// space before; a part of one line is spaced by the paragraph's leading.
+/// `par` is the paragraph `unit` makes whole, whose role, column, surface
+/// and cell the parts keep, and its alignment, margin and leading
+/// (`Whole`). Only where
 /// that sets every line where Typst does, each part's lines after its
 /// first one pitch apart (a soft break may keep lines of two sizes in a
 /// part), and where the parts stack in one box, each joining the parts
@@ -562,9 +563,17 @@ fn parted(
     for line in lines {
       items.append(line.logical)
     }
-    let leading = if leading.is_inf() { None } else { Some(leading) }
+    let whole = {
+      leading: if leading.is_inf() {
+        None
+      } else {
+        Some(leading)
+      },
+      align,
+      margin: par.plan.margin.to_double() / emu_per_pt,
+    }
     let paragraph = analyse(
-      { ..unit, items, lines, leading, align: Some(align), },
+      { ..unit, items, lines, whole: Some(whole), },
       equations,
       sizes,
     )
@@ -576,14 +585,20 @@ fn parted(
     }
   })
   for k in 1..<parts.length() {
-    let before = parts[:k].to_owned()
-    guard joins(parts[k - 1], parts[k]) &&
-      widens_alike(before, parts[k]) &&
-      wraps_alike(before, parts[k]) else {
-      return [par]
-    }
+    guard fits(parts[:k].to_owned(), parts[k]) else { return [par] }
   }
   parts
+}
+
+///|
+/// Whether a box of the paragraphs `group` takes `par` too: the rule that
+/// stacks paragraphs into boxes (`plan_text`), and parts into one
+/// (`parted`).
+fn fits(group : Array[Paragraph], par : Paragraph) -> Bool {
+  group.last() is Some(prev) &&
+  joins(prev, par) &&
+  widens_alike(group, par) &&
+  wraps_alike(group, par)
 }
 
 ///|
@@ -876,8 +891,8 @@ fn analyse(
   }
   let align = if centred is Some(_) {
     Center
-  } else if unit.align is Some(align) {
-    align
+  } else if unit.whole is Some(whole) {
+    whole.align
   } else {
     alignment(
       starts,
@@ -900,7 +915,9 @@ fn analyse(
   }
   let (margin, indent) = match align {
     Left | Justify => {
-      let margin = if text_starts is [first, .. rest] {
+      let margin = if unit.whole is Some(whole) {
+        whole.margin
+      } else if text_starts is [first, .. rest] {
         @cmp.maximum(0.0, rest.fold(init=first, @cmp.minimum))
       } else {
         0.0
@@ -964,7 +981,7 @@ fn analyse(
     lines,
     single,
     sizes,
-    unit.leading,
+    unit.whole.bind(whole => whole.leading),
   )
   // The size of each gap's empty lines: layout's, else the text of the
   // line by which they were told (`line_spacing`).

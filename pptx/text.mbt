@@ -406,15 +406,24 @@ priv struct TextUnit {
   /// Whether the unit is a piece of a line set apart from the rest (see
   /// `split_at_gaps`) or an equation's number, whose box hugs it.
   hug : Bool
-  /// The leading of the paragraph it is a part of, where it is split off
-  /// at a change of size (`parted`) and layout tells: its own lines may
-  /// not.
-  leading : Double?
-  /// The alignment of the paragraph it is a part of (`parted`), in the
-  /// paragraph's direction: a part of one line may not tell it.
-  align : ParAlign?
+  /// What it keeps of the paragraph it is a part of (`parted`).
+  whole : Whole?
   /// The places of the images in its lines.
   holes : Array[Hole]
+}
+
+///|
+/// What a part of a paragraph (`parted`) keeps of the whole paragraph,
+/// which its own lines may not tell: a part of one line tells no leading,
+/// nor whether it is centred, nor where the lines after a list item's
+/// first start.
+priv struct Whole {
+  /// The paragraph's leading, where layout tells.
+  leading : Double?
+  /// Its alignment, in its direction.
+  align : ParAlign
+  /// Its margin, in points.
+  margin : Double
 }
 
 ///|
@@ -739,12 +748,6 @@ fn plan_text(
         let pars = paragraphs[next:next + count]
         next += count
         unit += 1
-        let fits = (group : Array[Paragraph], par : Paragraph) => {
-          group.last() is Some(prev) &&
-          joins(prev, par) &&
-          widens_alike(group, par) &&
-          wraps_alike(group, par)
-        }
         // The parts of one paragraph share a box (`parted`): where the
         // box so far would take its first part but not a later one, they
         // start a box of their own.
@@ -1452,8 +1455,7 @@ fn TextUnit::new(
     list: ctx.list,
     par,
     hug: ctx.number,
-    leading: None,
-    align: None,
+    whole: None,
     holes: [],
   }
 }

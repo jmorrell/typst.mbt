@@ -350,12 +350,13 @@ XML.
     (`line_gaps`). Each
     part is set at its own exact pitch, the gap between parts is space
     before, and a part of one line is spaced by the paragraph's leading
-    and its top edge (`TextUnit::leading`). A part's first line is in no
+    and its top edge (`Whole::leading`). A part's first line is in no
     gap of it, so a smaller or larger first line parts nothing, and where
     the gap above a line is smaller than the one above the line before
     (a smaller line after a larger), the line before goes first in the new
     part. The parts are made after the paragraph is planned whole and
-    keep its role, column, alignment, surface and list item (`ParPlan::continues`
+    keep its role, column, alignment, margin, surface and list item
+    (`Whole`, `ParPlan::continues`
     joins them whatever the space between, and a box of them is one
     paragraph for a slide's title), and only where every line is where
     Typst sets it (each part's lines after its first one pitch apart) and

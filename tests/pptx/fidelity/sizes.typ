@@ -3,7 +3,8 @@
 // overlaps, so the paragraph is parted where its lines change size, each part
 // at its own pitch. Page 1 is a large line between two small ones; page 2 is
 // four lines at 14, 32, 14 and 20pt; page 3 is a title of two large lines
-// over a small one, and list items holding a large line.
+// over a small one, and a list item holding a large line; page 4 is the next
+// item.
 #set page(width: 16cm, height: 9cm, margin: 1cm)
 #set text(font: "Calibri", size: 14pt)
 
