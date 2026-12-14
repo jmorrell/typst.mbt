@@ -2330,8 +2330,10 @@ test "a forced break stays where the next word would not have fitted" {
   // next tells first (a box that wraps beside a number). A soft hyphen
   // shows at no such break. A line that wraps in Typst keeps wrapping. A
   // box with mandatory breaks stays as narrow as its text, and a card's
-  // text in its card. A stack of a title's lines in the header, hidden as
-  // the heading, is the title.
+  // text in its card, also beside an accent stripe: the room it gets
+  // beyond its lines is not text. A stack of a title's lines in the
+  // header, hidden as the heading, is the title, also in lines of
+  // different sizes.
   let show = (markup : String) => {
     let (deck, _, _) = export_markup(markup)
     guard deck is Some(deck) else { return "no deck" }
@@ -2370,6 +2372,8 @@ test "a forced break stays where the next word would not have fitted" {
       "#set text(lang: \"he\")\n#box[2026] #box(width: 35pt)[London—Paris]", "#set text(lang: \"he\")\n2026 #box[London \\ —Paris]",
       "#set text(24pt)\n#let card = rect(width: 160pt, fill: red, inset: (x: 4pt, y: 12pt))[Phase 1 - \\ A survey of the proposal]\n#stack(dir: ltr, card, card)",
       "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 5pt, [研究背景], [調査結果]))\n#set page(margin: (top: 60pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(12pt)[第一部の研究背景], text(24pt)[調査結果], text(12pt)[詳細説明について]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#set text(24pt)\n#rect(width: 172pt, height: 100pt, fill: yellow, inset: (x: 10pt, y: 12pt))[#place(top + right, dx: 10pt, dy: -12pt, rect(width: 8pt, height: 100pt, fill: red))\nPhase 1 - \\ A survey of the proposal]",
     ]
     .map(show)
     .join("\n"),
@@ -2388,6 +2392,8 @@ test "a forced break stays where the next word would not have fitted" {
       #|square: London 2026|—Paris (1)
       #|square: Phase 1 -|A survey of the proposal / Phase 1 -|A survey of the proposal (2)
       #|none: 研究背景|調査結果 / Body (2) [title]
+      #|none: 第一部の研究背景 / 調査結果|詳細説明について / Body (2) [title]
+      #|square: Phase 1 -|A survey of the proposal (2)
     ),
   )
 }

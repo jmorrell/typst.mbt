@@ -196,7 +196,11 @@ fn hidden_headings(block : Block, out : Array[String]) -> Unit {
 /// one paragraph in the box.
 fn TextBoxPlan::text(self : TextBoxPlan, breaks~ : String = " ") -> String {
   let out = StringBuilder()
-  for par in self.paragraphs {
+  for k, par in self.paragraphs {
+    // Paragraphs a size parts are lines of one (`ParPlan::continues`).
+    if k > 0 {
+      out.write_string(if par.continues { breaks } else { " " })
+    }
     for piece in par.pieces {
       match piece {
         Run(text, _) => out.write_string(text)
@@ -204,7 +208,6 @@ fn TextBoxPlan::text(self : TextBoxPlan, breaks~ : String = " ") -> String {
         Math(equation, _) => out.write_string(linear(equation.formula))
       }
     }
-    out.write_char(' ')
   }
   plain(out.to_string())
 }

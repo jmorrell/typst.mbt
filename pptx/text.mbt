@@ -39,6 +39,10 @@ priv struct TextBoxPlan {
   wrap : Bool
   /// Whether Typst wrapped any of its lines.
   typst_wrapped : Bool
+  /// The room on its left and on its right beyond its lines, in EMU
+  /// (`spare`): no text is there, so a shape's side may hold it and it
+  /// covers nothing (`seat_text`, `Placement::overlaps`).
+  spare : (Int64, Int64)
   /// Whether a `repeat` fills one of its lines: PowerPoint sets text a
   /// little wider or narrower than Typst, and only Typst's `repeat` takes
   /// up the difference, so the box does not wrap, nor is it a table

@@ -495,11 +495,7 @@ fn hosts(
     let host = shapes[k]
     let alone = (0)
       .until(boxes.length())
-      .all(j => {
-        j == i ||
-        seated[j] ||
-        !host.at.overlaps(boxes[j], room=spare_of(boxes[j]))
-      })
+      .all(j => j == i || seated[j] || !host.at.overlaps(boxes[j]))
     let between = (order : Int32, at : Placement) => {
       order > host.order && order < box.drawn.last && at.overlaps(box)
     }
@@ -567,11 +563,16 @@ fn seat_text(
   })
   // Text Typst wrapped keeps its width: PowerPoint fits whole spaces. It
   // may lose the room a box of wrapping text gets beyond its lines
-  // (`spare_em`), which a narrow inset (a card's) does not hold: the
-  // shape's or cell's side holds it.
-  let spare = spare_of(box)
+  // (`TextBoxPlan::spare`), which a narrow inset (a card's) does not
+  // hold: the shape's side holds it. A cell's holds up to `spare_em`.
+  let (spare_left, spare_right) = if cell {
+    let spare = emu(spare_em * box.em())
+    (spare, spare)
+  } else {
+    box.spare
+  }
   let keeps = if box.typst_wrapped {
-    cut_left <= tol + spare && cut_right <= tol + spare
+    cut_left <= tol + spare_left && cut_right <= tol + spare_right
   } else {
     anchors
     .iter()
@@ -665,18 +666,6 @@ fn seat_text(
 }
 
 ///|
-/// The most room a box of text Typst wrapped may have beyond its lines on
-/// a side (`spare_em`): its text is not there, and another shape's side or
-/// a cell's holds it (`seat_text`).
-fn spare_of(box : TextBoxPlan) -> Int64 {
-  if box.typst_wrapped {
-    emu(spare_em * box.em())
-  } else {
-    0L
-  }
-}
-
-///|
 /// PowerPoint's default left and right inset of a shape's text: 0.1 in.
 let default_inset : Int64 = 91440L
 
@@ -726,16 +715,12 @@ fn GeomPlan::insets(
 
 ///|
 /// Whether a shape's box overlaps a text box by more than a point each
-/// way (before their rotations), and by more than `room` from left to
-/// right: boxes that touch do not.
-fn Placement::overlaps(
-  self : Placement,
-  box : TextBoxPlan,
-  room~ : Int64 = 0L,
-) -> Bool {
+/// way (before their rotations): boxes that touch do not, nor does the
+/// room beyond the box's lines (`TextBoxPlan::spare`).
+fn Placement::overlaps(self : Placement, box : TextBoxPlan) -> Bool {
   let tol = 12700L
-  @cmp.minimum(self.x + self.w, box.x + box.w) - @cmp.maximum(self.x, box.x) >
-  tol + room &&
+  let (x0, x1) = (box.x + box.spare.0, box.x + box.w - box.spare.1)
+  @cmp.minimum(self.x + self.w, x1) - @cmp.maximum(self.x, x0) > tol &&
   @cmp.minimum(self.y + self.h, box.y + box.h) - @cmp.maximum(self.y, box.y) >
   tol
 }

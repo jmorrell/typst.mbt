@@ -2209,6 +2209,7 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
     rotation: normal_turn(first.angle * 180.0 / @math.PI),
     wrap,
     typst_wrapped: wraps,
+    spare: (emu(spare.left), emu(spare.right)),
     filled,
     code,
     widest,
