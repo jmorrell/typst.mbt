@@ -87,3 +87,26 @@ test "encode_png writes the ICC profile like upstream" {
   // An empty profile is not written (`PngEncoder` ignores it).
   assert_eq(@codecs.encode_png(pixels[:], 4, 3, Rgb, icc_profile=b""[:]), plain)
 }
+
+///|
+test "encode_png compresses the ICC profile like flate2" {
+  // The profile of the flate2 vector `(6, 70000, 67030, 0x9D01591D)` in
+  // `zlib_deflate_test.mbt`, written whole like `write_iccp_chunk` does.
+  let icc = gen_data(70000)
+  let png = @codecs.encode_png(
+    b"\x00\x00\x00"[:],
+    1,
+    1,
+    Rgb,
+    icc_profile=icc[:],
+  )
+  // Signature, IHDR, then the iCCP length and type.
+  let n = (png[33].to_int() << 24) |
+    (png[34].to_int() << 16) |
+    (png[35].to_int() << 8) |
+    png[36].to_int()
+  assert_eq(png[37:41], b"iCCP"[:])
+  assert_eq(n, 3 + 67030)
+  assert_eq(png[41:44], b"_\x00\x00"[:])
+  assert_eq(@codecs.crc32([png[44:41 + n]]), 0x9D01591DU)
+}
