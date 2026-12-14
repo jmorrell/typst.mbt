@@ -258,7 +258,8 @@ fn libm_rem_pio2f(x : Float) -> (Int32, Double) {
 }
 
 ///|
-/// `libm::sincosf`.
+/// `libm::sincosf`. Finite arguments of 2^28*pi/2 and more are reduced
+/// inexactly (`libm_rem_pio2f` lacks `rem_pio2_large`).
 pub fn sincosf(x : Float) -> (Float, Float) {
   let pi_2 = @math.PI / 2.0
   let s1pio2 = 1.0 * pi_2
