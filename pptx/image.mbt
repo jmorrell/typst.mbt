@@ -64,6 +64,8 @@ fn shown_sizes(
           }
         Sub(sub) => visit(sub, fit)
         Leaf({ item: Image(image, size, _), pos, region, .. }) => {
+          // Only SVG and PDF images get a PNG made for them.
+          guard !(image.kind() is Raster(_)) else { continue }
           let (w, h) = (image.width(), image.height())
           guard w > 0.0 && h > 0.0 else { continue }
           // The PNG keeps the image's proportions: the axis stretched most
