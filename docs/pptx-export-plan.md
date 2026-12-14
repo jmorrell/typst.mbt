@@ -285,10 +285,12 @@ XML.
     box of its own; `place` content is a block (`Placed`) of its own.
     Placed in an inline box of a paragraph (a fletcher or CeTZ canvas in
     a line), its text is the paragraph's, but on a line with text placed
-    apart from it only on one baseline, and in no paragraph with a line
-    that shares no placed content with its own: each label is a box of
-    its own where it is placed. With the paragraph's own text (a badge in
-    a heading, a custom list number) it is as text raised or lowered is.
+    apart from it only on a baseline of the line, and in no paragraph
+    with a line of the same line of layout's that shares no placed
+    content with its own: each label is a box of its own where it is
+    placed. With the paragraph's own text (a badge in a heading, badges
+    side by side, a custom list number) it is as text raised or lowered
+    is; content placed as a whole is not placed text of its paragraphs.
 - **Lines.**
   - Items are sorted left to right, keeping an equation's pieces together:
     layout keeps a run against the paragraph's direction in reading order.

@@ -588,16 +588,22 @@ fn continues_line(
     return false
   }
   // Text placed on its own (`Context::placed`) is on a line with text
-  // placed apart from it only on its baseline: a diagram's labels at other
-  // heights are not, however near. With the text of the line it is placed
-  // in (a badge in a heading), it is as text raised or lowered is.
-  if item.ctx.placed is Some(_) &&
-    line.items
-    .iter()
-    .any(other => other.ctx.placed is Some(_) && !same_placed(other, item)) &&
-    (piece_baseline(pieces, item).unwrap_or(item.y) - line.y).abs() >
-    position_tolerance {
-    return false
+  // placed apart from it only on a baseline of the line: a diagram's
+  // labels at other heights are not, however near. With the text of the
+  // line it is placed in (a badge in a heading), it is as text raised or
+  // lowered is, and so is it beside a badge on the same baseline. A list's
+  // label is its item's.
+  let placed = (other : Item) => other.ctx.placed is Some(_) && !other.ctx.label
+  let baseline_of = (other : Item) => {
+    piece_baseline(pieces, other).unwrap_or(other.y)
+  }
+  if placed(item) &&
+    line.items.iter().any(other => placed(other) && !same_placed(other, item)) {
+    let y = baseline_of(item)
+    let on = (z : Double) => (y - z).abs() <= position_tolerance
+    if !on(line.y) && !line.items.iter().any(other => on(baseline_of(other))) {
+      return false
+    }
   }
   if item.ctx.piece >= 0 {
     // A piece is on one line: an inline equation of several rows, a
@@ -662,14 +668,18 @@ fn same_placed(a : Item, b : Item) -> Bool {
 }
 
 ///|
-/// Whether two lines have no text placed on its own in common, and one has
-/// some (`Context::placed`): they are where each was placed, not lines of
-/// one paragraph.
+/// Whether two lines that layout set on one line of their paragraph have
+/// no text placed on its own in common, and one has some
+/// (`Context::placed`, not a list's label): they are where each was
+/// placed, not lines of one paragraph. Lines of a paragraph one after the
+/// other (a badge above a heading's next line) are not.
 fn placed_apart(a : Line, b : Line) -> Bool {
-  (
-    a.items.iter().any(item => item.ctx.placed is Some(_)) ||
-    b.items.iter().any(item => item.ctx.placed is Some(_))
-  ) &&
+  let placed = (item : Item) => item.ctx.placed is Some(_) && !item.ctx.label
+  a.marked is [x, ..] &&
+  b.marked is [y, ..] &&
+  x.par == y.par &&
+  x.index == y.index &&
+  (a.items.iter().any(placed) || b.items.iter().any(placed)) &&
   !a.items.iter().any(x => b.items.iter().any(y => same_placed(x, y)))
 }
 

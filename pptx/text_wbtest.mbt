@@ -1470,9 +1470,11 @@ test "loose text far apart is not one paragraph" {
 test "content placed in an inline box off its line is apart from its paragraph" {
   // A diagram's labels on a canvas in a line of text: each is where it is
   // placed, a box of its own, not a line of the paragraph or of the label
-  // beside it; the paragraph goes on after the canvas. Placed text on the line (a
-  // badge, a custom list number) stays in its paragraph, which keeps its
-  // title and its list's indent and numbering.
+  // beside it; the paragraph goes on after the canvas. Placed text on the
+  // line (a badge, badges side by side, a custom list number, also in
+  // content placed as a whole) stays in its paragraph, which keeps its
+  // title and its list's indent and numbering, and so does a line of its
+  // own before the paragraph's next.
   let page = "#set page(width: 400pt, height: 150pt, margin: 20pt)\n#set text(size: 20pt)\n"
   inspect(
     boxes(
@@ -1501,6 +1503,22 @@ test "content placed in an inline box off its line is apart from its paragraph" 
     boxes(
       page +
       "#set enum(numbering: n => box(width: 1em, height: 1em)[#place[#n.]])\n+ First\n+ Second",
+    ) +
+    boxes(
+      page +
+      "#let badge(n) = box(width: 1em, height: 1em, fill: yellow, radius: 50%)[#place(center + horizon)[#text(0.8em)[#n]]]\n= Release #badge(1) #badge(2)\n\nSee #badge[A] and #badge[B] here.",
+    ) +
+    boxes(
+      page +
+      "#place[= Release #box(width: 1em, height: 1em, fill: yellow, radius: 50%)[#place(center + horizon)[#text(0.8em)[2]]]]",
+    ) +
+    boxes(
+      page +
+      "#set enum(numbering: n => box(width: 1em, height: 1em)[#place[#n.]])\n#place[\n+ First\n+ Second\n]",
+    ) +
+    boxes(
+      page +
+      "= #box(width: 1em, height: 1em)[#place(center + horizon)[1]] \\ Welcome",
     ),
     content=(
       #|box 20,60 360x26
@@ -1546,7 +1564,37 @@ test "content placed in an inline box off its line is apart from its paragraph" 
       #|    "First" Libertinus Serif 20 #000000 en
       #|  par left spacing 26 before 7 margin 30 indent -30 number ArabicPeriod from 1
       #|    "Second" Libertinus Serif 20 #000000 en
+      #|box 20,21 166.35x36 heading [title]
+      #|  par left spacing 36
+      #|    "Release " Libertinus Serif 28 #000000 en bold
+      #|    "1" Libertinus Serif 22.4 #000000 en bold
+      #|    " " Libertinus Serif 28 #000000 en bold
+      #|    "2" Libertinus Serif 22.4 #000000 en bold
+      #|box 20,63 360x26
+      #|  par left spacing 26
+      #|    "See " Libertinus Serif 20 #000000 en
+      #|    "A" Libertinus Serif 16 #000000 en
+      #|    " and " Libertinus Serif 20 #000000 en
+      #|    "B" Libertinus Serif 16 #000000 en
+      #|    " here." Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,21 131.35x36 heading [title]
+      #|  par left spacing 36
+      #|    "Release " Libertinus Serif 28 #000000 en bold
+      #|    "2" Libertinus Serif 22.4 #000000 en bold
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,20 360x59
+      #|  par left spacing 26 margin 30 indent -30 number ArabicPeriod from 1
+      #|    "First" Libertinus Serif 20 #000000 en
+      #|  par left spacing 26 before 7 margin 30 indent -30 number ArabicPeriod from 1
+      #|    "Second" Libertinus Serif 20 #000000 en
+      #|box 20,12.14 360x82 heading [title]
+      #|  par left spacing 41 indent 6.8
+      #|    "1" Libertinus Serif 28 #000000 en bold
+      #|    <br>
+      #|    "Welcome" Libertinus Serif 28 #000000 en bold
       #|
+
     ),
   )
 }

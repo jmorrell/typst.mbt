@@ -329,11 +329,13 @@ priv struct Context {
   link : LinkPlan?
   /// The `repeat` the item is a copy of its body in.
   repeat : Block?
-  /// The innermost content placed with `place` the item is in, positioned
-  /// on its own (a diagram's label on its canvas, which is an inline box
-  /// in a paragraph): on a line with text placed apart from it only on its
-  /// baseline, and in no paragraph with a line it is not on
-  /// (`continues_line`, `split_at_leaps`).
+  /// The innermost content placed with `place` in a paragraph the item is
+  /// in, positioned on its own (a diagram's label on its canvas, which is
+  /// an inline box in the paragraph; not the paragraph of content placed
+  /// as a whole): on a line with text placed apart from it only on a
+  /// baseline of the line, and in no paragraph with a line it is not on
+  /// of the same line of the paragraph (`continues_line`,
+  /// `split_at_leaps`).
   placed : Block?
 }
 
@@ -1445,6 +1447,8 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
         } else {
           self.gather(sub, Collector::number_ctx(ctx))
         }
+      Sub({ kind: Placed, .. } as sub) =>
+        self.gather(sub, { ..self.within(sub, ctx), placed: Some(sub), })
       Sub(sub) => self.gather(sub, self.within(sub, ctx))
     }
   }
@@ -1745,7 +1749,6 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
     // A `repeat` is an artifact to PDF readers, but its copies are part of
     // the text: no page furniture.
     Artifact(Repeat) => { ..ctx, repeat: Some(block), }
-    Placed => { ..ctx, placed: Some(block), }
     Artifact(_) => { ..ctx, artifact: true, }
     List(Bullet | Numbered | Bibliography as kind) =>
       {
