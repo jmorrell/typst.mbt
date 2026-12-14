@@ -148,16 +148,12 @@ fn SvgFontCache::note_image_error(self : SvgFontCache, err : String) -> Unit {
 /// with the `gif` crate. The size comes from the logical screen
 /// (`imagesize`), like in krilla.
 ///
-/// Like for `svg_png_image`, a GIF whose metadata cannot be read is skipped,
-/// and an error of `decode_gif` is noted in `cache`.
+/// `gif_metadata` (`imagesize::blob_size`) cannot fail here: usvg keeps
+/// only images whose size `imagesize` reads (`ImageKind::actual_size`). So
+/// data of another format (a PNG in a `data:image/gif` URL) is decoded as a
+/// GIF too, and like every error of `decode_gif`, that error is noted in
+/// `cache` (see `svg_png_image`).
 fn svg_gif_image(data : Bytes, cache : SvgFontCache) -> @export.Image? {
-  // `gif_metadata`: `imagesize::blob_size`, which reads a header of 12
-  // bytes to find the format.
-  if data.length() < 12 || data[0:4] != b"GIF8" {
-    return None
-  }
-  let width = data[6].to_int() | (data[7].to_int() << 8)
-  let height = data[8].to_int() | (data[9].to_int() << 8)
   // `decode_gif`.
   let first_frame = @codecs.decode_gif_first_frame(data[:]) catch {
     // `read_info(..).map_err(|e| e.to_string().to_ascii_lowercase())`
@@ -175,7 +171,17 @@ fn svg_gif_image(data : Bytes, cache : SvgFontCache) -> @export.Image? {
     cache.note_image_error("GIF image seems to be empty")
     return None
   }
-  Some(krilla_sampled(bytes_key(data), width, height, Rgba8, frame.rgba, None))
+  // The size of `gif_metadata`, the logical screen.
+  Some(
+    krilla_sampled(
+      bytes_key(data),
+      frame.screen_width,
+      frame.screen_height,
+      Rgba8,
+      frame.rgba,
+      None,
+    ),
+  )
 }
 
 ///|

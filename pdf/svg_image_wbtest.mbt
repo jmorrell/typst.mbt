@@ -25,8 +25,11 @@ test "svg_gif_image: errors of read_info, read_next_frame and empty files" {
   // A valid 1x1 image.
   let valid = gif([header, palette, descriptor, b"\x02\x02\x44\x01\x00\x3b"])
   assert_eq(gif_case(valid), (true, None))
-  // Too short for `imagesize` (12 bytes): skipped.
-  assert_eq(gif_case(b"GIF89a\x01\x00\x01\x00\x00"), (false, None))
+  // Another format (usvg classifies by MIME type): `read_info` fails.
+  assert_eq(
+    gif_case(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x01"),
+    (false, Some("malformed gif header")),
+  )
   // Errors of `read_info` are lowercased.
   assert_eq(
     gif_case(b"GIF8\x00\x00\x01\x00\x01\x00\x00\x00"),
@@ -55,6 +58,15 @@ test "svg_gif_image: errors of read_info, read_next_frame and empty files" {
   assert_eq(
     gif_case(gif([header, palette, descriptor, b"\x02\x01\x07\x00\x3b"])),
     (false, Some("invalid code in LZW stream")),
+  )
+  // A 4096x3072 frame needs more than the 50 MB memory limit.
+  assert_eq(
+    gif_case(
+      gif([
+        header, palette, b"\x2c\x00\x00\x00\x00\x00\x10\x00\x0c\x00", b"\x02\x02\x44\x01\x00\x3b",
+      ]),
+    ),
+    (false, Some("Out of Memory")),
   )
   // No frame.
   assert_eq(
@@ -94,4 +106,12 @@ test "svg_webp_image: metadata errors skip, decoding errors are noted" {
   let lossless = b"RIFF\x12\x00\x00\x00WEBPVP8L\x05\x00\x00\x00\x2f\x00\x00\x00\x00\x00"
   // (`BitStreamError`, "Corrupt bitstream").
   assert_eq(webp_case(lossless), (false, Some("corrupt bitstream")))
+  // The same image in an extended file with an ICC profile that runs past
+  // the end of the data: `icc_profile` fails, so it is skipped.
+  let extended = b"RIFF\x00\x01\x00\x00WEBPVP8X\x0a\x00\x00\x00\x20\x00\x00\x00\x00\x00\x00\x00\x00\x00VP8L\x05\x00\x00\x00\x2f\x00\x00\x00\x00\x00ICCP\x64\x00\x00\x00\x01\x02\x03\x04"
+  assert_eq(webp_case(extended), (false, None))
+  assert_eq(
+    webp_case(extended[:extended.length() - 12].to_owned()),
+    (false, Some("corrupt bitstream")),
+  )
 }

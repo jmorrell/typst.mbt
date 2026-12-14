@@ -909,10 +909,17 @@ pub fn WebPDecoder::icc_profile(self : WebPDecoder) -> Bytes? raise ImageError {
 ///|
 /// `WebPDecoder::read_image` into a buffer of `output_buffer_size` bytes
 /// (RGBA pixels if the image has alpha, RGB pixels otherwise).
+///
+/// Deviation: a buffer that does not fit an `Int32` (a canvas of up to
+/// 2^24 x 2^24 pixels) raises `ImageTooLarge` instead of being allocated.
 pub fn WebPDecoder::read_image(self : WebPDecoder) -> Bytes raise ImageError {
   let parser = self.parser
   let bpp = if parser.has_alpha { 4 } else { 3 }
-  let buf = FixedArray::make(parser.width * parser.height * bpp, b'\x00')
+  let size = parser.width.to_int64() * parser.height.to_int64() * bpp.to_int64()
+  if size > 0x7FFF_FFFFL {
+    raise ImageError("Image too large")
+  }
+  let buf = FixedArray::make(size.to_int(), b'\x00')
   parser.read_image(buf)
   Bytes::from_array(buf)
 }

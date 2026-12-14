@@ -232,8 +232,9 @@ fn gif_decode_first(
             raise ImageError("Memory limit exceeded")
           }
         } else if pixel_bytes > 50_000_000L {
-          // `check_buffer_size` against the 50 MB memory limit.
-          raise GifError("Memory limit reached")
+          // `check_buffer_size`: `MemoryLimit::buffer_size` is `None` past
+          // the 50 MB memory limit, which is `DecodingError::OutOfMemory`.
+          raise GifError("Out of Memory")
         }
         // `fill_buffer` rejects empty buffers; an interlaced frame without
         // rows reads nothing.
