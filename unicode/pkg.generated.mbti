@@ -50,6 +50,8 @@ pub fn is_control(Char) -> Bool
 
 pub fn is_default_ignorable(Char) -> Bool
 
+pub fn is_extended_pictographic(Char) -> Bool
+
 pub fn is_lowercase(Char) -> Bool
 
 pub fn is_numeric(Char) -> Bool

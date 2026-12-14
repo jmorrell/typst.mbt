@@ -1693,6 +1693,82 @@ test "an empty line's break is at its size, turned or with other edges" {
 }
 
 ///|
+test "a marker is drawn as Typst draws it" {
+  // PowerPoint draws a number in the font of its paragraph's first run, so
+  // a zero-width space in the number's font leads where the text's first
+  // run is in another, or where no run comes first (an equation, a break),
+  // with none of the text's spacing or decorations; it draws a bullet that may be an emoji only as text
+  // (U+FE0E), and the others as they are.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(font: "Libertinus Serif")
+      #|+ `code` first
+      #|+ plain second
+      #|+ $x$ is positive
+      #|+ #text(tracking: 4pt)[`spaced`] out
+      #|+ \ broken
+      #|+ #underline[`lined`] code
+      #|#list(marker: [▪])[square]
+      #|#list(marker: [✔])[check]
+      #|#list(marker: [•])[dot]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  // The fallback for viewers without math repeats the shape.
+  let xml = slide_xml(deck, 0)
+    .split("<mc:Fallback>")
+    .mapi((k, part) => {
+      if k == 0 {
+        part.to_owned()
+      } else {
+        part.to_owned().split("</mc:Fallback>").drop(1).collect().join("")
+      }
+    })
+    .collect()
+    .join("")
+  inspect(
+    xml
+    .split("<a:p>")
+    .drop(1)
+    .map(p => {
+      let p = p.to_owned()
+      let bullet = if p.contains("<a:buChar") {
+        let c = between(p, "<a:buChar char=\"", "\"")
+        c
+        .iter()
+        .map(c => "U+" + c.to_int().to_string(radix=16))
+        .collect()
+        .join(" ")
+      } else {
+        "number"
+      }
+      let first = between(p, "<a:t>", "</a:t>")
+      let run = between(p, "<a:r>", "</a:r>")
+      let font = between(run, "<a:latin typeface=\"", "\"")
+      let font = if run.contains(" spc=") { font + ", spaced" } else { font }
+      let font = if run.contains(" u=\"sng\"") {
+        font + ", underlined"
+      } else {
+        font
+      }
+      "\{bullet}: first run \{first.iter().map(c => if c == '\u{200B}' { "ZWSP" } else { c.to_string() }).collect().join("")} in \{font}"
+    })
+    .join("\n"),
+    content=(
+      #|number: first run ZWSP in +mn-lt
+      #|number: first run plain second in +mn-lt
+      #|number: first run ZWSP in +mn-lt
+      #|number: first run ZWSP in +mn-lt
+      #|number: first run ZWSP in +mn-lt
+      #|number: first run ZWSP in +mn-lt
+      #|U+25aa U+fe0e: first run square in +mn-lt
+      #|U+2714 U+fe0e: first run check in +mn-lt
+      #|U+2022: first run dot in +mn-lt
+    ),
+  )
+}
+
+///|
 test "an inline equation alone on its line stays inline" {
   // PowerPoint would set it as a display equation, centred in its cell: a
   // zero-width space with no link follows an equation alone on its line,

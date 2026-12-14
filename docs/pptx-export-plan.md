@@ -771,7 +771,18 @@ XML.
     interrupt, and any other paragraph at that level or above starts a
     new count at its own number.
   - The marker's font, size (25–400%) and colour are set where they differ
-    from the text after it.
+    from the text after it. PowerPoint (16.115) draws an automatic number
+    in the font of its paragraph's first run whatever `buFont` says
+    (measured: a number in Calibri before Consolas text came out in
+    Consolas, and before text in a font it lacks, larger), so a
+    zero-width space in the number's font leads such a paragraph, and
+    one that starts with no run (an equation, a break), as large as the
+    first text and with none of its spacing, decorations or link. Known
+    limit: one who deletes it in PowerPoint gets the number in the text's
+    font. It draws a bullet character in `buFont`, but none that may be
+    an emoji (Extended_Pictographic: `▪`, `▫`, `▶`, `✔`, `♦`, `◾`), in any
+    font, unless it asks to be text (U+FE0E, which such a bullet gets;
+    one with no text variation, `★`, is drawn the same with it).
   - Typst aligns numbers at their end by default and PowerPoint at their
     start, so the paragraphs of one level of a list share the widest
     label's indent.
