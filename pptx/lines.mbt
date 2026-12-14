@@ -1426,8 +1426,7 @@ fn line_gaps(lines : Array[Line]) -> Array[Double] {
 /// smaller than the gap above the line before (a smaller line after a
 /// larger), the line before goes first in the new part, and a line whose
 /// text is larger than its part's first (`top_edge`) starts a part, so
-/// that the larger pitch does not set the smaller line's box far above it
-/// (into a heading above).
+/// that the larger pitch does not set the smaller line's box far above it.
 ///
 /// Only a forced break between lines of text (`forced`) parts a paragraph:
 /// across a soft one PowerPoint would no longer reflow the paragraph as

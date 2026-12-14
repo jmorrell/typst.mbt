@@ -249,9 +249,11 @@ priv struct Paragraph {
   /// How much wider than the column the box may be before PowerPoint fits
   /// a word on a line that Typst moved to the next.
   slack : Double
-  /// How far its first line's text reaches above its baseline, as Typst
-  /// sets it (`top_edge`).
-  top_edge : Double
+  /// Its first baseline and where its text starts above it, as Typst sets
+  /// them: the top edge (`top_edge`) or its equations' reach. PowerPoint
+  /// sets lines nearly there (`first`), its box maybe well above.
+  text_baseline : Double
+  text_top : Double
   /// Whether PowerPoint ends each line but the last with a line break,
   /// rather than wrapping it, and with no empty line after it.
   forced : Array[Bool]
@@ -555,9 +557,9 @@ fn parted(
     .filter(leading => leading >= 0.0)
     .fold(init=@double.infinity, @cmp.minimum)
   // The first part's pitch sets how far its box reaches above its first
-  // line, and nothing below checks what is above it (a heading, the
-  // slide's title): no further than the first line's own pitch, the
-  // leading and its top edge, would (a larger line wrapped onto it).
+  // line, and nothing checks what is above it (another box, a shape's
+  // edge): no further than the first line's own pitch, the leading and
+  // its top edge, would (a larger line wrapped onto it).
   if starts[1] >= 2 &&
     !leading.is_inf() &&
     gap[1] > leading + top_edge(lines[0], sizes) + position_tolerance {
@@ -1406,7 +1408,10 @@ fn analyse(
     wraps,
     filled: filled_par,
     forced,
-    top_edge: top_edge(lines[0], sizes),
+    text_baseline: lines[0].y,
+    text_top: lines[0].y -
+    top_edge(lines[0], sizes) -
+    equation_growth(lines[0], sizes).0,
     // On the side the lines grow to.
     keeps: match (align, rtl) {
       (Center, _) => Middle
@@ -2008,10 +2013,17 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
   {
     x: emu(px - width / 2.0),
     y: emu(py - height / 2.0),
-    text_top: if first.angle == 0.0 {
-      emu(first.first - first.top_edge)
-    } else {
+    text_top: if first.angle != 0.0 {
       emu(py - height / 2.0)
+    } else if first.extent is Some(_) {
+      emu(@cmp.minimum(first.top(), first.text_top))
+    } else {
+      emu(first.text_top)
+    },
+    baseline: if first.angle == 0.0 {
+      emu(first.text_baseline)
+    } else {
+      emu(py)
     },
     w: emu(width),
     h: emu(height),

@@ -650,8 +650,8 @@ test "equations are PowerPoint's: inline in their paragraph, display ones centre
 test "a slide's title is its topmost heading or the text of its hidden heading" {
   // Touying hides the slide's heading and draws its title in the header:
   // the header's box with the heading's text is the title. A heading
-  // below other text is not a title. A paragraph in parts (`parted`) is
-  // one.
+  // below other text is not a title, nor a heading of a column beside
+  // another, padded or not. A paragraph in parts (`parted`) is one.
   inspect(
     boxes(
       (
@@ -665,6 +665,8 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
         #|= A heading
         #|#pagebreak()
         #|#title[Deck]
+        #|#pagebreak()
+        #|#grid(columns: (1fr, 1fr))[= Pros][#pad(top: 6pt)[= Cons]]
         #|#pagebreak()
         #|#place(hide(heading[ANNUAL REPORT 2026]))
         #|#text(40pt)[ANNUAL \ REPORT] \ 2026
@@ -693,6 +695,13 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
       #|  par left spacing 24
       #|    "Deck" Libertinus Serif 18.7 #000000 en bold
       #|slide 4
+      #|box 20,14.93 30.98x20 nowrap heading
+      #|  par left spacing 20
+      #|    "Pros" Libertinus Serif 15.4 #000000 en bold
+      #|box 150,20.93 35.42x20 nowrap heading
+      #|  par left spacing 20
+      #|    "Cons" Libertinus Serif 15.4 #000000 en bold
+      #|slide 5
       #|box 20,21.32 260x76 [title]
       #|  par left spacing 33
       #|    "ANNUAL" Libertinus Serif 40 #000000 en

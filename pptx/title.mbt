@@ -62,7 +62,9 @@ fn TextBoxPlan::as_title(
   placeholder : Placeholder,
 ) -> TextBoxPlan {
   let box = { ..self, placeholder: Some(placeholder), }
-  guard !self.wrap && self.paragraphs is [par] else { return box }
+  guard !self.wrap && self.one_paragraph() && self.paragraphs is [par, ..] else {
+    return box
+  }
   let more = emu(self.em())
   match (par.align, par.rtl) {
     (Left, _) | (Justify, false) => { ..box, w: box.w + more, }
@@ -109,21 +111,21 @@ fn top_heading(boxes : Array[TextBoxPlan]) -> Int32? {
   for k, box in boxes {
     guard box.role == Heading && box.titles() else { continue }
     match top {
-      Some(t) if boxes[t].y <= box.y => ()
+      Some(t) if boxes[t].text_top <= box.text_top => ()
       _ => top = Some(k)
     }
   }
   guard top is Some(t) else { return None }
-  // Text above the title starts above its middle. Boxes are where
-  // PowerPoint sets their lines, which may reach well past their text
-  // (`set_lines`, a large pitch): their text starts at `text_top`.
+  // Text above the title or beside it starts above its first baseline.
+  // Where text is, not its box: PowerPoint's line spacing may set a box's
+  // top well above its text (`set_lines`, a large pitch).
   let title = boxes[t]
   let above = boxes
     .iter()
     .any(box => {
       !physical_equal(box, title) &&
       !box.artifact &&
-      box.text_top < title.y + title.h / 2
+      box.text_top < title.baseline
     })
   if above {
     None
