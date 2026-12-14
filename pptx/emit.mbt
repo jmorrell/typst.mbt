@@ -1077,10 +1077,22 @@ fn run_properties(
     complex_script: Some(cs),
     fill: Some(SolidFill(color_of(style.color))),
     highlight: style.highlight.map(c => color_of(over_white(c))),
-    underline_fill: if linked && !style.underline {
-      Some(UnderlineFillOf(NoFill))
-    } else {
-      None
+    underline_line: match style.underline_width {
+      Some(width) if style.underline =>
+        Some(
+          UnderlineLineOf({
+            ..line_of(None),
+            width: Some(Emu(emu(width))),
+            fill: None,
+          }),
+        )
+      _ => None
+    },
+    underline_fill: match style.underline_color {
+      Some(color) if style.underline =>
+        Some(UnderlineFillOf(SolidFill(color_of(color))))
+      _ if linked && !style.underline => Some(UnderlineFillOf(NoFill))
+      _ => None
     },
     hyperlink_color: if linked {
       Some(HlinkColorText)

@@ -2608,7 +2608,7 @@ test "each region's part of a broken equation is an equation of its own" {
         #|#set page(width: 220pt, height: 62pt, margin: 10pt, columns: 2)
         #|#show math.equation: set block(breakable: true)
         #|#set math.equation(numbering: "(1)")
-        #|$ a \ b \ #underline[$c \ d$] \ e $
+        #|$ a \ b \ #underline[$"c" \ "d"$] \ e $
         #|#colbreak()
         #|$ a \ #hide[$b \ c$] \ d $
         #|#colbreak()
@@ -2625,19 +2625,19 @@ test "each region's part of a broken equation is an equation of its own" {
     ),
     content=(
       #|slide 1
-      #|box 11.61,7.96 232.26x42
-      #|  par left spacing 14 margin 52.82 indent -0.45
+      #|box 11.61,8 232.26x42
+      #|  par left spacing 14 margin 52.91 indent -0.54
       #|    "𝑎" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "𝑏" NewComputerModernMath 12.77 #000000 en
       #|    <br>
-      #|    "𝑐" NewComputerModernMath 12.77 #000000 en underline
-      #|box 106.77,21.57 16.33x17 nowrap
+      #|    "c" NewComputerModernMath 12.77 #000000 en underline
+      #|box 106.77,21.61 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(1)" NewComputerModernMath 12.77 #000000 en
       #|box 11.61,9.52 232.26x28
       #|  par center spacing 14 margin 120.77
-      #|    "𝑑" NewComputerModernMath 12.77 #000000 en underline
+      #|    "d" NewComputerModernMath 12.77 #000000 en underline
       #|    <br>
       #|    "𝑒" NewComputerModernMath 12.77 #000000 en
       #|box 227.55,14.52 16.33x17 nowrap
@@ -3335,6 +3335,7 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
     warnings,
     faces: Map([]),
     links: page.links,
+    underlines: page.underlines,
     entries: [],
     open: None,
     side: None,
@@ -3352,7 +3353,6 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
   }
   let ctx = {
     deco: Decorations::none(),
-    underline: false,
     strike: false,
     highlight: None,
     script: 0,
