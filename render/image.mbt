@@ -15,19 +15,15 @@ fn render_image(
   // For better-looking output, resize `image` to its final size before
   // painting it to `canvas`. For the math, see:
   // https://github.com/typst/typst/issues/1404#issuecomment-1598374652
-  let theta = musl_atan2f(-ts.kx, ts.sx)
+  // `typst-render` uses the `libm` crate's `atan2f`, `sinf` and `cosf`;
+  // `sincosf` gives the same sine and cosine.
+  let theta = @libm.atan2f(-ts.kx, ts.sx)
+  let (sin, cos) = @libm.sincosf(theta)
 
   // To avoid division by 0, choose the one of { sin, cos } that is
   // further from 0.
-  let prefer_sin = @skia.fabs(musl_sinf(theta)) >
-    (0.70710678118654752440 : Float)
-  let scale_x = @skia.fabs(
-    if prefer_sin {
-      ts.kx / musl_sinf(theta)
-    } else {
-      ts.sx / musl_cosf(theta)
-    },
-  )
+  let prefer_sin = @skia.fabs(sin) > (0.70710678118654752440 : Float)
+  let scale_x = @skia.fabs(if prefer_sin { ts.kx / sin } else { ts.sx / cos })
   let aspect = Float::from_double(image.width()) /
     Float::from_double(image.height())
   let w = @skia.f32_to_u32(
