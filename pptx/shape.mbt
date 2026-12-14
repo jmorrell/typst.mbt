@@ -637,7 +637,8 @@ fn seat_text(
   Some({
     text: {
       ..box,
-      wrap: box.typst_wrapped || (!box.code && width > box.widest + 1.0),
+      wrap: box.typst_wrapped ||
+      (!box.code && !box.filled && width > box.widest + 1.0),
     },
     left,
     top: if cell {

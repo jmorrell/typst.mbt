@@ -184,6 +184,8 @@ priv struct Paragraph {
   widest : Double
   /// Whether Typst wrapped any line, so PowerPoint must wrap them too.
   wraps : Bool
+  /// Whether a `repeat` fills one of its lines (`TextBoxPlan::filled`).
+  filled : Bool
   /// How much wider than the column the box must be on its left and its
   /// right for PowerPoint to fit each line: PowerPoint neither shrinks
   /// spaces to justify a line nor hangs punctuation into the margin.
@@ -891,6 +893,8 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       let style = match (item.tracking, tracked, fill) {
         (None, Some(tracking), None | Some({ repeat: None, .. })) =>
           { ..run_style(item), tracking, }
+        (None, _, Some({ repeat: Some(_), inner, .. })) =>
+          { ..run_style(item), tracking: inner, }
         _ => run_style(item)
       }
       if item.ctx.repeat is None {
@@ -913,17 +917,14 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       }
       // The copy's last character, or the space before the copies, takes
       // the room; an image after the copy takes it as a space of its own.
-      let room = match (fill, next) {
-        (Some({ repeat: Some(_), extra, .. }), Some(next)) if image_gap(
-            unit.holes,
-            line,
-            item,
-            next,
-          )
-          is Some(_) => extra
-        (Some({ repeat: Some(_), room, .. }), _) => room
-        (Some({ repeat: None, room, .. }), _) => style.tracking + room
-        (None, _) => style.tracking
+      let image_next = next is Some(next) &&
+        image_gap(unit.holes, line, item, next) is Some(_)
+      let room = match fill {
+        Some({ repeat: Some(_), extra, .. }) if image_next => extra
+        Some({ repeat: None, .. }) if image_next => style.tracking
+        Some({ repeat: Some(_), room, .. }) => room
+        Some({ repeat: None, room, .. }) => style.tracking + room
+        None => style.tracking
       }
       match equation {
         Some(equation) => {
@@ -1070,6 +1071,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     size,
     widest: lines.fold(init=0.0, (m, l) => @cmp.maximum(m, l.x1 - l.x0)),
     wraps,
+    filled: filled_par,
     // On the side the lines grow to.
     keeps: match (align, rtl) {
       (Center, _) => Middle
@@ -1481,7 +1483,8 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
   let widest = paragraphs.fold(init=0.0, (m, p) => @cmp.maximum(m, p.widest))
   let wraps = paragraphs.iter().any(p => p.wraps)
   let code = paragraphs.iter().all(p => p.container.kind is Code(true))
-  let wrap = wraps || (!code && right - left > widest + 1.0)
+  let filled = paragraphs.iter().any(p => p.filled)
+  let wrap = wraps || (!code && !filled && right - left > widest + 1.0)
   // Turn the box's centre into place; PowerPoint turns the box about it.
   let width = right - left
   let (cx, cy) = (left + width / 2.0, top + height / 2.0)
@@ -1495,6 +1498,7 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
     rotation: normal_turn(first.angle * 180.0 / @math.PI),
     wrap,
     typst_wrapped: wraps,
+    filled,
     code,
     widest,
     role: first.role,

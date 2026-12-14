@@ -33,6 +33,11 @@ priv struct TextBoxPlan {
   wrap : Bool
   /// Whether Typst wrapped any of its lines.
   typst_wrapped : Bool
+  /// Whether a `repeat` fills one of its lines: PowerPoint sets text a
+  /// little wider or narrower than Typst, and only Typst's `repeat` takes
+  /// up the difference, so the box does not wrap, nor is it a table
+  /// cell's text, which PowerPoint wraps.
+  filled : Bool
   /// Whether all its text is code, whose lines PowerPoint must not wrap
   /// where Typst did not: a viewer without the code's font draws it in a
   /// wider one, and code wrapped in the middle of a line reads wrong.

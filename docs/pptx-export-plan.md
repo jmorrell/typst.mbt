@@ -430,8 +430,11 @@ XML.
     them (their box's inset). PowerPoint sets text a little wider or
     narrower than Typst, and only Typst's `repeat` takes up the
     difference, so a paragraph with such a line breaks where Typst does
-    and its box does not wrap. DrawingML's tab stops have no leaders, so
-    the dots stay text.
+    and its box does not wrap; in a table cell it stays a text box over
+    the cell, as PowerPoint wraps a cell's text. Tracking inside a copy
+    and room between its items are kept however small. Copies that are
+    equations keep no pitch: PowerPoint places each. DrawingML's tab
+    stops have no leaders, so the dots stay text.
   - Typst wraps text against the paragraph's direction in directional
     embeddings (U+202A to U+202C), not always both in one item. They are
     dropped: runs are in reading order, and PowerPoint finds their

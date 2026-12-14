@@ -3542,12 +3542,12 @@ test "a short leader in a card stays where it is" {
       ),
     ),
     content=(
-      #|box 20,16.24 180x14
+      #|box 20,16.24 180x14 nowrap
       #|  par left spacing 14
       #|    "Label " Libertinus Serif 11 #000000 en
       #|    "......." Libertinus Serif 11 #000000 en tracking 0.09
       #|    "." Libertinus Serif 11 #000000 en
-      #|box 10,42.15 220x41.42
+      #|box 10,42.15 220x41.42 nowrap
       #|  par left spacing 20.71 as 156.89% margin 20 indent -20
       #|    "***" Libertinus Serif 11 #000000 en tracking 1.25
       #|    "* Note" Libertinus Serif 11 #000000 en
@@ -3610,6 +3610,279 @@ test "a short leader in a card stays where it is" {
       #|    inline "·" NewComputerModernMath 11 #000000 en
       #|    inline "·" NewComputerModernMath 11 #000000 en
       #|    " 2" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
+  // An indented entry's box does not wrap; a short tracked copy keeps its
+  // tracking inside; a gap inside a copy is kept however narrow; right to
+  // left, a space that faces the copies takes their inset once; a shape
+  // that starts a copy takes its room once; a leader in a table cell
+  // stays a text box over the cell, which PowerPoint does not wrap.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 400pt, margin: 10pt)
+        #|#[#set outline.entry(fill: repeat(gap: 3pt)[-·])
+        #|#show outline.entry: set text(tracking: 1pt)
+        #|#outline(title: none)]
+        #|#[#set outline.entry(fill: repeat(gap: 3pt)[.#h(1pt)·])
+        #|#outline(title: none)]
+        #|#[#set outline.entry(fill: repeat(gap: 3pt)[#box(width: 6pt, height: 1pt, fill: black).])
+        #|#outline(title: none)]
+        #|#text(lang: "he")[שלום #box(width: 1fr, inset: (x: 4pt), repeat(gap: 2pt)[.]) פרק]
+        #|#table(columns: (1fr,), inset: 0pt, [Report #box(width: 1fr, repeat[.]) 7])
+        #|#pagebreak()
+        #|= Test
+        #|== Methods
+      ),
+    ),
+    content=(
+      #|slide 1
+      #|box 10,6.24 200x28 nowrap link page 2
+      #|  par left spacing 14
+      #|    "Test -" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en
+      #|    " ⁠2" Libertinus Serif 11 #000000 en tracking 1
+      #|  par left spacing 14 indent 13.2
+      #|    "Methods -" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "·" Libertinus Serif 11 #000000 en
+      #|    " ⁠2" Libertinus Serif 11 #000000 en tracking 1
+      #|box 10,35.01 200x28 nowrap link page 2
+      #|  par left spacing 14
+      #|    "Test ." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "· ⁠2" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 indent 13.2
+      #|    "Methods ." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking -1.75
+      #|    "· ⁠2" Libertinus Serif 11 #000000 en
+      #|box 10,63.79 200x28 nowrap link page 2
+      #|  par left spacing 14
+      #|    "Test " Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 3.25
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.43
+      #|    ". ⁠2" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 indent 13.2
+      #|    "Methods " Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 3.25
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    "." Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 6.53
+      #|    ". ⁠2" Libertinus Serif 11 #000000 en
+      #|box 10,98.62 200x14 nowrap
+      #|  par right spacing 14 rtl
+      #|    "שלום" Libertinus Serif 11 #000000 he
+      #|    " " Libertinus Serif 11 #000000 he tracking 4
+      #|    "................................." Libertinus Serif 11 #000000 he tracking 2.04
+      #|    "." Libertinus Serif 11 #000000 he tracking 4
+      #|    " פרק" Libertinus Serif 11 #000000 he
+      #|box 10,119.05 200x14 nowrap
+      #|  par left spacing 14
+      #|    "Report " Libertinus Serif 11 #000000 en
+      #|    "................................................................" Libertinus Serif 11 #000000 en tracking 0.03
+      #|    ". 7" Libertinus Serif 11 #000000 en
+      #|slide 2
+      #|box 10,4.93 200x20 heading [title]
+      #|  par left spacing 20
+      #|    "Test" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,31.29 200x17 heading
+      #|  par left spacing 17
+      #|    "Methods" Libertinus Serif 13.2 #000000 en bold
       #|
     ),
   )

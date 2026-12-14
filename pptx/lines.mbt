@@ -950,6 +950,9 @@ priv struct Fill {
   /// What Typst adds to the advance of the last character of an item that
   /// ends a copy (tracking), in points; part of `room`.
   extra : Double
+  /// What Typst adds to the advance of the other characters of a copy
+  /// (tracking, which short copies do not show by themselves), in points.
+  inner : Double
   /// Whether the next item in `items` starts another copy of the same
   /// `repeat`: there the room is the letter spacing, and no space.
   copy_ends : Bool
@@ -990,6 +993,34 @@ fn Line::fills(self : Line) -> Array[Fill?] {
       None => 0.0
     }
   }
+  // What Typst adds to the advance of each character of the item but its
+  // last, on average.
+  let inner = (k : Int32) => {
+    let item = items[k]
+    let glyphs = item.source.glyphs
+    guard glyphs.length() >= 2 else { return 0.0 }
+    let last = glyphs.fold(init=glyphs[0].range_start, (m, g) => {
+      if g.range_start > m {
+        g.range_start
+      } else {
+        m
+      }
+    })
+    let mut sum = 0.0
+    let mut count = 0
+    for g in glyphs {
+      if g.range_start != last &&
+        item.source.font.x_advance(g.id) is Some(natural) {
+        sum += (g.x_advance.get() - natural.get()) * item.size
+        count += 1
+      }
+    }
+    if count == 0 {
+      0.0
+    } else {
+      sum / count.to_double()
+    }
+  }
   let mut start = 0
   while start < n {
     guard repeat_of(start) is Some(repeat) else {
@@ -1020,7 +1051,13 @@ fn Line::fills(self : Line) -> Array[Fill?] {
       }
       let copy_ends = (k - start + 1) % period == 0 && k + 1 < end
       let extra = if ends { round(extra(k)) } else { 0.0 }
-      fills[k] = Some({ repeat: Some(repeat), room: extra, extra, copy_ends, })
+      fills[k] = Some({
+        repeat: Some(repeat),
+        room: extra,
+        extra,
+        inner: round(inner(k)),
+        copy_ends,
+      })
     }
     // The room between copies, and from the last copy in reading order to
     // text that starts with a space, follows the copy read first: the
@@ -1053,6 +1090,7 @@ fn Line::fills(self : Line) -> Array[Fill?] {
           repeat: None,
           room: round(room),
           extra: 0.0,
+          inner: 0.0,
           copy_ends: false,
         })
       }
@@ -1096,15 +1134,28 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
     }
     let left = if fa.within(fb) || copy_b { b.x } else { b.frame_x.left }
     let gap = self.gap(a, right, b, left)
-    let least = if copy_a != copy_b {
+    // Room inside a copy is kept however narrow, as at the copies' ends.
+    let least = if copy_a || copy_b {
       position_tolerance
     } else {
       space_gap * @cmp.maximum(a.size, b.size)
     }
+    // The ends of the items that face each other: the start of one that
+    // is right to left is on its right.
+    let a_space = if self.rtl[i] {
+      a.text.has_prefix(" ")
+    } else {
+      a.text.has_suffix(" ")
+    }
+    let b_space = if self.rtl[i + 1] {
+      b.text.has_suffix(" ")
+    } else {
+      b.text.has_prefix(" ")
+    }
     let spaced = gap > least &&
       !(fills[i] is Some({ copy_ends: true, .. })) &&
-      !a.text.has_suffix(" ") &&
-      !b.text.has_prefix(" ")
+      !a_space &&
+      !b_space
     if spaced {
       Some(gap)
     } else {
