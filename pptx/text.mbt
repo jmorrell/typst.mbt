@@ -268,7 +268,6 @@ priv struct PageFit {
 /// What the content around a text item adds to it.
 priv struct Context {
   deco : Decorations
-  underline : Bool
   strike : Bool
   highlight : Rgba?
   /// -1 in a subscript, 1 in a superscript.
@@ -363,8 +362,7 @@ priv struct Item {
   tracking : Double?
   /// Its place in the page's drawing order.
   order : Int32
-  /// Whether layout underlines it (`@library.Mark::Underline`; in an
-  /// equation, whether it is in an underline), and the colour and width,
+  /// Whether layout underlines it (`@library.Mark::Underline`), and the colour and width,
   /// in points on the slide, of the line, where they are not PowerPoint's
   /// own: the text's colour and the font's thickness.
   underline : Bool
@@ -519,7 +517,6 @@ fn plan_text(
   }
   let ctx = {
     deco: Decorations::none(),
-    underline: false,
     strike: false,
     highlight: None,
     script: 0,
@@ -1580,7 +1577,6 @@ fn same_transform(a : Item, b : Item) -> Bool {
 fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context {
   let ctx = { ..ctx, deco: ctx.deco.within(block.kind), }
   match block.kind {
-    Inline(Underline) => { ..ctx, underline: true, }
     Inline(Strike) => { ..ctx, strike: true, }
     Inline(Overline) => {
       if block.has_leaves() {
@@ -1768,18 +1764,10 @@ fn Collector::item(
     None => text.lang.as_str()
   }
   let color = self.paint(text.fill, span, "text")
-  // Text is underlined where layout says it is; an equation has no mark,
-  // and is where it is in an underline.
-  // A line of no thickness draws nothing.
-  let stroke = match self.underlines.get(order) {
-    Some(Some(stroke)) if stroke.thickness.to_pt() > 0.0 => Some(stroke)
-    _ => None
-  }
-  let underline = if ctx.equation != 0 {
-    ctx.underline
-  } else {
-    stroke is Some(_)
-  }
+  // Text is underlined where layout says it is: in an equation, only text
+  // (`"total"`), not its glyphs.
+  let stroke = self.underlines.get(order).unwrap_or(None)
+  let underline = stroke is Some(_)
   let (underline_color, underline_width) = match stroke {
     Some(stroke) => self.underline_of(text, stroke, scale, span)
     None => (None, None)

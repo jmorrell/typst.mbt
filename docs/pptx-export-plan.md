@@ -662,15 +662,17 @@ XML.
     PowerPoint has no overline: it warns and is dropped. Text is
     underlined where layout says it is (`Mark::Underline`, before each
     text item it underlines), so a show rule that replaces an underline
-    leaves none; an equation, which has no mark, where it is in one. The
-    mark gives the stroke layout draws with (folded with its set rules,
+    leaves none, nor one of no thickness (the one around it stays), and
+    in an equation only text is underlined, not glyphs, as Typst draws it.
+    The mark gives the stroke layout draws with (folded with its set rules,
     an em thickness at the underline's size, on each line and under a
     descender the line evades), kept as the run's underline fill
     (`uFill`) and line width (`uLn`, scaled with the text, at most
     DrawingML's 1584pt) where they are not what PowerPoint draws itself:
     the text's colour and the font's thickness. Its offset,
     extent, dash and evasion of descenders are not kept, nor a strike's
-    stroke (DrawingML has none).
+    stroke (DrawingML has none), nor an underline of text in an equation
+    PowerPoint shows (`$"total" = x$`).
   - A highlight takes the fill of the first filled shape inside it, and its
     alpha is flattened over white, since PowerPoint draws highlights opaque.
   - Synthesised `sub`/`super` shrink the text, so the run is written at the

@@ -833,7 +833,8 @@ pub(all) enum Mark {
   OwnText(Int32, Int32, Abs)
   /// The next item of the frame is text that layout underlines with this
   /// stroke (`ShapedText::build`): its paint and thickness as `decorate`
-  /// draws the line, the innermost underline's where several are. The
+  /// draws the line, the innermost underline's that draws one (not of no
+  /// thickness) where several are. The
   /// mark is there where evasion leaves no piece of the line under the
   /// text (a descender alone), and not where no underline applies (a show
   /// rule replaced it). It comes before the item's `OwnText` mark, if any.

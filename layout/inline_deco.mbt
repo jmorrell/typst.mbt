@@ -2,23 +2,24 @@
 // it uses (`BezPath` segments and `PathSeg::intersect_line`).
 
 ///|
-/// The stroke the innermost underline among `decos` draws under a run of
-/// shaped text, as `decorate` resolves it; for `@library.Mark::Underline`
-/// (not upstream).
+/// The stroke the innermost underline among `decos` that draws a line
+/// (one of no thickness draws none) draws under a run of shaped text, as
+/// `decorate` resolves it; for `@library.Mark::Underline` (not upstream).
 fn underline_stroke(
   decos : Array[@library.Decoration],
   text : @library.TextItem,
 ) -> @library.FixedStroke? {
   for i = decos.length() - 1; i >= 0; i = i - 1 {
     if decos[i].line is Underline(stroke~, ..) {
-      return Some(
-        stroke.unwrap_or(
-          @library.FixedStroke::from_pair(
-            text.fill.as_decoration(),
-            text.font.metrics().underline.thickness.at(text.size),
-          ),
+      let stroke = stroke.unwrap_or(
+        @library.FixedStroke::from_pair(
+          text.fill.as_decoration(),
+          text.font.metrics().underline.thickness.at(text.size),
         ),
       )
+      if stroke.thickness.to_pt() > 0.0 {
+        return Some(stroke)
+      }
     }
   }
   None

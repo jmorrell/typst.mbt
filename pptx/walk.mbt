@@ -467,7 +467,7 @@ fn Walker::visit_frame(
       Text(text) if own_text is Some((start, end, _)) &&
         start == end &&
         text.width().to_pt() < 0.0 &&
-        self.equation() is None => ()
+        self.equation() is None => underline = None
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         let (item, pos) = match (item, own_text) {
           (Text(text), Some((start, end, rise))) =>

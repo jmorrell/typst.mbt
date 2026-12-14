@@ -448,8 +448,9 @@ test "an underline is where layout draws it, on each run it underlines" {
   // under a background underline, a descender the line evades, lowered
   // text keep the stroke; a show rule that replaces the underline leaves
   // none, nor does gradient text with an underline of its own paint, nor
-  // a line of no thickness. Text whose marks are raised apart is written
-  // once, underlined.
+  // a line of no thickness, which leaves the one around it. Text whose
+  // marks are raised apart is written once, underlined. In an equation,
+  // text is underlined but not glyphs.
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 140pt, height: 300pt, margin: 10pt)
@@ -469,6 +470,10 @@ test "an underline is where layout draws it, on each run it underlines" {
       #|#underline(stroke: 2pt + red)[#text(lang: "ar")[ثنائي]]
       #|
       #|#underline(stroke: 2pt + red)[p̂ hat]
+      #|
+      #|#underline(stroke: 2pt + red)[outer #underline(stroke: 0pt)[inner]]
+      #|
+      #|#underline(stroke: 2pt + red)[$x + #box[boxed]$]
     ),
   )
   debug_inspect(
@@ -476,6 +481,7 @@ test "an underline is where layout draws it, on each run it underlines" {
     content=(
       #|[
       #|  "PPTX export does not support gradients on text yet",
+      #|  "PowerPoint's equations cannot hold `box`",
       #|  "PowerPoint cannot raise or lower text in a line without making it smaller",
       #|]
     ),
@@ -514,6 +520,12 @@ test "an underline is where layout draws it, on each run it underlines" {
       #|none: -
       #|ثنائي: u <a:uLn w="25400"/> FF4136
       #|p̂ hat: u <a:uLn w="25400"/> FF4136
+      #|outer inner: u <a:uLn w="25400"/> FF4136
+      #|𝑥: -
+      #| : -
+      #|+: -
+      #| : -
+      #|boxed: u <a:uLn w="25400"/> FF4136
     ),
   )
 }

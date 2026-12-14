@@ -2631,13 +2631,13 @@ test "each region's part of a broken equation is an equation of its own" {
       #|    <br>
       #|    "𝑏" NewComputerModernMath 12.77 #000000 en
       #|    <br>
-      #|    "𝑐" NewComputerModernMath 12.77 #000000 en underline
+      #|    "𝑐" NewComputerModernMath 12.77 #000000 en
       #|box 106.77,21.57 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(1)" NewComputerModernMath 12.77 #000000 en
       #|box 11.61,9.52 232.26x28
       #|  par center spacing 14 margin 120.77
-      #|    "𝑑" NewComputerModernMath 12.77 #000000 en underline
+      #|    "𝑑" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "𝑒" NewComputerModernMath 12.77 #000000 en
       #|box 227.55,14.52 16.33x17 nowrap
@@ -3353,7 +3353,6 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
   }
   let ctx = {
     deco: Decorations::none(),
-    underline: false,
     strike: false,
     highlight: None,
     script: 0,
