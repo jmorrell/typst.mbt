@@ -3247,6 +3247,7 @@ test "marks that Typst gives items of their own are written once" {
         #|
         #|#block(width: 55pt)[#set text(tracking: 1pt); alpha x\u{0302} \ beta]
         #|#text(tracking: 0.35em)[aaa l\u{0302}bb] #text(tracking: 2pt)[abc x\u{0302}\u{0302}\u{0302} y]
+        #|#text(lang: "he", tracking: 0.35em)[יָד] #text(tracking: -0.35em)[l\u{0302}] #super[#text(lang: "he", tracking: 0.45em)[איָ]]
         #|
         #|#let show-char(c) = [*#c*]
         #|Letter #show-char("a") and accent #show-char("\u{0302}").
@@ -3284,7 +3285,10 @@ test "marks that Typst gives items of their own are written once" {
       #|box 10,166.21 180x34
       #|  par left spacing 14
       #|    "aaa l̂bb " Libertinus Serif 11 #000000 en tracking 3.85
-      #|    "abc x̂̂̂ y" Libertinus Serif 11 #000000 en tracking 2
+      #|    "abc x̂̂̂ y " Libertinus Serif 11 #000000 en tracking 2
+      #|    "יָד" Libertinus Serif 11 #000000 he tracking 2
+      #|    " l̂ " Libertinus Serif 11 #000000 en tracking 2
+      #|    "איָ" Libertinus Serif 11 #000000 he baseline 30 tracking 2
       #|  par left spacing 14 before 6
       #|    "Letter " Libertinus Serif 11 #000000 en
       #|    "a" Libertinus Serif 11 #000000 en bold
@@ -3306,6 +3310,7 @@ test "marks that Typst gives items of their own are written once" {
       #|    " " Libertinus Serif 11 #000000 en
       #|    "delta" Libertinus Serif 11 #000000 en bold
       #|
+
     ),
   )
 }
