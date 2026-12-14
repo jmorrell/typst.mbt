@@ -57,6 +57,10 @@ priv struct PageModel {
   /// The stroke layout underlines each drawn item with
   /// (`@library.Mark::Underline`), by its place in the drawing order.
   underlines : Array[@library.FixedStroke?]
+  /// The bidi level layout reordered each drawn item at, and where in its
+  /// paragraph's text its own text starts (`@library.Mark::BidiLevel`,
+  /// else 0 and -1), by its place in the drawing order.
+  levels : Array[(Int32, Int32)]
   /// The column of a page or a `columns` element that each drawn item is
   /// in (`@library.MarkKind::Column`), by its place in the drawing order.
   columns : Array[LaidColumn?]
@@ -114,10 +118,21 @@ priv struct MarkedLine {
   id : Int32
   /// The line's index among its paragraph's lines.
   index : Int32
+  /// Whether its paragraph is written right to left.
+  rtl : Bool
+  /// Whether a mandatory break ends it (a forced break, a newline or the
+  /// paragraph's end), not the next word's width.
+  mandatory : Bool
   /// Whether the line, in a paragraph laid out in another line (an inline
   /// box's), is where that line's item has its baseline: the first line
   /// of the first paragraph of a box whose baseline is its content's.
   anchor : Bool
+  /// The item of the line around it that it is in (an inline box), by its
+  /// id on the page: lines of paragraphs side by side in one box (a
+  /// repeat's copies, a stack's children) are in one, and a paragraph
+  /// laid out in that line's own frame (a math text) is one of its own;
+  /// -1 for a line in no other.
+  object : Int32
 }
 
 ///|
@@ -164,6 +179,11 @@ priv struct Walker {
   /// How deep in groups the walk is in the line open: at 0, in the line's
   /// own frame, a group is an item of the line.
   mut groups_in_line : Int32
+  /// The items of lines open that are groups (`MarkedLine::object`), with
+  /// how many lines were open, innermost last, and how many items the
+  /// page has.
+  open_objects : Array[(Int32, Int32)]
+  mut object_count : Int32
   /// What `groups_in_line` was outside each line open.
   groups_outside : Array[Int32]
   /// How many paragraph lines and paragraphs the current page has.
@@ -181,6 +201,8 @@ priv struct Walker {
   open_shifts : Array[Double]
   /// `PageModel::underlines` of the current page.
   underlines : Array[@library.FixedStroke?]
+  /// `PageModel::levels` of the current page.
+  levels : Array[(Int32, Int32)]
   /// `PageModel::columns` of the current page, and the columns open.
   columns : Array[LaidColumn?]
   open_columns : Array[LaidColumn]
@@ -204,6 +226,8 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     pars: [],
     anchoring: false,
     groups_in_line: 0,
+    open_objects: [],
+    object_count: 0,
     groups_outside: [],
     line_count: 0,
     par_count: 0,
@@ -213,6 +237,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     shifts: [],
     open_shifts: [],
     underlines: [],
+    levels: [],
     columns: [],
     open_columns: [],
   }
@@ -246,6 +271,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         downs: walker.downs.copy(),
         shifts: walker.shifts.copy(),
         underlines: walker.underlines.copy(),
+        levels: walker.levels.copy(),
         columns: walker.columns.copy(),
       }
     })
@@ -269,6 +295,8 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.pars.clear()
   self.anchoring = false
   self.groups_in_line = 0
+  self.open_objects.clear()
+  self.object_count = 0
   self.groups_outside.clear()
   self.line_count = 0
   self.par_count = 0
@@ -278,6 +306,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.shifts.clear()
   self.open_shifts.clear()
   self.underlines.clear()
+  self.levels.clear()
   self.columns.clear()
   self.open_columns.clear()
   let open = self.stack.copy()
@@ -341,6 +370,9 @@ fn Walker::visit_frame(
   let mut own = None
   // The stroke the next item is underlined with (`Mark::Underline`).
   let mut underline = None
+  // The bidi level the next item is at, and where its text starts
+  // (`Mark::BidiLevel`).
+  let mut level = (0, -1)
   for entry in frame.items() {
     let (pos, item) = entry
     let own_text = own
@@ -365,9 +397,17 @@ fn Walker::visit_frame(
         let item = self.groups_in_line == 0
         self.anchoring = (item || anchoring) && group.frame.has_baseline()
         self.groups_in_line += 1
+        let object = item && !self.open_lines.is_empty()
+        if object {
+          self.object_count += 1
+          self.open_objects.push((self.object_count, self.open_lines.length()))
+        }
         match group.parent {
           Some(parent) => self.visit_detached(group.frame, inner, parent)
           None => self.visit_frame(group.frame, inner)
+        }
+        if object {
+          self.open_objects.pop() |> ignore
         }
         self.groups_in_line -= 1
         self.anchoring = item || (anchoring && self.line_count == before)
@@ -398,13 +438,13 @@ fn Walker::visit_frame(
       Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
       // A paragraph's lines tell which items share one; they are no block,
       // as tags may span them.
-      Mark(Start(Line(index, baseline, _))) => {
+      Mark(Start(Line(index, baseline, _, dir, mandatory))) => {
         self.line_tops.push(
           (down(region, pos), down(region, { ..pos, y: pos.y + baseline, })),
         )
-        self.start_line(index)
+        self.start_line(index, dir is RTL, mandatory)
       }
-      Mark(End(Line(_, _, empty))) => {
+      Mark(End(Line(_, _, empty, _, _))) => {
         // The mark is at the line's bottom, the start at its top.
         if (self.open_lines.pop(), self.line_tops.pop())
           is (Some(line), Some((top, baseline))) {
@@ -482,7 +522,7 @@ fn Walker::visit_frame(
                 // what is open in it.
                 EquationPiece(_) => open.each(entry => self.reopen(entry))
                 // No block (above).
-                Line(_, _, _) | Shift(_) | Column(_) => ()
+                Line(_, _, _, _, _) | Shift(_) | Column(_) => ()
               }
               break
             }
@@ -491,6 +531,7 @@ fn Walker::visit_frame(
           }
         }
       Mark(Underline(stroke)) => underline = Some(stroke)
+      Mark(BidiLevel(n, offset)) => level = (n, offset)
       // Room has no place in the drawing order.
       Mark(Hidden(_, _) | InlineEquation(_, _, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
@@ -501,7 +542,10 @@ fn Walker::visit_frame(
       Text(text) if own_text is Some((start, end, _)) &&
         start == end &&
         text.width().to_pt() < 0.0 &&
-        self.equation() is None => underline = None
+        self.equation() is None => {
+        underline = None
+        level = (0, -1)
+      }
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         let (item, pos) = match (item, own_text) {
           (Text(text), Some((start, end, rise))) =>
@@ -519,8 +563,18 @@ fn Walker::visit_frame(
         self.downs.push(down(region, pos))
         self.shifts.push(self.open_shifts.fold(init=0.0, (a, b) => a + b))
         self.underlines.push(if item is Text(_) { underline } else { None })
+        // Where its own text starts, where it shares clusters.
+        self.levels.push(
+          match (item, level, own_text) {
+            (Text(_), (n, offset), Some((start, _, _))) if offset >= 0 =>
+              (n, offset + start)
+            (Text(_), level, _) => level
+            _ => (0, -1)
+          },
+        )
         self.columns.push(self.open_columns.last())
         underline = None
+        level = (0, -1)
         self.drawn += 1
       }
     }
@@ -650,7 +704,12 @@ fn down(region : Region, pos : @library.Point) -> Double {
 /// numbers that layout adds after a column's lines). A float's or a
 /// footnote's paragraphs are their own (`visit_detached`); a box's are in
 /// one line.
-fn Walker::start_line(self : Walker, index : Int32) -> Unit {
+fn Walker::start_line(
+  self : Walker,
+  index : Int32,
+  rtl : Bool,
+  mandatory : Bool,
+) -> Unit {
   let depth = self.open_lines.length()
   while self.pars.length() <= depth {
     self.pars.push([])
@@ -676,7 +735,18 @@ fn Walker::start_line(self : Walker, index : Int32) -> Unit {
     par,
     id: self.line_count,
     index,
+    rtl,
+    mandatory,
     anchor: depth > 0 && self.anchoring,
+    object: if depth == 0 {
+      -1
+    } else if self.open_objects.last() is Some((object, lines)) &&
+      lines == depth {
+      object
+    } else {
+      self.object_count += 1
+      self.object_count
+    },
   }
   self.line_count += 1
   self.open_lines.push(line)

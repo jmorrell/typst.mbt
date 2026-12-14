@@ -310,13 +310,123 @@ XML.
     when it is a line down (0.9em), or left of the line's end and lower by
     0.3em; an equation's pieces stay together unless layout broke the
     equation there.
-  - Reading order undoes Unicode's rule L2. Each item's direction comes from
-    its glyphs, whose clusters run backwards in right-to-left text, or from
-    its first strong character. Neutral items take their neighbours'
-    direction when those agree (N1), otherwise the paragraph's. The
-    paragraph's direction is that of the language of most of its text
-    outside code (inline `raw` is always English); `text(dir:)` is not
-    visible in frames.
+  - Reading order is layout's. A line's items are drawn in logical order
+    (`commit` sorts them so), so the items of one paragraph's lines are
+    read in the order drawn, but texts laid out right to left, whose
+    glyphs and items are drawn from the right: texts drawn one after
+    another that layout reordered go by where their text starts in their
+    paragraph's (`Mark::BidiLevel`), as do the pieces of one text that a
+    line's end splits (its trailing whitespace at the paragraph's level,
+    rule L1). So spacing, negative or an indent, hidden text and an accent
+    past its letter change nothing. A box with one paragraph is read where
+    it is in the line, its paragraph so in turn; paragraphs side by side
+    (a stack's children, in a box or not) are read as drawn, each as one
+    item in the direction its text reads in: that undoes Unicode's rule
+    L2 from each item's direction. Each is then read in its own order. An
+    equation shown as text reads as `linear_stacks` set its parts in a
+    row (`p̂/q`). An item's
+    direction is its level's (a bracket at the edge of a span in another
+    direction, `#text(lang: "ar")[(سلام)]` in English, reads with the span,
+    and a number in Arabic text in English, at level 2, left to right);
+    of text no paragraph has, from its glyphs, whose clusters run backwards
+    in right-to-left text, or its first strong character, a neutral taking
+    its neighbours' direction when those agree (N1), otherwise the
+    paragraph's. Items next to each other in reading order have a space
+    for the gap between them where they are next to each other on the
+    line, an equation's items and a paragraph's in the deepest one two
+    items share (a box's, a stack child's, also in a box) each as one
+    object and items that show nothing (a ligature's or a diacritic's
+    empty mark) as none; an image's room is a gap only between such
+    neighbours too:
+    `3#h(0.3em)km` in Arabic reads `3 km`, `Windows#h(0.3em)11`
+    reads `Windows 11`, `$1/2$#h(0.5em)$3/4$` keeps its space in Arabic,
+    and `2$pi$` reads `2π`. Where they are not next to each other (digits
+    of two styles in Arabic text that the bidi algorithm reversed around
+    `h` between them, `12#h(0.3em)#strong[3]4`), the space is lost.
+  - PowerPoint 16 has no embeddings, and a run's language decides how it
+    reads it (found in PowerPoint renders; `settle_order`): a run of
+    letters or digits in a right-to-left language is one unit, set right
+    to left inside, of the direction of its first letter outside, which
+    the digits after it do not see; a space or punctuation beside it is of
+    its own run's language's direction; spaces and punctuation of a run in
+    a right-to-left language are right to left; other characters read as
+    the bidi algorithm has them. So a run that layout set left to right in
+    a right-to-left language takes an English language (`run_lang`), in a
+    right-to-left paragraph, or at the paragraph's level in a
+    left-to-right one: else `Windows #text(fill: red)[11]` in Arabic reads
+    `11 Windows`. A space or gap that layout reads right to left keeps the
+    right-to-left language, as a unit of its own, or PowerPoint would set
+    it with the English word before it (`5 USD و` would read `5 USDو`).
+  - Layout reads an inline box (and an equation) as one neutral
+    character; PowerPoint reads the box's text and sets OMML left to
+    right. After a line's text is set, it is read as PowerPoint would,
+    and a mark (LRM or RLM) goes where it brings the most of the line's
+    items (by their letters and digits; punctuation looks the same
+    mirrored, and an item's own letters and digits) to Typst's order, as
+    long as one does, in a run in no right-to-left language (where it
+    would be a unit of its own): two English buttons in Arabic, `#box[Build 42]#h(0.5em)#box[Passed]`,
+    would else read as one left-to-right run; so would numbers in boxes
+    and words that hidden text parts. Boxes inside a span read against
+    the line cannot always be set so (a `stack(dir: rtl)` of English and
+    numbers in Arabic), nor can Latin words in Arabic quoted in a
+    left-to-right paragraph (`Price: #text(lang: "ar")[السعر 3 USD]`),
+    nor numbers in boxes joined by a colon in Arabic, nor numbers in
+    boxes after an English word in Arabic (a mark does not keep that
+    word's direction from them in PowerPoint), nor Arabic-Indic digits
+    before an English word in an English span, nor lines that PowerPoint
+    wraps elsewhere than Typst (Arabic in a narrow English list item, a
+    date in Arabic quoted in English).
+    The paragraph's direction is the one
+    layout set it in (`Mark::Line`): its language's or `text(dir:)`,
+    whatever words in other directions it quotes (an English list item
+    ending in Arabic keeps its bullet on the left), of the deepest
+    paragraph whose lines hold all its text but a list label's (boxes in a
+    line are paragraphs of their own); each paragraph split off has its
+    own. A list item is on its label's side, as Typst places labels by
+    their list's direction (an item of inline code in an Arabic list, or a
+    marker of code, has its bullet on the right; an item that is all
+    `text(lang: "ar")` in an English list has its bullet on the left and
+    its text right-aligned): right to left where the labels are right of
+    the rest. A label reads in its own paragraph's direction (an automatic
+    number in an Arabic list of code). PowerPoint sets what is at the ends
+    of text read in another direction than its paragraph's (punctuation,
+    brackets) by the paragraph's, so each span of lines read in another
+    direction is marked with its own at its ends (U+200E or U+200F, runs
+    of their own with no link, tracking or decoration, the closing one in
+    the style of the text it closes): `` `--help` `` in an Arabic list, an
+    Arabic sentence ending in a full stop in an English one. A span goes
+    across the lines PowerPoint wraps itself and ends before a forced
+    break, after the hyphen that the break shows, and before the spaces
+    (and an image's room) that end it, which are the paragraph's: set on
+    one line with what follows, PowerPoint would read them in the span's
+    direction and move them. A display equation is
+    not marked, and a box whose text is all one link stays a link. Marks
+    fix only the ends: PowerPoint 16.115 has no embeddings (it shows LRE,
+    RLE and PDF as glyphs), so a list item with letters read against its
+    own paragraph's direction (`Hello مرحبا everyone!` or `2026: مرحبا`
+    in English in an Arabic list) is in that direction, its label on the
+    other side then. That is the deepest paragraph that holds all the
+    text of a line of it, as the line reads in: its own or a box's that
+    holds all of it, not one around its list (a box of a list in a line)
+    nor a box among its words (a code pill); a space beside a box (an
+    image after it) has no direction, and an equation PowerPoint shows
+    needs none (one shown as text has its letters). A space beside a box
+    that a line reads in, outside the box, keeps its place in its own
+    paragraph where it ends the line (PowerPoint wraps there), else is set
+    on the side it is drawn on (after a shape before the box). Where lines
+    need both directions, the list stays on its labels' side. A text
+    marker whose own paragraph is in another direction than its
+    paragraph's (`text(lang: "en")[Tip:]` in an Arabic list) is marked at
+    its ends; one in the list's is not, whatever the language of its words
+    (`[#text(lang: "en")[Tip]:]`, whose colon is Arabic). A box whose
+    text is all one link is linked as a whole only if its equations are
+    in that link too. The
+    items of a list level share one indent only where their text starts
+    at one margin (within 0.5pt) from one side: an item whose text Typst
+    right-aligns keeps its own. Where there is none (text on no line, a display equation's, or
+    paragraphs that share a PowerPoint paragraph), it is the direction of
+    the language of most of the text outside code; each line still reads
+    in its own paragraph's direction.
   - Line spacing is the most common gap between adjacent baselines.
     Typst puts the leading between the lines' extents: the next line's
     top edge (the cap height of its largest text, `top_edge`) and what an
@@ -383,7 +493,8 @@ XML.
     hard frame holding all its text (its first word can be an inline box),
     or a frame further out while the frames inside are just as wide as their
     text (a line spans their column) and the wider column keeps every
-    break that PowerPoint could make itself (`settle`, `can_break`). Text whose frames all hug it is in the page's column. A
+    break that PowerPoint could make itself (`settle`, `opportunity`),
+    also where a mandatory break forces it. Text whose frames all hug it is in the page's column. A
     turned frame is never left, as the frames outside are in another
     space.
   - Layout lays each column of a page or a `columns` element out in a
@@ -447,7 +558,10 @@ XML.
     for it.
   - A box of wrapping text gets up to 0.25em more room on its ragged side
     (`spare_em`), within the room that brings no word up: a viewer that
-    measures text a little wider than Typst still fits each line.
+    measures text a little wider than Typst still fits each line. A
+    shape's side or a cell's holds that room where its inset is narrower
+    (a card's): the room is not text, so it overlaps no other shape.
+    Centred text loses as much room on both sides, or it would move.
   - A box that hugs its lines gets `wrap="none"` unless Typst wrapped
     them.
 - **Box settings.** Insets are 0, autofit is `none`, anchor is `top`, and the
@@ -478,13 +592,24 @@ XML.
     line's start, never past the box's edge.
   - RTL paragraphs set `rtl="1"` and swap left and right.
 - **Line breaks.**
-  - A break the text shows (after a space, soft hyphen, hyphen or
+  - A break that layout made mandatory (a `\`, a newline: the line's
+    `Mark::Line` says so) is forced, whatever the text shows: such a line
+    is often full (a box as wide as its widest line, a larger word
+    next), and PowerPoint, setting the text a little wider, would wrap it
+    elsewhere. So is a break from a paragraph's end to the next paragraph
+    of its box (a stack's next child) or to the start of a paragraph
+    after a display equation, and one in an inline box after text on its
+    line (each line is read from the paragraph line of the last item it
+    reads, its left in right-to-left text, to the next line's first). A
+    soft hyphen shows at none of these, as in Typst. A justified
+    forced break (`linebreak(justify: true)`) stays ragged: DrawingML has
+    no justified line break. Otherwise, a break the text shows (after a space, soft hyphen, hyphen or
     zero-width space) is soft. So is a break where the text has a line
     break opportunity (UAX #14, as between ideographs) or an equation goes
     on, and that either follows a full line in a justified paragraph or
     comes where the next line's first segment, up to its first break
     opportunity across items, would not have fitted. Any other break is
-    forced (`<a:br>`), with the spaces before it dropped: a `\` takes the
+    forced (`<a:br>`). A forced break drops the spaces before it: a `\` takes the
     space before it along, so letters meet where Typst was told to break.
   - Whether the next word would have fitted is measured as PowerPoint sets
     the line: spaces whole, no hanging punctuation, and the space before
@@ -800,7 +925,9 @@ XML.
     counted).
   - The comparison ignores case and curly quotes (a heading's plain text
     has straight ones), and the shown text may start with the heading's
-    number ("2.1 Title"). Of several hidden headings, the last is the
+    number ("2.1 Title"). A line break in the box reads as a space (a
+    given `\`) or as nothing (between a stack's paragraphs, which a
+    heading's plain text joins), each as the heading has it. Of several hidden headings, the last is the
     slide's; those before it are its sections'.
   - Touying's `title-slide()` has no heading and no `title()`: it stays text
     boxes until its structure is recognised.

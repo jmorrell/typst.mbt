@@ -39,6 +39,10 @@ priv struct TextBoxPlan {
   wrap : Bool
   /// Whether Typst wrapped any of its lines.
   typst_wrapped : Bool
+  /// The room on its left and on its right beyond its lines, in EMU
+  /// (`spare`): no text is there, so a shape's side may hold it and it
+  /// covers nothing (`seat_text`, `Placement::overlaps`).
+  spare : (Int64, Int64)
   /// Whether a `repeat` fills one of its lines: PowerPoint sets text a
   /// little wider or narrower than Typst, and only Typst's `repeat` takes
   /// up the difference, so the box does not wrap, nor is it a table
@@ -354,6 +358,9 @@ priv struct Item {
   lang : String
   /// Whether the language is written right to left.
   lang_rtl : Bool
+  /// Whether its run takes a left-to-right language (`run_lang`), as its
+  /// line reads it.
+  mut ltr_run : Bool
   ctx : Context
   /// -1 for a subscript, 1 for a superscript: in a subscript or
   /// superscript, or a lowered or raised piece of an inline equation.
@@ -388,6 +395,13 @@ priv struct Item {
   underline : Bool
   underline_color : Rgba?
   underline_width : Double?
+  /// The bidi level layout reordered it at (`@library.Mark::BidiLevel`):
+  /// 0 for left-to-right text of a paragraph that has no other and for
+  /// text not shaped as a paragraph's (an equation's glyphs).
+  level : Int32
+  /// Where its text starts in its paragraph's, where its level is not 0;
+  /// else -1.
+  offset : Int32
 }
 
 ///|
@@ -483,6 +497,8 @@ priv struct Collector {
   links : Links
   /// `PageModel::underlines`.
   underlines : Array[@library.FixedStroke?]
+  /// `PageModel::levels`.
+  levels : Array[(Int32, Int32)]
   entries : Array[Entry]
   /// The unit that receives text: the paragraph being gathered, or the
   /// text found directly in a block.
@@ -539,6 +555,7 @@ fn plan_text(
     faces: Map([]),
     links: page.links,
     underlines: page.underlines,
+    levels: page.levels,
     entries: [],
     open: None,
     side: None,
@@ -688,7 +705,7 @@ fn plan_text(
             _ => rule
           }
         })
-        unit.rtl = base_rtl(unit.items)
+        unit.rtl = base_rtl(unit.items, page.lines, [], collector.equations)
         unit.lines = split_lines(
           unit.items,
           unit.rtl,
@@ -704,12 +721,33 @@ fn plan_text(
           order => page.downs.get(order).map(y => y * collector.fit.scale),
           order => page.shifts.get(order).map(y => y * collector.fit.scale),
         )
+        // Its lines say where an item's letters read against their
+        // paragraph (`body_rtl`).
+        let rtl = base_rtl(
+          unit.items,
+          page.lines,
+          unit.lines,
+          collector.equations,
+        )
+        if rtl != unit.rtl {
+          unit.rtl = rtl
+          for line in unit.lines {
+            read_line(line, page.lines, rtl)
+          }
+        }
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
         for part in split_at_leaps(unit, sizes) {
           for held in split_at_surfaces(part, shapes, above) {
             for piece in split_at_gaps(held) {
-              read_lines(piece)
+              // A paragraph of its own has its own direction.
+              piece.rtl = base_rtl(
+                piece.items,
+                page.lines,
+                piece.lines,
+                collector.equations,
+              )
+              read_lines(piece, page.lines)
               // DrawingML raises and lowers text only as a superscript or a
               // subscript, smaller.
               if shifted(piece) is Some(item) &&
@@ -938,7 +976,7 @@ fn Collector::walk(
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // No block (`Walker::visit_frame`).
-          Marked(Line(_, _, _) | Shift(_) | Column(_)) =>
+          Marked(Line(_, _, _, _, _) | Shift(_) | Column(_)) =>
             self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
@@ -1846,6 +1884,7 @@ fn Collector::item(
     color,
     lang,
     lang_rtl: text.lang.dir() is RTL,
+    ltr_run: false,
     ctx,
     script: ctx.script,
     lift: None,
@@ -1860,6 +1899,8 @@ fn Collector::item(
     region,
     order,
     underline,
+    level: self.levels.get(order).unwrap_or((0, -1)).0,
+    offset: self.levels.get(order).unwrap_or((0, -1)).1,
     underline_color,
     underline_width,
   }
@@ -1921,11 +1962,30 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 }
 
 ///|
-/// Whether a paragraph is written right to left: whether most of its text,
-/// leaving out code, is in a language written right to left. Layout takes
-/// the direction from the paragraph's language, which inline code and short
-/// quotations in other languages leave alone.
-fn base_rtl(items : Array[Item]) -> Bool {
+/// Whether a paragraph is written right to left, as layout set it
+/// (`Mark::Line`): its text's (`text_rtl`). A list item's is the side of
+/// its label, as Typst places a label by its list's direction, which its
+/// body's paragraph may not have (an item of inline code in an Arabic
+/// list); its lines read in their own paragraph's direction, marked where
+/// that is another (`close_mark`), but where an item has letters read
+/// against its paragraph's on one of its lines `read` (`body_rtl`): it
+/// is in that paragraph's direction then, its label on the other side. Where neither says
+/// (text on no line, a display equation's, or of paragraphs side by side),
+/// whether most of its text, leaving out code, is in a language written
+/// right to left.
+fn base_rtl(
+  items : Array[Item],
+  lines : Array[Array[MarkedLine]],
+  read : Array[Line],
+  equations : Array[EquationPlan?],
+) -> Bool {
+  let labels = items.filter(item => item.ctx.label)
+  if !labels.is_empty() && label_side(items, lines) is Some(rtl) {
+    return body_rtl(read, lines, equations).unwrap_or(rtl)
+  }
+  if text_rtl(items, lines) is Some(rtl) {
+    return rtl
+  }
   let mut rtl = 0
   let mut ltr = 0
   for item in items {
@@ -1941,6 +2001,135 @@ fn base_rtl(items : Array[Item]) -> Bool {
     items[0].lang_rtl
   } else {
     rtl > ltr
+  }
+}
+
+///|
+/// Whether the list labels among `items` are on the right, as Typst
+/// places them in a list set right to left, whatever direction a label's
+/// own text is in (a marker of code): of the labels' and the rest's
+/// middles, or the labels' paragraph's direction where they are alone.
+fn label_side(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  let middle = (items : Iter[Item]) => {
+    let mut left = @double.infinity
+    let mut right = @double.neg_infinity
+    for item in items {
+      left = @cmp.minimum(left, item.x)
+      right = @cmp.maximum(right, item.x + item.width)
+    }
+    (left + right) / 2.0
+  }
+  let labels = items.filter(item => item.ctx.label)
+  if labels.length() == items.length() {
+    par_rtl(labels, lines)
+  } else {
+    Some(
+      middle(labels.iter()) >
+      middle(items.iter().filter(item => !item.ctx.label)),
+    )
+  }
+}
+
+///|
+/// The direction of the paragraphs of the lines of `items`' list items
+/// that have letters read against it (`Hello مرحبا everyone!` in English,
+/// `2026: مرحبا` or `٢٠٢٦ Hello` too), where those agree: PowerPoint,
+/// which has no embeddings, reads such an item in its paragraph's
+/// direction only. A line reads in the deepest paragraph that holds all
+/// its text but its label (`text_rtl`, as `read_line` reads it): the
+/// item's own, or a box that holds all of it, not one in it (a code pill
+/// among its words). `None` where no line needs one (the text of each
+/// reads in one direction, which marks keep on its label's side), or
+/// lines need both. An equation PowerPoint shows (`equations`) is an
+/// object of its own, read in its own order; one shown as text is text.
+fn body_rtl(
+  lines : Array[Line],
+  par_lines : Array[Array[MarkedLine]],
+  equations : Array[EquationPlan?],
+) -> Bool? {
+  let mut dir : Bool? = None
+  for line in lines {
+    let body = line.items.filter(item => !item.ctx.label)
+    guard !body.is_empty() && par_rtl(body, par_lines) is Some(rtl) else {
+      continue
+    }
+    let against = body
+      .iter()
+      .any(item => {
+        equation_of(equations, item) is None &&
+        item.text
+        .iter()
+        .any(c => {
+          match @bidi.bidi_class(c) {
+            L => rtl
+            R | AL | AN => !rtl
+            _ => false
+          }
+        })
+      })
+    guard against else { continue }
+    match dir {
+      None => dir = Some(rtl)
+      Some(d) if d != rtl => return None
+      _ => ()
+    }
+  }
+  dir
+}
+
+///|
+/// The direction of the paragraph of `items`' text but a list label's
+/// (`par_rtl`), in which it reads.
+fn text_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  let body = items.filter(item => !item.ctx.label)
+  par_rtl(if body.is_empty() { items } else { body }, lines)
+}
+
+///|
+/// The direction layout set the deepest paragraph in (`Mark::Line`) whose
+/// lines hold all of `items`, as a box in a line has a paragraph of its
+/// own; `None` where there is none (text on no line, paragraphs side by
+/// side). Spaces count only where there is nothing else.
+fn par_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  reading_par(items, lines).map(par => par.1.rtl)
+}
+
+///|
+/// The deepest paragraph line whose lines hold all of `items` (`par_rtl`),
+/// with its depth in their paragraph lines.
+fn reading_par(
+  items : Array[Item],
+  lines : Array[Array[MarkedLine]],
+) -> (Int32, MarkedLine)? {
+  // A space between a box and what is beside it (an image) has no
+  // direction: the box's text is all there is.
+  let blank = (item : Item) => item.text.iter().all(c => c.is_whitespace())
+  let items = if items.iter().all(blank) {
+    items
+  } else {
+    items.filter(item => !blank(item))
+  }
+  let mut shared : ArrayView[MarkedLine]? = None
+  for item in items {
+    let stack = lines.get(item.order).unwrap_or([])
+    shared = Some(
+      match shared {
+        None => stack[:]
+        Some(shared) => {
+          let mut n = 0
+          while n < shared.length() &&
+                n < stack.length() &&
+                shared[n].par == stack[n].par {
+            n += 1
+          }
+          shared[:n]
+        }
+      },
+    )
+  }
+  match shared {
+    Some([.., line] as shared) => Some((shared.length() - 1, line))
+    _ => None
   }
 }
 

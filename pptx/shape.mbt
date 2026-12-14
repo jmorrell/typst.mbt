@@ -561,12 +561,31 @@ fn seat_text(
       (Center, _) => Center
     }
   })
-  // Text Typst wrapped keeps its width: PowerPoint fits whole spaces. A
-  // cell's text may lose the room a box of wrapping text gets beyond its
-  // lines (`spare_em`): the cell's side holds it.
-  let spare = if cell { emu(spare_em * box.em()) } else { 0L }
+  // Text Typst wrapped keeps its width: PowerPoint fits whole spaces. It
+  // may lose the room a box of wrapping text gets beyond its lines
+  // (`TextBoxPlan::spare`), which a narrow inset (a card's) does not
+  // hold: the shape's side holds it. A cell's holds up to `spare_em`.
+  let (spare_left, spare_right) = if cell {
+    let spare = emu(spare_em * box.em())
+    (spare, spare)
+  } else {
+    box.spare
+  }
+  // Centred text loses as much room on both sides, or it moves; text
+  // aligned to a side as well (a heading over it in a cell) keeps that
+  // side.
+  let centred = !anchors.is_empty() &&
+    anchors.iter().all(anchor => anchor is Center)
+  let (cut_left, cut_right, spare_left, spare_right) = if box.typst_wrapped &&
+    centred {
+    let cut = @cmp.maximum(cut_left, cut_right)
+    let spare = @cmp.minimum(spare_left, spare_right)
+    (cut, cut, spare, spare)
+  } else {
+    (cut_left, cut_right, spare_left, spare_right)
+  }
   let keeps = if box.typst_wrapped {
-    cut_left <= tol + spare && cut_right <= tol + spare
+    cut_left <= tol + spare_left && cut_right <= tol + spare_right
   } else {
     anchors
     .iter()
@@ -579,7 +598,10 @@ fn seat_text(
     })
   }
   guard keeps else { return None }
-  let (left, right) = (@cmp.maximum(0L, left), @cmp.maximum(0L, right))
+  let (left, right) = (
+    @cmp.maximum(0L, left + cut_left),
+    @cmp.maximum(0L, right + cut_right),
+  )
   let widest = emu(box.widest)
   // A line alone in its column reads as aligned to its start; centred in
   // the shape with room around it, it is centred, as a person would set
@@ -709,11 +731,12 @@ fn GeomPlan::insets(
 
 ///|
 /// Whether a shape's box overlaps a text box by more than a point each
-/// way (before their rotations): boxes that touch do not.
+/// way (before their rotations): boxes that touch do not, nor does the
+/// room beyond the box's lines (`TextBoxPlan::spare`).
 fn Placement::overlaps(self : Placement, box : TextBoxPlan) -> Bool {
   let tol = 12700L
-  @cmp.minimum(self.x + self.w, box.x + box.w) - @cmp.maximum(self.x, box.x) >
-  tol &&
+  let (x0, x1) = (box.x + box.spare.0, box.x + box.w - box.spare.1)
+  @cmp.minimum(self.x + self.w, x1) - @cmp.maximum(self.x, x0) > tol &&
   @cmp.minimum(self.y + self.h, box.y + box.h) - @cmp.maximum(self.y, box.y) >
   tol
 }
