@@ -1093,7 +1093,8 @@ fn analyse(
     // paragraph's one piece.
     let mut opens = !display && line.reads_rtl != rtl && open is None
     let spaced = line.spaced()
-    let parted = line.parted()
+    let parted = line.parted(i == 0, i == n - 1)
+    let adjacent = line.adjacent()
     // The copies of a `repeat` keep the pitch Typst set them at: the room
     // after a copy is the letter spacing of its last character (`Fill`).
     let fills = line.fills()
@@ -1143,7 +1144,12 @@ fn analyse(
       }
       if !empty(item) && b >= 0 && !line.logical[b].ctx.label {
         let before = line.logical[b]
-        match image_gap(unit.holes, line, before, item) {
+        let image = if adjacent(before, item) is Some(_) {
+          image_gap(unit.holes, line, before, item)
+        } else {
+          None
+        }
+        match image {
           Some(width) =>
             push_run(
               pieces,
@@ -1233,7 +1239,8 @@ fn analyse(
         Some({ room, .. }) => room
         None => style.tracking
       }
-      if opens {
+      // After the spaces that start the line (a space after a shape).
+      if opens && text.iter().any(c => c != ' ' && c != '\u{A0}') {
         let style = match equation {
           Some(_) => math_style(unit, item, sized(item))
           None => style

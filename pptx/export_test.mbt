@@ -1978,10 +1978,15 @@ test "text reads in the order of the levels layout set it at" {
   // nor do paragraphs side by side, read as drawn, each in its order.
   // Spacing between texts in both directions is a space, also between
   // equations, and between a mark and the next letter. An equation shown
-  // as text reads as its parts were set in a row. Two boxes (or a box and
-  // text) that Typst sets apart, as text read the other way around them
-  // does not join them, are kept apart with a mark of the paragraph's
-  // direction, and so is an equation after a number in Arabic.
+  // as text reads as its parts were set in a row, right-to-left text in it
+  // in its order. Two boxes (or a box and text, also boxes in a box) that
+  // Typst sets apart, as text read the other way around them does not
+  // join them (numbers and punctuation between them, a number before),
+  // are kept apart with a mark of the paragraph's direction, and so is an
+  // equation or a box right after a number in Arabic; not where a space
+  // parts them anyway, nor in a box read against its line. A box's words
+  // and a stack's child are one object between gaps; a box's fill makes
+  // no gap but where it is between drawn neighbours.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2098,6 +2103,22 @@ test "text reads in the order of the levels layout set it at" {
       #|#text(lang: "ar")[#stack(dir: rtl, spacing: 4pt, [المسافة 3#h(0.3em)km], [السعر 5 USD])]
       #|
       #|#text(lang: "ar")[/ عُنْوَانٌ: مُقَدِّمَةٌ هنا]
+      #|
+      #|#text(lang: "ar")[#stack(dir: rtl, spacing: 6pt, [99 USD], [Windows 11])]
+      #|
+      #|#text(lang: "ar")[اضغط #box[#box(fill: yellow)[Save] #box(fill: aqua)[Cancel]] هنا]
+      #|
+      #|#text(lang: "ar")[التحديث 2 #box[Beta] Android 15]
+      #|
+      #|#text(lang: "ar")[الحالة #box[Build *42*]#h(0.5em)#box[Passed]]
+      #|
+      #|See $#text(lang: "he")[שָׁלוֹם עוֹלָם] + #highlight[x]$ here.
+      #|
+      #|This is #text(lang: "ar")[قبل #box(fill: yellow, inset: 2pt)[مهم] بعد] in English.
+      #|
+      #|#text(lang: "ar")[اضغط #box(fill: yellow)[Save]، #box(fill: aqua)[Cancel] هنا]
+      #|
+      #|#text(lang: "ar")[مثال 1 #box(fill: yellow, inset: 2pt)[Save] 2 هنا]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2158,11 +2179,11 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: Example: قيمة 1 هنا.
       #|rtl: النسخة Windows 11 الجديدة
       #|ltr: Price: السعر 3 USD اليوم.
-      #|rtl: الطول 3 ‏km الجديد و 3‏km و 2‏π
+      #|rtl: الطول 3 km الجديد و 3‏km و 2‏π
       #|ltr: Translation: לפני 3 ימים in English.
       #|rtl: المسافة 3 km و 1 2
       #|rtl: الرمز 1 2
-      #|rtl: مثال 3km و 3 km و 2π اليوم
+      #|rtl: مثال 3‏km و 3 km و 2‏π اليوم
       #|ltr: Distance: المسافة 3km هنا.
       #|ltr: See قبل 3 أيام here.
       #|rtl: Foo سلام Bar‏π
@@ -2190,6 +2211,14 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: Compare: قارن 12 34 هنا.
       #|rtl: المسافة 3 km السعر 5 USD
       #|rtl: عُنْوَانٌ مُقَدِّمَةٌ هنا
+      #|rtl: Windows 11 99 USD
+      #|rtl: اضغط Save ‏Cancel هنا
+      #|rtl: التحديث 2 Beta ‏Android 15
+      #|rtl: الحالة Build 42 ‏Passed
+      #|ltr: See שָׁלוֹם עוֹלָם+ x here.
+      #|ltr: This is قبل مهم بعد in English.
+      #|rtl: اضغط Save، ‏Cancel هنا
+      #|rtl: مثال 1 Save ‏2 هنا
     ),
   )
 }

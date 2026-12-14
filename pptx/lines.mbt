@@ -68,10 +68,14 @@ priv struct Line {
   mut reads_rtl : Bool
   /// Whether its list label is: its own paragraph's (`read_line`).
   mut label_rtl : Bool
-  /// The inline box of the line's paragraph that each item is in, by its
-  /// order (`Item::order`, `MarkedLine::object`), or its equation, as an
-  /// object of its own; none for the paragraph's own text (`read_line`).
-  boxes : Map[Int32, Int32]
+  /// The paragraph lines that layout set each item on, outermost first,
+  /// by its order (`Item::order`, `PageModel::lines`; `read_line`).
+  stacks : Map[Int32, Array[MarkedLine]]
+  /// What each item is in, by its order, as one object in what is around
+  /// it (`read_line`): the inline box of the line's paragraph, or a
+  /// paragraph beside others (a stack's children); none for the
+  /// paragraph's own text. An equation is one too (`Line::adjacent`).
+  units : Map[Int32, Int32]
   mut x0 : Double
   mut x1 : Double
   /// The baseline: that of the line's text, not of raised or lowered parts.
@@ -252,7 +256,8 @@ fn split_lines(
           logical: [],
           reads_rtl: false,
           label_rtl: false,
-          boxes: Map([]),
+          stacks: Map([]),
+          units: Map([]),
           equations: [],
           x0: item.x,
           x1: item.x + item.width,
@@ -420,37 +425,19 @@ fn read_line(
   line.reads_rtl = base
   let body = line.items.filter(item => !item.ctx.label)
   let stacks = body.map(item => par_lines.get(item.order).unwrap_or([]))
+  for k, item in body {
+    line.stacks[item.order] = stacks[k]
+  }
   if stacks.iter().all(stack => !stack.is_empty()) {
     let depth = shared_depth(stacks)
-    let box_of = (k : Int32) => {
-      if depth > 0 && stacks[k].get(depth) is Some(inner) {
-        Some(inner.object)
-      } else {
-        None
-      }
-    }
-    // An equation is one object too, unless it is in one box.
-    let equations : Map[Int32, Int32?] = Map([])
     for k, item in body {
-      let equation = item.ctx.equation
-      if equation != 0 {
-        match equations.get(equation) {
-          Some(Some(object)) if box_of(k) != Some(object) =>
-            equations[equation] = None
-          Some(_) => ()
-          None => equations[equation] = box_of(k)
+      if depth > 0 {
+        if stacks[k].get(depth) is Some(inner) {
+          line.units[item.order] = inner.object
         }
-      }
-    }
-    for k, item in body {
-      match (item.ctx.equation, box_of(k)) {
-        (0, Some(object)) => line.boxes[item.order] = object
-        (0, None) => ()
-        (equation, _) =>
-          line.boxes[item.order] = equations
-            .get(equation)
-            .bind(x => x)
-            .unwrap_or(-2 - equation)
+      } else {
+        // Paragraphs side by side, by their ids, apart from boxes'.
+        line.units[item.order] = -2 - stacks[k][0].par
       }
     }
   }
@@ -483,70 +470,173 @@ fn read_line(
 
 ///|
 /// Whether a mark of the line's direction goes before each item in reading
-/// order (`Line::logical`): between text of two inline boxes, or of a box
-/// and the paragraph, that both read against the line, where Typst sets
-/// the box apart from the text beside it. Layout reads a box as one
+/// order (`Line::logical`), for the deepest paragraph it shares with the
+/// item before: between text of two objects in that paragraph
+/// (inline boxes, equations, or a box and the paragraph's own text) that
+/// PowerPoint would make one run of, as both read against the paragraph
+/// (a number with the letters before it, rule W7), where Typst sets an
+/// object apart from the text beside it. Layout reads an object as one
 /// neutral character, which goes with the text around it only where that
-/// reads one way on both sides (Unicode's rule N1; the line's ends read
-/// its way); PowerPoint has the box's text and would make one run of the
-/// two (buttons `Save` and `Cancel` in Arabic).
-fn Line::parted(self : Line) -> Array[Bool] {
+/// reads one way on both sides (rule N1: numbers count as right to left
+/// but where they read with text left to right, at level 0; the
+/// paragraph's ends read its way; a line's ends but on its first and last
+/// line tell nothing). Only in a paragraph read the line's way: PowerPoint
+/// has no embedding levels. English buttons in Arabic,
+/// `اضغط #box[Save] #box[Cancel] هنا`, would else have their texts on
+/// each other's backgrounds.
+fn Line::parted(self : Line, starts : Bool, ends : Bool) -> Array[Bool] {
   let logical = self.logical
   let n = logical.length()
   let parted = Array::make(n, false)
-  guard self.boxes.length() > 0 else { return parted }
-  let rtl = logical.map(item => {
-    match self.items.search_by(i => physical_equal(i, item)) {
-      Some(k) => self.rtl.get(k).unwrap_or(self.reads_rtl)
-      None => self.reads_rtl
-    }
-  })
-  let box_of = (k : Int32) => {
+  guard self.stacks.length() > 0 else { return parted }
+  let gap = self.spaced()
+  let stack = (k : Int32) => {
     if logical[k].ctx.label {
-      None
+      []
     } else {
-      self.boxes.get(logical[k].order)
+      self.stacks.get(logical[k].order).unwrap_or([])
     }
   }
-  let blank = (k : Int32) => {
-    logical[k].ctx.label ||
-    logical[k].text.iter().all(c => c.is_whitespace() || c == '\u{A0}')
+  // The direction of the first and the last letter of an item's text, and
+  // of the first character with one for neutrals (a number's is that of
+  // its level, as layout resolved it).
+  let letter = (k : Int32, last : Bool) => {
+    let chars : Array[Char] = logical[k].text.iter().collect()
+    if last {
+      chars.rev_in_place()
+    }
+    let mut out : Bool? = None
+    for c in chars {
+      match @bidi.bidi_class(c) {
+        L => out = Some(false)
+        R | AL => out = Some(true)
+        _ => continue
+      }
+      break
+    }
+    out
   }
-  // The direction of the paragraph's own text from item `k` on, by `step`.
-  let strong = (k : Int32, step : Int32) => {
+  let class = (k : Int32) => {
+    match letter(k, false) {
+      Some(rtl) => Some(rtl)
+      None =>
+        if logical[k].text.iter().any(c => @bidi.bidi_class(c) is (EN | AN)) {
+          Some(logical[k].level != 0)
+        } else {
+          None
+        }
+    }
+  }
+  let shown = (k : Int32) => !logical[k].ctx.label && class(k) is Some(_)
+  // The object item `k` is in, in the paragraph at `depth` of its stack.
+  let object = (k : Int32, depth : Int32) => {
+    let inner = stack(k).get(depth + 1).map(line => line.object)
+    let equation = logical[k].ctx.equation
+    guard equation != 0 else { return inner }
+    let same = (0)
+      .until(n)
+      .all(j => {
+        logical[j].ctx.equation != equation ||
+        stack(j).get(depth + 1).map(line => line.object) == inner
+      })
+    if same && inner is Some(_) {
+      inner
+    } else {
+      Some(-2 - equation)
+    }
+  }
+  let in_par = (k : Int32, depth : Int32, par : Int32) => {
+    stack(k).get(depth) is Some(line) && line.par == par
+  }
+  // The paragraph the line is a line of: one around a box's goes on past
+  // the line but on its first and last line (`starts`, `ends`).
+  let own = (0).until(n).filter(k => !logical[k].ctx.label).map(stack).collect()
+  let own = shared_depth(own) - 1
+  // Whether the object item `k` is in goes with the text around it in
+  // the paragraph at `depth`.
+  let joins = (k : Int32, depth : Int32) => {
+    guard object(k, depth) is Some(o) else { return true }
+    let par = stack(k)[depth].par
+    let rtl = stack(k)[depth].rtl
+    let side = (from : Int32, step : Int32) => {
+      let mut at = from
+      while at >= 0 &&
+            at < n &&
+            in_par(at, depth, par) &&
+            (object(at, depth) == Some(o) || !shown(at)) {
+        at += step
+      }
+      // Other objects are neutral too.
+      while at >= 0 &&
+            at < n &&
+            in_par(at, depth, par) &&
+            (!shown(at) || object(at, depth) is Some(_)) {
+        at += step
+      }
+      if at >= 0 && at < n && in_par(at, depth, par) {
+        Some(class(at).unwrap_or(rtl))
+      } else if at >= 0 && at < n {
+        Some(rtl)
+      } else if depth == own && !(if step < 0 { starts } else { ends }) {
+        None
+      } else {
+        Some(rtl)
+      }
+    }
+    // The side past the line reads as the other, as far as the line
+    // tells.
+    match (side(k, -1), side(k, 1)) {
+      (Some(a), Some(b)) => a == b && a != rtl
+      (Some(a), None) | (None, Some(a)) => a != rtl
+      (None, None) => true
+    }
+  }
+  // The direction PowerPoint reads an item's end in: its last letter's,
+  // else (a number) the letter's before it.
+  let tail = (k : Int32) => {
     let mut at = k
-    while at >= 0 && at < n && (blank(at) || box_of(at) is Some(_)) {
-      at += step
+    let mut out = None
+    while at >= 0 && out is None {
+      out = letter(at, true)
+      at -= 1
     }
-    if at >= 0 && at < n {
-      rtl[at]
-    } else {
-      self.reads_rtl
-    }
-  }
-  // Whether the box that item `k` is in goes with the text around it.
-  let joins = (k : Int32) => {
-    guard box_of(k) is Some(object) else { return true }
-    let mut first = k
-    while first > 0 && box_of(first - 1) == Some(object) {
-      first -= 1
-    }
-    let mut last = k
-    while last < n - 1 && box_of(last + 1) == Some(object) {
-      last += 1
-    }
-    let side = strong(first - 1, -1)
-    side == strong(last + 1, 1) && side != self.reads_rtl
+    out
   }
   let mut before : Int32? = None
   for k in 0..<n {
-    guard !blank(k) else { continue }
-    if before is Some(b) &&
-      box_of(b) != box_of(k) &&
-      rtl[b] != self.reads_rtl &&
-      rtl[k] != self.reads_rtl &&
-      (!joins(b) || !joins(k)) {
-      parted[k] = true
+    guard shown(k) else { continue }
+    if before is Some(b) {
+      let (sb, sk) = (stack(b), stack(k))
+      let mut shared = 0
+      while shared < sb.length() &&
+            shared < sk.length() &&
+            sb[shared].par == sk[shared].par {
+        shared += 1
+      }
+      let depth = shared - 1
+      // In a paragraph read against the line, PowerPoint has no level for
+      // text read the line's way but the line's own: no mark helps.
+      if depth >= 0 &&
+        sk[depth].rtl == self.reads_rtl &&
+        object(b, depth) != object(k, depth) {
+        let rtl = sk[depth].rtl
+        // A number read against the paragraph with no space before letters
+        // read so is at their level: one run.
+        let number = letter(b, true) is None &&
+          logical[b].level % 2 == 0 &&
+          logical[b].level != 0 &&
+          k == b + 1 &&
+          gap(logical[b], logical[k]) is None &&
+          letter(k, false) == Some(!rtl)
+        let against = number ||
+          (
+            tail(b) == Some(!rtl) &&
+            (letter(k, false) == Some(!rtl) || letter(k, false) is None)
+          )
+        if against && (!joins(b, depth) || !joins(k, depth)) {
+          parted[k] = true
+        }
+      }
     }
     before = Some(k)
   }
@@ -1257,11 +1347,13 @@ fn reading_order(
     as_drawn(all, rtl, base_rtl)
   }
   // An equation shown as text reads in the order its stacked parts were
-  // set in a row (`linear_stacks`), which is that of the line's items.
+  // set in a row (`linear_stacks`), which is that of the line's items,
+  // but for right-to-left text in it.
   let slots : Map[Int32, Array[Int32]] = Map([])
   for n, k in order {
     let equation = items[k].ctx.equation
-    if equation != 0 {
+    // Text in it laid out right to left reads by its offsets.
+    if equation != 0 && items[k].offset < 0 {
       match slots.get(equation) {
         Some(at) => at.push(n)
         None => slots[equation] = [n]
@@ -1933,7 +2025,8 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       logical: [],
       reads_rtl: unit.rtl,
       label_rtl: unit.rtl,
-      boxes: Map([]),
+      stacks: Map([]),
+      units: Map([]),
       x0: items.fold(init=items[0].x, (m, i) => @cmp.minimum(m, i.x)),
       x1: items.fold(init=items[0].x + items[0].width, (m, i) => {
         @cmp.maximum(m, i.x + i.width)
@@ -2328,6 +2421,58 @@ fn Line::filled(self : Line) -> Bool {
 }
 
 ///|
+/// Whether two items are next to each other on the line, and where: the
+/// gap after the `k`th of the items that show something (no text of their
+/// own and no width: a mark whose cluster another item has), from left to
+/// right. An object is one (`Line::units`, an equation), however its
+/// items are drawn (a fraction's parts, a box's styled words): the item at
+/// its end in reading order is next to what is beside it.
+fn Line::adjacent(self : Line) -> (Item, Item) -> Int32? {
+  let items = self.items
+  let empty = (item : Item) => item.text.is_empty() && item.width == 0.0
+  let shown = Array::makei(items.length(), k => k).filter(k => !empty(items[k]))
+  let index = (item : Item) => {
+    shown.search_by(k => physical_equal(items[k], item)).unwrap_or(-1)
+  }
+  let unit = (i : Int32) => {
+    let item = items[shown[i]]
+    if item.ctx.equation != 0 {
+      Some(-1 - item.ctx.equation)
+    } else {
+      self.units.get(item.order).map(u => u + 1000000)
+    }
+  }
+  let span = (i : Int32) => {
+    guard unit(i) is Some(u) else { return (i, i) }
+    let mut lo = i
+    while lo > 0 && unit(lo - 1) == Some(u) {
+      lo -= 1
+    }
+    let mut hi = i
+    while hi < shown.length() - 1 && unit(hi + 1) == Some(u) {
+      hi += 1
+    }
+    (lo, hi)
+  }
+  (a, b) => {
+    let (i, j) = (index(a), index(b))
+    guard i >= 0 && j >= 0 else { return None }
+    if (i - j).abs() == 1 {
+      return Some(@cmp.minimum(i, j))
+    }
+    guard unit(i) != unit(j) else { return None }
+    let ((lo_a, hi_a), (lo_b, hi_b)) = (span(i), span(j))
+    if hi_a + 1 == lo_b {
+      Some(hi_a)
+    } else if hi_b + 1 == lo_a {
+      Some(hi_b)
+    } else {
+      None
+    }
+  }
+}
+
+///|
 /// The width of the gap between two items that follow each other in
 /// reading order, if a space stands for it: they are next to each other on
 /// the line, far enough apart, and neither has a space there. The gap of
@@ -2344,6 +2489,7 @@ fn Line::filled(self : Line) -> Bool {
 /// Unicode bidi algorithm reversed around spacing between them: numbers
 /// in Arabic text with `h` between them).
 fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
+  // Gaps between the items that show something, by `Line::adjacent`.
   let items = self.items
   let (reach_left, reach_right) = equation_reach(items)
   let fills = self.fills()
@@ -2408,40 +2554,6 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
       None
     }
   })
-  let index = (item : Item) => {
-    shown.search_by(k => physical_equal(items[k], item)).unwrap_or(-1)
-  }
-  // The items next to each other that an item or its equation's items
-  // start and end at: an equation is one object, whatever order its
-  // pieces are drawn in (a fraction's parts).
-  let span = (i : Int32) => {
-    let equation = items[shown[i]].ctx.equation
-    guard equation != 0 else { return (i, i) }
-    let mut lo = i
-    while lo > 0 && items[shown[lo - 1]].ctx.equation == equation {
-      lo -= 1
-    }
-    let mut hi = i
-    while hi < shown.length() - 1 &&
-          items[shown[hi + 1]].ctx.equation == equation {
-      hi += 1
-    }
-    (lo, hi)
-  }
-  (a, b) => {
-    let (i, j) = (index(a), index(b))
-    guard i >= 0 && j >= 0 else { return None }
-    if (i - j).abs() == 1 {
-      return gaps[@cmp.minimum(i, j)]
-    }
-    guard a.ctx.equation != b.ctx.equation else { return None }
-    let ((lo_a, hi_a), (lo_b, hi_b)) = (span(i), span(j))
-    if hi_a + 1 == lo_b {
-      gaps[hi_a]
-    } else if hi_b + 1 == lo_a {
-      gaps[hi_b]
-    } else {
-      None
-    }
-  }
+  let adjacent = self.adjacent()
+  (a, b) => adjacent(a, b).bind(k => gaps[k])
 }

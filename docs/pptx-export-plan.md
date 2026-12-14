@@ -333,8 +333,10 @@ XML.
     its neighbours' direction when those agree (N1), otherwise the
     paragraph's. Items next to each other in reading order have a space
     for the gap between them where they are next to each other on the
-    line, an equation's items as one object and items that show nothing
-    (a ligature's or a diacritic's empty mark) as none:
+    line, an equation's items, a box's and a stack child's each as one
+    object and items that show nothing (a ligature's or a diacritic's
+    empty mark) as none; an image's room is a gap only between such
+    neighbours too:
     `3#h(0.3em)km` in Arabic reads `3 km`, `Windows#h(0.3em)11`
     reads `Windows 11`, `$1/2$#h(0.5em)$3/4$` keeps its space in Arabic,
     and `2$pi$` reads `2π`. Where they are not next to each other (digits
@@ -342,11 +344,18 @@ XML.
     `h` between them, `12#h(0.3em)#strong[3]4`), the space is lost.
   - Layout reads an inline box (and an equation) as one neutral
     character: it goes with the text around it only where that reads one
-    way on both sides (rule N1). Where two boxes (or a box and text) both
-    read against the line but Typst sets them apart, a mark of the line's
-    direction goes between them (`Line::parted`): two English buttons in
-    Arabic, `اضغط #box[Save] #box[Cancel] هنا`, would else be one
-    left-to-right run with their texts on each other's backgrounds.
+    way on both sides (rule N1, numbers counting as right to left but at
+    level 0). Where two boxes (or a box and text) that PowerPoint would
+    make one run of (both read against the paragraph, a number taking the
+    letters before it, rule W7, or a number right before letters) are set
+    apart in Typst, a mark of the line's direction goes between them, in
+    the deepest paragraph the two share where it is read the line's way
+    (`Line::parted`): two English buttons in Arabic,
+    `اضغط #box[Save] #box[Cancel] هنا`, would else be one left-to-right
+    run with their texts on each other's backgrounds. A line's ends count
+    as the paragraph's only on its first and last line. Boxes inside a
+    span read against the line cannot be set so: PowerPoint has no
+    embedding levels.
     The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item
