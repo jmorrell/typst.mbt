@@ -25,9 +25,12 @@ test "svg_gif_image: errors of read_info, read_next_frame and empty files" {
   // A valid 1x1 image.
   let valid = gif([header, palette, descriptor, b"\x02\x02\x44\x01\x00\x3b"])
   assert_eq(gif_case(valid), (true, None))
-  // Another format (usvg classifies by MIME type): `read_info` fails.
+  // Another format whose size `imagesize` reads (usvg classifies by MIME
+  // type): `read_info` fails.
   assert_eq(
-    gif_case(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x01"),
+    gif_case(
+      b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01",
+    ),
     (false, Some("malformed gif header")),
   )
   // Errors of `read_info` are lowercased.
