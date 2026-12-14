@@ -315,12 +315,26 @@ XML.
     the lowest odd level up. So a bracket at the edge of a span in another
     direction (`#text(lang: "ar")[(سلام)]` in English) reads with the span,
     and a number in Arabic text in English (level 2) reads left to right in
-    it. Whitespace alone at a line's ends is at the paragraph's level, as
-    layout reorders it (L1); text below the paragraph's level (an
-    equation's glyphs) is at its lowest one of the same direction. The
-    paragraph's direction is that of the language of most of its text
-    outside code (inline `raw` is always English); `text(dir:)` is not
-    visible in frames.
+    it. Whitespace alone at a line's ends (directional formatting
+    characters with it) is at the paragraph's level, as layout reorders it
+    (L1). An equation or a box in the line is one neutral object, as in
+    layout (an isolate, U+FFFC): at the lowest level of its own direction
+    from that of the text around it, its own levels on top. Spacing
+    (`#h`) between two items above the paragraph's level is a neutral
+    too, at the level of the direction of the letters facing it where
+    they agree (numbers as right to left), else the paragraph's: `3#h(0.3em)km`
+    in Arabic reads `3 km`. The paragraph's direction is the one
+    layout set it in (`Mark::Line`): its language's or `text(dir:)`,
+    whatever words in other directions it quotes (an English list item
+    ending in Arabic keeps its bullet on the left), of the deepest
+    paragraph whose lines hold all its text but a list label's (boxes in a
+    line are paragraphs of their own); each paragraph split off has its
+    own. A list item whose text reads in one direction takes its label's,
+    as Typst places a label by its list's direction (an item of inline
+    code in an Arabic list has its bullet on the right). Where there is none (text on no line, a display equation's, or
+    paragraphs that share a PowerPoint paragraph), it is the direction of
+    the language of most of the text outside code; each line still reads
+    in its own paragraph's direction.
   - Line spacing is the most common gap between adjacent baselines.
     Typst puts the leading between the lines' extents: the next line's
     top edge (the cap height of its largest text, `top_edge`) and what an

@@ -1968,7 +1968,9 @@ test "an inline equation alone on its line stays inline" {
 test "text reads in the order of the levels layout set it at" {
   // Typst sets a span in another direction (`text(lang:)`) as an embedding,
   // its brackets with it: they read in its order, though a bracket alone
-  // has no direction of its own. Numbers read left to right where the
+  // has no direction of its own. An equation or a box in a span is one
+  // object in it, spacing a neutral between what it separates. Numbers
+  // read left to right where the
   // text around them reads right to left, in either paragraph.
   let (deck, _, _) = export_markup(
     (
@@ -1986,10 +1988,31 @@ test "text reads in the order of the levels layout set it at" {
       #|#text(lang: "ar")[الصفحات 3، 6، 9]
       #|
       #|#text(lang: "ar")[العام 202#strong[6]]
+      #|
+      #|The Arabic phrase: #text(lang: "ar")[قبل $3$ أيام].
+      #|
+      #|Example: #text(lang: "he")[לפני #box[3] ימים].
+      #|
+      #|#text(lang: "ar")[المسافة 3#h(0.3em)km و 1#h(0.5em)2#h(0.5em)3]
+      #|
+      #|EN #h(1fr) #text(lang: "he")[מדריך Typst למתחילים]
+      #|
+      #|#block(width: 96pt)[Translation: #text(lang: "ar")[سلام *عليكم*]]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
+  // The fallback for viewers without math repeats the shape.
   let xml = slide_xml(deck, 0)
+    .split("<mc:Fallback>")
+    .mapi((k, part) => {
+      if k == 0 {
+        part.to_owned()
+      } else {
+        part.to_owned().split("</mc:Fallback>").drop(1).collect().join("")
+      }
+    })
+    .collect()
+    .join("")
   inspect(
     xml
     .split("<a:p>")
@@ -2006,13 +2029,89 @@ test "text reads in the order of the levels layout set it at" {
     })
     .join("\n"),
     content=(
-      #|rtl: .(سَلَامٌ)Word:
+      #|ltr: Word: (سَلَامٌ).
       #|ltr: Peace (سلام) and book «كتاب».
       #|rtl: كلمة (Typst) هنا
       #|ltr: Translation: بعد 3 أيام
       #|rtl: السعر 5 USD
       #|rtl: الصفحات 3، 6، 9
       #|rtl: العام 2026
+      #|ltr: The Arabic phrase: قبل  أيام.
+      #|ltr: Example: לפני 3 ימים.
+      #|rtl: المسافة 3 km و 1 2 3
+      #|ltr: EN
+      #|ltr: מדריך Typst למתחילים
+      #|ltr: Translation: سلام عليكم
+    ),
+  )
+}
+
+///|
+test "a paragraph's direction is its language's, whatever words it quotes" {
+  // Layout sets a paragraph in the direction of its language (or `dir`),
+  // not of most of its text: an English list item that ends in an Arabic
+  // phrase keeps its bullet on the left, and an Arabic paragraph with an
+  // English word is right to left. A list label, paragraphs side by side,
+  // boxes in a line and an equation with a boxed word in it do not decide
+  // it. Paragraphs that
+  // share a PowerPoint paragraph each read in their own direction. A list
+  // item is on its label's side, as Typst places it by its list's
+  // direction, though its body of code is left to right.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: auto)
+      #|- Peace: #text(lang: "ar")[سَلَامٌ]
+      #|- Hello: #text(lang: "ar")[مَرْحَبًا بِكُمْ]
+      #|
+      #|Word: #text(lang: "ar")[سَلَامٌ].
+      #|
+      #|#text(lang: "ar")[مرحبا بكم في Typst اليوم]
+      #|
+      #|#text(dir: rtl)[Latin text set right to left.]
+      #|
+      #|- #text(lang: "ar")[مرحبا بكم في Typst اليوم]
+      #|
+      #|#stack(spacing: 60pt, [Welcome], [#text(lang: "ar")[مرحبا بكم في Typst اليوم]])
+      #|
+      #|#box[#text(lang: "ar")[سلام]]#h(6pt)#box[Welcome to Typst]
+      #|
+      #|$ #box(stroke: 0.5pt, inset: 2pt)[#text(lang: "ar")[سعر]] = x + y + 100 $
+      #|
+      #|#stack(spacing: 0.5em, [Many English words come first here], [#text(lang: "ar")[مرحبا بكم في Typst اليوم]])
+      #|
+      #|#[#set text(lang: "ar"); #set align(right); - `git status`]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  inspect(
+    xml
+    .split("<a:p>")
+    .drop(1)
+    .map(p => {
+      let p = p.to_owned()
+      let dir = if p.contains(" rtl=\"1\"") { "rtl" } else { "ltr" }
+      let texts = p
+        .split("<a:t>")
+        .drop(1)
+        .map(t => t.split("</a:t>").next().unwrap_or("").to_owned())
+        .collect()
+      "\{dir}: \{texts.join("|")}"
+    })
+    .join("\n"),
+    content=(
+      #|ltr: Peace: |سَلَامٌ
+      #|ltr: Hello: |مَرْحَبًا| |بِكُمْ
+      #|ltr: Word: |سَلَامٌ|.
+      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
+      #|rtl: Latin text set right to left.
+      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
+      #|ltr: Welcome
+      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
+      #|ltr: سلام| |Welcome to Typst
+      #|ltr: سعر| |=| |𝑥| |+| |𝑦| |+| |100
+      #|ltr: Many English words come first here|مرحبا| |بكم| |في| Typst |اليوم
+      #|rtl: - |git status
     ),
   )
 }

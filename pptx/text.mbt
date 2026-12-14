@@ -663,7 +663,7 @@ fn plan_text(
             _ => rule
           }
         })
-        unit.rtl = base_rtl(unit.items)
+        unit.rtl = base_rtl(unit.items, page.lines)
         unit.lines = split_lines(
           unit.items,
           unit.rtl,
@@ -684,7 +684,9 @@ fn plan_text(
         for part in split_at_leaps(unit, sizes) {
           for held in split_at_surfaces(part, shapes, above) {
             for piece in split_at_gaps(held) {
-              read_lines(piece)
+              // A paragraph of its own has its own direction.
+              piece.rtl = base_rtl(piece.items, page.lines)
+              read_lines(piece, page.lines)
               // DrawingML raises and lowers text only as a superscript or a
               // subscript, smaller.
               if shifted(piece) is Some(item) &&
@@ -887,7 +889,7 @@ fn Collector::walk(
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // No block (`Walker::visit_frame`).
-          Marked(Line(_, _, _) | Shift(_)) => self.walk(sub, container, ctx)
+          Marked(Line(_, _, _, _) | Shift(_)) => self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))
@@ -1869,11 +1871,31 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 }
 
 ///|
-/// Whether a paragraph is written right to left: whether most of its text,
-/// leaving out code, is in a language written right to left. Layout takes
-/// the direction from the paragraph's language, which inline code and short
-/// quotations in other languages leave alone.
-fn base_rtl(items : Array[Item]) -> Bool {
+/// Whether a paragraph is written right to left, as layout set it
+/// (`Mark::Line`): its text's (`text_rtl`). A list item's is its
+/// label's where its text reads in one direction, as Typst places a label
+/// by its list's direction, which its body's paragraph may not have (an
+/// item of inline code in an Arabic list); text in both directions reads
+/// in its own paragraph's, the side of the label aside. Where neither says
+/// (text on no line, a display equation's, or of paragraphs side by side),
+/// whether most of its text, leaving out code, is in a language written
+/// right to left.
+fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
+  let text = text_rtl(items, lines)
+  let labels = items.filter(item => item.ctx.label)
+  if !labels.is_empty() && par_rtl(labels, lines) is Some(rtl) {
+    let directions = items
+      .iter()
+      .filter(item => !item.ctx.label)
+      .map(item => @bidi.get_base_direction(item.text))
+    let both = directions.any(d => d is Ltr) && directions.any(d => d is Rtl)
+    if !both || text is None {
+      return rtl
+    }
+  }
+  if text is Some(rtl) {
+    return rtl
+  }
   let mut rtl = 0
   let mut ltr = 0
   for item in items {
@@ -1889,6 +1911,44 @@ fn base_rtl(items : Array[Item]) -> Bool {
     items[0].lang_rtl
   } else {
     rtl > ltr
+  }
+}
+
+///|
+/// The direction of the paragraph of `items`' text but a list label's
+/// (`par_rtl`), in which it reads.
+fn text_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  let body = items.filter(item => !item.ctx.label)
+  par_rtl(if body.is_empty() { items } else { body }, lines)
+}
+
+///|
+/// The direction layout set the deepest paragraph in (`Mark::Line`) whose
+/// lines hold all of `items`, as a box in a line has a paragraph of its
+/// own; `None` where there is none (text on no line, paragraphs side by
+/// side).
+fn par_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  let mut shared : ArrayView[MarkedLine]? = None
+  for item in items {
+    let stack = lines.get(item.order).unwrap_or([])
+    shared = Some(
+      match shared {
+        None => stack[:]
+        Some(shared) => {
+          let mut n = 0
+          while n < shared.length() &&
+                n < stack.length() &&
+                shared[n].par == stack[n].par {
+            n += 1
+          }
+          shared[:n]
+        }
+      },
+    )
+  }
+  match shared {
+    Some([.., line]) => Some(line.rtl)
+    _ => None
   }
 }
 
