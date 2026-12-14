@@ -806,7 +806,8 @@ fn paragraph(
       piece is Math(_, style) &&
       (k == 0 || plan.pieces[k - 1] is LineBreak(_)) &&
       (k + 1 == plan.pieces.length() || plan.pieces[k + 1] is LineBreak(_)) {
-      pieces.push(Run("\u{200B}", style))
+      // Nothing to click.
+      pieces.push(Run("\u{200B}", { ..style, link: None, }))
     }
   }
   let content : Array[@slide.ParagraphContent] = pieces.map(piece => {
