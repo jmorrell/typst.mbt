@@ -59,6 +59,9 @@ both backends, reading only the relevant tables of large fonts. On wasm,
 the synchronous platform layer cannot detect symlinks, the local time zone
 is UTC and only text can be written to stdout.
 
+[examples/pptx](examples/pptx) has slide decks that use real packages, to
+show what the PPTX export gives PowerPoint.
+
 `watch` recompiles when a file that the last compilation read changes
 (sources, imported and included files, data files, images, package files),
 is replaced, removed or created, like upstream's, and prints the same
