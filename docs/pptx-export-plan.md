@@ -1102,7 +1102,7 @@ XML.
     theme's hyperlink colour, underlined, whatever the run says. The colour
     is the run's own with the Office 2019 extension
     `ahyp:hlinkClr val="tx"` in `a:hlinkClick` (office.mbt's
-    `with_hyperlink_color(HlinkColorText)`). The underline can't be turned
+    `with_hyperlink_color(HlinkColorText)`, since `pptx@0.3.0`). The underline can't be turned
     off: PowerPoint 16.115 ignores `u="none"` on hyperlinked text. It draws
     that underline with the run's underline fill, though, so a link Typst
     doesn't underline gets `<a:uFill><a:noFill/></a:uFill>`; an underlined
