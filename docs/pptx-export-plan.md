@@ -356,9 +356,11 @@ XML.
     RLE and PDF as glyphs), so a list item with letters read against its
     own paragraph's direction (`Hello مرحبا everyone!` or `2026: مرحبا`
     in English in an Arabic list) is in that direction, its label on the
-    other side then. Its own paragraph is not one around its list (a box
-    of a list in a line) nor a box in it (a code pill); where items need
-    both directions, the list stays on its labels' side. A box whose
+    other side then. That is the deepest paragraph that holds all its
+    text, as its lines read in: its own or a box's that holds all of it,
+    not one around its list (a box of a list in a line) nor a box among
+    its words (a code pill); where items need both directions, the list
+    stays on its labels' side. A box whose
     text is all one link is linked as a whole only if its equations are
     in that link too. The
     items of a list level share one indent only where their text starts

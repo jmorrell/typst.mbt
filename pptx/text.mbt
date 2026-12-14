@@ -2016,17 +2016,22 @@ fn label_side(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
 ///|
 /// The direction of the paragraphs of `items`' list items that have
 /// letters read against it (`Hello مرحبا everyone!` in English, `2026:
-/// مرحبا` too), where those agree: PowerPoint, which has no embeddings,
-/// reads such an item in its paragraph's direction only. An item's
-/// paragraph is its stack's first one inside the paragraphs that all
-/// `items`, labels too, are in (a box of a list in a line of text): not
-/// a box in it, nor the paragraph around the list. `None` where no item
-/// needs one (the text of each reads in one direction, which marks keep
-/// on its label's side), or items need both.
+/// مرحبا` or `٢٠٢٦ Hello` too), where those agree: PowerPoint, which has
+/// no embeddings, reads such an item in its paragraph's direction only.
+/// An item is its text in a paragraph inside the paragraphs that all
+/// `items`, labels too, are in (a box of a list in a line of text); it
+/// reads in the deepest paragraph that holds all its text (`par_rtl`, as
+/// its lines do): its own, or a box that holds all of it, not one in it
+/// (a code pill among its words). `None` where no item needs one (the
+/// text of each reads in one direction, which marks keep on its label's
+/// side), or items need both.
 fn body_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  // A label is in them even where it is on no line (a display equation);
+  // text of an item is not (a display equation's).
   let stacks = items.filter_map(item => {
     match lines.get(item.order) {
-      Some(stack) if !stack.is_empty() => Some(stack)
+      Some(stack) if item.ctx.label || !stack.is_empty() => Some(stack)
+      None if item.ctx.label => Some([])
       _ => None
     }
   })
@@ -2039,26 +2044,39 @@ fn body_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
     }
     outer = n
   }
-  let mut dir : Bool? = None
+  // Each item's text, by its paragraph inside them.
+  let groups : Map[Int32, Array[Item]] = Map([])
   for item in items {
     guard !item.ctx.label &&
       lines.get(item.order) is Some(stack) &&
       stack.get(outer) is Some(par) else {
       continue
     }
-    let against = item.text
+    match groups.get(par.par) {
+      Some(group) => group.push(item)
+      None => groups[par.par] = [item]
+    }
+  }
+  let mut dir : Bool? = None
+  for _, group in groups {
+    guard par_rtl(group, lines) is Some(rtl) else { continue }
+    let against = group
       .iter()
-      .any(c => {
-        match @bidi.bidi_class(c) {
-          L => par.rtl
-          R | AL => !par.rtl
-          _ => false
-        }
+      .any(item => {
+        item.text
+        .iter()
+        .any(c => {
+          match @bidi.bidi_class(c) {
+            L => rtl
+            R | AL | AN => !rtl
+            _ => false
+          }
+        })
       })
     guard against else { continue }
     match dir {
-      None => dir = Some(par.rtl)
-      Some(d) if d != par.rtl => return None
+      None => dir = Some(rtl)
+      Some(d) if d != rtl => return None
       _ => ()
     }
   }
