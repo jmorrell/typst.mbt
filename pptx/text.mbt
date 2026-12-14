@@ -658,6 +658,8 @@ fn plan_text(
         for part in split_at_leaps(unit, sizes) {
           for held in split_at_surfaces(part, shapes, above) {
             for piece in split_at_gaps(held) {
+              // A paragraph of its own has its own direction.
+              piece.rtl = base_rtl(piece.items, page.lines)
               read_lines(piece)
               // DrawingML raises and lowers text only as a superscript or a
               // subscript, smaller.
@@ -1801,25 +1803,35 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 }
 
 ///|
-/// Whether a paragraph is written right to left: as layout set its lines
-/// (`Mark::Line`), the lines of its items that are least deep, as a box in
-/// a line has a paragraph of its own; a word in another direction leaves
-/// it alone. Where its items are on no line (a display equation), whether
-/// most of its text, leaving out code, is in a language written right to
-/// left.
+/// Whether a paragraph is written right to left: as layout set it
+/// (`Mark::Line`), the deepest paragraph whose lines hold all its text
+/// but a list label's, as a box in a line has a paragraph of its own; a
+/// word in another direction leaves it alone. Where there is none (text
+/// on no line, a display equation's, or of paragraphs side by side),
+/// whether most of its text, leaving out code, is in a language written
+/// right to left.
 fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
-  let mut shallowest : MarkedLine? = None
-  let mut depth = 0
-  for item in items {
-    match lines.get(item.order) {
-      Some([_, ..] as stack) if shallowest is None || stack.length() < depth => {
-        shallowest = Some(stack[stack.length() - 1])
-        depth = stack.length()
-      }
-      _ => ()
-    }
+  let body = items.filter(item => !item.ctx.label)
+  let body = if body.is_empty() { items } else { body }
+  let mut shared : ArrayView[MarkedLine]? = None
+  for item in body {
+    let stack = lines.get(item.order).unwrap_or([])
+    shared = Some(
+      match shared {
+        None => stack[:]
+        Some(shared) => {
+          let mut n = 0
+          while n < shared.length() &&
+                n < stack.length() &&
+                shared[n].par == stack[n].par {
+            n += 1
+          }
+          shared[:n]
+        }
+      },
+    )
   }
-  if shallowest is Some(line) {
+  if shared is Some([.., line]) {
     return line.rtl
   }
   let mut rtl = 0

@@ -1751,7 +1751,9 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
   // Layout sets a paragraph in the direction of its language (or `dir`),
   // not of most of its text: an English list item that ends in an Arabic
   // phrase keeps its bullet on the left, and an Arabic paragraph with an
-  // English word is right to left.
+  // English word is right to left. A list label, paragraphs side by side,
+  // boxes in a line and an equation with a boxed word in it do not decide
+  // it; numbers read left to right in either direction.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -1763,6 +1765,16 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|#text(lang: "ar")[مرحبا بكم في Typst اليوم]
       #|
       #|#text(dir: rtl)[Latin text set right to left.]
+      #|
+      #|- #text(lang: "ar")[مرحبا بكم في Typst اليوم]
+      #|
+      #|#stack(spacing: 60pt, [Welcome], [#text(lang: "ar")[مرحبا بكم في Typst اليوم]])
+      #|
+      #|#text(dir: rtl)[202#strong[6]]
+      #|
+      #|#box[#text(lang: "ar")[سلام]]#h(6pt)#box[Welcome to Typst]
+      #|
+      #|$ #box(stroke: 0.5pt, inset: 2pt)[#text(lang: "ar")[سعر]] = x + y + 100 $
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -1788,6 +1800,12 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|ltr: Word: |سَلَامٌ|.
       #|rtl: مرحبا| |بكم| |في| Typst |اليوم
       #|rtl: Latin text set right to left.
+      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
+      #|ltr: Welcome
+      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
+      #|rtl: 202|6
+      #|ltr: سلام| |Welcome to Typst
+      #|ltr: سعر| |=| |𝑥| |+| |𝑦| |+| |100
     ),
   )
 }

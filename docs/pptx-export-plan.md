@@ -312,13 +312,17 @@ XML.
     equation there.
   - Reading order undoes Unicode's rule L2. Each item's direction comes from
     its glyphs, whose clusters run backwards in right-to-left text, or from
-    its first strong character. Neutral items take their neighbours'
-    direction when those agree (N1), otherwise the paragraph's. The
-    paragraph's direction is the one layout set it in (`Mark::Line`): its
-    language's or `text(dir:)`, whatever words in other directions it
-    quotes (an English list item ending in Arabic keeps its bullet on the
-    left). Text on no line (a display equation) is in the direction of
-    the language of most of it outside code. Known limit: a neutral item
+    its first strong character; numbers read left to right (I1, I2).
+    Other neutral items take their neighbours' direction when those agree
+    (N1), otherwise the paragraph's. The paragraph's direction is the one
+    layout set it in (`Mark::Line`): its language's or `text(dir:)`,
+    whatever words in other directions it quotes (an English list item
+    ending in Arabic keeps its bullet on the left), of the deepest
+    paragraph whose lines hold all its text but a list label's (boxes in a
+    line are paragraphs of their own); each paragraph split off has its
+    own. Where there is none (text on no line, a display equation's, or
+    paragraphs that share a PowerPoint paragraph), it is the direction of
+    the language of most of the text outside code. Known limit: a neutral item
     at the edge of a span in another direction (the brackets of
     `#text(lang: "ar")[(سلام)]` in English) cannot tell its direction, as
     it has no strong letter and one glyph.
