@@ -1472,6 +1472,17 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
 }
 
 ///|
+/// Whether a shape is a highlight's fill (`deco`), also past its text
+/// (`extent`) and rounded (`radius`): it draws no canvas and encloses no
+/// label.
+fn highlight_fill(shape : @library.Shape, deco : Decorations) -> Bool {
+  deco.highlight &&
+  shape.geometry is (Rect(_) | Curve(_)) &&
+  shape.fill is Some(_) &&
+  shape.stroke is None
+}
+
+///|
 /// Whether content placed in a paragraph (`block`) is on a canvas: a frame
 /// that draws shapes other than its own fill and stroke and its text's
 /// decorations (`deco`), as a diagram draws its nodes and edges
@@ -1505,11 +1516,7 @@ fn on_canvas(block : Block, placed : Block, deco : Decorations) -> Bool {
           region.within(canvas) &&
           !own(shape, pos, region) &&
           !deco.draws_at(block.children, i) &&
-          // A highlight's fill, also past its text (`extent`).
-          !(deco.highlight &&
-          shape.geometry is Rect(_) &&
-          shape.fill is Some(_) &&
-          shape.stroke is None)
+          !highlight_fill(shape, deco)
         Leaf(_) => false
         // A shape in a line of text (a status dot before a label) is text.
         Sub({ kind: Par, .. }) => false

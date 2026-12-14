@@ -7609,6 +7609,12 @@ test "labels placed on a canvas: headings, badges and highlights, rows, text aft
     boxes(
       page +
       (
+        #|Card #box(width: 6em, height: 2em)[#place(left + horizon)[#circle(radius: 3pt, fill: green)]#place(left + horizon, dx: 10pt)[#highlight(extent: 2pt)[#text(.8em)[OK]]]#place(right + horizon)[#text(.6em)[99%]]] here.
+      ),
+    ) +
+    boxes(
+      page +
+      (
         #|See #box(width: 100pt, height: 60pt, {
         #|  place(rect(width: 40pt, height: 26pt))
         #|  place(dx: 4pt, dy: 4pt)[A]
@@ -7731,6 +7737,18 @@ test "labels placed on a canvas: headings, badges and highlights, rows, text aft
       #|    "99%" Libertinus Serif 13 #000000 en
       #|    " Deployment complete." Libertinus Serif 20 #000000 en
       #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,40 360x26
+      #|  par left spacing 26
+      #|    "Card" Libertinus Serif 20 #000000 en
+      #|box 74.46,29.26 21.42x21 nowrap
+      #|  par left spacing 21
+      #|    "OK" Libertinus Serif 16 #000000 en highlight #fffd11a1
+      #|box 165.66,31.95 18.8x16 nowrap
+      #|  par left spacing 16
+      #|    "99%" Libertinus Serif 12 #000000 en
+      #|box 20,40 360x26
+      #|  par left spacing 26 indent 164.46
+      #|    " here." Libertinus Serif 20 #000000 en
       #|box 20,60 360x26
       #|  par left spacing 26
       #|    "See" Libertinus Serif 20 #000000 en

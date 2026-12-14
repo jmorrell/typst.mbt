@@ -611,19 +611,21 @@ fn continues_line(
         @cmp.maximum(m, other.size.abs())
       })
     // The paragraph's text on the line, or after it where the line starts
-    // with the canvas.
+    // with the canvas; not a list's label, a paragraph of its own.
+    let text = (other : Item) => !placed(other) && !other.ctx.label
     let anchor = if placed(item) {
-      match line.items.iter().find_first(other => !placed(other)) {
+      match line.items.iter().find_first(text) {
         Some(_) as anchor => anchor
-        None => items[i:].iter().find_first(other => !placed(other))
+        None => items[i:].iter().find_first(text)
       }
     } else {
       Some(item)
     }
     if anchor is Some(anchor) {
+      m = @cmp.maximum(m, anchor.size.abs())
       let lines = lines_of(anchor)
       for other in items[i:] {
-        if !placed(other) && par_line(lines_of(other), lines) is Some(true) {
+        if text(other) && par_line(lines_of(other), lines) is Some(true) {
           m = @cmp.maximum(m, other.size.abs())
         }
       }
@@ -765,12 +767,15 @@ fn boxed(item : Item) -> Bool {
       match child {
         Leaf(
           {
-            item: Shape({ geometry: Rect(_) | Curve(_) as geometry, .. }, _),
+            item: Shape(
+              { geometry: Rect(_) | Curve(_) as geometry, .. } as shape,
+              _,
+            ),
             pos,
             region,
             ..
           },
-        ) if !deco.draws_at(block.children, i) => {
+        ) if !deco.draws_at(block.children, i) && !highlight_fill(shape, deco) => {
           let ts = region.ts.pre_concat(
             @library.Transform::translate(pos.x, pos.y),
           )
@@ -1632,7 +1637,7 @@ fn split_at_leaps(
   }
   guard pieces.length() > 1 else { return [unit] }
   // Text placed on its own apart from the unit's own (a diagram's labels in
-  // a heading) is not what the unit is: no title.
+  // a paragraph) is not what the unit is.
   let placed = (lines : Array[Line]) => {
     lines
     .iter()
