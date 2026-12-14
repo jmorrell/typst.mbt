@@ -28,11 +28,15 @@ fn svg_image_render(
       surface.draw_image(image, size)
     }
     GIF(d) => {
-      guard svg_gif_image(d) is Some(image) else { return None }
+      guard svg_gif_image(d, process_context.fonts.cache) is Some(image) else {
+        return None
+      }
       surface.draw_image(image, size)
     }
     WEBP(d) => {
-      guard svg_webp_image(d) is Some(image) else { return None }
+      guard svg_webp_image(d, process_context.fonts.cache) is Some(image) else {
+        return None
+      }
       surface.draw_image(image, size)
     }
     SVG(t) => {
@@ -116,16 +120,14 @@ fn svg_png_image(data : Bytes, cache : SvgFontCache) -> @export.Image? {
   // `decode_png`
   let (info, pixels) = @codecs.decode_png_frame(data[:]) catch {
     err => {
-      if cache.image_error is None {
-        cache.image_error = Some(
-          match err {
-            // `reader.next_frame(..).map_err(|e| e.to_string())`
-            Decoding(msg) => msg
-            // `reader.output_buffer_size().ok_or("image is too large")`
-            OutputBufferSize => "image is too large"
-          },
-        )
-      }
+      cache.note_image_error(
+        match err {
+          // `reader.next_frame(..).map_err(|e| e.to_string())`
+          Decoding(msg) => msg
+          // `reader.output_buffer_size().ok_or("image is too large")`
+          OutputBufferSize => "image is too large"
+        },
+      )
       return None
     }
   }
@@ -133,42 +135,79 @@ fn svg_png_image(data : Bytes, cache : SvgFontCache) -> @export.Image? {
 }
 
 ///|
+/// Notes the error of an image that krilla fails to decode when the document
+/// is written (`KrillaError::Image`): the first one fails the export.
+fn SvgFontCache::note_image_error(self : SvgFontCache, err : String) -> Unit {
+  if self.image_error is None {
+    self.image_error = Some(err)
+  }
+}
+
+///|
 /// krilla `Image::from_gif(data, false)`: the first frame, decoded to RGBA
 /// with the `gif` crate. The size comes from the logical screen
 /// (`imagesize`), like in krilla.
 ///
-/// TODO: decoding errors are skipped (see `svg_png_image`).
-fn svg_gif_image(data : Bytes) -> @export.Image? {
-  // `gif_metadata`: `imagesize::blob_size`.
-  if data.length() < 10 || data[0:4] != b"GIF8" {
+/// Like for `svg_png_image`, a GIF whose metadata cannot be read is skipped,
+/// and an error of `decode_gif` is noted in `cache`.
+fn svg_gif_image(data : Bytes, cache : SvgFontCache) -> @export.Image? {
+  // `gif_metadata`: `imagesize::blob_size`, which reads a header of 12
+  // bytes to find the format.
+  if data.length() < 12 || data[0:4] != b"GIF8" {
     return None
   }
   let width = data[6].to_int() | (data[7].to_int() << 8)
   let height = data[8].to_int() | (data[9].to_int() << 8)
   // `decode_gif`.
   let first_frame = @codecs.decode_gif_first_frame(data[:]) catch {
-    _ => return None
+    // `read_info(..).map_err(|e| e.to_string().to_ascii_lowercase())`
+    ReadInfo(msg) => {
+      cache.note_image_error(msg.to_lower())
+      return None
+    }
+    // `read_next_frame().map_err(|e| e.to_string())`
+    ReadNextFrame(msg) => {
+      cache.note_image_error(msg)
+      return None
+    }
   }
-  guard first_frame is Some(frame) else { return None }
+  guard first_frame is Some(frame) else {
+    cache.note_image_error("GIF image seems to be empty")
+    return None
+  }
   Some(krilla_sampled(bytes_key(data), width, height, Rgba8, frame.rgba, None))
 }
 
 ///|
 /// krilla `Image::from_webp(data, false)`: decoded with `image-webp`.
 ///
-/// TODO: decoding errors are skipped (see `svg_png_image`).
-fn svg_webp_image(data : Bytes) -> @export.Image? {
-  let (info, pixels) = @codecs.decode_webp_image(data[:]) catch {
-    _ => return None
+/// Like for `svg_png_image`, a WebP whose metadata cannot be read
+/// (`webp_metadata`: `WebPDecoder::new` or `icc_profile` fails) is skipped,
+/// and an error of `decode_webp` is noted in `cache`.
+fn svg_webp_image(data : Bytes, cache : SvgFontCache) -> @export.Image? {
+  // `webp_metadata`.
+  let decoder = @codecs.WebPDecoder::new(data[:]) catch { _ => return None }
+  let icc = decoder.icc_profile() catch { _ => return None }
+  let (width, height) = decoder.dimensions()
+  // `decode_webp`: `read_image(..).map_err(|e| e.to_string().to_ascii_lowercase())`.
+  let pixels = decoder.read_image() catch {
+    ImageError(msg) => {
+      cache.note_image_error(msg.to_lower())
+      return None
+    }
   }
   Some(
     krilla_sampled(
       bytes_key(data),
-      info.width.reinterpret_as_int(),
-      info.height.reinterpret_as_int(),
-      info.color,
+      width.reinterpret_as_int(),
+      height.reinterpret_as_int(),
+      if decoder.has_alpha() {
+        Rgba8
+      } else {
+        Rgb8
+      },
       pixels,
-      info.icc,
+      icc,
     ),
   )
 }
