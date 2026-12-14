@@ -93,7 +93,7 @@ The harness is not in CI: it needs PowerPoint and a logged-in user.
 
 ### Results (PowerPoint 16.115, macOS)
 
-28 of 46 pages pass (the first run passed 9 of the 24 pages it had). The
+30 of 48 pages pass (the first run passed 9 of the 24 pages it had). The
 rest differ in these ways:
 
 - **Whole points** (`lines` 1–3). PowerPoint rounds exact line spacing
