@@ -1048,3 +1048,62 @@ test "a shifted text's items are what its shift mark encloses" {
   let page = walk(report.unwrap())[0]
   inspect(page.shifts.map(y => y.to_string()).join(" "), content="0 -2 0 0 0 3")
 }
+
+///|
+test "a column of a page or a `columns` element is what its marks enclose" {
+  // Layout inlines a column's frame (the first always: the frame around
+  // the columns is still empty), so only its marks tell where it is: from
+  // where, how wide (`PageModel::columns`).
+  let report = @doc.Document([
+    @doc.Markup(
+      (
+        #|#set page(width: 300pt, height: 80pt, margin: 10pt, columns: 2)
+        #|Left #colbreak() Right
+        #|#pagebreak()
+        #|#set page(columns: 1)
+        #|Across #columns(3)[A #colbreak() B #colbreak() C]
+      ),
+    ),
+  ]).compile_paged(@doc.DocWorld::in_memory())
+  guard report.errors.length() == 0 else {
+    fail(report.errors.map(e => e.message).join(" | "))
+  }
+  let out = StringBuilder()
+  for i, page in walk(report.unwrap()) {
+    out.write_string("page \{i + 1}\n")
+    fn leaves(block : Block) -> Unit {
+      for child in block.children {
+        match child {
+          Sub(sub) => leaves(sub)
+          Leaf({ item: Text(text), pos, region, order, }) => {
+            let x = pos.transform(region.ts).x.to_pt()
+            let column = match page.columns[order] {
+              Some(c) => {
+                let x0 = @library.Point::with_x(c.x).transform(c.region.ts).x
+                "column \{x0.to_pt()} \{c.width.to_pt()} wide"
+              }
+              None => "no column"
+            }
+            out.write_string("  \"\{text.text}\" at \{x}: \{column}\n")
+          }
+          Leaf(_) => ()
+        }
+      }
+    }
+    leaves(page.root)
+  }
+  inspect(
+    out.to_string(),
+    content=(
+      #|page 1
+      #|  "Left" at 10: column 10 134.4 wide
+      #|  "Right" at 155.6: column 155.6 134.4 wide
+      #|page 2
+      #|  "Across" at 10: no column
+      #|  "A" at 10: column 10 85.86666666666667 wide
+      #|  "B" at 107.06666666666668: column 107.06666666666668 85.86666666666667 wide
+      #|  "C" at 204.13333333333335: column 204.13333333333335 85.86666666666667 wide
+      #|
+    ),
+  )
+}
