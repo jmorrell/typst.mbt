@@ -249,6 +249,9 @@ priv struct Paragraph {
   /// How much wider than the column the box may be before PowerPoint fits
   /// a word on a line that Typst moved to the next.
   slack : Double
+  /// How far its first line's text reaches above its baseline, as Typst
+  /// sets it (`top_edge`).
+  top_edge : Double
   /// Whether PowerPoint ends each line but the last with a line break,
   /// rather than wrapping it, and with no empty line after it.
   forced : Array[Bool]
@@ -1403,6 +1406,7 @@ fn analyse(
     wraps,
     filled: filled_par,
     forced,
+    top_edge: top_edge(lines[0], sizes),
     // On the side the lines grow to.
     keeps: match (align, rtl) {
       (Center, _) => Middle
@@ -2004,6 +2008,11 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
   {
     x: emu(px - width / 2.0),
     y: emu(py - height / 2.0),
+    text_top: if first.angle == 0.0 {
+      emu(first.first - first.top_edge)
+    } else {
+      emu(py - height / 2.0)
+    },
     w: emu(width),
     h: emu(height),
     rotation: normal_turn(first.angle * 180.0 / @math.PI),

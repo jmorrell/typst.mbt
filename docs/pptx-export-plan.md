@@ -364,9 +364,8 @@ XML.
     paragraph for a slide's title), and only where every line is where
     Typst sets it (each part's lines after its first one pitch apart) and
     they stack in one box, the box before them taking all of them or none,
-    and the first part's pitch is no more than its first line's own (no
-    check stops its box from reaching into a heading above, the slide's
-    title); else the paragraph stays whole, at one pitch. Only a forced
+    and the first part's pitch is no more than its first line's own (its
+    box would reach far above its text, into what is above); else the paragraph stays whole, at one pitch. Only a forced
     break between lines of text parts a paragraph: across a soft one
     PowerPoint would no longer reflow it as one, nor justify the line
     before. Headings and titles (which stay one paragraph of their own),

@@ -6341,6 +6341,12 @@ test "a paragraph is parted where its lines change size" {
     boxes(
       "#set page(width: 160pt, height: 300pt, margin: 10pt)\n= Results\nRegional winner #text(48pt)[Alex \\ Rivera] \\\nProduct design \\\nSingapore",
     ) +
+    // A wide leading under a heading: the parted box reaches above the
+    // heading's middle, its text does not, and the heading is the title.
+    boxes(
+      page +
+      "#set par(leading: 2em)\n= Results\nRevenue \\\nExpenses \\\n#text(24pt)[Profit]",
+    ) +
     // A part's last line keeps a hyphen that Typst broke a word at.
     boxes(
       "#set page(width: 100pt, height: 150pt, margin: 10pt)\n#set text(hyphenate: true)\nExtras \\\nIncomprehensibilities #box(width: 1fr, repeat[.]) #text(18pt)[2]",
@@ -6528,6 +6534,16 @@ test "a paragraph is parted where its lines change size" {
       #|    "Product design" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    "Singapore" Libertinus Serif 11 #000000 en
+      #|box 10,4.93 280x20 heading [title]
+      #|  par left spacing 20
+      #|    "Results" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,13.54 280x98
+      #|  par left spacing 29
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Expenses" Libertinus Serif 11 #000000 en
+      #|  par left spacing 38 before 2
+      #|    "Profit" Libertinus Serif 24 #000000 en
       #|box 10,6.43 80x49 nowrap
       #|  par left spacing 14
       #|    "Extras" Libertinus Serif 11 #000000 en

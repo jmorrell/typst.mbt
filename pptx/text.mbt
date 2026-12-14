@@ -23,6 +23,10 @@ priv struct TextBoxPlan {
   x : Int64
   /// The top edge of the box, before rotation.
   y : Int64
+  /// Where its text starts, for a box that is not turned: its first
+  /// baseline less its first line's top edge (`top_edge`). PowerPoint's
+  /// line spacing may set the box's top well above it.
+  text_top : Int64
   w : Int64
   h : Int64
   /// The clockwise rotation about the box's centre, in degrees, in
