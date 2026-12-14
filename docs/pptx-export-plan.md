@@ -352,9 +352,11 @@ XML.
     gap of it, so a smaller or larger first line parts nothing, and where
     a smaller line follows a larger one the larger goes first in the new
     part. The parts are made after the paragraph is planned whole and
-    keep its role, column, surface and list item (`Paragraph::continues`
-    joins them whatever the space between), and only where they stack in
-    one box; else the paragraph stays whole, at one pitch. Only a forced
+    keep its role, column, surface and list item (`ParPlan::continues`
+    joins them whatever the space between, and a box of them is one
+    paragraph for a slide's title), and only where every line is where
+    Typst sets it (each part's lines after its first of one top edge) and
+    they stack in one box; else the paragraph stays whole, at one pitch. Only a forced
     break between lines of text parts a paragraph: across a soft one
     PowerPoint would no longer reflow it as one, nor justify the line
     before. Headings and titles (whose box must be one paragraph to be

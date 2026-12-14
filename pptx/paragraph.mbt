@@ -252,8 +252,6 @@ priv struct Paragraph {
   /// Whether PowerPoint ends each line but the last with a line break,
   /// rather than wrapping it, and with no empty line after it.
   forced : Array[Bool]
-  /// Whether it is a part of the paragraph before (`parted`).
-  continues : Bool
 }
 
 ///|
@@ -498,9 +496,11 @@ fn assign_columns(
 /// (`part_starts`), each at its own exact pitch and the gap between them
 /// space before; a part of one line is spaced by the paragraph's leading
 /// (`TextUnit::leading`). `par` is the paragraph `unit` makes whole, whose
-/// role, column, surface and cell the parts keep. Only where the parts
-/// stack in one box, each joining the part before; else the paragraph
-/// stays whole, at one pitch. Not headings and titles, whose box must be
+/// role, column, surface and cell the parts keep. Only where that sets
+/// every line where Typst does, each part's lines after its first of one
+/// top edge (a soft break may keep lines of two sizes in a part), and
+/// where the parts stack in one box, each joining the parts before; else
+/// the paragraph stays whole, at one pitch. Not headings and titles, whose box must be
 /// one paragraph (`TextBoxPlan::titles`), nor text in a cell of
 /// PowerPoint's table, whose rows fit one paragraph's pitch, nor lines
 /// with equations, spaced relatively (`nearest_percent`).
@@ -520,6 +520,19 @@ fn parted(
   }
   let starts = part_starts(lines, par.forced, sizes)
   guard starts.length() > 1 else { return [par] }
+  let top = lines.map(line => top_edge(line, sizes))
+  for k, start in starts {
+    let end = if k + 1 < starts.length() {
+      starts[k + 1]
+    } else {
+      lines.length()
+    }
+    for i in (start + 2)..<end {
+      guard (top[i] - top[start + 1]).abs() <= position_tolerance else {
+        return [par]
+      }
+    }
+  }
   let leading = lines
     .iter()
     .filter_map(marked_leading)
@@ -539,18 +552,23 @@ fn parted(
       items.append(line.logical)
     }
     let leading = if leading.is_inf() { None } else { Some(leading) }
+    let paragraph = analyse(
+      { ..unit, items, lines, leading, },
+      equations,
+      sizes,
+    )
     {
-      ..analyse({ ..unit, items, lines, leading, }, equations, sizes),
+      ..paragraph,
+      plan: { ..paragraph.plan, continues: k > 0, },
       surface: par.surface,
       slot: par.slot,
-      continues: k > 0,
     }
   })
   for k in 1..<parts.length() {
-    let (prev, next) = (parts[k - 1], parts[k])
-    guard joins(prev, next) &&
-      widens_alike([prev], next) &&
-      wraps_alike([prev], next) else {
+    let before = parts[:k].to_owned()
+    guard joins(parts[k - 1], parts[k]) &&
+      widens_alike(before, parts[k]) &&
+      wraps_alike(before, parts[k]) else {
       return [par]
     }
   }
@@ -1318,6 +1336,7 @@ fn analyse(
       },
       marker: None,
       pieces,
+      continues: false,
     },
     container: unit.container,
     role: unit.role,
@@ -1340,7 +1359,6 @@ fn analyse(
     wraps,
     filled: filled_par,
     forced,
-    continues: false,
     // On the side the lines grow to.
     keeps: match (align, rtl) {
       (Center, _) => Middle
@@ -1766,7 +1784,7 @@ fn joins(prev : Paragraph, next : Paragraph) -> Bool {
   space >= -position_tolerance &&
   // Parts of one paragraph are as far apart as its lines are.
   (
-    next.continues ||
+    next.plan.continues ||
     space <=
     paragraph_gap * @cmp.maximum(prev.plan.line_spacing, next.plan.line_spacing)
   ) &&

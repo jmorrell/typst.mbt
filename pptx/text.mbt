@@ -141,6 +141,9 @@ priv struct ParPlan {
   /// The bullet or number of a paragraph in a list.
   marker : Marker?
   pieces : Array[Piece]
+  /// Whether it is a part of the paragraph before, one paragraph of Typst
+  /// (`parted`).
+  continues : Bool
 }
 
 ///|

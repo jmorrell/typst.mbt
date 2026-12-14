@@ -650,7 +650,8 @@ test "equations are PowerPoint's: inline in their paragraph, display ones centre
 test "a slide's title is its topmost heading or the text of its hidden heading" {
   // Touying hides the slide's heading and draws its title in the header:
   // the header's box with the heading's text is the title. A heading
-  // below other text is not a title.
+  // below other text is not a title. A paragraph in parts (`parted`) is
+  // one.
   inspect(
     boxes(
       (
@@ -664,6 +665,9 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
         #|= A heading
         #|#pagebreak()
         #|#title[Deck]
+        #|#pagebreak()
+        #|#place(hide(heading[ANNUAL REPORT 2026]))
+        #|#text(40pt)[ANNUAL \ REPORT] \ 2026
       ),
     ),
     content=(
@@ -688,6 +692,14 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
       #|box 20,14.06 260x24 title [centre title]
       #|  par left spacing 24
       #|    "Deck" Libertinus Serif 18.7 #000000 en bold
+      #|slide 4
+      #|box 20,21.32 260x76 [title]
+      #|  par left spacing 33
+      #|    "ANNUAL" Libertinus Serif 40 #000000 en
+      #|  par left spacing 14 before 15
+      #|    "REPORT" Libertinus Serif 40 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
       #|
     ),
   )
@@ -6293,6 +6305,15 @@ test "a paragraph is parted where its lines change size" {
     boxes(
       page + "#set text(lang: \"ja\")\n売上 \\ #text(40pt)[合計] \\ 予測",
     ) +
+    // A part that a soft break keeps of two sizes: the paragraph stays
+    // whole.
+    boxes(
+      "#set page(width: 150pt, height: 200pt, margin: 10pt)\nSales \\ #text(36pt)[NORTH] compared with #text(36pt)[SOUTH]",
+    ) +
+    // Parts that would not share a box: a leader's line and a wrapped one.
+    boxes(
+      "#set page(width: 150pt, height: 300pt, margin: 10pt)\nSoup #box(width: 1fr, repeat[.]) 8 \\\n#text(18pt)[Mains] \\\nVegetarian \\\n#text(16pt)[Wild mushroom risotto with seasonal greens]",
+    ) +
     // A heading's box stays one paragraph, the slide's title.
     boxes(page + "= Revenue \\ #text(36pt)[TOTAL] \\ Forecast") +
     // A soft break parts nothing.
@@ -6391,6 +6412,26 @@ test "a paragraph is parted where its lines change size" {
       #|  par left spacing 14 before 20
       #|    "合計" Libertinus Serif 40 #000000 ja
       #|    "予測" Libertinus Serif 11 #000000 ja
+      #|box 10,-14.23 139x124
+      #|  par left spacing 31
+      #|    "Sales" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "NORTH" Libertinus Serif 36 #000000 en
+      #|    " compared with " Libertinus Serif 11 #000000 en
+      #|    "SOUTH" Libertinus Serif 36 #000000 en
+      #|box 10,1.94 130x108 nowrap
+      #|  par left spacing 18
+      #|    "Soup ........................................ 8" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Mains" Libertinus Serif 18 #000000 en
+      #|    <br>
+      #|    "Vegetarian" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Wild mushroom" Libertinus Serif 16 #000000 en
+      #|    <br>
+      #|    "risotto with" Libertinus Serif 16 #000000 en
+      #|    <br>
+      #|    "seasonal greens" Libertinus Serif 16 #000000 en
       #|box 10,11.55 280x60 heading [title]
       #|  par left spacing 20
       #|    "Revenue" Libertinus Serif 15.4 #000000 en bold
