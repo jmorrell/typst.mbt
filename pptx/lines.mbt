@@ -939,30 +939,21 @@ fn restore_script_sizes(line : Line) -> Unit {
 }
 
 ///|
-/// Whether each item is written right to left.
-///
-/// Layout shapes each item in one direction: glyphs of right-to-left text
-/// are stored right to left, so their clusters go backwards. An item of one
-/// glyph has the direction of its first strong character, and one without
-/// strong characters (spaces, punctuation) that of the items around it if
-/// they agree, else the paragraph's (Unicode's rule N1).
+/// Whether each item is written right to left: as shaping set it
+/// (`@library.Mark::RightToLeft`), at the bidi level layout resolved for
+/// it, which a neutral character alone (a bracket at the edge of a span in
+/// another direction) or an item of one glyph cannot tell. Text that is
+/// not shaped as a paragraph's (an equation's glyphs) is left to right.
+/// Whitespace alone takes the direction of the items around it if they
+/// agree, else the paragraph's: at a line's end, layout reorders it at
+/// the paragraph's level, not the one it was shaped at (Unicode's rule
+/// L1).
 fn directions(items : Array[Item], base_rtl : Bool) -> Array[Bool] {
   let own = items.map(item => {
-    // Glyphs of text another item has (`Mark::OwnText`) have their
-    // clusters clamped to the item's text, empty at the end they were
-    // past: in order still, by where they start and then end (a point
-    // before a parenthesis of its own, right to left).
-    let glyphs = item.source.glyphs
-    let n = glyphs.length()
-    let key = (k : Int32) => (glyphs[k].range_start, glyphs[k].range_end)
-    if n >= 2 && key(0) != key(n - 1) {
-      Some(key(0) > key(n - 1))
+    if item.text.length() > 0 && item.text.iter().all(c => c.is_whitespace()) {
+      None
     } else {
-      match @bidi.get_base_direction(item.text) {
-        Ltr => Some(false)
-        Rtl => Some(true)
-        Mixed => None
-      }
+      Some(item.shaped_rtl)
     }
   })
   own.mapi((i, dir) => {

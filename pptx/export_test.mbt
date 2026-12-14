@@ -1963,3 +1963,43 @@ test "an inline equation alone on its line stays inline" {
     ),
   )
 }
+
+///|
+test "a bracket at the edge of a span in another direction keeps its side" {
+  // Typst sets a span in another direction (`text(lang:)`) as an embedding,
+  // its brackets with it: they read in its order, though a bracket alone
+  // has no direction of its own.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: auto)
+      #|Word: #text(lang: "ar")[(سَلَامٌ)].
+      #|
+      #|Peace #text(lang: "ar")[(سلام)] and book #text(lang: "ar")[«كتاب»].
+      #|
+      #|#text(lang: "ar")[كلمة #text(lang: "en")[(Typst)] هنا]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  inspect(
+    xml
+    .split("<a:p>")
+    .drop(1)
+    .map(p => {
+      let p = p.to_owned()
+      let dir = if p.contains(" rtl=\"1\"") { "rtl" } else { "ltr" }
+      let texts = p
+        .split("<a:t>")
+        .drop(1)
+        .map(t => t.split("</a:t>").next().unwrap_or("").to_owned())
+        .collect()
+      "\{dir}: \{texts.join("")}"
+    })
+    .join("\n"),
+    content=(
+      #|rtl: .(سَلَامٌ)Word:
+      #|ltr: Peace (سلام) and book «كتاب».
+      #|rtl: كلمة (Typst) هنا
+    ),
+  )
+}

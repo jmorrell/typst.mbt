@@ -694,6 +694,11 @@ fn ShapedText::build(
     if underline_stroke(decos, item) is Some(stroke) {
       frame.push(pos, Mark(Underline(stroke)))
     }
+    // The direction shaping set it in, for exporters (not upstream; see
+    // `@library.Mark`).
+    if !self.dir.is_positive() {
+      frame.push(pos, Mark(RightToLeft))
+    }
     // How far the font raised the item off its run's baseline (a mark
     // over a letter, a glyph of a cascading word): not a script's shift,
     // which raises the run.

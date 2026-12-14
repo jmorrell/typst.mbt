@@ -3336,6 +3336,7 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
     faces: Map([]),
     links: page.links,
     underlines: page.underlines,
+    rtl: page.rtl,
     entries: [],
     open: None,
     side: None,

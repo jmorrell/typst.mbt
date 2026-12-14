@@ -376,6 +376,8 @@ priv struct Item {
   underline : Bool
   underline_color : Rgba?
   underline_width : Double?
+  /// Whether shaping set it right to left (`@library.Mark::RightToLeft`).
+  shaped_rtl : Bool
 }
 
 ///|
@@ -452,6 +454,8 @@ priv struct Collector {
   links : Links
   /// `PageModel::underlines`.
   underlines : Array[@library.FixedStroke?]
+  /// `PageModel::rtl`.
+  rtl : Array[Bool]
   entries : Array[Entry]
   /// The unit that receives text: the paragraph being gathered, or the
   /// text found directly in a block.
@@ -508,6 +512,7 @@ fn plan_text(
     faces: Map([]),
     links: page.links,
     underlines: page.underlines,
+    rtl: page.rtl,
     entries: [],
     open: None,
     side: None,
@@ -1801,6 +1806,7 @@ fn Collector::item(
     region,
     order,
     underline,
+    shaped_rtl: self.rtl.get(order).unwrap_or(false),
     underline_color,
     underline_width,
   }

@@ -310,10 +310,12 @@ XML.
     when it is a line down (0.9em), or left of the line's end and lower by
     0.3em; an equation's pieces stay together unless layout broke the
     equation there.
-  - Reading order undoes Unicode's rule L2. Each item's direction comes from
-    its glyphs, whose clusters run backwards in right-to-left text, or from
-    its first strong character. Neutral items take their neighbours'
-    direction when those agree (N1), otherwise the paragraph's. The
+  - Reading order undoes Unicode's rule L2. Each item's direction is the
+    one shaping set it in (`Mark::RightToLeft`), so a bracket at the edge
+    of a span in another direction (`#text(lang: "ar")[(سلام)]` in
+    English) reads with the span. Whitespace alone takes its neighbours'
+    direction when those agree (N1), otherwise the paragraph's: at a
+    line's end, layout reorders it at the paragraph's level (L1). The
     paragraph's direction is that of the language of most of its text
     outside code (inline `raw` is always English); `text(dir:)` is not
     visible in frames.
