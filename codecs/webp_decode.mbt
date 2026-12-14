@@ -787,6 +787,25 @@ fn WebpParser::read_image(
 }
 
 ///|
+/// A zeroed buffer of `output_buffer_size` bytes for `read_image`: RGBA
+/// pixels if the image has alpha, RGB pixels otherwise.
+///
+/// Deviation: upstream allocates whatever `output_buffer_size` says (a
+/// canvas may have up to 2^24 x 2^24 pixels). Here an image whose RGBA
+/// pixels (the size of the decoders' scratch buffers) do not fit an `Int32`
+/// raises `ImageTooLarge` ("Image too large", the error `read_image` gives
+/// for a buffer of the wrong size) instead of overflowing.
+fn WebpParser::output_buffer(
+  self : WebpParser,
+) -> FixedArray[Byte] raise ImageError {
+  if self.width.to_int64() * self.height.to_int64() * 4L > 0x7FFF_FFFFL {
+    raise ImageError("Image too large")
+  }
+  let bpp = if self.has_alpha { 4 } else { 3 }
+  FixedArray::make(self.width * self.height * bpp, b'\x00')
+}
+
+///|
 fn WebpParser::new(data : BytesView) -> WebpParser {
   {
     data,
@@ -808,8 +827,7 @@ pub fn decode_webp(data : BytesView) -> WebpImage raise ImageError {
   let parser = WebpParser::new(data)
   try {
     parser.read_data()
-    let bpp = if parser.has_alpha { 4 } else { 3 }
-    let buf = FixedArray::make(parser.width * parser.height * bpp, b'\x00')
+    let buf = parser.output_buffer()
     parser.read_image(buf)
     {
       width: parser.width,
@@ -909,17 +927,8 @@ pub fn WebPDecoder::icc_profile(self : WebPDecoder) -> Bytes? raise ImageError {
 ///|
 /// `WebPDecoder::read_image` into a buffer of `output_buffer_size` bytes
 /// (RGBA pixels if the image has alpha, RGB pixels otherwise).
-///
-/// Deviation: a buffer that does not fit an `Int32` (a canvas of up to
-/// 2^24 x 2^24 pixels) raises `ImageTooLarge` instead of being allocated.
 pub fn WebPDecoder::read_image(self : WebPDecoder) -> Bytes raise ImageError {
-  let parser = self.parser
-  let bpp = if parser.has_alpha { 4 } else { 3 }
-  let size = parser.width.to_int64() * parser.height.to_int64() * bpp.to_int64()
-  if size > 0x7FFF_FFFFL {
-    raise ImageError("Image too large")
-  }
-  let buf = FixedArray::make(size.to_int(), b'\x00')
-  parser.read_image(buf)
+  let buf = self.parser.output_buffer()
+  self.parser.read_image(buf)
   Bytes::from_array(buf)
 }
