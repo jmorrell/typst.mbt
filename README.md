@@ -11,12 +11,12 @@ MoonBit. See [PLAN.md](PLAN.md) for scope, architecture and status.
 | `syntax/ast/` | Typed AST over the syntax tree (`ast.rs`) |
 | `unicode/` | Unicode property tables generated from the Rust crates upstream uses |
 | `codecs/` | Image codecs upstream gets from crates: PNG decode/encode (`png`, `fdeflate`), JPEG/GIF/WebP headers (`zune-jpeg`, `gif`, `image-webp`), EXIF (`kamadak-exif`), inflate |
-| `svg/` | Port of `typst-svg` (so far: `WebImage` data URLs) |
+| `svg/` | Port of `typst-svg` |
 | `oracle/` | Rust crate dumping upstream reference outputs (goldens) |
 | `tests/runner/` | Differential runner comparing the port against the goldens |
 | `tests/packages/` | Documents that use real packages of the Typst package registry (pinned in `manifest.tsv`), for the `packages` stage |
 | `kit/`, `kit/platform/` | Port of `typst-kit` (files, packages, fonts, diagnostics) and OS access for native and wasm |
-| `cli/` | Port of `typst-cli`: the `typst` command line |
+| `internal/cli/`, `cmd/`, `cli/` | Port of `typst-cli`: the `typst` command line (`cmd` runs it; `cli` is the same program, kept for compatibility) |
 | `typst_assets/fonts/` | The fonts embedded into the CLI (generated) |
 | `doc/fonts/` | IBM Plex Sans, the sans-serif family of the EDSL's worlds (generated the same way; the CLI does not load it) |
 | `scripts/` | `upstream.sh` (pinned checkout), `goldens.sh` (regenerate goldens) |
@@ -62,8 +62,9 @@ is UTC and only text can be written to stdout.
 `watch` recompiles when a file that the last compilation read changes
 (sources, imported and included files, data files, images, package files),
 is replaced, removed or created, like upstream's, and prints the same
-status. Every recompilation starts from scratch (upstream reuses the
-results of the previous one). It watches files through
+status. Like upstream, a recompilation reuses what the previous one
+computed where its inputs did not change (`docs/incremental-design.md`).
+It watches files through
 [`moonbitlang/async`](https://github.com/moonbitlang/async), on the CLI's
 async event loop, which also runs font discovery. On macOS a watched file is an open file
 (kqueue): the native build raises its limit of open files to the hard
@@ -96,7 +97,7 @@ fn report() -> @doc.Document {
   ])
 }
 
-fn run() -> Unit raise {
+async fn run() -> Unit raise {
   let world = @system.world(root=".", system_fonts=false, today=(2026, 10, 5))
   let compiled = report().compile_paged(world)
   @system.write("report.pdf", compiled.pdf().unwrap())
@@ -130,7 +131,7 @@ The stages (`scripts/ci/stages.tsv` lists them with their case counts, and
 `realize`, `html`, `bundle`, `paged` (laid-out frames), `svg`, `svg-replay`,
 `pdf-semantic`, `pdf-semantic-replay`, `pdftags`, `render`, `font`, `shape`,
 `shape-hb`, `break`, `usvg`, `usvg-images`, `resvg`, `wasm-validate`,
-`wasm-spec`, `edsl` and `packages`. Most of them run on upstream's own test
+`wasm-spec`, `edsl`, `pptx`, `packages` and `recompile`. Most of them run on upstream's own test
 suite (some on the suites of the crates upstream uses). `packages` compiles documents that use real packages of the
 Typst package registry (touying, cetz, fletcher, codly, glossarium, mitex,
 cmarker, templates, ...; see [tests/packages](tests/packages/README.md)) and
@@ -140,5 +141,5 @@ compares frames, SVG and diagnostics with upstream:
 scripts/packages.sh            # fetch the pinned packages into .repos/typst-packages
 scripts/goldens.sh packages    # needs Rust
 moon run tests/runner --target native --release -- packages [filter] [-v]
-scripts/packages_cli.mbtx      # the same through the two CLIs: stderr, PNG pixels, times
+moonx scripts/packages_cli.mbtx  # the same through the two CLIs: stderr, PNG pixels, times
 ```
