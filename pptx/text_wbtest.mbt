@@ -1760,10 +1760,12 @@ test "content placed in an inline box off its line is apart from its paragraph" 
       #|box 20,11.06 120x36
       #|  par left spacing 36 indent 40
       #|    "f" Libertinus Serif 28 #000000 en bold
+      #|box 20,41.06 120x36
+      #|  par left spacing 36 indent 100
+      #|    "B" Libertinus Serif 28 #000000 en bold
       #|box 20,43 284x36 heading
       #|  par right spacing 36
-      #|    "B Linear maps" Libertinus Serif 28 #000000 en bold
-      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|    " Linear maps" Libertinus Serif 28 #000000 en bold
       #|
     ),
   )
@@ -7456,6 +7458,135 @@ test "a paragraph is parted where its lines change size" {
       #|    "Large" Libertinus Serif 24 #000000 en
       #|    " and more words to wrap onto the lines below it." Libertinus Serif 11 #000000 en
       #|
+    ),
+  )
+}
+
+///|
+test "labels placed on a canvas: stacked lines, badges and decorations, rows, text after" {
+  // Lines of placed text aligned one under the other a line apart (a
+  // section label over a title, both placed) are one text, the slide's
+  // title. A badge whose dot is drawn above its label, a highlighted
+  // label and a highlight that reaches past its text leave the heading
+  // its title: a box encloses a label only around its start, and a
+  // highlight is a decoration up to an em past its text. Labels along a
+  // slope are on one row only with every label of the row, and text after
+  // a canvas goes on with its paragraph, not with the canvas's last label.
+  let page = "#set page(width: 400pt, height: 150pt, margin: 20pt)\n#set text(size: 20pt)\n"
+  inspect(
+    boxes(
+      page +
+      (
+        #|= #box(width: 100%, height: 2.2em)[
+        #|  #place(left, rect(width: 3pt, height: 2.2em, fill: blue))
+        #|  #place(top + left, dx: 8pt)[#text(.6em)[CHAPTER 1]]
+        #|  #place(bottom + left, dx: 8pt)[Overview]
+        #|]
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|= Status #box(width: 3.5em, height: 1em, fill: luma(240), radius: 4pt)[
+        #|  #place(left + horizon, dx: 4pt)[#circle(radius: 3pt, fill: green) OK]
+        #|  #place(right + horizon, dx: -4pt)[#text(.7em)[99%]]
+        #|]
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|= Status #box(width: 3.5em, height: 1em, fill: luma(240), radius: 4pt)[
+        #|  #place(left + horizon, dx: 4pt)[#highlight[OK]]
+        #|  #place(right + horizon, dx: -4pt)[#text(.7em)[99%]]
+        #|]
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|= Sales #box(width: 2.6em, height: 1em)[
+        #|  #place(left + horizon)[#highlight(extent: 2pt)[42]]
+        #|  #place(right + horizon)[#text(.75em)[+5%]]
+        #|]
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|#box(width: 200pt, height: 40pt, {
+        #|  place(dx: 0pt, dy: 30pt, line(end: (200pt, -26pt)))
+        #|  for i in range(5) { place(dx: i * 40pt, dy: 14pt - i * 4.5pt)[#str(i)] }
+        #|})
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|See #box(width: 100pt, height: 30pt, {
+        #|  place(rect(width: 40pt, height: 26pt))
+        #|  place(dx: 4pt, dy: 4pt)[A]
+        #|  place(dx: 60pt, rect(width: 40pt, height: 26pt))
+        #|  place(dx: 64pt, dy: 10pt)[B]
+        #|}) next.
+      ),
+    ),
+    content=(
+      #|box 28,-7.28 344x102 heading [title]
+      #|  par left spacing 51
+      #|    "CHAPTER 1" Libertinus Serif 16.8 #000000 en bold
+      #|    <br>
+      #|    "Overview" Libertinus Serif 28 #000000 en bold
+      #|box 20,21 182.03x36 heading [title]
+      #|  par left spacing 36
+      #|    "Status OK" Libertinus Serif 28 #000000 en bold
+      #|box 108.03,21.32 90x25
+      #|  par right spacing 25
+      #|    "99%" Libertinus Serif 19.6 #000000 en bold
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,21 182.03x36 heading [title]
+      #|  par left spacing 36
+      #|    "Status " Libertinus Serif 28 #000000 en bold
+      #|    "OK" Libertinus Serif 28 #000000 en bold highlight #fffd11a1
+      #|    " " Libertinus Serif 19.6 #000000 en bold tracking 11.42
+      #|    "99%" Libertinus Serif 19.6 #000000 en bold
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,21 360x36 heading [title]
+      #|  par left spacing 36
+      #|    "Sales " Libertinus Serif 28 #000000 en bold
+      #|    "42" Libertinus Serif 28 #000000 en bold highlight #fffd11a1
+      #|    " " Libertinus Serif 21 #000000 en bold tracking 3.32
+      #|    "+5%" Libertinus Serif 21 #000000 en bold
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,27.16 9.3x26 nowrap
+      #|  par left spacing 26
+      #|    "0" Libertinus Serif 20 #000000 en
+      #|box 60,22.66 9.3x26 nowrap
+      #|  par left spacing 26
+      #|    "1" Libertinus Serif 20 #000000 en
+      #|box 100,18.16 9.3x26 nowrap
+      #|  par left spacing 26
+      #|    "2" Libertinus Serif 20 #000000 en
+      #|box 140,13.66 9.3x26 nowrap
+      #|  par left spacing 26
+      #|    "3" Libertinus Serif 20 #000000 en
+      #|box 50.7,9.16 138.6x26
+      #|  par right spacing 26
+      #|    "4" Libertinus Serif 20 #000000 en
+      #|box 20,30 360x26
+      #|  par left spacing 26
+      #|    "See" Libertinus Serif 20 #000000 en
+      #|box 56.72,17.16 32x26
+      #|  par left spacing 26
+      #|    "A" Libertinus Serif 20 #000000 en
+      #|box 56.72,23.16 92x26
+      #|  par left spacing 26 indent 60
+      #|    "B" Libertinus Serif 20 #000000 en
+      #|box 20,30 360x26
+      #|  par left spacing 26 indent 132.72
+      #|    " next." Libertinus Serif 20 #000000 en
+      #|
+
     ),
   )
 }

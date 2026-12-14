@@ -601,26 +601,52 @@ fn continues_line(
   let baseline_of = (other : Item) => {
     piece_baseline(pieces, other).unwrap_or(other.y)
   }
+  // A canvas no taller than the line's text (a badge's box) is in the
+  // line: its labels are text of the line, raised or lowered.
+  let tall = match item.ctx.placed {
+    Some({ start: Some(start), .. }) =>
+      start.frame().size.y.to_pt() >
+      badge_height *
+      line.items
+      .iter()
+      .fold(init=item.size.abs(), (m, other) => {
+        @cmp.maximum(m, other.size.abs())
+      })
+    _ => false
+  }
   if placed(item) &&
     !line.items.iter().any(other => placed(other) && same_placed(other, item)) &&
     line.items
     .iter()
     .any(other => {
-      placed(other) && !same_placed(other, item) && same_frame(other, item)
+      (tall && !placed(other)) ||
+      (placed(other) && !same_placed(other, item) && same_frame(other, item))
     }) {
     let y = baseline_of(item)
     let on = (z : Double) => (y - z).abs() <= position_tolerance
+    // On a row with every label of the canvas on the line, so that labels
+    // along a slope do not make one.
+    let canvas = (other : Item) => placed(other) && same_frame(other, item)
     let row = (other : Item) => {
-      placed(other) &&
       !boxed(item) &&
       !boxed(other) &&
       (y - baseline_of(other)).abs() <=
       row_shift * @cmp.maximum(item.size, other.size)
     }
     if !on(line.y) &&
-      !line.items.iter().any(other => on(baseline_of(other)) || row(other)) {
+      !line.items.iter().any(other => on(baseline_of(other))) &&
+      !(line.items.iter().any(canvas) &&
+      line.items.iter().all(other => !canvas(other) || row(other))) {
       return false
     }
+  }
+  // Text after a canvas whose labels are all the line has goes on with the
+  // paragraph, not with the last label, unless on its baseline.
+  if !placed(item) &&
+    !item.ctx.label &&
+    line.items.iter().all(placed) &&
+    (baseline_of(item) - line.y).abs() > position_tolerance {
+    return false
   }
   if item.ctx.piece >= 0 {
     // A piece is on one line: an inline equation of several rows, a
@@ -679,23 +705,62 @@ fn continues_line(
 let row_shift = 0.25
 
 ///|
+/// How tall, in em of a line's largest text, a canvas may be and still be
+/// in the line, as a badge's box is (`continues_line`).
+let badge_height = 1.25
+
+///|
 /// Whether text placed on its own is in a box its placement draws
-/// (`Context::placed`): a rectangle or an outline, as a circuit's gate or a
-/// diagram's node.
+/// (`Context::placed`): a rectangle or an outline around its start, as a
+/// circuit's gate or a diagram's node, not a mark beside it (a status
+/// dot) nor a decoration (a highlight).
 fn boxed(item : Item) -> Bool {
-  fn draws(block : Block) -> Bool {
-    block.children
-    .iter()
-    .any(child => {
+  let (x, y) = item.at
+  let tol = position_tolerance
+  fn encloses(block : Block, deco : Decorations) -> Bool {
+    let deco = deco.within(block.kind)
+    for i, child in block.children {
       match child {
-        Leaf({ item: Shape({ geometry: Rect(_) | Curve(_), .. }, _), .. }) =>
-          true
-        Leaf(_) => false
-        Sub(sub) => draws(sub)
+        Leaf(
+          {
+            item: Shape({ geometry: Rect(_) | Curve(_) as geometry, .. }, _),
+            pos,
+            region,
+            ..
+          },
+        ) if !deco.draws_at(block.children, i) => {
+          let ts = region.ts.pre_concat(
+            @library.Transform::translate(pos.x, pos.y),
+          )
+          let (x0, y0, x1, y1) = geometry_bounds(geometry)
+          let corners = [(x0, y0), (x1, y0), (x0, y1), (x1, y1)].map(corner => {
+            @library.Point::new(
+              @library.Abs::pt(corner.0),
+              @library.Abs::pt(corner.1),
+            ).transform(ts)
+          })
+          let xs = corners.map(p => p.x.to_pt())
+          let ys = corners.map(p => p.y.to_pt())
+          let min = (v : Array[Double]) => {
+            v.fold(init=@double.infinity, @cmp.minimum)
+          }
+          let max = (v : Array[Double]) => {
+            v.fold(init=-@double.infinity, @cmp.maximum)
+          }
+          if x >= min(xs) - tol &&
+            x <= max(xs) + tol &&
+            y >= min(ys) - tol &&
+            y <= max(ys) + tol {
+            return true
+          }
+        }
+        Leaf(_) => ()
+        Sub(sub) => if encloses(sub, deco) { return true }
       }
-    })
+    }
+    false
   }
-  item.ctx.placed is Some(block) && draws(block)
+  item.ctx.placed is Some(block) && encloses(block, Decorations::none())
 }
 
 ///|
@@ -726,7 +791,8 @@ fn same_frame(a : Item, b : Item) -> Bool {
 /// they share have no text placed on its own in common, and one has some
 /// (`Context::placed`, not a list's label): they are where each was
 /// placed, not lines of one paragraph. Lines of a paragraph one after the
-/// other (a badge above a heading's next line, also in a box) are not.
+/// other (a badge above a heading's next line, also in a box) are not, nor
+/// are lines aligned one under the other a line apart.
 fn placed_apart(a : Line, b : Line) -> Bool {
   let placed = (item : Item) => item.ctx.placed is Some(_) && !item.ctx.label
   // Text in the canvas itself, not placed (a title under its section
@@ -742,6 +808,19 @@ fn placed_apart(a : Line, b : Line) -> Bool {
     })
   }
   guard !in_canvas(a, b) && !in_canvas(b, a) else { return false }
+  // Lines one under the other, aligned at an end or the centre, a line's
+  // pitch apart (a section label over a title) are lines of one text.
+  let size = a.items
+    .iter()
+    .concat(b.items.iter())
+    .fold(init=0.0, (m, item) => @cmp.maximum(m, item.size.abs()))
+  let tol = position_tolerance
+  let aligned = (a.x0 - b.x0).abs() <= tol ||
+    (a.x1 - b.x1).abs() <= tol ||
+    (a.x0 + a.x1 - b.x0 - b.x1).abs() <= 2.0 * tol
+  guard !(aligned && (a.y - b.y).abs() <= stacked_pitch * size) else {
+    return false
+  }
   let mut shared = -1
   while shared + 1 < a.marked.length() &&
         shared + 1 < b.marked.length() &&
@@ -753,6 +832,12 @@ fn placed_apart(a : Line, b : Line) -> Bool {
   (a.items.iter().any(placed) || b.items.iter().any(placed)) &&
   !a.items.iter().any(x => b.items.iter().any(y => same_placed(x, y)))
 }
+
+///|
+/// How far apart, in em of the largest text, the baselines of two lines of
+/// placed text aligned one under the other may be as lines of one text
+/// (`placed_apart`).
+let stacked_pitch = 2.0
 
 ///|
 /// Whether an item is above or below the pieces of its equation on the
@@ -1543,8 +1628,9 @@ fn split_at_leaps(
     }
     // A piece's last line has no next line in it.
     lines[lines.length() - 1].gap = None
+    let aside = own && placed(lines) && unit.role is Heading
     let role = if own && placed(lines) { Body } else { unit.role }
-    { ..unit, items, lines, role, }
+    { ..unit, items, lines, role, aside, }
   })
 }
 

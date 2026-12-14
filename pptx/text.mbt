@@ -53,6 +53,10 @@ priv struct TextBoxPlan {
   /// What the box's text is: a heading's font is the theme's heading
   /// font, and a slide's title can be one.
   role : TextRole
+  /// Whether its text is placed on its own, split off a heading's other
+  /// text (`TextUnit::aside`): it does not keep that heading from being
+  /// the slide's title.
+  aside : Bool
   /// Whether the box is page furniture: a header or footer.
   artifact : Bool
   /// The slide placeholder the box is, if it is one.
@@ -378,6 +382,9 @@ priv struct Item {
   /// The left end of the baseline.
   x : Double
   y : Double
+  /// The left end of the baseline on the page, as layout placed it (before
+  /// the page is fitted to the slide).
+  at : (Double, Double)
   width : Double
   /// The laid-out item, whose glyphs give its direction and widths.
   source : @library.TextItem
@@ -434,6 +441,9 @@ priv struct TextUnit {
   /// `CellSlot`s).
   mut slot : Int32?
   role : TextRole
+  /// Whether it is text placed on its own split off a heading's other
+  /// text (a badge beside it, `split_at_leaps`).
+  aside : Bool
   /// Whether the paragraph is page furniture (see `Context::artifact`).
   artifact : Bool
   /// The list the paragraph is in. Its first item is the list item's
@@ -1495,6 +1505,8 @@ fn on_canvas(block : Block, placed : Block, deco : Decorations) -> Bool {
           !own(shape, pos, region) &&
           !deco.draws_at(block.children, i)
         Leaf(_) => false
+        // A shape in a line of text (a status dot before a label) is text.
+        Sub({ kind: Par, .. }) => false
         Sub(sub) => draws(sub, deco)
       }
       if drawn {
@@ -1551,6 +1563,7 @@ fn TextUnit::new(
     cell: ctx.cell,
     slot: None,
     role,
+    aside: false,
     artifact: ctx.artifact,
     list: ctx.list,
     par,
@@ -1867,6 +1880,7 @@ fn Collector::item(
   let angle = @math.atan2(ky, sx)
   let scale = det.abs().sqrt() * self.fit.scale
   let (x, y) = to_box(region, pos, self.fit, angle)
+  let page = pos.transform(region.ts)
   if text.stroke is Some(_) {
     self.warnings.once(
       span,
@@ -1915,6 +1929,7 @@ fn Collector::item(
     angle,
     scale,
     x,
+    at: (page.x.to_pt(), page.y.to_pt()),
     y,
     width: item_width(text, ctx) * scale,
     frame_x: column_of(region.frame(), self.fit, angle),

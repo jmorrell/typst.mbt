@@ -198,6 +198,8 @@ priv struct Paragraph {
   plan : ParPlan
   container : Block
   role : TextRole
+  /// Whether it is text split off a heading (`TextUnit::aside`).
+  aside : Bool
   /// Whether the paragraph is page furniture.
   artifact : Bool
   /// The list the paragraph is in.
@@ -1506,6 +1508,7 @@ fn analyse(
     },
     container: unit.container,
     role: unit.role,
+    aside: unit.aside,
     artifact: unit.artifact,
     list: unit.list,
     label: lines[0].logical.filter(i => i.ctx.label),
@@ -2162,6 +2165,7 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
     code,
     widest,
     role: first.role,
+    aside: first.aside,
     artifact: first.artifact,
     placeholder: None,
     drawn: paragraphs.fold(init=first.drawn, (d, p) => d.join(p.drawn)),
