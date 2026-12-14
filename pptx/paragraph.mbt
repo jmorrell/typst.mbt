@@ -1903,16 +1903,17 @@ fn run_lang(item : Item) -> String {
 /// not where PowerPoint breaks the line otherwise: they go with what is
 /// before them.
 fn mark_runs(line : Line) -> Unit {
-  let strong = (item : Item) => {
-    item.text.iter().any(c => @bidi.bidi_class(c) is (L | R | AL | EN | AN))
+  let blank = (item : Item) => {
+    item.text.iter().all(c => @bidi.bidi_class(c) is (WS | BN | S))
   }
   let mut end = line.logical.length()
-  while end > 0 && !strong(line.logical[end - 1]) {
+  while end > 0 && blank(line.logical[end - 1]) {
     end -= 1
   }
   for k, item in line.logical {
     item.ltr_run = if k >= end && k > 0 {
-      item.lang_rtl && line.logical[k - 1].ltr_run
+      let before = line.logical[k - 1]
+      item.lang_rtl && (before.ltr_run || !before.lang_rtl)
     } else {
       item.lang_rtl &&
       (if line.reads_rtl { item.level % 2 == 0 } else { item.level == 0 }) &&
@@ -1986,6 +1987,24 @@ fn piece_chars(pieces : Array[Piece]) -> Int32 {
 }
 
 ///|
+/// Whether a run's language tag (`ar`, `he-IL`) is of a language written
+/// right to left.
+fn rtl_language(tag : String) -> Bool {
+  let primary = match tag.find("-") {
+    Some(i) => tag.exact_view(start=0, end=i).to_owned()
+    None => tag
+  }
+  @library.Lang(primary).dir() is RTL
+}
+
+///|
+/// The order of marks in a line's text: by place, a mark at the end of the
+/// run before a place first (`settle_order`).
+fn mark_order(mark : (Int32, Char, Bool)) -> (Int32, Int32) {
+  (mark.0, if mark.2 { 1 } else { 0 })
+}
+
+///|
 /// How PowerPoint reads a piece of a line (`settle_order`).
 priv enum RunKind {
   Ltr
@@ -2036,7 +2055,7 @@ fn settle_order(
       chars.push(c)
     }
     let (text, kind) = match piece {
-      Run(_, style) if @library.Lang(style.lang).dir() is RTL =>
+      Run(_, style) if rtl_language(style.lang) =>
         (
           true,
           if chars[start:].iter().any(is_strong) {
@@ -2201,6 +2220,11 @@ fn settle_order(
         guard kinds[n] is Some(kind) && !(@bidi.bidi_class(seen[n]) is NSM) else {
           continue
         }
+        // Beside no unit, as the bidi algorithm has it (paired brackets
+        // too, rule N0).
+        let beside = (start > 0 && kinds[start - 1] is Some(Atom)) ||
+          (k < kinds.length() && kinds[k] is Some(Atom))
+        guard kind is Rtl || beside else { continue }
         let before = side(start - 1, kind)
         let after = side(k, kind)
         let dir = kind is Rtl || (if before == after { before } else { rtl })
@@ -2287,7 +2311,7 @@ fn settle_order(
   }
   let try_marks = (added : Array[(Int32, Char, Bool)]) => {
     let tried = marks + added
-    tried.sort_by_key(mark => mark.0)
+    tried.sort_by_key(mark_order)
     wrong(tried)
   }
   while now > 0 {
@@ -2317,11 +2341,11 @@ fn settle_order(
     }
     guard best is Some((added, n)) else { break }
     marks.append(added)
-    marks.sort_by_key(mark => mark.0)
+    marks.sort_by_key(mark_order)
     now = n
   }
   // Into the pieces, from the end, so that the places before stay.
-  marks.sort_by_key(mark => (mark.0, if mark.2 { 1 } else { 0 }))
+  marks.sort_by_key(mark_order)
   for mark in marks.rev_iter() {
     let (at, c, own) = mark
     // The character whose run the mark goes into.

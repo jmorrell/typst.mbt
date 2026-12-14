@@ -2246,7 +2246,6 @@ test "text reads in the order of the levels layout set it at" {
       #|rtl: الحالة Result 12 Done
       #|rtl: 𝑎 +أول ثاني+ x
       #|ltr: Press حفظ 2026 here
-
     ),
   )
 }
@@ -2668,9 +2667,12 @@ test "a run's language is the direction PowerPoint reads it in" {
     }
     lines.push(runs.join("|"))
   }
-  inspect(lines.join("\n"), content=(
-    #|ar:النسخة|ar: |en:Windows|en: |en:11|ar: |ar:الجديدة
-    #|ar:السعر|ar: |en:5|ar: |en:USD|ar: |ar:و|ar: |en:3|ar:،|ar: |en:6
-    #|en:Translation: |ar:بعد|ar: 3 |ar:أيام
-  ))
+  inspect(
+    lines.join("\n"),
+    content=(
+      #|ar:النسخة|ar: |en:Windows|en: |en:11|ar: |ar:الجديدة
+      #|ar:السعر|ar: |en:5|ar: |en:USD|ar: |ar:و|ar: |en:3|ar:،|ar: |en:6
+      #|en:Translation: |ar:بعد|ar: 3 |ar:أيام
+    ),
+  )
 }
