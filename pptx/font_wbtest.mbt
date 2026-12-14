@@ -53,7 +53,7 @@ test "a variable font's named instance is the one its variations select" {
     (304, [1000.0, 30.0]),
   ])
   let pick = (fvar : Bytes, set : Array[(String, Double)]) => {
-    match instance_of(fvar[:], set) {
+    match Fvar::parse(fvar[:]).bind(fvar => fvar.instance(fvar.coords(set))) {
       Some(i) => {
         let coords = i.coords.map(c => c.to_string()).join("/")
         "\{i.subfamily} at \{coords}"
@@ -94,7 +94,11 @@ test "a variable font's named instance is the one its variations select" {
         Bytes::makei(fvar.length(), i => if i == 1 { b'\x02' } else { fvar[i] }),
         [("wght", 600.0)],
       ),
+      pick(
+        Bytes::makei(fvar.length(), i => if i == 3 { b'\x01' } else { fvar[i] }),
+        [("wght", 600.0)],
+      ),
     ].join(", "),
-    content="none, none, none",
+    content="none, none, none, none",
   )
 }

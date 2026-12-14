@@ -495,12 +495,16 @@ XML.
     less the elidable ones, a weight of 400 or 700 and italic, which are
     `b`/`i` ("Cantarell Light", "Bahnschrift SemiCondensed" bold, "Fraunces
     9pt SemiBold"); without a style table, the instance's own name less
-    those words. Coordinates are clamped to the axes' ranges; the optical
-    size counts at its default where an instance has it, as PowerPoint
-    does not set it by size, else at Typst's. Names are in English where
-    the font has them. Other coordinates take the nearest of regular and
-    bold (bold from a `wght` of 600; italic from `ital` or `slnt`) and
-    warn at weights other than 400 and 700. Known limits: GDI names stop
+    those words. A value of several axes (format 4) names them together,
+    the most specific first; another axis takes its own value, else the
+    range that holds it, else no name. Coordinates are those shaping uses:
+    on the font's axes, clamped to their ranges; the optical size counts
+    at its default where an instance has it, as PowerPoint does not set
+    it by size, else at Typst's. Names are in English where the font has
+    them. Other coordinates take the nearest of regular and bold (bold
+    from a `wght` of 600; italic from `ital` or `slnt`): the named
+    instance there, else the default instance's family, and warn at
+    weights other than 400 and 700. Known limits: GDI names stop
     at 31 characters ("Source Serif 4 Variable Semibold" is 32), and how
     PowerPoint resolves an instance's legacy family, on Windows and on
     macOS, is not yet checked.

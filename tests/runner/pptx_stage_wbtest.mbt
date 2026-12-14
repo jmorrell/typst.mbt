@@ -408,6 +408,20 @@ fn pptx_faces(fonts : Array[String], body : String) -> String? {
   let deck = @opc.Package::open(bytes.to_fixedarray()) catch {
     _ => return Some("the file does not open")
   }
+  // A run in a theme font names the font the theme gives.
+  let theme = deck.require_part("/ppt/theme/theme1.xml").text() catch {
+      _ => ""
+    }
+  let theme_font = (collection : String) => {
+    match theme.split("<a:\{collection}>").drop(1).next() {
+      Some(rest) =>
+        pptx_elements(rest.to_owned(), "a:latin")
+        .get(0)
+        .bind(latin => pptx_attr(latin, "typeface"))
+        .unwrap_or("?")
+      None => "?"
+    }
+  }
   let out = []
   for part in (pptx_slide_parts(deck) catch { _ => [] }) {
     let xml = deck.require_part(part).text() catch { _ => "" }
@@ -416,7 +430,12 @@ fn pptx_faces(fonts : Array[String], body : String) -> String? {
       let props = pptx_elements(run, "a:rPr")
       let latin = pptx_elements(run, "a:latin")
       guard props is [props, ..] && latin is [latin, ..] else { continue }
-      let face = pptx_attr(latin, "typeface").unwrap_or("?")
+      let face = match pptx_attr(latin, "typeface") {
+        Some("+mn-lt") => theme_font("minorFont") + " (theme)"
+        Some("+mj-lt") => theme_font("majorFont") + " (theme)"
+        Some(face) => face
+        None => "?"
+      }
       let bold = if pptx_attr(props, "b") is Some("1") { " +b" } else { "" }
       let italic = if pptx_attr(props, "i") is Some("1") { " +i" } else { "" }
       out.push("\{face}\{bold}\{italic}")
@@ -432,8 +451,9 @@ fn pptx_faces(fonts : Array[String], body : String) -> String? {
 test "a variable font's named instances keep their legacy families" {
   guard pptx_faces(
       [
-        "Cantarell-VF.otf", "SourceSerif4Variable-Roman.otf", "MonaSansVF[wdth,wght,opsz,ital].ttf",
-        "Fraunces[SOFT,WONK,opsz,wght].ttf",
+        "Cantarell-VF.otf", "SourceSerif4Variable-Roman.otf", "SourceSerif4Variable-Italic.otf",
+        "MonaSansVF[wdth,wght,opsz,ital].ttf", "Fraunces[SOFT,WONK,opsz,wght].ttf",
+        "RobotoFlex-VariableFont_GRAD,XOPQ,XTRA,YOPQ,YTAS,YTDE,YTFI,YTLC,YTUC,opsz,slnt,wdth,wght.ttf",
       ],
       (
         #|#set text(font: "Cantarell")
@@ -443,13 +463,18 @@ test "a variable font's named instances keep their legacy families" {
         #|#text(weight: 500)[Medium]
         #|
         #|#set text(font: "Source Serif 4")
-        #|#text(weight: 600)[Semibold] #text(weight: 400)[Regular]
+        #|#text(weight: 600)[Semibold] #text(weight: 400)[Regular] #text(weight: 600, style: "italic")[Semibold Italic]
         #|
         #|#set text(font: "Mona Sans", size: 20pt)
         #|#text(weight: 600)[Semibold] #text(style: "italic")[Italic] #text(weight: 700, stretch: 87.5%)[Bold]
         #|
+        #|#text(stretch: 75%)[Condensed] #text(size: 72pt, stretch: 75%)[Display]
+        #|
         #|#set text(font: "Fraunces", size: 11pt)
         #|#text(weight: 600)[SemiBold]
+        #|
+        #|#set text(font: "Roboto Flex")
+        #|#text(weight: 600)[SemiBold] #text(weight: 450, variations: (slnt: 5))[Upright] #text(weight: 650)[Bold]
       ),
     )
     is Some(faces) else {
@@ -459,21 +484,28 @@ test "a variable font's named instances keep their legacy families" {
     faces,
     content=(
       #|Cantarell Light
-      #|+mn-lt
-      #|+mn-lt +b
-      #|+mn-lt
+      #|Cantarell
+      #|Cantarell +b
+      #|Cantarell
       #|Cantarell Extra Bold
-      #|+mn-lt
+      #|Cantarell
       #|Cantarell Extra Bold
-      #|+mn-lt
-      #|Source Serif 4 Variable Semibold
+      #|Cantarell
+      #|Source Serif 4 Variable Semibold (theme)
       #|Source Serif 4 Variable
+      #|Source Serif 4 Variable Semibold (theme) +i
       #|Mona Sans VF Display SemiBold
       #|Mona Sans VF Display
       #|Mona Sans VF Display +i
       #|Mona Sans VF Display
       #|Mona Sans VF SemiCondensed +b
+      #|Mona Sans VF Condensed
+      #|Mona Sans VF Display
+      #|Mona Sans VF Condensed Display
       #|Fraunces 9pt SemiBold
+      #|Roboto Flex SemiBold
+      #|Roboto Flex
+      #|Roboto Flex +b
       #|warning: PowerPoint shows a variable font only at its named instances
     ),
   )
