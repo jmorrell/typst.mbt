@@ -331,19 +331,23 @@ XML.
     ending in Arabic keeps its bullet on the left), of the deepest
     paragraph whose lines hold all its text but a list label's (boxes in a
     line are paragraphs of their own); each paragraph split off has its
-    own. A list item whose text reads in one direction is on its label's
-    side, as Typst places labels by their list's direction (an item of
-    inline code in an Arabic list, or a marker of code, has its bullet on
-    the right): right to left where the labels are right of the rest. A
-    label reads in its own paragraph's direction (an automatic number in
-    an Arabic list of code). PowerPoint sets what is at the ends of text
-    read in another direction than its paragraph's (punctuation, brackets)
-    by the paragraph's, so such a line's text is marked with its own at
-    its ends (U+200E or U+200F): `` `--help` `` in an Arabic list, an
-    Arabic sentence ending in a full stop in an English one. The items of
-    a list level share one indent only where their text starts at one
-    margin from one side: an item whose text Typst right-aligns keeps its
-    own. Where there is none (text on no line, a display equation's, or
+    own. A list item is on its label's side, as Typst places labels by
+    their list's direction (an item of inline code in an Arabic list, or a
+    marker of code, has its bullet on the right; an item that is all
+    `text(lang: "ar")` in an English list has its bullet on the left and
+    its text right-aligned): right to left where the labels are right of
+    the rest. A label reads in its own paragraph's direction (an automatic
+    number in an Arabic list of code). PowerPoint sets what is at the ends
+    of text read in another direction than its paragraph's (punctuation,
+    brackets) by the paragraph's, so each span of lines read in another
+    direction is marked with its own at its ends (U+200E or U+200F, runs
+    of their own with no link, tracking or decoration): `` `--help` `` in
+    an Arabic list, an Arabic sentence ending in a full stop in an English
+    one. A span goes across the lines PowerPoint wraps itself and ends
+    before a forced break, after the hyphen that the break shows. The
+    items of a list level share one indent only where their text starts
+    at one margin (within 0.5pt) from one side: an item whose text Typst
+    right-aligns keeps its own. Where there is none (text on no line, a display equation's, or
     paragraphs that share a PowerPoint paragraph), it is the direction of
     the language of most of the text outside code; each line still reads
     in its own paragraph's direction.
@@ -374,6 +378,39 @@ XML.
     around `v(1fr)`. Double spacing is about two. One paragraph would need
     a line spacing as tall as the gap, putting its box's top far above
     it; `spcPts` is also clamped at DrawingML's 1584pt.
+  - A paragraph of text is parted where its lines change size
+    (`parted`, `part_starts`). PowerPoint sets a paragraph's lines one
+    pitch apart; Typst sets each line its top edge (the cap height of its
+    largest text, or an inline box that is taller) and the leading below
+    the one before, so one pitch overlaps a line of larger text or
+    misplaces the lines after it. The parts follow the baselines' gaps
+    (`line_gaps`). Each
+    part is set at its own exact pitch, the gap between parts is space
+    before, and a part of one line is spaced by the paragraph's leading
+    and its top edge (`Whole::leading`). A part's first line is in no
+    gap of it, so a larger line is best first in its part: where the gap
+    above a line is smaller than the one above the line before (a smaller
+    line after a larger), the line before goes first in the new part, and
+    a line larger than its part's first starts a part, so that a large
+    pitch does not set a small first line's box far above it. A part's
+    last line keeps a hyphen Typst broke a word at (`end_line`). The parts
+    are made after the paragraph is planned whole and
+    keep its role, column, alignment, margin, tracking, surface and list
+    item (`Whole`, `ParPlan::continues`
+    joins them whatever the space between, and a box of them is one
+    paragraph for a slide's title), and only where each part's lines after
+    its first are one pitch apart (within `position_tolerance`; PowerPoint
+    then rounds spacing to whole points), where they stack in one box, the
+    box before them taking all of them or none, and where the first
+    part's pitch is no more than its first line's own (its box would reach
+    far above its text, into what is above); else the paragraph stays
+    whole, at one pitch. Only a forced
+    break between lines of text parts a paragraph: across a soft one
+    PowerPoint would no longer reflow it as one, nor justify the line
+    before. Headings and titles (which stay one paragraph of their own),
+    text in a cell of PowerPoint's table (whose rows
+    fit one paragraph's pitch) and lines with equations (spaced
+    relatively, `nearest_percent`) are not parted.
 - **Columns.**
   - Layout sizes a block without a set width (a heading, a stroked block,
     an inline box) to its content. So a paragraph's column is the smallest
@@ -774,6 +811,14 @@ XML.
     header or not. It is then one shape, in the placeholder.
   - A title is one paragraph, not turned. A heading with text or another
     heading beside it (in a column) is not the slide's title.
+  - Text is above the heading or beside it where it starts above the
+    heading's last baseline, both as Typst sets them
+    (`TextBoxPlan::text_top`, `text_bottom`): a line's top edge, an inline
+    equation's reach, a display equation's ink. Not where its box starts:
+    PowerPoint's line spacing may set that well above its text. An
+    equation's number is beside its equation, whose box is there too
+    (unless the equation is hidden, when the number alone is not
+    counted).
   - The comparison ignores case and curly quotes (a heading's plain text
     has straight ones), and the shown text may start with the heading's
     number ("2.1 Title"). Of several hidden headings, the last is the

@@ -3,10 +3,10 @@
 // `__moonbit_io_unstable` (stdin, character output) and
 // `__moonbit_sys_unstable` (`is_windows`).
 //
-// Limitations compared to the native backend: no ranged reads (files are
-// read whole), no symlink detection or real canonicalization (paths are
-// normalized lexically), no binary stdout (only UTF-8 text can be written),
-// no terminal detection and no local time zone (UTC is assumed).
+// Limitations compared to the native backend: no symlink detection or real
+// canonicalization (paths are normalized lexically), no binary stdout (only
+// UTF-8 text can be written), no terminal detection and no local time zone
+// (UTC is assumed).
 
 ///|
 #external
@@ -91,75 +91,6 @@ pub fn read_file(path : String) -> Bytes raise IoError {
   @fs.read_file_to_bytes(path) catch {
     @fs.IOError(message) => raise fs_error(message, path)
   }
-}
-
-///|
-/// A file that is open for ranged reads: here the whole file, which is all
-/// that the host can read.
-pub struct RangedFile {
-  /// `None` once the file is closed.
-  priv mut data : Bytes?
-}
-
-///|
-/// Whether ranged reads are cheap (otherwise, a `RangedFile` holds the
-/// whole file).
-pub fn supports_ranged_reads() -> Bool {
-  false
-}
-
-///|
-/// Opens a file for ranged reads.
-pub fn RangedFile::open(path : String) -> RangedFile raise IoError {
-  { data: Some(read_file(path)), }
-}
-
-///|
-/// The file's bytes, or the error of the native backend for a closed file.
-fn RangedFile::bytes(self : RangedFile) -> Bytes raise IoError {
-  match self.data {
-    Some(data) => data
-    // EBADF
-    None => raise os_error(9)
-  }
-}
-
-///|
-/// The size of the file in bytes.
-pub fn RangedFile::size(self : RangedFile) -> Int64 raise IoError {
-  self.bytes().length().to_int64()
-}
-
-///|
-/// Reads up to `len` bytes at `offset`: fewer only if the file ends
-/// before.
-pub fn RangedFile::read(
-  self : RangedFile,
-  offset : Int64,
-  len : Int32,
-) -> Bytes raise IoError {
-  let data = self.bytes()
-  if offset < 0L || len < 0 {
-    // EINVAL
-    raise os_error(22)
-  }
-  let start = if offset > data.length().to_int64() {
-    data.length()
-  } else {
-    offset.to_int()
-  }
-  let end = if len > data.length() - start {
-    data.length()
-  } else {
-    start + len
-  }
-  data[start:end].to_owned()
-}
-
-///|
-/// Closes the file. Reads fail afterwards.
-pub fn RangedFile::close(self : RangedFile) -> Unit {
-  self.data = None
 }
 
 ///|
@@ -336,12 +267,6 @@ pub fn stderr_is_terminal() -> Bool {
 /// UTC).
 pub fn local_offset(_timestamp : Int64) -> Int32 {
   0
-}
-
-///|
-/// Whether the local time zone is known (otherwise, UTC is assumed).
-pub fn knows_local_time_zone() -> Bool {
-  false
 }
 
 ///|

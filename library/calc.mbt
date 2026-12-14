@@ -339,13 +339,6 @@ fn impl_calc_erf(value_ : Double) -> Double {
 }
 
 ///|
-/// The libm crate's `erf`, now in the `libm` package.
-#deprecated("use `@libm.erf`")
-pub fn libm_erf(x : Double) -> Double {
-  @libm.erf(x)
-}
-
-///|
 /// Calculates the factorial of a number.
 fn impl_calc_fact(number_ : U64) -> Int64 raise HintedError {
   match fact_impl(1UL, number_.get().reinterpret_as_uint64()) {
