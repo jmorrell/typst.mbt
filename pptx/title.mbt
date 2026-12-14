@@ -148,7 +148,10 @@ fn shown_heading(
   for heading in headings.rev_iter() {
     let found = boxes.search_by(box => {
       box.one_paragraph() &&
-      shows(resolve_breaks(box.text(breaks="\u{1}"), heading), heading)
+      shows(
+        squeezed(resolve_breaks(box.text(breaks="\u{1}"), heading)),
+        heading,
+      )
     })
     if found is Some(k) {
       return Some((k, heading))
@@ -175,7 +178,8 @@ fn shows(text : String, heading : String) -> Bool {
 /// A box's text with breaks (`\u{1}`) as the heading has them, each a
 /// space or nothing: a line break in a heading's text is a space in its
 /// plain text, but a stack's children run on (a title over a subtitle with
-/// a break of its own). Read from the end, before the heading's number.
+/// a break of its own). Read from the end, before the heading's number;
+/// a space beside a break (a no-break one) is still there, to squeeze.
 fn resolve_breaks(text : String, heading : String) -> String {
   let chars : Array[Char] = text.iter().collect()
   let goal : Array[Char] = heading.iter().collect()

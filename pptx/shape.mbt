@@ -571,8 +571,11 @@ fn seat_text(
   } else {
     box.spare
   }
-  // Centred text loses as much room on both sides, or it moves.
-  let centred = anchors.iter().any(anchor => anchor is Center)
+  // Centred text loses as much room on both sides, or it moves; text
+  // aligned to a side as well (a heading over it in a cell) keeps that
+  // side.
+  let centred = !anchors.is_empty() &&
+    anchors.iter().all(anchor => anchor is Center)
   let (cut_left, cut_right, spare_left, spare_right) = if box.typst_wrapped &&
     centred {
     let cut = @cmp.maximum(cut_left, cut_right)
