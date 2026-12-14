@@ -1454,7 +1454,7 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
       Sub({ kind: Placed, .. } as sub) => {
         // A heading's canvas is its title's (a badge in it): its labels
         // are text of the heading.
-        let heading = self.open is Some({ role: Heading, .. })
+        let heading = self.open is Some({ role: Heading | DocTitle, .. })
         let placed = match ctx.placed {
           Some(_) => ctx.placed
           None =>

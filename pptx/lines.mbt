@@ -601,20 +601,39 @@ fn continues_line(
   let baseline_of = (other : Item) => {
     piece_baseline(pieces, other).unwrap_or(other.y)
   }
-  // A canvas no taller than the line's text (a badge's box) is in the
-  // line: its labels are text of the line, raised or lowered.
-  let largest = line.items
-    .iter()
-    .fold(init=item.size.abs(), (m, other) => @cmp.maximum(m, other.size.abs()))
-  let tall = tall_canvas(item, largest)
+  // A canvas no taller than the text of its line of layout (a badge's
+  // box), also text after it, is in the line: its labels are text of the
+  // line, raised or lowered.
+  let largest = () => {
+    let mut m = line.items
+      .iter()
+      .fold(init=item.size.abs(), (m, other) => {
+        @cmp.maximum(m, other.size.abs())
+      })
+    let anchor = if placed(item) {
+      line.items.iter().find_first(other => !placed(other))
+    } else {
+      Some(item)
+    }
+    if anchor is Some(anchor) {
+      let lines = lines_of(anchor)
+      for other in items[i:] {
+        if !placed(other) && par_line(lines_of(other), lines) is Some(true) {
+          m = @cmp.maximum(m, other.size.abs())
+        }
+      }
+    }
+    m
+  }
   if placed(item) &&
     !line.items.iter().any(other => placed(other) && same_placed(other, item)) &&
     line.items
     .iter()
     .any(other => {
-      (tall && !placed(other)) ||
+      !placed(other) ||
       (placed(other) && !same_placed(other, item) && same_frame(other, item))
-    }) {
+    }) &&
+    tall_canvas(item, largest()) {
     let y = baseline_of(item)
     let on = (z : Double) => (y - z).abs() <= position_tolerance
     // On a row with every label of the canvas on the line, so that labels
@@ -638,7 +657,7 @@ fn continues_line(
   if !placed(item) &&
     !item.ctx.label &&
     line.items.iter().all(placed) &&
-    tall_canvas(line.items[0], largest) &&
+    tall_canvas(line.items[0], largest()) &&
     (baseline_of(item) - line.y).abs() > position_tolerance {
     return false
   }

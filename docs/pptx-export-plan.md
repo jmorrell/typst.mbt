@@ -287,11 +287,11 @@ XML.
     in a line: an inline box that draws shapes besides its own fill and
     stroke, also set out of it, its text's decorations, a highlight's fill,
     and shapes in its labels' lines; not in a heading, whose canvas is its
-    title's), its text is
+    title's, nor in a document title), its text is
     the paragraph's, but on a line with text placed apart from it in the
-    same frame, or with the paragraph's text where the canvas is taller
-    than the line's text (1.25 em, as large as on the slide), only on a
-    baseline of the line (or,
+    same frame, or with the paragraph's text, where the canvas is taller
+    than the text of its line of layout (1.25 em, as large as on the
+    slide), only on a baseline of the line (or,
     but in a node or a gate, the box drawn around a label's start, a
     quarter em off every label's of the line: sizes centred on a row, not
     labels along a slope), and in no paragraph with a line of the same

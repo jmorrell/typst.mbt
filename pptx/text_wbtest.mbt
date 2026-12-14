@@ -7469,7 +7469,9 @@ test "labels placed on a canvas: headings, badges and highlights, rows, text aft
   // Labels along a slope are on one row only with every label of the row,
   // text after a canvas goes on with its paragraph, not with the canvas's
   // last label, a short badge before a paragraph's text is of its line, and
-  // a scaled badge is as tall as it is on the slide.
+  // a scaled badge is as tall as it is on the slide. A document title's
+  // canvas is its own too; a badge is short beside the text of its whole
+  // line of layout, and two labels of a short badge stay on its line.
   let page = "#set page(width: 400pt, height: 150pt, margin: 20pt)\n#set text(size: 20pt)\n"
   inspect(
     boxes(
@@ -7546,6 +7548,54 @@ test "labels placed on a canvas: headings, badges and highlights, rows, text aft
         #|]
         #|#scale(70%, reflow: true)[= Status #badge today]
       ),
+    ) +
+    boxes(
+      page +
+      (
+        #|First.
+        #|#page(width: 800pt, height: 300pt)[Status #box(width: 3.5em, height: 1em)[
+        #|  #place(left + horizon)[#box(fill: green, inset: 2pt)[OK]]
+        #|  #place(right + horizon)[#text(.7em)[99%]]
+        #|] today.]
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|Status #box(width: 4.5em, height: 1em, fill: luma(240), radius: 4pt)[
+        #|  #place(left + horizon, dx: 4pt)[#circle(radius: 3pt, fill: green)]
+        #|  #place(left + horizon, dx: 14pt)[#highlight(extent: 2pt)[OK]]
+        #|  #place(right + horizon, dx: -4pt)[#text(.7em)[99%]]
+        #|] today in production when the paragraph is long enough to wrap.
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|#title[#box(width: 100%, height: 2.2em)[
+        #|  #place(left, rect(width: 3pt, height: 2.2em, fill: blue))
+        #|  #place(top + left, dx: 8pt)[#text(.6em)[Q4 2026]]
+        #|  #place(bottom + left, dx: 8pt)[Annual Review]
+        #|]]
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|Status #box(width: 3.5em, height: 1em)[
+        #|  #place(left + horizon)[#box(fill: green, inset: 2pt)[OK]]
+        #|  #place(right + horizon)[#text(.7em)[99%]]
+        #|] today.
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|#box(width: 1.6em, height: 1em)[
+        #|  #place(horizon)[#circle(radius: .1em, fill: green)]
+        #|  #place(horizon, dx: .4em)[#text(.6em)[OK]]
+        #|]#text(.7em)[ v2.0] Deployment complete.
+      ),
     ),
     content=(
       #|box 28,-7.28 344x102 heading [title]
@@ -7612,8 +7662,46 @@ test "labels placed on a canvas: headings, badges and highlights, rows, text aft
       #|  par left spacing 25
       #|    "Status OK today" Libertinus Serif 19.6 #000000 en bold
       #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|slide 1
+      #|box 20,13.16 360x26
+      #|  par left spacing 26
+      #|    "First." Libertinus Serif 20 #000000 en
+      #|slide 2
+      #|box 10,10 380x13
+      #|  par left spacing 13
+      #|    "Status OK" Libertinus Serif 10 #000000 en
+      #|    " " Libertinus Serif 7 #000000 en tracking 6.89
+      #|    "99%" Libertinus Serif 7 #000000 en
+      #|    " today." Libertinus Serif 10 #000000 en
+      #|warning: a PPTX deck has one slide size, but the pages have different sizes (page 2 is scaled to fit the size of page 1)
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,20.16 362.08x78
+      #|  par left spacing 26
+      #|    "Status " Libertinus Serif 20 #000000 en
+      #|    "OK" Libertinus Serif 20 #000000 en highlight #fffd11a1
+      #|    " " Libertinus Serif 14 #000000 en tracking 19.78
+      #|    "99%" Libertinus Serif 14 #000000 en
+      #|    " today in production when the paragraph is long enough to wrap." Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 28,-14.02 344x124 title [centre title]
+      #|  par left spacing 62
+      #|    "Q4 2026" Libertinus Serif 20.4 #000000 en bold
+      #|    <br>
+      #|    "Annual Review" Libertinus Serif 34 #000000 en bold
+      #|box 20,20 360x26
+      #|  par left spacing 26
+      #|    "Status OK" Libertinus Serif 20 #000000 en
+      #|    " " Libertinus Serif 14 #000000 en tracking 13.78
+      #|    "99%" Libertinus Serif 14 #000000 en
+      #|    " today." Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 28,20 344x26
+      #|  par left spacing 26
+      #|    "OK" Libertinus Serif 12 #000000 en
+      #|    " v2.0" Libertinus Serif 14 #000000 en
+      #|    " Deployment complete." Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
-
     ),
   )
 }
