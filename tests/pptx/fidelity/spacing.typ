@@ -46,3 +46,18 @@
   then the second line.
 
 ]
+
+// One-line paragraphs, each with an inline structure: where PowerPoint puts
+// each line follows from how far the line above reaches below its baseline
+// and this one above (docs/pptx-export-plan.md §3.2).
+#pagebreak()
+#set text(font: "Aptos", size: 16pt)
+Fraction $a/b$ alone.
+
+Binomial $binom(n, k)$ here.
+
+Matrix $mat(1, 0; 0, 1)$ inline.
+
+Scripts $x_i^2$ together.
+
+Nested $1/(1 + 1/x)$ deep.
