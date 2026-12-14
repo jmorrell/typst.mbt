@@ -1039,7 +1039,9 @@ XML.
     ends where the box does and starts where a list item's or indented
     block's text does (within 0.25 em: layout centres the equation with
     the space around its fractions), else aligned to the margin it is at.
-    An equation's pieces are one line, whatever their baselines (a tall
+    PowerPoint sets an inline equation alone on its line as a display
+    one, centred in the box (a table cell): a zero-width space after it
+    keeps it inline. An equation's pieces are one line, whatever their baselines (a tall
     delimiter's is at its bottom piece), and a delimiter assembled from
     pieces is as wide as its widest piece. Its line is as tall as the
     equation above its baseline, so that the box holds it.

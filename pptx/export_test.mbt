@@ -1448,3 +1448,24 @@ test "a display equation alone in its box is centred in it" {
     ),
   )
 }
+
+///|
+test "an inline equation alone on its line stays inline" {
+  // PowerPoint would set it as a display equation, centred in its cell.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: 200pt)
+      #|#table(columns: (1fr, 1fr), [$x^2 + y^2$], [Text])
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let cell = between(xml, "<a:tc>", "</a:tc>")
+  let display = cell.contains("m:oMathPara")
+  let joined = cell.contains("</a14:m><a:r>") &&
+    cell.contains("<a:t>\u{200B}</a:t>")
+  inspect(
+    "display \{display}, a zero-width space after it \{joined}",
+    content="display false, a zero-width space after it true",
+  )
+}
