@@ -523,17 +523,17 @@ fn cubic64_roots_real(
 
     // the divide/root can, due to finite precisions, be slightly outside of
     // -1...1
-    let theta = libm_acos(bound64(r / q3.sqrt(), -1.0, 1.0))
+    let theta = @libm.f64_acos(bound64(r / q3.sqrt(), -1.0, 1.0))
     let neg2_root_q = -2.0 * q.sqrt()
-    let mut rr = neg2_root_q * libm_cos(theta / 3.0) - adiv3
+    let mut rr = neg2_root_q * @libm.f64_cos(theta / 3.0) - adiv3
     s[offset] = rr
     offset += 1
-    rr = neg2_root_q * libm_cos((theta + 2.0 * pi64) / 3.0) - adiv3
+    rr = neg2_root_q * @libm.f64_cos((theta + 2.0 * pi64) / 3.0) - adiv3
     if !almost_dequal_ulps64(s[0], rr) {
       s[offset] = rr
       offset += 1
     }
-    rr = neg2_root_q * libm_cos((theta - 2.0 * pi64) / 3.0) - adiv3
+    rr = neg2_root_q * @libm.f64_cos((theta - 2.0 * pi64) / 3.0) - adiv3
     if !almost_dequal_ulps64(s[0], rr) &&
       (offset == 1 || !almost_dequal_ulps64(s[1], rr)) {
       s[offset] = rr

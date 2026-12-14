@@ -1130,10 +1130,17 @@ XML.
   - `Links::page` maps a position to its page; `DeckPlan::slide_of_page`
     maps a page to its slide, which page selection (`--pages`) and merged
     subslides change.
-  - Known limit: PowerPoint draws hyperlink text in the theme's hyperlink
-    colour, underlined. Keeping Typst's colour needs the
-    `ahyp:hlinkClr val="tx"` extension in `a:hlinkClick`, which office.mbt
-    cannot write yet (follow-up there).
+  - A link run keeps Typst's look. PowerPoint draws hyperlinked text in the
+    theme's hyperlink colour, underlined, whatever the run says. The colour
+    is the run's own with the Office 2019 extension
+    `ahyp:hlinkClr val="tx"` in `a:hlinkClick` (office.mbt's
+    `with_hyperlink_color(HlinkColorText)`, since `pptx@0.3.0`). The underline can't be turned
+    off: PowerPoint 16.115 ignores `u="none"` on hyperlinked text. It draws
+    that underline with the run's underline fill, though, so a link Typst
+    doesn't underline gets `<a:uFill><a:noFill/></a:uFill>`; an underlined
+    link keeps `u="sng"` and the text's colour. Measured in PowerPoint
+    through the clipboard (`terms` p3, §6.6). Someone who underlines such a
+    link in PowerPoint sees no underline until they set its colour.
 
 ### 3.5 Presentation features and assembly (`present.mbt`)
 
@@ -1440,13 +1447,15 @@ repository.
   Cambria, Arial and Verdana, display equations sat 3 to 9pt low, and
   table rows grew. Measured there, whole-point layout (§3.2), the
   equation line (§3.4) and the row rule (tables) bring it to 15 of the
-  24, and the `lines` fixture records them: 20 of 34 pages pass. The
+  24, and the `lines` fixture records them: 20 of 34 pages pass, 21 since
+  links keep Typst's look (§3.4). The
   rest are PowerPoint's own math layout and the limits of whole points;
   `tests/pptx/README.md` lists them.
   The touying decks of the corpus run through it too, in fonts PowerPoint
   has: 186 of 354 pages passed at first. They found numbered and paused
-  equations in touying falling back to text (fixed); what remains is
-  mostly the hyperlink colour of outlines and navigation (§3.4).
+  equations in touying falling back to text (fixed), and outlines and
+  navigation drawn in PowerPoint's hyperlink colour, underlined (fixed,
+  §3.4).
 - **Merged subslides:** the merged slide must match the last page of its run,
   and the plan's builds are snapshot-tested (`present_wbtest.mbt`). That
   each click shows what the matching page shows is checked by hand in a

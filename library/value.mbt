@@ -95,18 +95,7 @@ pub fn Value::numeric(v : Double, unit : NumericUnit) -> Value {
 
 ///|
 /// The units of numeric literals (upstream `ast::Unit`).
-#derive(Eq, Debug)
-pub(all) enum NumericUnit {
-  Pt
-  Mm
-  Cm
-  In
-  Rad
-  Deg
-  Em
-  Fr
-  Percent
-}
+pub using @ast {type NumericUnit}
 
 ///|
 /// The type of this value.

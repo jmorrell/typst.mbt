@@ -506,11 +506,11 @@ extend Id with Show::{to_string}
 ///|
 /// Rust's `impl Display for f32`.
 fn f32_str(x : Float) -> String {
-  rust_display_f32(x)
+  @rust_fmt.rust_display_f32(x)
 }
 
 ///|
 /// Rust's `impl Display for f64`.
 fn f64_str(x : Double) -> String {
-  rust_display_f64(x)
+  @rust_fmt.rust_display_f64(x)
 }

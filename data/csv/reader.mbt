@@ -354,8 +354,9 @@ fn decode_fields(
   pos : Position?,
 ) -> Array[String] raise CsvError {
   fields.mapi((i, field) => {
-    match utf8_valid_up_to(field) {
-      Some(valid_up_to) => raise CsvError(Utf8(pos~, field=i, valid_up_to~))
+    match @serde.utf8_error(field) {
+      Some((valid_up_to, _)) =>
+        raise CsvError(Utf8(pos~, field=i, valid_up_to~))
       None => @utf8.decode(field) catch { _ => panic() }
     }
   })
@@ -385,58 +386,4 @@ pub fn Reader::headers(self : Reader) -> Array[String] raise CsvError {
     self.headers_pos = Some(pos)
   }
   decode_fields(self.headers.unwrap(), self.headers_pos)
-}
-
-///|
-/// The index up to which `bytes` is valid UTF-8, or `None` if it is all
-/// valid (like Rust's `Utf8Error::valid_up_to`).
-fn utf8_valid_up_to(bytes : Bytes) -> Int32? {
-  let n = bytes.length()
-  let mut i = 0
-  while i < n {
-    let first = bytes[i].to_int()
-    if first < 0x80 {
-      i += 1
-      continue
-    }
-    let width = if first >= 0xC2 && first <= 0xDF {
-      2
-    } else if first >= 0xE0 && first <= 0xEF {
-      3
-    } else if first >= 0xF0 && first <= 0xF4 {
-      4
-    } else {
-      return Some(i)
-    }
-    if i + 1 >= n {
-      return Some(i)
-    }
-    let second = bytes[i + 1].to_int()
-    let second_ok = match width {
-      2 => second >= 0x80 && second <= 0xBF
-      3 =>
-        (first == 0xE0 && second >= 0xA0 && second <= 0xBF) ||
-        (first >= 0xE1 && first <= 0xEC && second >= 0x80 && second <= 0xBF) ||
-        (first == 0xED && second >= 0x80 && second <= 0x9F) ||
-        (first >= 0xEE && first <= 0xEF && second >= 0x80 && second <= 0xBF)
-      _ =>
-        (first == 0xF0 && second >= 0x90 && second <= 0xBF) ||
-        (first >= 0xF1 && first <= 0xF3 && second >= 0x80 && second <= 0xBF) ||
-        (first == 0xF4 && second >= 0x80 && second <= 0x8F)
-    }
-    if !second_ok {
-      return Some(i)
-    }
-    for k in 2..<width {
-      if i + k >= n {
-        return Some(i)
-      }
-      let b = bytes[i + k].to_int()
-      if b < 0x80 || b > 0xBF {
-        return Some(i)
-      }
-    }
-    i += width
-  }
-  None
 }

@@ -979,6 +979,42 @@ fn Collector::rule(
 }
 
 ///|
+/// The number of leading elements of `sorted` that satisfy `pred`, which
+/// holds for a prefix of it.
+fn partition_point(sorted : Array[Double], pred : (Double) -> Bool) -> Int32 {
+  let mut lo = 0
+  let mut hi = sorted.length()
+  while lo < hi {
+    let mid = lo + (hi - lo) / 2
+    if pred(sorted[mid]) {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  lo
+}
+
+///|
+/// The first of `changes` with the most of them within 1e-3 of it, and how
+/// many there are. Those within that distance of one are a run of them in
+/// sorted order, as `c - change` grows with `c`: two binary searches count
+/// them, instead of a scan of the line per glyph.
+fn most_shared(changes : Array[Double]) -> (Double, Int32) {
+  let sorted = changes.copy()
+  sorted.sort()
+  let mut best = (0.0, 0)
+  for change in changes {
+    let lo = partition_point(sorted, c => c - change < -1.0e-3)
+    let hi = partition_point(sorted, c => c - change <= 1.0e-3)
+    if hi - lo > best.1 {
+      best = (change, hi - lo)
+    }
+  }
+  best
+}
+
+///|
 /// The space that tracking added after each glyph of a text item, in em.
 /// Layout adds it to every glyph's advance but the last. Kerning changes
 /// some pairs, by different amounts, and justification changes spaces and
@@ -999,14 +1035,7 @@ fn tracking_of(text : @library.TextItem) -> Double? {
     }
   }
   guard changes.length() >= 2 else { return None }
-  let mut best = (0.0, 0)
-  for change in changes {
-    let count = changes.iter().filter(c => (c - change).abs() <= 1.0e-3).count()
-    if count > best.1 {
-      best = (change, count)
-    }
-  }
-  let (change, count) = best
+  let (change, count) = most_shared(changes)
   if 3 * count >= 2 * changes.length() && change.abs() > 1.0e-3 {
     Some(change)
   } else {

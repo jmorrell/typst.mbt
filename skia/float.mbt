@@ -184,7 +184,7 @@ pub fn to_radians(x : Float) -> Float {
 ///|
 /// `f32::rem_euclid`.
 pub fn rem_euclid(x : Float, rhs : Float) -> Float {
-  let r = fmodf(x, rhs)
+  let r = @libm.f32_rem(x, rhs)
   if r < 0 {
     r + fabs(rhs)
   } else {
@@ -281,17 +281,17 @@ pub fn i32_saturate_from_f64(x : Double) -> Int32 {
 
 ///|
 pub fn i32_saturate_floor(x : Float) -> Int32 {
-  i32_saturate_from(floorf(x))
+  i32_saturate_from(@libm.f32_floor(x))
 }
 
 ///|
 pub fn i32_saturate_ceil(x : Float) -> Int32 {
-  i32_saturate_from(ceilf(x))
+  i32_saturate_from(@libm.f32_ceil(x))
 }
 
 ///|
 pub fn i32_saturate_round(x : Float) -> Int32 {
-  i32_saturate_from(floorf(x) + 0.5)
+  i32_saturate_from(@libm.f32_floor(x) + 0.5)
 }
 
 ///|

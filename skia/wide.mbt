@@ -52,7 +52,7 @@ fn vtrunc_int(x : Float) -> Int32 {
 ///|
 /// `vcvtnq_s32_f32`: round to nearest even, saturating, NaN maps to 0.
 fn vround_int(x : Float) -> Int32 {
-  rintf(x).to_int()
+  @libm.f32_round_ties_even(x).to_int()
 }
 
 ///|
@@ -65,7 +65,7 @@ fn vfloor8(x : Float) -> Float {
 ///|
 /// `f32x16::floor` (rounding round trip, used by lowp).
 fn vfloor16(x : Float) -> Float {
-  let roundtrip = rintf(x)
+  let roundtrip = @libm.f32_round_ties_even(x)
   roundtrip - (if roundtrip > x { 1.0 } else { 0.0 })
 }
 
@@ -164,7 +164,7 @@ fn frecps(a : Float, b : Float) -> Float {
   if (a.is_inf() && b == 0.0) || (a == 0.0 && b.is_inf()) {
     2.0
   } else {
-    fmaf(-a, b, 2.0)
+    @libm.f32_mul_add(-a, b, 2.0)
   }
 }
 

@@ -13,6 +13,7 @@ import {
   "moonbitlang/typst/data/yaml",
   "moonbitlang/typst/otf",
   "moonbitlang/typst/regex",
+  "moonbitlang/typst/syntax/ast",
   "moonbitlang/typst/syntect",
   "moonbitlang/typst/time",
   "moonbitlang/typst/unicode",
@@ -1374,6 +1375,7 @@ pub fn layout_memo_entries() -> Int32
 
 pub fn leq(Value, Value) -> Value raise HintedError
 
+#deprecated
 pub fn libm_erf(Double) -> Double
 
 pub fn limits_elem() -> Element
@@ -1519,6 +1521,8 @@ pub fn memoized_closure(Func, Closure, Engine, Context, Args, (Func, Closure, En
 pub fn memoized_layout(Engine, MemoKey, Content, StyleChain, Content?, (Engine) -> Fragment raise SourceError) -> Fragment raise SourceError
 
 pub fn[T] memoized_pages(PageMemo[T], Engine, MemoKey, Content?, ArrayView[(Content, StyleChain)], StyleChain, (T) -> T, (T) -> Bool, (Engine) -> T raise SourceError) -> T raise SourceError
+
+pub fn[T, I : Eq] memoized_styled(StyledMemo[T, I], Engine, MemoKey, StyleChain, I, (T) -> T, (T) -> Bool, (Engine) -> T) -> T
 
 pub fn metadata_elem() -> Element
 
@@ -8957,19 +8961,6 @@ pub(all) enum NumeralSystem {
 }
 pub fn NumeralSystem::represent(Self, UInt64) -> Result[String, RepresentationError]
 
-#derive(Eq, @debug.Debug)
-pub(all) enum NumericUnit {
-  Pt
-  Mm
-  Cm
-  In
-  Rad
-  Deg
-  Em
-  Fr
-  Percent
-}
-
 #derive(@debug.Debug)
 pub(all) struct Oklab {
   l : Float
@@ -11608,6 +11599,12 @@ pub fn StyledElem::child(Content) -> Content
 pub fn StyledElem::new(Content, Styles) -> Content
 pub fn StyledElem::styles(Content) -> Styles
 
+pub struct StyledMemo[T, I] {
+  // private fields
+}
+pub fn[T, I] StyledMemo::entries(Self[T, I]) -> Int32
+pub fn[T, I] StyledMemo::new(String) -> Self[T, I]
+
 pub struct Styles {
   items : Array[Style]
 }
@@ -12863,7 +12860,7 @@ pub fn Value::field(Self, String, BindingGuard) -> Self raise HintedError
 pub fn Value::from_serde(@serde.Data) -> Self
 pub fn Value::has_guarded_fields(Self) -> Bool
 pub fn Value::input() -> CastInfo
-pub fn Value::numeric(Double, NumericUnit) -> Self
+pub fn Value::numeric(Double, @ast.NumericUnit) -> Self
 pub fn Value::output() -> CastInfo
 pub fn Value::repr(Self) -> String
 pub fn Value::scope(Self) -> Scope?
@@ -13006,6 +13003,8 @@ pub impl Reflect for WritingScript
 
 // Type aliases
 pub type NativeFn = (Engine, Context, Args) -> Value raise SourceError
+
+pub using @ast {type NumericUnit}
 
 pub type Pair = (Content, StyleChain)
 

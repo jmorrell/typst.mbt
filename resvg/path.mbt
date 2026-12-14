@@ -197,8 +197,8 @@ fn render_pattern_pixmap(
   }
   let rect = pattern.rect()
   guard @path.IntSize::from_wh(
-      f32_to_u32(@skia.roundf(rect.width() * sx)),
-      f32_to_u32(@skia.roundf(rect.height() * sy)),
+      f32_to_u32(@libm.f32_round(rect.width() * sx)),
+      f32_to_u32(@libm.f32_round(rect.height() * sy)),
     )
     is Some(img_size) else {
     return None

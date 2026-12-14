@@ -14,10 +14,7 @@ import {
 warnings = "-unused_package"
 
 options(
-  "native-stub": [ "sincos_stub.c" ],
   targets: {
-    "libm_native.mbt": [ "native" ],
-    "libm_other.mbt": [ "not", "native" ],
     // Bit-exact only with the platform libm.
     "stroke_oracle_test.mbt": [ "native" ],
   },
