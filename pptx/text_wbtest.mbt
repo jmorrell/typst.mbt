@@ -1476,7 +1476,9 @@ test "content placed in an inline box off its line is apart from its paragraph" 
   // title and its list's indent and numbering, and so does a line of its
   // own before the paragraph's next. A circuit's gate label beside a wire
   // is apart from the label at the wire's start, a little off its
-  // baseline (quill's, scaled).
+  // baseline (quill's, scaled). Badges in boxes of their own stay on their
+  // line at any size, also in a box of a heading's lines, and so do a
+  // label's subscript and a badge in a label.
   let page = "#set page(width: 400pt, height: 150pt, margin: 20pt)\n#set text(size: 20pt)\n"
   inspect(
     boxes(
@@ -1532,6 +1534,19 @@ test "content placed in an inline box off its line is apart from its paragraph" 
         #|  place(dx: 0pt, dy: 45pt)[$|0〉$]
         #|  place(dx: 30pt, dy: 49pt, line(length: 80pt))
         #|}))
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|#let badge(n) = box(width: 1em, height: 1em)[#place(center + horizon)[#n]]
+        #|= Release #badge[1] #badge[#text(0.8em)[10]]
+        #|
+        #|= #box(width: 10em)[#badge[1] \ Welcome]
+        #|
+        #|See #box(width: 120pt, height: 30pt, { place[GND]; place(dx: 70pt)[V#sub[CC]] })
+        #|
+        #|See #box(width: 200pt, height: 40pt)[#place(dx: 10pt, dy: 20pt)[Step #badge(1) done]] here.
       ),
     ),
     content=(
@@ -1616,6 +1631,32 @@ test "content placed in an inline box off its line is apart from its paragraph" 
       #|box 120,58.67 25.56x26.66 nowrap
       #|  par left spacing 26.66 as 111.08%
       #|    inline "|0〉" NewComputerModernMath 20 #000000 en
+      #|slide 1
+      #|box 20,21 166.35x36 heading [title]
+      #|  par left spacing 36
+      #|    "Release 1 " Libertinus Serif 28 #000000 en bold
+      #|    "10" Libertinus Serif 22.4 #000000 en bold
+      #|slide 2
+      #|box 20,12.14 280x82 heading [title]
+      #|  par left spacing 41 indent 6.8
+      #|    "1" Libertinus Serif 28 #000000 en bold
+      #|    <br>
+      #|    "Welcome" Libertinus Serif 28 #000000 en bold
+      #|box 20,109.26 74.42x26 nowrap
+      #|  par left spacing 26
+      #|    "See GND" Libertinus Serif 20 #000000 en
+      #|box 122.72,92.42 28.54x26 nowrap
+      #|  par left spacing 26
+      #|    "V" Libertinus Serif 20 #000000 en
+      #|    "CC" Libertinus Serif 20 #000000 en baseline -25
+      #|slide 3
+      #|box 20,40 148.04x26 nowrap
+      #|  par left spacing 26
+      #|    "See Step 1 done" Libertinus Serif 20 #000000 en
+      #|box 252.72,40 45.12x26 nowrap
+      #|  par left spacing 26
+      #|    " here." Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
     ),
   )

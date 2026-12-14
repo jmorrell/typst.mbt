@@ -588,17 +588,24 @@ fn continues_line(
     return false
   }
   // Text placed on its own (`Context::placed`) is on a line with text
-  // placed apart from it only on a baseline of the line: a diagram's
-  // labels at other heights are not, however near. With the text of the
-  // line it is placed in (a badge in a heading), it is as text raised or
-  // lowered is, and so is it beside a badge on the same baseline. A list's
-  // label is its item's.
+  // placed apart from it in the same frame only on a baseline of the line:
+  // a diagram's labels at other heights on its canvas are not, however
+  // near. With the text of the line it is placed in (a badge in a
+  // heading), it is as text raised or lowered is, and so is it beside
+  // text placed in another frame (badges of other sizes), beside text of
+  // its own placement (a subscript) and beside a label on the same
+  // baseline. A list's label is its item's.
   let placed = (other : Item) => other.ctx.placed is Some(_) && !other.ctx.label
   let baseline_of = (other : Item) => {
     piece_baseline(pieces, other).unwrap_or(other.y)
   }
   if placed(item) &&
-    line.items.iter().any(other => placed(other) && !same_placed(other, item)) {
+    !line.items.iter().any(other => placed(other) && same_placed(other, item)) &&
+    line.items
+    .iter()
+    .any(other => {
+      placed(other) && !same_placed(other, item) && same_frame(other, item)
+    }) {
     let y = baseline_of(item)
     let on = (z : Double) => (y - z).abs() <= position_tolerance
     if !on(line.y) && !line.items.iter().any(other => on(baseline_of(other))) {
@@ -668,17 +675,33 @@ fn same_placed(a : Item, b : Item) -> Bool {
 }
 
 ///|
-/// Whether two lines that layout set on one line of their paragraph have
-/// no text placed on its own in common, and one has some
+/// Whether the content two items are placed in on their own
+/// (`Context::placed`) was placed in the same frame: a diagram's canvas,
+/// not two badges' boxes.
+fn same_frame(a : Item, b : Item) -> Bool {
+  match (a.ctx.placed, b.ctx.placed) {
+    (Some({ start: Some(x), .. }), Some({ start: Some(y), .. })) =>
+      physical_equal(x.frame(), y.frame())
+    _ => false
+  }
+}
+
+///|
+/// Whether two lines that layout set on one line of the deepest paragraph
+/// they share have no text placed on its own in common, and one has some
 /// (`Context::placed`, not a list's label): they are where each was
 /// placed, not lines of one paragraph. Lines of a paragraph one after the
-/// other (a badge above a heading's next line) are not.
+/// other (a badge above a heading's next line, also in a box) are not.
 fn placed_apart(a : Line, b : Line) -> Bool {
   let placed = (item : Item) => item.ctx.placed is Some(_) && !item.ctx.label
-  a.marked is [x, ..] &&
-  b.marked is [y, ..] &&
-  x.par == y.par &&
-  x.index == y.index &&
+  let mut shared = -1
+  while shared + 1 < a.marked.length() &&
+        shared + 1 < b.marked.length() &&
+        a.marked[shared + 1].par == b.marked[shared + 1].par {
+    shared += 1
+  }
+  shared >= 0 &&
+  a.marked[shared].index == b.marked[shared].index &&
   (a.items.iter().any(placed) || b.items.iter().any(placed)) &&
   !a.items.iter().any(x => b.items.iter().any(y => same_placed(x, y)))
 }
