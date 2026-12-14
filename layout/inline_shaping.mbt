@@ -689,7 +689,13 @@ fn ShapedText::build(
     if owns is Some(owns) && owns[group_index] is Some((own_start, own_end)) {
       frame.push(
         pos,
-        Mark(OwnText(own_start - range_start, own_end - range_start)),
+        Mark(
+          OwnText(
+            own_start - range_start,
+            own_end - range_start,
+            y_offset.at(size),
+          ),
+        ),
       )
     }
     group_index += 1

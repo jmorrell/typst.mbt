@@ -813,8 +813,10 @@ pub(all) enum Mark {
   /// second UTF-8 offset is its own; none if they are equal. A cluster is
   /// the own text of the item of the run with the glyph of it that
   /// advances most, the first of those, which may come after it (right to
-  /// left). `Frame::hide` drops the mark with its text.
-  OwnText(Int32, Int32)
+  /// left). The item is drawn raised by the third value (its glyphs' y
+  /// offset, which layout puts in the item's position) off its run's
+  /// baseline. `Frame::hide` drops the mark with its text.
+  OwnText(Int32, Int32, Abs)
 }
 
 ///|

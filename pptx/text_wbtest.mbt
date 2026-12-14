@@ -3368,9 +3368,10 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
 }
 
 ///|
-test "an item that keeps only its room does not set the baseline" {
-  // Right to left, shaping can put a vowel point that another item's text
-  // holds (`Mark::OwnText`) first on the line, off the baseline.
+test "an item that keeps only its room sits on its text's baseline" {
+  // Shaping set the raised accent apart (`Mark::OwnText`): its item is on
+  // the baseline of its letter, where PowerPoint sets the text, and its
+  // ink is where Typst drew it.
   let items = gathered(
       (
         #|#set text(size: 20pt, tracking: 2pt)
@@ -3380,21 +3381,18 @@ test "an item that keeps only its room does not set the baseline" {
   guard items is [base, mark, after] && mark.text == "" else {
     fail("no mark of its own")
   }
-  // Left of its letter, as right to left text places it.
-  let mark = { ..mark, x: base.x - mark.width, }
-  let lines = split_lines([mark, base, after], false, [], [])
-  inspect((baseline(lines[0]) - base.y).abs() < 1.0e-6, content="true")
-  // Drawn first, right of the text after it and a third of an em above
-  // its baseline, it does not break the line.
-  let raised = {
-    ..mark,
-    x: after.x + after.width,
-    y: base.y - 0.33 * base.size,
+  guard item_ink(base) is Some((base_top, _)) &&
+    item_ink(mark) is Some((mark_top, mark_bottom)) else {
+    fail("no ink")
   }
-  let lines = split_lines([raised, base, after], false, [], [])
-  inspect(
-    "\{lines.length()} line, baseline \{(lines[0].y - base.y).abs() < 1.0e-6}",
-    content="1 line, baseline true",
+  debug_inspect(
+    [
+      mark.y == base.y,
+      after.y == base.y,
+      mark_top < base_top,
+      mark_bottom < base.y,
+    ],
+    content="[true, true, true, true]",
   )
 }
 
@@ -3419,6 +3417,46 @@ test "an accent with no text of its own keeps its ink in an equation" {
     content=(
       #|box 14.29,7.23 171.43x61.24
       #|box 14.29,5.8 171.43x55.05
+    ),
+  )
+}
+
+///|
+test "text with raised accents of their own stays together" {
+  // A raised accent's item (`Mark::OwnText`) is on its letter's baseline:
+  // it does not leave a callout, split an item after a box or set the
+  // baseline of a subscripted equation; with negative tracking, its ink
+  // still counts in an equation.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 400pt, margin: 10pt)
+        #|#set text(size: 20pt)
+        #|#rect(fill: luma(230), inset: 4pt)[p\u{0302} and x\u{0302} \ second line]
+        #|- #box(fill: luma(230), inset: 2pt)[p\u{0302}] followed by text
+        #|$ #text(font: "Libertinus Serif")[p\u{0302}]_1 $
+        #|#set text(size: 28pt, tracking: -0.02em)
+        #|$ #text(font: "Libertinus Serif")[p\u{0302}] / n $
+      ),
+    ),
+    content=(
+      #|box 14,7.24 91.96x52 nowrap
+      #|  par left spacing 26
+      #|    "p̂ and x̂" Libertinus Serif 20 #000000 en
+      #|    <br>
+      #|    "second line" Libertinus Serif 20 #000000 en
+      #|box 10,76.48 280x26
+      #|  par left spacing 26 no-marker
+      #|    "•" Libertinus Serif 20 #000000 en
+      #|box 10,76.48 280x26
+      #|  par left spacing 26 margin 19.02 no-marker
+      #|    "p̂ followed by text" Libertinus Serif 20 #000000 en
+      #|box 10,117.76 280x115.99
+      #|  par center spacing 26.16 as 100%
+      #|    display "(p ̂)₁" Libertinus Serif 20 #000000 en
+      #|  par center spacing 62.66 as 100% before 29
+      #|    display "(p ̂)/𝑛" Libertinus Serif 28 #000000 en
+      #|
     ),
   )
 }

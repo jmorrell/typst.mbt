@@ -280,18 +280,23 @@ fn Walker::visit_frame(
       // Room has no place in the drawing order.
       Mark(Hidden(_, _) | InlineEquation(_, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
-      Mark(OwnText(start, end)) => own = Some((start, end))
-      // An item with no text of its own that moves back (a mark) shows
-      // nothing PowerPoint does not; one with no room still has ink (an
-      // accent over an equation's numerator).
-      Text(text) if own_text is Some((start, end)) &&
+      Mark(OwnText(start, end, rise)) => own = Some((start, end, rise))
+      // An item with no text of its own that moves back (a mark, or an
+      // accent with negative tracking) shows nothing PowerPoint does not;
+      // in an equation it still has ink (an accent over a numerator).
+      Text(text) if own_text is Some((start, end, _)) &&
         start == end &&
-        text.width().to_pt() < 0.0 => ()
+        text.width().to_pt() < 0.0 &&
+        self.equation() is None => ()
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
-        let item = match (item, own_text) {
-          (Text(text), Some((start, end))) =>
-            @library.FrameItem::Text(own_text_of(text, start, end))
-          _ => item
+        let (item, pos) = match (item, own_text) {
+          (Text(text), Some((start, end, rise))) =>
+            (
+              @library.FrameItem::Text(own_text_of(text, start, end, rise)),
+              // On its run's baseline, where PowerPoint sets its text.
+              @library.Point::new(pos.x, pos.y + rise),
+            )
+          _ => (item, pos)
         }
         self.current().children.push(
           Leaf({ item, pos, region, order: self.drawn, }),
@@ -307,12 +312,15 @@ fn Walker::visit_frame(
 /// `end`, its own (`Mark::OwnText`): none, if they are equal. Its glyphs
 /// keep their places, so it keeps the room it takes (tracking after a
 /// raised accent); the ranges of those outside it are clamped to its
-/// ends.
+/// ends. Its glyphs are raised by `rise`, so that the item can be placed
+/// on its run's baseline and keep its ink.
 fn own_text_of(
   text : @library.TextItem,
   start : Int32,
   end : Int32,
+  rise : @library.Abs,
 ) -> @library.TextItem {
+  let lift = @library.Em::from_abs(rise, text.size)
   let clamp = (offset : UInt16) => {
     (@cmp.maximum(start, @cmp.minimum(end, offset.to_int())) - start).to_uint16()
   }
@@ -323,6 +331,7 @@ fn own_text_of(
       ..glyph,
       range_start: clamp(glyph.range_start),
       range_end: clamp(glyph.range_end),
+      y_offset: glyph.y_offset + lift,
     }),
   }
 }

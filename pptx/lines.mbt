@@ -94,12 +94,6 @@ fn split_lines(
   for i, item in items {
     match lines.last() {
       Some(line) if continues_line(line, items, i) => {
-        // Items whose text another item has (`Mark::OwnText`) keep only
-        // their room: until the line has text, they do not tell its
-        // baseline (a vowel point drawn before its letter).
-        if item.text != "" && line.items.iter().all(i => i.text == "") {
-          line.y = item.y
-        }
         line.items.push(item)
         line.x0 = @cmp.minimum(line.x0, item.x)
         line.x1 = @cmp.maximum(line.x1, item.x + item.width)
@@ -244,11 +238,7 @@ fn continues_line(line : Line, items : Array[Item], i : Int32) -> Bool {
   }
   dy < line_down * size &&
   dy > -line_up * size &&
-  (
-    item.text == "" ||
-    line.items.iter().all(i => i.text == "") ||
-    !(item.x < line.x1 - line_back * size && dy > line_step * size)
-  )
+  !(item.x < line.x1 - line_back * size && dy > line_step * size)
 }
 
 ///|
@@ -277,14 +267,10 @@ fn overlap(a : Item, b : Item) -> Bool {
 /// be a numerator.
 fn baseline(line : Line) -> Double {
   let mut best : Item? = None
-  // An item whose text another item has (`Mark::OwnText`) keeps only its
-  // room: a vowel point that shaping set apart is not on the baseline.
   for item in line.items {
     if item.script == 0 && item.ctx.equation == 0 {
       match best {
-        Some(b) if b.size >= item.size && (b.text != "" || item.text == "") =>
-          ()
-        Some(b) if b.text != "" && item.text == "" => ()
+        Some(b) if b.size >= item.size => ()
         _ => best = Some(item)
       }
     }

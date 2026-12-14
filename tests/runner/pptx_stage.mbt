@@ -230,7 +230,7 @@ fn PptxText::frame(self : PptxText, frame : @library.Frame) -> Int32 {
     own = None
     match entry.1 {
       Group(group) => images += self.frame(group.frame)
-      Mark(OwnText(start, end)) => own = Some((start, end))
+      Mark(OwnText(start, end, _)) => own = Some((start, end))
       Text(text) =>
         self.add(
           match own_text {
