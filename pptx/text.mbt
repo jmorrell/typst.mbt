@@ -936,7 +936,7 @@ fn tracking_of(text : @library.TextItem) -> Double? {
       font.x_advance(glyph.id) is Some(natural) else {
       continue
     }
-    match char_at(text.text, glyph.range_start.to_int()) {
+    match glyph_char(text, glyph) {
       Some(' ' | '\u{A0}' | '\u{3000}') => continue
       Some(c) if is_ideograph(c) => continue
       _ => changes.push(glyph.x_advance.get() - natural.get())

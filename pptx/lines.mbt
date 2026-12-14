@@ -479,7 +479,8 @@ fn restore_script_sizes(line : Line) -> Unit {
 /// they agree, else the paragraph's (Unicode's rule N1).
 fn directions(items : Array[Item], base_rtl : Bool) -> Array[Bool] {
   let own = items.map(item => {
-    let glyphs = item.source.glyphs
+    // Glyphs of text another item has (`Mark::OwnText`) have none here.
+    let glyphs = item.source.glyphs.filter(g => g.range_start < g.range_end)
     let n = glyphs.length()
     if n >= 2 && glyphs[0].range_start != glyphs[n - 1].range_start {
       Some(glyphs[0].range_start > glyphs[n - 1].range_start)
@@ -648,7 +649,7 @@ fn hang(item : Item, from_end~ : Bool) -> Double {
   let n = glyphs.length()
   for k in 0..<n {
     let glyph = glyphs[if from_end { n - 1 - k } else { k }]
-    let c = char_at(item.source.text, glyph.range_start.to_int())
+    let c = glyph_char(item.source, glyph)
     // Past the spaces that layout trimmed.
     if glyph.x_advance.get() == 0.0 || c is Some(' ') {
       continue
@@ -671,6 +672,14 @@ fn hang(item : Item, from_end~ : Bool) -> Double {
 
 ///|
 /// The character at a UTF-8 offset of a string.
+/// The character a glyph of the text item starts at: none for a glyph of
+/// text another item has (`Mark::OwnText`), whose range is empty.
+fn glyph_char(text : @library.TextItem, glyph : @library.Glyph) -> Char? {
+  guard glyph.range_start < glyph.range_end else { return None }
+  char_at(text.text, glyph.range_start.to_int())
+}
+
+///|
 fn char_at(text : String, offset : Int32) -> Char? {
   let mut at = 0
   for c in text {
@@ -855,8 +864,7 @@ fn Line::shrink(self : Line) -> Double {
       let advance = glyph.x_advance.get()
       // A space that layout trimmed at the end of the line has no advance.
       guard advance > 0.0 &&
-        char_at(item.source.text, glyph.range_start.to_int())
-        is Some(' ' | '\u{A0}' | '\u{3000}') &&
+        glyph_char(item.source, glyph) is Some(' ' | '\u{A0}' | '\u{3000}') &&
         font.x_advance(glyph.id) is Some(natural) else {
         continue
       }
@@ -884,7 +892,7 @@ fn Line::stretched(self : Line) -> Bool {
       }
       let changed = (natural.get() + item.tracking.unwrap_or(0.0) - advance).abs() >
         1.0e-3
-      match char_at(item.source.text, glyph.range_start.to_int()) {
+      match glyph_char(item.source, glyph) {
         Some(' ' | '\u{A0}' | '\u{3000}') => if changed { return true }
         Some(c) if is_ideograph(c) => {
           ideographs += 1
@@ -920,7 +928,7 @@ fn Line::trailing_space(self : Line) -> Double {
   let mut width = 0.0
   for glyph in item.source.glyphs {
     if glyph.x_advance.get() == 0.0 &&
-      char_at(item.source.text, glyph.range_start.to_int()) is Some(' ') &&
+      glyph_char(item.source, glyph) is Some(' ') &&
       item.source.font.x_advance(glyph.id) is Some(natural) {
       width = natural.get() * to_pt
     }
