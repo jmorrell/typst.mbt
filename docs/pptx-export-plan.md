@@ -423,7 +423,8 @@ XML.
     hard frame holding all its text (its first word can be an inline box),
     or a frame further out while the frames inside are just as wide as their
     text (a line spans their column) and the wider column keeps every
-    break that PowerPoint could make itself (`settle`, `can_break`). Text whose frames all hug it is in the page's column. A
+    break that PowerPoint could make itself (`settle`, `opportunity`),
+    also where a mandatory break forces it. Text whose frames all hug it is in the page's column. A
     turned frame is never left, as the frames outside are in another
     space.
   - Neither the page's margins nor a block's or cell's inset is in the

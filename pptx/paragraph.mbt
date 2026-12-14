@@ -342,7 +342,7 @@ fn inner_column(
       }
       // With the next word on it, punctuation at the line's end would not
       // hang: the line is as wide as all of its text.
-      if i + 1 < unit.lines.length() && can_break(unit.lines, i) {
+      if i + 1 < unit.lines.length() && opportunity(unit.lines, i) {
         let next = next_segment(unit, i)
         if unit.rtl {
           left_bound = @cmp.maximum(left_bound, line.x0 - next)
@@ -765,8 +765,8 @@ fn hugs(units : Array[TextUnit], column : Extent) -> Bool {
 
 ///|
 /// Whether every line that the paragraphs break where PowerPoint could
-/// break too (`can_break`) would still break there in a column as wide as
-/// `column`.
+/// break too (`opportunity`, a mandatory break too) would still break
+/// there in a column as wide as `column`.
 fn keeps_breaks(units : Array[TextUnit], column : Extent) -> Bool {
   let width = column.width()
   units
@@ -776,7 +776,7 @@ fn keeps_breaks(units : Array[TextUnit], column : Extent) -> Bool {
     (0)
     .until(lines.length() - 1)
     .all(i => {
-      !can_break(lines, i) ||
+      !opportunity(lines, i) ||
       lines[i].x1 - lines[i].x0 + next_segment(unit, i) >
       width - position_tolerance
     })
@@ -1593,13 +1593,14 @@ fn next_start(lines : Array[Line], i : Int32) -> ArrayView[Item] {
 }
 
 ///|
-/// Whether PowerPoint could break after line `i` where Typst did: the
-/// text shows the break, or has a break opportunity there.
-fn can_break(lines : Array[Line], i : Int32) -> Bool {
+/// Whether the text could break after line `i` by itself, by a mandatory
+/// break or not: it shows the break, or has a break opportunity there. A
+/// box is as narrow as such a break needs, so its text keeps its box where
+/// a mandatory break forces the break too.
+fn opportunity(lines : Array[Line], i : Int32) -> Bool {
   let next = next_start(lines, i + 1)
   !rows_apart(lines[i], next) &&
-  !mandatory_break(lines, i) &&
-  (lines[i].shows_break() || breakable(lines, i))
+  (lines[i].shows_break() || breaks_by_text(lines, i))
 }
 
 ///|
@@ -1615,8 +1616,28 @@ fn mandatory_break(lines : Array[Line], i : Int32) -> Bool {
   // child, a display equation, which is on none), or the start of a
   // paragraph inside the one it ends on (a stack's child after a display
   // equation). Lines read in their order: in right-to-left text, the end
-  // of a line is its left.
-  let (a, b) = (lines[i].read_ends.1, lines[i + 1].read_ends.0)
+  // of a line is its left. A paragraph that goes on from the line to the
+  // next tells first, the deepest (a box that wraps beside another box
+  // whose paragraph ends, a number read after it).
+  let (above, below) = (lines[i].read_marked, lines[i + 1].read_marked)
+  let mut deepest : (Int32, Bool)? = None
+  for a in above {
+    for k, la in a {
+      let goes_on = below
+        .iter()
+        .any(b => {
+          b.get(k) is Some(lb) && lb.par == la.par && lb.index == la.index + 1
+        })
+      if goes_on && !(deepest is Some((d, _)) && d >= k) {
+        deepest = Some((k, la.mandatory))
+      }
+    }
+  }
+  if deepest is Some((_, mandatory)) {
+    return mandatory
+  }
+  let a = above.last().unwrap_or([])
+  let b = below.get(0).unwrap_or([])
   for k in 0..<a.length() {
     match b.get(k) {
       Some(lb) if lb.par == a[k].par =>
@@ -1646,10 +1667,17 @@ fn rows_apart(line : Line, next : ArrayView[Item]) -> Bool {
 /// Typst was told to break; a display equation's rows are lines of their
 /// own.
 fn breakable(lines : Array[Line], i : Int32) -> Bool {
+  !mandatory_break(lines, i) && breaks_by_text(lines, i)
+}
+
+///|
+/// Whether the text has a break opportunity after line `i`, by a mandatory
+/// break or not (`breakable`).
+fn breaks_by_text(lines : Array[Line], i : Int32) -> Bool {
   let line = lines[i]
   let next = next_start(lines, i + 1)
   guard next is [first, ..] else { return false }
-  if rows_apart(line, next) || mandatory_break(lines, i) {
+  if rows_apart(line, next) {
     return false
   }
   let end = line.logical[line.logical.length() - 1]
