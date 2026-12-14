@@ -610,8 +610,13 @@ fn continues_line(
       .fold(init=item.size.abs(), (m, other) => {
         @cmp.maximum(m, other.size.abs())
       })
+    // The paragraph's text on the line, or after it where the line starts
+    // with the canvas.
     let anchor = if placed(item) {
-      line.items.iter().find_first(other => !placed(other))
+      match line.items.iter().find_first(other => !placed(other)) {
+        Some(_) as anchor => anchor
+        None => items[i:].iter().find_first(other => !placed(other))
+      }
     } else {
       Some(item)
     }
@@ -653,11 +658,15 @@ fn continues_line(
     }
   }
   // Text after a canvas whose labels are all the line has goes on with the
-  // paragraph, not with the last label, unless on its baseline.
-  if !placed(item) &&
-    !item.ctx.label &&
+  // paragraph, not with the last label, unless on its baseline; so does a
+  // short canvas's (a badge after a diagram).
+  if !item.ctx.label &&
+    (!placed(item) || !tall_canvas(item, largest())) &&
     line.items.iter().all(placed) &&
-    tall_canvas(line.items[0], largest()) &&
+    ({
+      let size = largest()
+      line.items.iter().all(other => tall_canvas(other, size))
+    }) &&
     (baseline_of(item) - line.y).abs() > position_tolerance {
     return false
   }

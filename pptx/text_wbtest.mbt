@@ -7596,6 +7596,29 @@ test "labels placed on a canvas: headings, badges and highlights, rows, text aft
         #|  #place(horizon, dx: .4em)[#text(.6em)[OK]]
         #|]#text(.7em)[ v2.0] Deployment complete.
       ),
+    ) +
+    boxes(
+      page +
+      (
+        #|#box(width: 2.5em, height: 1em)[
+        #|  #place(left + horizon)[#box(fill: green, inset: 2pt)[#text(.75em)[OK]]]
+        #|  #place(right + horizon)[#text(.65em)[99%]]
+        #|] Deployment complete.
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|See #box(width: 100pt, height: 60pt, {
+        #|  place(rect(width: 40pt, height: 26pt))
+        #|  place(dx: 4pt, dy: 4pt)[A]
+        #|  place(dx: 60pt, dy: 30pt, rect(width: 40pt, height: 30pt))
+        #|  place(dx: 64pt, dy: 33pt)[B]
+        #|})#h(4pt)#box(width: 1.6em, height: 1em)[
+        #|  #place(horizon)[#circle(radius: .1em, fill: green)]
+        #|  #place(horizon, dx: .4em)[#text(.6em)[OK]]
+        #|] Done.
+      ),
     ),
     content=(
       #|box 28,-7.28 344x102 heading [title]
@@ -7700,6 +7723,27 @@ test "labels placed on a canvas: headings, badges and highlights, rows, text aft
       #|    "OK" Libertinus Serif 12 #000000 en
       #|    " v2.0" Libertinus Serif 14 #000000 en
       #|    " Deployment complete." Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 22,20 356x26
+      #|  par left spacing 26
+      #|    "OK" Libertinus Serif 15 #000000 en
+      #|    " " Libertinus Serif 13 #000000 en tracking 2.29
+      #|    "99%" Libertinus Serif 13 #000000 en
+      #|    " Deployment complete." Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,60 360x26
+      #|  par left spacing 26
+      #|    "See" Libertinus Serif 20 #000000 en
+      #|box 56.72,17.16 32x26
+      #|  par left spacing 26
+      #|    "A" Libertinus Serif 20 #000000 en
+      #|box 116.72,46.16 32x26
+      #|  par left spacing 26
+      #|    "B" Libertinus Serif 20 #000000 en
+      #|box 20,60 360x26
+      #|  par left spacing 26 indent 144.72
+      #|    "OK" Libertinus Serif 12 #000000 en
+      #|    " Done." Libertinus Serif 20 #000000 en
       #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
     ),
