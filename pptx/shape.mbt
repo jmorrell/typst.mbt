@@ -571,6 +571,16 @@ fn seat_text(
   } else {
     box.spare
   }
+  // Centred text loses as much room on both sides, or it moves.
+  let centred = anchors.iter().any(anchor => anchor is Center)
+  let (cut_left, cut_right, spare_left, spare_right) = if box.typst_wrapped &&
+    centred {
+    let cut = @cmp.maximum(cut_left, cut_right)
+    let spare = @cmp.minimum(spare_left, spare_right)
+    (cut, cut, spare, spare)
+  } else {
+    (cut_left, cut_right, spare_left, spare_right)
+  }
   let keeps = if box.typst_wrapped {
     cut_left <= tol + spare_left && cut_right <= tol + spare_right
   } else {
@@ -585,7 +595,10 @@ fn seat_text(
     })
   }
   guard keeps else { return None }
-  let (left, right) = (@cmp.maximum(0L, left), @cmp.maximum(0L, right))
+  let (left, right) = (
+    @cmp.maximum(0L, left + cut_left),
+    @cmp.maximum(0L, right + cut_right),
+  )
   let widest = emu(box.widest)
   // A line alone in its column reads as aligned to its start; centred in
   // the shape with room around it, it is centred, as a person would set

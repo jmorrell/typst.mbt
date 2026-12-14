@@ -754,6 +754,44 @@ fn paragraph_properties(xml : String, name : String) -> String {
 }
 
 ///|
+test "centred text seated in a card keeps its centre" {
+  // A card with more room on one side (beside an accent stripe) holds its
+  // centred, wrapped text only if the text loses as much room on both
+  // sides: else every line moves.
+  let (deck, _, errors) = export_markup(
+    (
+      #|#set page(width: 400pt, height: 300pt, margin: 20pt)
+      #|#set text(48pt)
+      #|#rect(width: 300pt, height: 200pt, radius: 32pt, fill: yellow, inset: (left: 24pt, right: 10pt, y: 32pt))[
+      #|  #align(center)[Launch event in London]
+      #|]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  inspect(errors.length(), content="0")
+  let xml = slide_xml(deck, 0)
+  let number = (text : String) => {
+    text.iter().fold(init=0, (n, c) => n * 10 + (c.to_int() - '0'.to_int()))
+  }
+  // The shape with the text: the card's, seated.
+  let xml = xml
+    .split("<p:sp>")
+    .filter(sp => sp.contains("Launch"))
+    .map(sp => sp.to_owned())
+    .collect()
+    .join("")
+  let body = between(xml, "<a:bodyPr", ">")
+  let inset = (name : String) => number(between(body, name + "=\"", "\""))
+  let off = between(xml, "<a:off x=\"", "\"")
+  let ext = between(xml, "<a:ext cx=\"", "\"")
+  let centre = number(off) + (number(ext) + inset("lIns") - inset("rIns")) / 2
+  // The text's centre is the room's in the card (20pt + 157pt), within
+  // a quarter point; both insets lose as much.
+  inspect((centre - 177 * 12700).abs() < 3175, content="true")
+  inspect(inset("lIns") - 177800 + inset("rIns"), content="0")
+}
+
+///|
 test "shapes are PowerPoint's shapes, with their text and in drawing order" {
   let (deck, warnings, errors) = export_markup(
     (
@@ -2373,6 +2411,7 @@ test "a forced break stays where the next word would not have fitted" {
       "#set text(24pt)\n#let card = rect(width: 160pt, fill: red, inset: (x: 4pt, y: 12pt))[Phase 1 - \\ A survey of the proposal]\n#stack(dir: ltr, card, card)",
       "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 5pt, [研究背景], [調査結果]))\n#set page(margin: (top: 60pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(12pt)[第一部の研究背景], text(24pt)[調査結果], text(12pt)[詳細説明について]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(24pt)[市場調査レポート], text(16pt)[調査方法 \\ 調査結果]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#set text(24pt)\n#rect(width: 172pt, height: 100pt, fill: yellow, inset: (x: 10pt, y: 12pt))[#place(top + right, dx: 10pt, dy: -12pt, rect(width: 8pt, height: 100pt, fill: red))\nPhase 1 - \\ A survey of the proposal]",
     ]
     .map(show)
@@ -2393,6 +2432,7 @@ test "a forced break stays where the next word would not have fitted" {
       #|square: Phase 1 -|A survey of the proposal / Phase 1 -|A survey of the proposal (2)
       #|none: 研究背景|調査結果 / Body (2) [title]
       #|none: 第一部の研究背景 / 調査結果|詳細説明について / Body (2) [title]
+      #|none: 市場調査レポート|調査方法 / 調査結果 / Body (2) [title]
       #|square: Phase 1 -|A survey of the proposal (2)
     ),
   )

@@ -148,7 +148,7 @@ fn shown_heading(
   for heading in headings.rev_iter() {
     let found = boxes.search_by(box => {
       box.one_paragraph() &&
-      (shows(box.text(), heading) || shows(box.text(breaks=""), heading))
+      shows(resolve_breaks(box.text(breaks="\u{1}"), heading), heading)
     })
     if found is Some(k) {
       return Some((k, heading))
@@ -169,6 +169,37 @@ fn shows(text : String, heading : String) -> Bool {
   )
   number.iter().any(c => c is ('0'..<='9')) &&
   number.iter().all(c => c is ('0'..<='9' | '.' | '-' | ')' | '(' | ' '))
+}
+
+///|
+/// A box's text with breaks (`\u{1}`) as the heading has them, each a
+/// space or nothing: a line break in a heading's text is a space in its
+/// plain text, but a stack's children run on (a title over a subtitle with
+/// a break of its own). Read from the end, before the heading's number.
+fn resolve_breaks(text : String, heading : String) -> String {
+  let chars : Array[Char] = text.iter().collect()
+  let goal : Array[Char] = heading.iter().collect()
+  let out = []
+  let mut j = goal.length() - 1
+  for i = chars.length() - 1; i >= 0; i = i - 1 {
+    let c = chars[i]
+    if c == '\u{1}' {
+      let space = j < 0 || goal[j] == ' '
+      if space {
+        out.push(' ')
+        j -= 1
+      }
+    } else {
+      out.push(c)
+      if j >= 0 && goal[j] == c {
+        j -= 1
+      } else {
+        j = -1
+      }
+    }
+  }
+  out.rev_in_place()
+  String::from_array(out)
 }
 
 ///|
