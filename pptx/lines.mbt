@@ -504,8 +504,11 @@ fn shifted(unit : TextUnit) -> Item? {
     let lifted = line.items.filter(item => item.lift is Some(_))
     let lifts = lifted.map(item => item.lift.unwrap())
     guard lifts is [first, ..] else { continue }
+    // Off the line's baseline, or, on a line at its text's own, apart
+    // from the lowest of them.
+    let least = lifts.fold(init=first, @cmp.minimum)
     for k, lift in lifts {
-      let off = if line.laid { lift } else { lift - first }
+      let off = if line.laid { lift } else { lift - least }
       if off.abs() > position_tolerance {
         return Some(lifted[k])
       }

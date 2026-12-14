@@ -4943,7 +4943,7 @@ test "the line's baseline is layout's, however long a raised word" {
 
 ///|
 test "text is raised or lowered by its shift, not by shaping" {
-  // `rest`: a symbol raised warns as a word does; a mark that shaping sets
+  // `Item::lift`: a symbol raised warns as a word does; a mark that shaping sets
   // over a letter does not; text all raised (a badge's) is on its own
   // baseline; an equation takes its text's shift.
   let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
