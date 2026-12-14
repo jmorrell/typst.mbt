@@ -40,9 +40,16 @@ test "decode_webp: a canvas whose pixels do not fit an Int32 is too large" {
     err(() => ignore(@codecs.decode_webp_image(large[:]))),
     content="Format error decoding WebP: Image too large",
   )
+  // The container is fine (krilla would not skip the image): only
+  // `read_image` fails.
+  let decoder = @codecs.WebPDecoder::new(large[:])
+  assert_eq(decoder.dimensions().0, 32768)
+  assert_eq(decoder.dimensions().1, 16384)
+  inspect(err(() => ignore(decoder.read_image())), content="Image too large")
+  // RGB pixels that do not fit either.
   inspect(
-    err(() => ignore(@codecs.WebPDecoder::new(large[:]).read_image())),
-    content="Image too large",
+    err(() => ignore(@codecs.decode_webp(extended_webp(32768, 32768)[:]))),
+    content="Format error decoding WebP: Image too large",
   )
   // A small canvas gets to the (here corrupt) image data.
   inspect(
