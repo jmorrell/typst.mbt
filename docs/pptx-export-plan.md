@@ -488,8 +488,16 @@ XML.
 - **Run properties.**
   - The face is named by its legacy family (name ID 1) plus `b`/`i`. Static
     weights other than regular and bold have their own legacy family (e.g.
-    "Inter SemiBold"), so they keep their weight. A variable font's `wght`
-    of 600 or more counts as bold; other weights warn.
+    "Inter SemiBold"), so they keep their weight. A variable font at a
+    named instance (`fvar`) takes the legacy family Windows lists for it:
+    the typographic family (name ID 16, else 1) and the instance's name,
+    less "Regular", "Italic" or "Oblique" and a "Bold" at weight 700, which
+    are `b`/`i` ("Cantarell Light", "Cantarell" bold). The optical size
+    axis counts at its default, as PowerPoint does not set it by size, and
+    axes Typst does not set at theirs. Other instances count as bold from
+    a `wght` of 600 and warn at weights other than 400 and 700. How
+    PowerPoint on macOS resolves an instance's legacy family is not yet
+    checked.
   - Size, colour with alpha, and BCP-47 `lang` (`lang-REGION`) are written
     on every run. Adjacent pieces with equal style merge into one run.
   - Every run sets `kern="100"`: Typst kerns text of every size, PowerPoint's
@@ -1484,8 +1492,15 @@ repository.
 2. ~~Subslide merging.~~ Decided in phase 9: opt-in, merging whole shapes
    and paragraphs (§3.5). A slide that cannot merge stays one slide per
    page without a warning: that is the export's normal output.
-3. Weights other than regular and bold: use the full face name (exact, but
-   depends on installed fonts) or round to regular/bold (portable)?
+3. ~~Weights other than regular and bold: use the full face name (exact,
+   but depends on installed fonts) or round to regular/bold (portable)?~~
+   Decided: name the exact face by its legacy family (a static face's, or
+   a variable font's named instance as Windows lists it), and let
+   PowerPoint fall back gracefully where it is not installed through
+   substitution hints (`panose`, `pitchFamily`, `charset`) on each run's
+   fonts (not yet written: office.mbt's runs take a typeface only). Embedding fonts is a later opt-in (`--embed-fonts`): office.mbt
+   does not support it yet, the font's licence (OS/2 `fsType`) must allow
+   it, and only PowerPoint reads embedded fonts.
 4. ~~Equations: keep `MathItem`s per equation during layout, or convert
    from `EquationElem.body`?~~ Decided in phase 8: from the body, checked
    against the layout (§3.4). Keeping items would make the export an output

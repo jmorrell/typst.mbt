@@ -381,3 +381,82 @@ test "notes slides are linted too" {
     content="notes 1: shape id 2 is used twice",
   )
 }
+
+///|
+/// Each run's typeface and flags in the deck exported from `body` with the
+/// dev assets' `fonts`, then the export's warnings; `None` without the dev
+/// assets.
+fn pptx_faces(fonts : Array[String], body : String) -> String? {
+  let dir = cargo_checkout_files("typst-dev-assets-")
+  guard dir != "" else { return None }
+  let data = []
+  for font in fonts {
+    data.push(@fs.read_file_to_bytes(dir + "/fonts/" + font)) catch {
+      _ => return None
+    }
+  }
+  let world : SourceWorld = {
+    docs: @doc.DocWorld::in_memory(fonts=data),
+    main: TestWorld::main_source("pptx/fonts.typ", body),
+  }
+  let warned : @library.Warned[
+    Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
+  ] = @typst.compile(world)
+  guard warned.output is Ok(document) else { return Some("compile error") }
+  let exported = @pptx.pptx(document, @pptx.PptxOptions::default())
+  guard exported.output is Ok(bytes) else { return Some("export failed") }
+  let deck = @opc.Package::open(bytes.to_fixedarray()) catch {
+    _ => return Some("the file does not open")
+  }
+  let out = []
+  for part in (pptx_slide_parts(deck) catch { _ => [] }) {
+    let xml = deck.require_part(part).text() catch { _ => "" }
+    for run in xml.split("<a:r>").drop(1) {
+      let run = run.to_owned()
+      let props = pptx_elements(run, "a:rPr")
+      let latin = pptx_elements(run, "a:latin")
+      guard props is [props, ..] && latin is [latin, ..] else { continue }
+      let face = pptx_attr(latin, "typeface").unwrap_or("?")
+      let bold = if pptx_attr(props, "b") is Some("1") { " +b" } else { "" }
+      let italic = if pptx_attr(props, "i") is Some("1") { " +i" } else { "" }
+      out.push("\{face}\{bold}\{italic}")
+    }
+  }
+  for warning in exported.warnings {
+    out.push("warning: \{warning.message}")
+  }
+  Some(out.join("\n"))
+}
+
+///|
+test "a variable font's named instances keep their legacy families" {
+  guard pptx_faces(
+      ["Cantarell-VF.otf", "SourceSerif4Variable-Roman.otf"],
+      (
+        #|#set text(font: "Cantarell")
+        #|#text(weight: 300)[Light] #text(weight: 700)[Bold] #text(weight: 800)[Extra]
+        #|
+        #|#text(weight: 500)[Medium]
+        #|
+        #|#set text(font: "Source Serif 4")
+        #|#text(weight: 600)[Semibold] #text(weight: 400, style: "normal")[Regular]
+      ),
+    )
+    is Some(faces) else {
+    return
+  }
+  inspect(
+    faces,
+    content=(
+      #|Cantarell Light
+      #|+mn-lt
+      #|+mn-lt +b
+      #|+mn-lt
+      #|Cantarell Extra Bold
+      #|+mn-lt
+      #|Source Serif 4 Variable Semibold
+      #|Source Serif 4 Variable
+      #|warning: PowerPoint shows a variable font at regular or bold weight only
+    ),
+  )
+}
