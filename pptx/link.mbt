@@ -148,7 +148,9 @@ fn TextBoxPlan::lift_link(self : TextBoxPlan) -> (TextBoxPlan, LinkPlan)? {
 
 ///|
 fn is_blank(text : String) -> Bool {
-  text.iter().all(c => c.is_whitespace())
+  // The marks around text read in another direction (`close_mark`) show
+  // nothing either.
+  text.iter().all(c => c.is_whitespace() || c is ('\u{200E}' | '\u{200F}'))
 }
 
 ///|

@@ -1927,14 +1927,31 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 /// its label, as Typst places a label by its list's direction, which its
 /// body's paragraph may not have (an item of inline code in an Arabic
 /// list); its lines read in their own paragraph's direction, marked where
-/// that is another (`close_mark`). Where neither says
+/// that is another (`close_mark`). An item with words in both directions
+/// is in its text's paragraph's, as PowerPoint, which has no embeddings,
+/// reads its words in its paragraph's direction only: its label is on the
+/// other side then. Where neither says
 /// (text on no line, a display equation's, or of paragraphs side by side),
 /// whether most of its text, leaving out code, is in a language written
 /// right to left.
 fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
   let labels = items.filter(item => item.ctx.label)
   if !labels.is_empty() && label_side(items, lines) is Some(rtl) {
-    return rtl
+    let mut ltr_text = false
+    let mut rtl_text = false
+    for item in items {
+      guard !item.ctx.label else { continue }
+      match @bidi.get_base_direction(item.text) {
+        Ltr => ltr_text = true
+        Rtl => rtl_text = true
+        _ => ()
+      }
+    }
+    return if ltr_text && rtl_text {
+      body_rtl(items, lines).unwrap_or(rtl)
+    } else {
+      rtl
+    }
   }
   if text_rtl(items, lines) is Some(rtl) {
     return rtl
@@ -1981,6 +1998,28 @@ fn label_side(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
       middle(items.iter().filter(item => !item.ctx.label)),
     )
   }
+}
+
+///|
+/// The direction of the paragraphs that `items`' text but a list label's
+/// is in, where those agree: each item's innermost (the items of a list
+/// that share a PowerPoint paragraph, each in its own); else of the
+/// deepest that holds them all (`text_rtl`), as a box in a paragraph is
+/// in it.
+fn body_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  let mut dir : Bool? = None
+  for item in items {
+    guard !item.ctx.label else { continue }
+    guard lines.get(item.order) is Some([.., innermost]) else {
+      return text_rtl(items, lines)
+    }
+    match dir {
+      None => dir = Some(innermost.rtl)
+      Some(d) if d != innermost.rtl => return text_rtl(items, lines)
+      _ => ()
+    }
+  }
+  dir
 }
 
 ///|

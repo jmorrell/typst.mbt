@@ -2023,7 +2023,7 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|ltr: Word: |سَلَامٌ|.
       #|rtl: مرحبا| |بكم| |في| Typst |اليوم
       #|rtl: Latin text set right to left.
-      #|ltr: <rlm>|مرحبا| |بكم| |في| Typst |اليوم|<rlm>
+      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
       #|ltr: Welcome
       #|rtl: مرحبا| |بكم| |في| Typst |اليوم
       #|ltr: سلام| |Welcome to Typst
@@ -2037,12 +2037,13 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
 test "a list item is on its label's side" {
   // Typst places a list's labels by the list's direction, whatever the
   // direction of an item's body (code in an Arabic list) or of a marker's
-  // own text (code). An item is on its label's side, and the label reads
-  // in its own paragraph's direction (an automatic number); its text reads
-  // in its own paragraph's, which may be another (`text(lang:)` around all
-  // of it). Text read in another direction than its paragraph's is marked
-  // with its own at its ends, where PowerPoint would set punctuation by
-  // the paragraph's.
+  // own text (code). An item whose text reads in one direction is on its
+  // label's side, and the label reads in its own paragraph's direction (an
+  // automatic number); its text reads in its own paragraph's, which may be
+  // another (`text(lang:)` around all of it), marked with its own at its
+  // ends, where PowerPoint would set punctuation by the paragraph's. An
+  // item with words in both directions is in its own paragraph's
+  // direction, which PowerPoint can only read it in.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2120,8 +2121,8 @@ test "a list item is on its label's side" {
       #|rtl 1 marL 0 char &gt;: مرحبا
       #|rtl 1 marL 0 none: •	مرحبا بكمعالم
       #|rtl - marL 118885 char •: git status
-      #|rtl - marL 2127766 char •: <rlm>مرحبا Typst<rlm>
-      #|rtl - marL 2127766 char •: <rlm>Typst مرحبا<rlm>
+      #|rtl 1 marL 0 char •: مرحبا Typst
+      #|rtl 1 marL 0 char •: Typst مرحبا
       #|rtl - marL 2164346 char •: <rlm>مرحبا بكم.<rlm>
       #|rtl 1 marL 0 char •: <lrm>--help<lrm>
       #|rtl 1 marL 0 char •: <lrm>main()<lrm>
@@ -2133,11 +2134,29 @@ test "a list item is on its label's side" {
 test "directional marks bracket each span of text read in another direction" {
   // One span across lines PowerPoint wraps itself, closed before a forced
   // break and opened again after it; a mark is a run of its own, with no
-  // link, tracking or decoration of the text beside it.
+  // link, tracking or decoration of the text beside it, and the closing
+  // one in the style of the text it closes, which the paragraph's end
+  // takes. Words in both directions are in their own paragraph's
+  // direction, unmarked. A box whose text is all one link stays a link; a
+  // text label keeps its own run; a display equation is not marked.
   let show = (markup : String) => {
     let (deck, _, _) = export_markup(markup)
     guard deck is Some(deck) else { return "no deck" }
-    slide_xml(deck, 0)
+    let xml = slide_xml(deck, 0)
+    // A box's link is on its shape's properties.
+    let boxed = if xml
+      .split("<p:cNvPr")
+      .drop(1)
+      .any(part => {
+        part.to_owned().split(">").nth(1) is Some(tag) &&
+        tag.has_prefix("<a:hlinkClick")
+      }) {
+      "linked box\n"
+    } else {
+      ""
+    }
+    boxed +
+    xml
     .split("<a:p>")
     .drop(1)
     .map(p => {
@@ -2157,9 +2176,11 @@ test "directional marks bracket each span of text read in another direction" {
         })
         .collect()
       let breaks = p.split("<a:br>").count() - 1
-      "\{runs.join("|")} (\{breaks} br)"
+      let end = between(p.to_owned(), "<a:endParaRPr", ">")
+      let size = between(end, "sz=\"", "\"")
+      "\{runs.join("|")} (\{breaks} br, end \{size})"
     })
-    .filter(p => p != " (0 br)")
+    .filter(p => !p.has_prefix(" ("))
     .join("\n")
   }
   inspect(
@@ -2176,12 +2197,37 @@ test "directional marks bracket each span of text read in another direction" {
         #|#set align(right)
         #|- #text(lang: "en")[inter#sym.hyph.soft;national \ #link("https://typst.app")[#underline[linked]] (#text(tracking: 2pt)[spaced])]
       ),
+      (
+        #|#set text(lang: "ar")
+        #|#set align(right)
+        #|- #text(lang: "en")[Hello مرحبا everyone!]
+        #|- #text(lang: "en")[Buy #text(fill: red, size: 16pt)[tickets]]
+      ),
+      (
+        #|#set list(marker: [Note:])
+        #|- #text(dir: rtl)[שלום עולם!]
+      ),
+      (
+        #|#set text(lang: "ar")
+        #|#set align(right)
+        #|- #link("https://example.com")[`--help`]
+      ),
+      (
+        #|#set text(lang: "ar")
+        #|$ #text(lang: "en")[Note] \ x + y $
+      ),
     ]
     .map(show)
     .join("\n"),
     content=(
-      #|<lrm>|Hello world, hello world, hello world!|<lrm> (0 br)
-      #|<lrm>|inter<shy>national|<lrm>|<lrm>|@_linked| (|~spaced)|<lrm> (1 br)
+      #|<lrm>|Hello world, hello world, hello world!|<lrm> (0 br, end 1903)
+      #|<lrm>|inter<shy>national|<lrm>|<lrm>|@_linked| (|~spaced)|<lrm> (1 br, end 1100)
+      #|Hello |مرحبا| everyone! (0 br, end 1100)
+      #|<lrm>|Buy |tickets|<lrm> (0 br, end 1600)
+      #|Note:	|<rlm>|שלום עולם!|<rlm> (0 br, end 1100)
+      #|linked box
+      #|<lrm>|--help|<lrm> (0 br, end 880)
+      #|Note ; 𝑥 + 𝑦 (0 br, end 1100)
     ),
   )
 }
