@@ -103,6 +103,18 @@ fn link_text(link : LinkPlan?) -> String {
 }
 
 ///|
+/// A PNG's width and height in pixels, from its header.
+fn png_size(png : Bytes) -> String {
+  let be = (at : Int32) => {
+    (png[at].to_int() << 24) |
+    (png[at + 1].to_int() << 16) |
+    (png[at + 2].to_int() << 8) |
+    png[at + 3].to_int()
+  }
+  "\{be(16)}x\{be(20)}px"
+}
+
+///|
 fn dump_picture(picture : PicturePlan, out : StringBuilder) -> Unit {
   let media = match picture.media {
     Raster(bytes, ..) =>
@@ -115,7 +127,8 @@ fn dump_picture(picture : PicturePlan, out : StringBuilder) -> Unit {
       } else {
         "raster"
       }
-    Vector(..) => "svg"
+    // With the size of the PNG that stands in for it.
+    Vector(fallback~, ..) => "svg \{png_size(fallback)}"
   }
   let kind = match picture.kind {
     RectGeom => ""

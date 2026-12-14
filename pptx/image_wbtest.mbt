@@ -309,14 +309,64 @@ test "raw pixels, SVG and PDF images become what PowerPoint reads" {
     ),
     content=(
       #|picture png 20,20 20x20
-      #|picture svg 20,53.2 40x20
-      #|picture svg 20,86.4 40x20
+      #|picture svg 213x107px 20,53.2 40x20
+      #|picture svg 213x107px 20,86.4 40x20
       #|
     ),
   )
   inspect(pixel_factor(2, 2), content="16")
   inspect(pixel_factor(100, 40), content="6")
   inspect(pixel_factor(1000, 10), content="1")
+}
+
+///|
+test "an SVG image's PNG is as sharp as where the deck shows it largest" {
+  // The icon is largest where it is scaled, 30 points wide: 160 pixels
+  // at 384 ppi, on every slide.
+  let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='10'><rect width='20' height='10' fill='green'/></svg>"
+  inspect(
+    pictures(
+      (
+        #|#set page(width: 300pt, height: 200pt, margin: 20pt)
+        #|#let icon = bytes("SVG")
+        #|#image(icon, width: 15pt)
+        #|#scale(200%, origin: top + left, image(icon, width: 15pt))
+        #|#pagebreak()
+        #|#image(icon, width: 25pt)
+        #|#image(bytes("<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'/>"), height: 100pt)
+      ).replace(old="SVG", new=svg),
+    ),
+    content=(
+      #|slide 1
+      #|picture svg 160x80px 20,20 15x7.5
+      #|picture svg 160x80px 20,40.7 30x15
+      #|slide 2
+      #|picture svg 160x80px 20,20 25x12.5
+      #|picture svg 533x533px 20,45.7 100x100
+      #|
+    ),
+  )
+  // A sparkline stretched to twice its height needs 384 ppi along its
+  // height: its longer side is 300 points as large as the PNG must be,
+  // though it is shown 60 points wide.
+  inspect(
+    pictures(
+      (
+        #|#set page(width: 300pt, height: 200pt, margin: 20pt)
+        #|#let line = bytes("<svg xmlns='http://www.w3.org/2000/svg' width='100' height='10'/>")
+        #|#image(line, width: 90pt)
+        #|#image(line, width: 60pt, height: 30pt, fit: "stretch")
+      ),
+    ),
+    content=(
+      #|picture svg 1600x160px 20,20 90x9
+      #|picture svg 1600x160px 20,42.2 60x30
+      #|
+    ),
+  )
+  inspect(fallback_side(None), content="2048")
+  inspect(fallback_side(Some(1000.0)), content="2048")
+  inspect(fallback_side(Some(0.1)), content="1")
 }
 
 ///|
