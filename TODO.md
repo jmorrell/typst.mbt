@@ -36,20 +36,17 @@ goldens with `scripts/goldens.sh <stage>` (needs Rust; builds `oracle/`).
     missing `@preview` package is reported as not found), and `init` of
     unversioned `@preview` templates (needs the package index);
   - [x] `watch` (native and wasm, on `moonbitlang/async`'s `@fs.Watcher`;
-    `kit/watcher`, `scripts/watch_check.mbtx`). Every recompilation starts
-    from scratch: memoization lives for one compilation
-    (`library/memo.mbt`), upstream's comemo cache for the session;
+    `kit/watcher`, `scripts/watch_check.mbtx`), reusing the results of the
+    previous compilation like upstream (`docs/incremental-design.md`);
   - [ ] the HTTP server of `watch` (HTML export), `--open`, `--timings`,
     `completions`, `update`;
-  - [ ] wasm: system font discovery reads whole files byte by byte through
-    moonrun's host API (~15 s for macOS' fonts; ranged reads would need a
-    host API), no symlink detection (duplicate faces, no cycle protection),
-    no local time zone (UTC), no binary stdout, no `realpath`: paths are
-    only made absolute (`..` is left to the host), so spellings that differ
-    by symlinks (`/etc` vs. `/private/etc`) are not recognized as the same
-    root, `..` after a symlink inside an explicit `--root` is resolved
-    lexically by `VirtualPath`, and diagnostics may show `dir/../file.typ`
-    where native shows `file.typ`;
+  - [ ] wasm: no symlink detection in the synchronous platform layer (`watch`
+    does not follow links to their targets), no local time zone (UTC), no
+    binary stdout, no `realpath`: paths are only made absolute (`..` is left
+    to the host), so spellings that differ by symlinks (`/etc` vs.
+    `/private/etc`) are not recognized as the same root, `..` after a symlink
+    inside an explicit `--root` is resolved lexically by `VirtualPath`, and
+    diagnostics may show `dir/../file.typ` where native shows `file.typ`;
   - [ ] clap's "similar value/argument" tips in argument errors; colored
     greeting; `--deps` lists dependencies in first-access order (upstream:
     hash map order);
@@ -198,8 +195,6 @@ goldens with `scripts/goldens.sh <stage>` (needs Rust; builds `oracle/`).
   call, owners cache). The caches (`LazyFingerprint`) rely on closures,
   modules and tiling frames not being modified after they were built, which
   holds for evaluation but is not enforced by the public API.
-- [ ] `Source` is edited in place (upstream: copy-on-write) — callers that
-  need the old tree must `deep_clone`.
 - [ ] `sorted()` comparison order differs from upstream's glidesort, so the
   "cannot compare" error can name different values for mixed-type arrays.
 - [ ] `int.to-bytes` with sizes > 2³¹ (upstream would try to allocate).

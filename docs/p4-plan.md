@@ -555,7 +555,7 @@ in `data/xml`), the converter (`converter.mbt`, `style.mbt`, `units.mbt`,
 (`kurbo*.mbt`), and the writer (`writer.mbt`, `Tree::to_string`). f32
 arithmetic matches Rust bit for bit: libm via FFI (`@libm.f32_*`, with
 `__sincos_stret` on Apple like LLVM merges `sin`/`cos`), `powi`, Rust f32
-`Display` (`rust_fmt.mbt`). `Arc::get_mut` in `paint_server.mbt` is emulated
+`Display` (`internal/rust_fmt`). `Arc::get_mut` in `paint_server.mbt` is emulated
 with reference counting over the tree (`RefCounter`).
 
 **Wiring:** `library/image_svg.mbt` (`SvgImage::with_fonts_images` with
