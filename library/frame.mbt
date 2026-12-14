@@ -495,6 +495,8 @@ pub fn Frame::hide(self : Frame) -> Unit {
         group.frame.hide()
         !group.frame.is_empty()
       }
+      // The order of hidden content is no exporter's concern.
+      Mark(Start(Bidi(_)) | End(Bidi(_))) => false
       Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _, _)) => true
       _ => false
     }
@@ -886,6 +888,14 @@ pub(all) enum MarkKind {
   /// down by this much (`ShapedText::build`, where it is not zero): what
   /// shaping moves (a mark over a letter) is in their positions too.
   Shift(Abs)
+  /// An item of a line with bidirectional text that is not text (an inline
+  /// box or equation, spacing, an end of the isolate an inline equation is
+  /// in), which layout reordered at this bidi embedding level as one
+  /// neutral object (`commit`): a box or an equation is an object
+  /// replacement character, an `#h` a space. The items between are what it
+  /// draws, none for spacing or an isolate's end; the marks are at its left
+  /// and right edges, on the line's baseline. `Frame::hide` drops them.
+  Bidi(Int32)
 }
 
 ///|

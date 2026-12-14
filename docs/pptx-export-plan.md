@@ -317,13 +317,15 @@ XML.
     and a number in Arabic text in English (level 2) reads left to right in
     it. Whitespace that ends a line is at the paragraph's level (L1); an
     item of no width (it, trimmed, or a point coloured apart from its
-    letter) comes before the item drawn where it is. An equation or a box in the line is one neutral object, as in
-    layout (an isolate, U+FFFC): at the lowest level of its own direction
-    from that of the text around it, its own levels on top. Spacing
-    (`#h`) between two items above the paragraph's level is a neutral
-    too, at the level of the direction of the letters facing it where
-    they agree (numbers as right to left), else the paragraph's: `3#h(0.3em)km`
-    in Arabic reads `3 km`. The paragraph's direction is the one
+    letter) comes before the item drawn where it is. An equation or a box
+    in the line is one neutral object, at the level layout reordered it at
+    (`MarkKind::Bidi`; where the line has no bidirectional text, the
+    lowest of the text around it): it ends the runs around it, and its
+    text is on top, at the lowest level of its own direction from there.
+    Spacing (`#h`) and the ends of the isolate an equation is in are
+    neutrals at the levels layout reordered them at (`MarkKind::Bidi`):
+    `3#h(0.3em)km` in Arabic reads `3 km`, `Windows#h(0.3em)11` reads
+    `Windows 11`, and `2$pi$` reads `2π`. The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item
     ending in Arabic keeps its bullet on the left), of the deepest

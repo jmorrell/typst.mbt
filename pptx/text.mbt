@@ -379,6 +379,11 @@ priv struct Item {
   /// The bidi level shaping set it at (`@library.Mark::BidiLevel`): 0 for
   /// text not shaped as a paragraph's (an equation's glyphs).
   level : Int32
+  /// The objects of lines it is in (`PageModel::objects`), outermost first.
+  objects : Array[BidiObject]
+  /// The spacing laid out before it (`PageModel::spaces`): where each
+  /// starts along the baseline, its level and its line's depth.
+  spaces : Array[(Double, Int32, Int32)]
 }
 
 ///|
@@ -455,8 +460,10 @@ priv struct Collector {
   links : Links
   /// `PageModel::underlines`.
   underlines : Array[@library.FixedStroke?]
-  /// `PageModel::levels`.
+  /// `PageModel::levels`, `PageModel::objects` and `PageModel::spaces`.
   levels : Array[Int32]
+  objects : Array[Array[BidiObject]]
+  spaces : Array[Array[BidiSpace]]
   entries : Array[Entry]
   /// The unit that receives text: the paragraph being gathered, or the
   /// text found directly in a block.
@@ -514,6 +521,8 @@ fn plan_text(
     links: page.links,
     underlines: page.underlines,
     levels: page.levels,
+    objects: page.objects,
+    spaces: page.spaces,
     entries: [],
     open: None,
     side: None,
@@ -889,7 +898,8 @@ fn Collector::walk(
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // No block (`Walker::visit_frame`).
-          Marked(Line(_, _, _, _) | Shift(_)) => self.walk(sub, container, ctx)
+          Marked(Line(_, _, _, _) | Shift(_) | Bidi(_)) =>
+            self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))
@@ -1810,6 +1820,17 @@ fn Collector::item(
     order,
     underline,
     level: self.levels.get(order).unwrap_or(0),
+    objects: self.objects.get(order).unwrap_or([]),
+    spaces: self.spaces
+    .get(order)
+    .unwrap_or([])
+    .map(space => {
+      (
+        to_box(space.region, space.pos, self.fit, angle).0,
+        space.level,
+        space.depth,
+      )
+    }),
     underline_color,
     underline_width,
   }

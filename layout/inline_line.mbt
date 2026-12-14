@@ -331,7 +331,9 @@ fn collect_range(
 
     // All non-text items are just kept, they can't be split.
     guard item is Text(shaped) else {
-      items.push(ItemEntry::borrowed(item), idx)
+      let entry = ItemEntry::borrowed(item)
+      entry.level = level
+      items.push(entry, idx)
       continue
     }
 
@@ -625,18 +627,30 @@ fn commit(
   let mut bottom = @library.Abs::zero()
 
   // Build the frames and determine the height and baseline.
-  let frames : Array[(@library.Abs, @library.Frame, Int32)] = []
-  let push = (frame : @library.Frame, idx : Int32) => {
+  // With the level of an item that is not text, in a line with
+  // bidirectional text (not upstream; see `@library.MarkKind::Bidi`).
+  let frames : Array[(@library.Abs, @library.Frame, Int32, Int32?)] = []
+  let push = (frame : @library.Frame, idx : Int32, level : Int32?) => {
     let width = frame.width()
     top = top.max(frame.baseline())
     bottom = bottom.max(frame.size().y - frame.baseline())
-    frames.push((offset, frame, idx))
+    frames.push((offset, frame, idx, level))
     offset = offset + width
+  }
+  // Spacing, which has no frame, is an empty one for exporters.
+  let space = (amount : @library.Abs, idx : Int32, level : Int32?) => {
+    if level is Some(_) {
+      let size = @library.Axes::new(amount, @library.Abs::zero())
+      frames.push((offset, @library.Frame::soft(size), idx, level))
+    }
   }
   for entry in line.items.0 {
     let (idx, item) = entry
     match item.item {
-      Absolute(v, _) => offset = offset + v
+      Absolute(v, _) => {
+        space(v, idx, item.level)
+        offset = offset + v
+      }
       Fractional(v, elem) => {
         let amount = v.share(fr, remaining)
         if elem is Some((elem, loc, styles)) {
@@ -645,8 +659,9 @@ fn commit(
             layout_box(elem, engine, loc.relayout(), styles, region)
           })
           apply_shift(engine.world, frame, styles)
-          push(frame, idx)
+          push(frame, idx, item.level)
         } else {
+          space(amount, idx, item.level)
           offset = offset + amount
         }
       }
@@ -657,15 +672,16 @@ fn commit(
           justification_ratio,
           extra_justification,
         )
-        push(frame, idx)
+        push(frame, idx, None)
       }
-      Frame(frame) => push(frame.clone(), idx)
+      Frame(frame) => push(frame.clone(), idx, item.level)
       Tag(tag) => {
         let frame = @library.Frame::soft(@library.Axes::zero_size())
         frame.push(@library.Point::zero(), Tag(tag))
-        frames.push((offset, frame, idx))
+        frames.push((offset, frame, idx, None))
       }
-      Skip(_) => ()
+      // An inline equation's isolate, whose ends are neutrals too.
+      Skip(_) => space(@library.Abs::zero(), idx, item.level)
     }
   }
 
@@ -711,10 +727,20 @@ fn commit(
     Mark(Start(Line(index, top, empty, p.config.dir))),
   )
   for entry in frames {
-    let (offset, frame, _) = entry
+    let (offset, frame, _, level) = entry
     let x = offset + p.config.align.position(remaining)
     let y = top - frame.baseline()
-    output.push_frame(@library.Point::new(x, y), frame)
+    match level {
+      Some(level) => {
+        output.push(@library.Point::new(x, top), Mark(Start(Bidi(level))))
+        output.push_frame(@library.Point::new(x, y), frame)
+        output.push(
+          @library.Point::new(x + frame.width(), top),
+          Mark(End(Bidi(level))),
+        )
+      }
+      None => output.push_frame(@library.Point::new(x, y), frame)
+    }
   }
   output.push(
     @library.Point::new(width, top + bottom),
@@ -950,16 +976,20 @@ priv struct ItemEntry {
   /// Whether the item is owned by this entry (upstream `ItemEntry::Box`)
   /// rather than borrowed from the preparation (`ItemEntry::Ref`).
   mut owned : Bool
+  /// The bidi level a line with bidirectional text reordered an item that
+  /// is not text at (not upstream; for exporters, see
+  /// `@library.MarkKind::Bidi`).
+  mut level : Int32?
 }
 
 ///|
 fn ItemEntry::owned(item : InlineItem) -> ItemEntry {
-  { item, owned: true, }
+  { item, owned: true, level: None, }
 }
 
 ///|
 fn ItemEntry::borrowed(item : InlineItem) -> ItemEntry {
-  { item, owned: false, }
+  { item, owned: false, level: None, }
 }
 
 ///|

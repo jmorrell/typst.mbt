@@ -2012,6 +2012,16 @@ test "text reads in the order of the levels layout set it at" {
       #|#text(lang: "ar")[النص #text(lang: "en")[#box[Foo #text(lang: "ar")[سلام] Bar]] هنا]
       #|
       #|- #text(lang: "ar")[المسافة 3#h(0.3em)km]
+      #|
+      #|- Example: قيمة $1$ هنا.
+      #|
+      #|#text(lang: "ar")[النسخة Windows#h(0.3em)11 الجديدة]
+      #|
+      #|Price: #text(lang: "ar")[السعر 3#h(0.3em)USD اليوم].
+      #|
+      #|#text(lang: "ar")[الطول 3#h(0.3em)$"km"$ الجديد و 3#box[km] و 2$pi$]
+      #|
+      #|#block(width: 90pt)[Translation: #text(lang: "he")[לפני $3$ ימים] in English.]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2066,6 +2076,11 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: See قبل نص+x بعد.
       #|rtl: النص Foo سلام Bar هنا
       #|ltr: المسافة 3km
+      #|ltr: Example: قيمة 1 هنا.
+      #|rtl: النسخة Windows 11 الجديدة
+      #|ltr: Price: السعر 3 USD اليوم.
+      #|rtl: الطول 3 km الجديد و 3km و 2π
+      #|ltr: Translation: לפני 3 ימים in English.
     ),
   )
 }

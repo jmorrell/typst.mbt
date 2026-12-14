@@ -954,26 +954,25 @@ fn restore_script_sizes(line : Line) -> Unit {
 
 ///|
 /// The bidi level of each item of a line, in a paragraph written right
-/// to left or not, and of the neutrals between items that layout drew as
-/// spacing (`#h`), by the item they follow.
+/// to left or not, and the neutrals between items: each before the item
+/// at its position, with its level.
 ///
 /// An item of the line's paragraph is at the level layout reordered it at
 /// (`@library.Mark::BidiLevel`), which a neutral character alone (a
 /// bracket at the edge of a span in another direction) or an item of one
-/// glyph cannot tell. Text of
-/// another container, a box's paragraph or an equation, is one neutral
-/// object in the line (a box's U+FFFC, an equation's isolate): at the
-/// lowest level of its own direction from that of the items around it
-/// (N1, N2), its own levels on top. Spacing between two items at one level
-/// above the paragraph's is at the lowest level of the direction of the
-/// letters that face it where they agree, numbers counting as right to
-/// left (N1), else the paragraph's (N2), and ends their run where that is
-/// lower.
+/// glyph cannot tell. Text of another container, a box's paragraph or an
+/// equation, is in one neutral object of the line (a box's U+FFFC, an
+/// equation's isolate) at the level layout reordered it at
+/// (`@library.MarkKind::Bidi`), where the line has bidirectional text,
+/// else at the lowest of those of the items around it; the object ends
+/// the runs around it, and its text is on top, at the lowest level of its
+/// own direction from there. Spacing (`#h`) is a neutral at the level
+/// layout reordered it at.
 fn levels(
   items : Array[Item],
   base_rtl : Bool,
   par_lines : Array[Array[MarkedLine]],
-) -> (Array[Int32], Array[Int32?]) {
+) -> (Array[Int32], Array[(Int32, Int32)]) {
   let base = if base_rtl { 1 } else { 0 }
   let n = items.length()
   let stacks = items.map(item => par_lines.get(item.order).unwrap_or([]))
@@ -995,17 +994,28 @@ fn levels(
         d
       })
   }
-  // Text of another container: its key and its own direction. An
-  // equation's, its text with a paragraph of its own too, is left to right
-  // (layout isolates it so).
+  // Text of another container: its key, its own direction, and the level
+  // of its object where layout gives it. An equation's, its text with a
+  // paragraph of its own too, is left to right (layout isolates it so).
   let container = items.mapi((i, item) => {
     let stack = stacks[i]
-    if item.ctx.equation != 0 {
-      Some((-1 - item.ctx.equation, 0))
-    } else if stack.length() > depth {
-      Some((stack[depth].par, if stack[depth].rtl { 1 } else { 0 }))
+    let own = if item.ctx.equation == 0 &&
+      stack.length() > depth &&
+      stack[depth].rtl {
+      1
     } else {
-      None
+      0
+    }
+    match item.objects.iter().find_first(object => object.depth == depth) {
+      Some(object) => Some((object.id, own, Some(object.level)))
+      None =>
+        if item.ctx.equation != 0 {
+          Some((-1 - item.ctx.equation, 0, None))
+        } else if stack.length() > depth {
+          Some((stack[depth].par, own, None))
+        } else {
+          None
+        }
     }
   })
   let lifted = (level : Int32, at_least : Int32) => {
@@ -1024,84 +1034,55 @@ fn levels(
       lifted(item.level, base)
     }
   })
+  let neutrals : Array[(Int32, Int32)] = []
   let mut i = 0
   while i < n {
-    guard container[i] is Some((key, own)) else {
+    guard container[i] is Some((key, own, level)) else {
       i += 1
       continue
     }
     let mut j = i + 1
-    while j < n && container[j] is Some((k, _)) && k == key {
+    while j < n && container[j] is Some((k, _, _)) && k == key {
       j += 1
     }
-    let mut before = base
-    for k = i - 1; k >= 0; k = k - 1 {
-      if levels[k] >= 0 {
-        before = levels[k]
-        break
+    let object = match level {
+      Some(level) => level
+      None => {
+        let mut before = base
+        for k = i - 1; k >= 0; k = k - 1 {
+          if levels[k] >= 0 {
+            before = levels[k]
+            break
+          }
+        }
+        let mut after = base
+        for k = j; k < n; k = k + 1 {
+          if levels[k] >= 0 {
+            after = levels[k]
+            break
+          }
+        }
+        @cmp.minimum(before, after)
       }
     }
-    let mut after = base
-    for k = j; k < n; k = k + 1 {
-      if levels[k] >= 0 {
-        after = levels[k]
-        break
-      }
-    }
-    let at = lifted(own, @cmp.minimum(before, after))
+    let at = lifted(own, object)
     for k in i..<j {
       levels[k] = lifted(items[k].level, own) - own + at
     }
+    neutrals.push((i, object))
+    neutrals.push((j, object))
     i = j
   }
-  // The strong direction of an item's letters at one end, numbers as right
-  // to left; its level's where it has none.
-  let facing = (item : Item, level : Int32, from_end : Bool) => {
-    let chars = item.text.to_array()
-    if from_end {
-      chars.rev_in_place()
+  // Spacing goes before the items whose middles are past where it starts.
+  for item in items {
+    for space in item.spaces {
+      let (x, level, line) = space
+      guard line == depth else { continue }
+      let at = items.iter().filter(i => i.x + i.width / 2.0 < x).count()
+      neutrals.push((at, level))
     }
-    let mut dir = level % 2 == 1
-    for c in chars {
-      match @bidi.bidi_class(c) {
-        L => {
-          dir = false
-          break
-        }
-        R | AL | EN | AN => {
-          dir = true
-          break
-        }
-        _ => ()
-      }
-    }
-    dir
   }
-  let gaps = Array::makei(n, k => {
-    guard k + 1 < n &&
-      container[k] is None &&
-      container[k + 1] is None &&
-      levels[k] == levels[k + 1] &&
-      levels[k] > base &&
-      items[k + 1].x - (items[k].x + items[k].width) > 0.5 else {
-      return None
-    }
-    let level = levels[k]
-    let odd = level % 2 == 1
-    // The end of each that faces the gap: a left-to-right item's on its
-    // right is its text's end.
-    let a = facing(items[k], level, !odd)
-    let b = facing(items[k + 1], level, odd)
-    // Between letters of one direction, the lowest level of it (N1), else
-    // the paragraph's (N2).
-    let gap = if a == b { lifted(if a { 1 } else { 0 }, base) } else { base }
-    if gap < level {
-      Some(gap)
-    } else {
-      None
-    }
-  })
-  (levels, gaps)
+  (levels, neutrals)
 }
 
 ///|
@@ -1127,16 +1108,20 @@ fn reading_order(
   base_rtl : Bool,
   par_lines : Array[Array[MarkedLine]],
 ) -> Array[Item] {
-  let (levels, gaps) = levels(items, base_rtl, par_lines)
+  let (levels, neutrals) = levels(items, base_rtl, par_lines)
   // Items, and the neutrals between them (-1).
   let order : Array[Int32] = []
   let at : Array[Int32] = []
-  for i, level in levels {
-    order.push(i)
-    at.push(level)
-    if gaps[i] is Some(gap) {
-      order.push(-1)
-      at.push(gap)
+  for i in 0..<=levels.length() {
+    for neutral in neutrals {
+      if neutral.0 == i {
+        order.push(-1)
+        at.push(neutral.1)
+      }
+    }
+    if i < levels.length() {
+      order.push(i)
+      at.push(levels[i])
     }
   }
   let highest = at.fold(init=0, @cmp.maximum)

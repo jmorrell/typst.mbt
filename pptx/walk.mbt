@@ -61,6 +61,44 @@ priv struct PageModel {
   /// (`@library.Mark::BidiLevel`, else 0), by its place in the drawing
   /// order.
   levels : Array[Int32]
+  /// The objects of lines each drawn item is in (`BidiObject`), outermost
+  /// first, by its place in the drawing order.
+  objects : Array[Array[BidiObject]]
+  /// The spacing of its line laid out before each drawn item, in the line
+  /// it is on or one it is in (`BidiSpace`), by its place in the drawing
+  /// order.
+  spaces : Array[Array[BidiSpace]]
+}
+
+///|
+/// An item of a line with bidirectional text that is not text, which
+/// layout reordered at a bidi level as one neutral object
+/// (`@library.MarkKind::Bidi`): an inline box or equation.
+priv struct BidiObject {
+  /// The object, by its id on the page.
+  id : Int32
+  /// The level layout reordered it at.
+  level : Int32
+  /// How many paragraph lines its line is in, itself too.
+  depth : Int32
+  /// How many items were drawn on the page before it, and where it starts.
+  drawn : Int32
+  region : Region
+  pos : @library.Point
+}
+
+///|
+/// Spacing in a line with bidirectional text, which layout reordered at a
+/// bidi level as a neutral space (`@library.MarkKind::Bidi`), or an object
+/// that draws nothing.
+priv struct BidiSpace {
+  /// The level layout reordered it at.
+  level : Int32
+  /// How many paragraph lines its line is in, itself too.
+  depth : Int32
+  /// Where it starts.
+  region : Region
+  pos : @library.Point
 }
 
 ///|
@@ -175,6 +213,14 @@ priv struct Walker {
   underlines : Array[@library.FixedStroke?]
   /// `PageModel::levels` of the current page.
   levels : Array[Int32]
+  /// `PageModel::objects` and `PageModel::spaces` of the current page, the
+  /// objects open and the spacing not yet before an item, and how many
+  /// objects the page has.
+  objects : Array[Array[BidiObject]]
+  spaces : Array[Array[BidiSpace]]
+  open_objects : Array[BidiObject]
+  pending_spaces : Array[BidiSpace]
+  mut object_count : Int32
 }
 
 ///|
@@ -205,6 +251,11 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     open_shifts: [],
     underlines: [],
     levels: [],
+    objects: [],
+    spaces: [],
+    open_objects: [],
+    pending_spaces: [],
+    object_count: 0,
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -237,6 +288,8 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         shifts: walker.shifts.copy(),
         underlines: walker.underlines.copy(),
         levels: walker.levels.copy(),
+        objects: walker.objects.copy(),
+        spaces: walker.spaces.copy(),
       }
     })
     .collect()
@@ -269,6 +322,11 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.open_shifts.clear()
   self.underlines.clear()
   self.levels.clear()
+  self.objects.clear()
+  self.spaces.clear()
+  self.open_objects.clear()
+  self.pending_spaces.clear()
+  self.object_count = 0
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -396,6 +454,9 @@ fn Walker::visit_frame(
         self.start_line(index, dir is RTL)
       }
       Mark(End(Line(_, _, empty, _))) => {
+        // Spacing at the line's end is before no item of it.
+        let depth = self.open_lines.length()
+        self.pending_spaces.retain(space => space.depth < depth)
         // The mark is at the line's bottom, the start at its top.
         if (self.open_lines.pop(), self.line_tops.pop())
           is (Some(line), Some((top, baseline))) {
@@ -423,6 +484,28 @@ fn Walker::visit_frame(
         self.open_shifts.push(shift.to_pt() * vertical)
       }
       Mark(End(Shift(_))) => self.open_shifts.pop() |> ignore
+      // Nor is an object of a line, or its spacing.
+      Mark(Start(Bidi(level))) => {
+        self.object_count += 1
+        self.open_objects.push({
+          id: self.object_count,
+          level,
+          depth: self.open_lines.length(),
+          drawn: self.drawn,
+          region,
+          pos,
+        })
+      }
+      Mark(End(Bidi(_))) =>
+        if self.open_objects.pop() is Some(object) && object.drawn == self.drawn {
+          // It draws nothing: spacing, a neutral where it starts.
+          self.pending_spaces.push({
+            level: object.level,
+            depth: object.depth,
+            region: object.region,
+            pos: object.pos,
+          })
+        }
       Mark(Start(kind)) => {
         if kind is EquationNumber {
           self.beside_number.push(self.set_aside())
@@ -461,7 +544,7 @@ fn Walker::visit_frame(
                 // what is open in it.
                 EquationPiece(_) => open.each(entry => self.reopen(entry))
                 // No block (above).
-                Line(_, _, _, _) | Shift(_) => ()
+                Line(_, _, _, _) | Shift(_) | Bidi(_) => ()
               }
               break
             }
@@ -503,6 +586,22 @@ fn Walker::visit_frame(
         self.shifts.push(self.open_shifts.fold(init=0.0, (a, b) => a + b))
         self.underlines.push(if item is Text(_) { underline } else { None })
         self.levels.push(if item is Text(_) { level } else { 0 })
+        self.objects.push(
+          if self.open_objects.is_empty() {
+            []
+          } else {
+            self.open_objects.copy()
+          },
+        )
+        self.spaces.push(
+          if self.pending_spaces.is_empty() {
+            []
+          } else {
+            let spaces = self.pending_spaces.copy()
+            self.pending_spaces.clear()
+            spaces
+          },
+        )
         underline = None
         level = 0
         self.drawn += 1
