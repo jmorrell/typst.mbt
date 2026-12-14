@@ -101,6 +101,7 @@ fn GlyphFragment::planned(
   math_size : @library.MathSize,
   stretch : @library.Stretch,
 ) -> PlannedGlyph? {
+  math_glyph_memo_counts[0] += 1
   let args = (text, class, math_size, stretch)
   let key = @library.memo_fingerprint(state => {
     state.write_u128(styles.memo_hash())
@@ -116,8 +117,14 @@ fn GlyphFragment::planned(
     styles,
     args,
     planned => planned.map(PlannedGlyph::copy),
-    planned => planned is Some(planned) && planned.glyph.cacheable(),
+    planned => {
+      match planned {
+        Some(planned) => planned.glyph.cacheable()
+        None => true
+      }
+    },
     engine => {
+      math_glyph_memo_counts[1] += 1
       GlyphFragment::planned_impl(
         engine, styles, text, class, math_size, stretch,
       )
@@ -163,6 +170,22 @@ fn GlyphFragment::planned_impl(
 }
 
 ///|
+/// The calls of [GlyphFragment::planned] and those that were computed
+/// (for [math_glyph_memo_stats]).
+let math_glyph_memo_counts : FixedArray[Int32] = [0, 0]
+
+///|
+/// How many glyph plans ([GlyphFragment::planned]) were found in the store
+/// and how many were computed since the process started (for tests and
+/// measurements). A call without memoization counts as computed.
+pub fn math_glyph_memo_stats() -> (Int32, Int32) {
+  (
+    math_glyph_memo_counts[0] - math_glyph_memo_counts[1],
+    math_glyph_memo_counts[1],
+  )
+}
+
+///|
 /// The store of [GlyphFragment::base] (upstream: `#[comemo::memoize]`).
 let base_memo : @library.StyledMemo[
   GlyphFragment?,
@@ -199,7 +222,12 @@ fn GlyphFragment::base(
     styles,
     args,
     glyph => glyph.map(GlyphFragment::copy),
-    glyph => glyph is Some(glyph) && glyph.cacheable(),
+    glyph => {
+      match glyph {
+        Some(glyph) => glyph.cacheable()
+        None => true
+      }
+    },
     engine => {
       guard math_shape(engine.world, styles, features, text) is Some(shaped) else {
         return None
