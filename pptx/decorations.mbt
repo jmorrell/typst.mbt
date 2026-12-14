@@ -38,19 +38,8 @@ fn Decorations::draws_at(
   children : Array[Child],
   i : Int32,
 ) -> Bool {
-  self.decorated(children, i) is Some(_)
-}
-
-///|
-/// The index of the text item that child `i` of a block decorates, if it is
-/// a decoration's shape (see `draws_at`).
-fn Decorations::decorated(
-  self : Decorations,
-  children : Array[Child],
-  i : Int32,
-) -> Int32? {
   guard children[i] is Leaf({ item: Shape(shape, _), pos, region, .. }) else {
-    return None
+    return false
   }
   let x0 = pos.x.to_pt()
   let x1 = match shape.geometry {
@@ -58,7 +47,7 @@ fn Decorations::decorated(
     Rect(size) if self.highlight &&
       shape.fill is Some(_) &&
       shape.stroke is None => x0 + size.x.to_pt()
-    _ => return None
+    _ => return false
   }
   let tol = 0.01
   for step in [-1, 1] {
@@ -72,7 +61,7 @@ fn Decorations::decorated(
           if physical_equal(other, region) &&
             @cmp.minimum(x0, x1) >= start - tol &&
             @cmp.maximum(x0, x1) <= start + text.width().to_pt() + tol {
-            return Some(j)
+            return true
           }
           break
         }
@@ -81,28 +70,5 @@ fn Decorations::decorated(
       }
     }
   }
-  None
-}
-
-///|
-/// The strokes of the underlines layout drew under each text item of a
-/// block, by the item's index: the lines below its baseline (a strike is
-/// above). They are what Typst draws, the stroke folded with its set rules
-/// and resolved where the underline is; none where nothing is drawn (a
-/// show rule that replaces the underline).
-fn Decorations::underlines(
-  self : Decorations,
-  children : Array[Child],
-) -> Map[Int32, @library.FixedStroke] {
-  let found : Map[Int32, @library.FixedStroke] = Map([])
-  guard self.lines else { return found }
-  for i, child in children {
-    if child is Leaf({ item: Shape({ stroke: Some(stroke), .. }, _), pos, .. }) &&
-      self.decorated(children, i) is Some(j) &&
-      children[j] is Leaf({ pos: at, .. }) &&
-      pos.y > at.y {
-      found[j] = stroke
-    }
-  }
-  found
+  false
 }

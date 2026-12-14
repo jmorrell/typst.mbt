@@ -1627,17 +1627,9 @@ fn run_style(item : Item) -> RunStyle {
       1 => 30
       _ => 0
     },
-    underline: item.ctx.underline,
-    underline_color: if item.ctx.underline {
-      item.underline_color
-    } else {
-      None
-    },
-    underline_width: if item.ctx.underline {
-      item.underline_width
-    } else {
-      None
-    },
+    underline: item.underline,
+    underline_color: item.underline_color,
+    underline_width: item.underline_width,
     strike: item.ctx.strike,
     highlight: item.ctx.highlight,
     link: item.ctx.link,

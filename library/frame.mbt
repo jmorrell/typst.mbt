@@ -817,6 +817,13 @@ pub(all) enum Mark {
   /// how far down its glyphs are from that baseline: the text's baseline
   /// shift (`text(baseline:)`), which each glyph takes.
   InlineEquation(Axes[Abs], Abs, Abs, Abs)
+  /// The next item of the frame is text that layout underlines with this
+  /// stroke (`ShapedText::build`): its paint and thickness as `decorate`
+  /// draws the line, the innermost underline's where several are. The
+  /// mark is there where evasion leaves no piece of the line under the
+  /// text (a descender alone), and not where no underline applies (a show
+  /// rule replaced it). `Frame::hide` drops it with its text.
+  Underline(FixedStroke)
 }
 
 ///|

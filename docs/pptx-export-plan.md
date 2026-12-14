@@ -627,14 +627,16 @@ XML.
     recognised by adjacency: a horizontal line (or, in a highlight, a filled
     unstroked rect) next to a text item in the same region that spans the
     shape's x range. They are then skipped, so they aren't drawn twice.
-    PowerPoint has no overline: it warns and is dropped. An underline
-    keeps the paint and thickness of the line layout draws (its stroke
-    folded with its set rules, an em thickness at the underline's size)
-    as the run's underline fill (`uFill`) and line width (`uLn`, scaled
-    with the text, at most DrawingML's 1584pt), where they are not what
-    PowerPoint draws itself: the text's colour and the font's thickness.
-    Reading the drawn line, not the element, a hidden underline or one a
-    show rule replaces has none, nor warns. Its offset,
+    PowerPoint has no overline: it warns and is dropped. Text is
+    underlined where layout says it is (`Mark::Underline`, before each
+    text item it underlines), so a show rule that replaces an underline
+    leaves none; an equation, which has no mark, where it is in one. The
+    mark gives the stroke layout draws with (folded with its set rules,
+    an em thickness at the underline's size, on each line and under a
+    descender the line evades), kept as the run's underline fill
+    (`uFill`) and line width (`uLn`, scaled with the text, at most
+    DrawingML's 1584pt) where they are not what PowerPoint draws itself:
+    the text's colour and the font's thickness. Its offset,
     extent, dash and evasion of descenders are not kept, nor a strike's
     stroke (DrawingML has none).
   - A highlight takes the fill of the first filled shape inside it, and its

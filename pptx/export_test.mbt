@@ -443,6 +443,71 @@ test "an underline keeps its stroke's colour and thickness" {
 }
 
 ///|
+test "an underline is where layout draws it, on each run it underlines" {
+  // Layout says which text it underlines and with what: a line wrapped
+  // under a background underline, a descender the line evades, lowered
+  // text keep the stroke; a show rule that replaces the underline leaves
+  // none, nor does gradient text with an underline of its own paint.
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 140pt, height: 300pt, margin: 10pt)
+      #|#underline(background: true, stroke: 2pt + red)[A longer first line \ Short]
+      #|
+      #|#underline(stroke: 2pt + red)[a#text(fill: blue)[g]b]
+      #|
+      #|#underline(stroke: red + 2pt, evade: false)[up #text(baseline: 2pt)[down]]
+      #|
+      #|#[#show underline: it => it.body
+      #|#underline(stroke: red)[replaced]]
+      #|
+      #|#text(fill: gradient.linear(red, blue))[#underline[grad]]
+    ),
+  )
+  debug_inspect(
+    warnings,
+    content=(
+      #|[
+      #|  "PPTX export does not support gradients on text yet",
+      #|  "PowerPoint cannot raise or lower text in a line without making it smaller",
+      #|]
+    ),
+  )
+  let xml = slide_xml(deck.unwrap(), 0)
+  inspect(
+    xml
+    .split("<a:r>")
+    .drop(1)
+    .map(r => {
+      let r = r.to_owned()
+      let text = between(r, "<a:t>", "</a:t>")
+      let u = if r.contains(" u=\"sng\"") { "u" } else { "-" }
+      let line = if r.contains("<a:uLn") {
+        " <a:uLn" + between(r, "<a:uLn", "/>") + "/>"
+      } else {
+        ""
+      }
+      let fill = if r.contains("<a:uFill>") {
+        " " + between(between(r, "<a:uFill>", "</a:uFill>"), "val=\"", "\"")
+      } else {
+        ""
+      }
+      "\{text}: \{u}\{line}\{fill}"
+    })
+    .join("\n"),
+    content=(
+      #|A longer first line: u <a:uLn w="25400"/> FF4136
+      #|Short: u <a:uLn w="25400"/> FF4136
+      #|a: u <a:uLn w="25400"/> FF4136
+      #|g: u <a:uLn w="25400"/> FF4136
+      #|b: u <a:uLn w="25400"/> FF4136
+      #|up down: u <a:uLn w="25400"/> FF4136
+      #|replaced: -
+      #|grad: u
+    ),
+  )
+}
+
+///|
 test "text properties stay within DrawingML's ranges" {
   let (deck, _, _) = export_markup(
     (

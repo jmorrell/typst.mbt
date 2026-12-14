@@ -683,6 +683,11 @@ fn ShapedText::build(
       frame.push(pos, Text(item))
     } else {
       // Apply line decorations.
+      // The underline's stroke, for exporters (not upstream; see
+      // `@library.Mark`).
+      if underline_stroke(decos, item) is Some(stroke) {
+        frame.push(pos, Mark(Underline(stroke)))
+      }
       frame.push(pos, Text(item))
       for deco in decos {
         decorate(frame, deco, item, width, shift, pos)

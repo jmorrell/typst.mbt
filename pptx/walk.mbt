@@ -54,6 +54,9 @@ priv struct PageModel {
   /// drawn item, by its place in the drawing order, along its frame's
   /// vertical.
   shifts : Array[Double]
+  /// The stroke layout underlines each drawn item with
+  /// (`@library.Mark::Underline`), by its place in the drawing order.
+  underlines : Array[@library.FixedStroke?]
 }
 
 ///|
@@ -162,6 +165,8 @@ priv struct Walker {
   /// `PageModel::shifts` of the current page, and the shifts open.
   shifts : Array[Double]
   open_shifts : Array[Double]
+  /// `PageModel::underlines` of the current page.
+  underlines : Array[@library.FixedStroke?]
 }
 
 ///|
@@ -190,6 +195,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     downs: [],
     shifts: [],
     open_shifts: [],
+    underlines: [],
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -220,6 +226,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         extents: walker.extents.copy(),
         downs: walker.downs.copy(),
         shifts: walker.shifts.copy(),
+        underlines: walker.underlines.copy(),
       }
     })
     .collect()
@@ -250,6 +257,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.downs.clear()
   self.shifts.clear()
   self.open_shifts.clear()
+  self.underlines.clear()
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -307,6 +315,8 @@ fn Walker::visit_frame(
   frame : @library.Frame,
   region : Region,
 ) -> Unit {
+  // The stroke the next item is underlined with (`Mark::Underline`).
+  let mut underline = None
   for entry in frame.items() {
     let (pos, item) = entry
     match item {
@@ -442,6 +452,7 @@ fn Walker::visit_frame(
             _ => ()
           }
         }
+      Mark(Underline(stroke)) => underline = Some(stroke)
       // Room has no place in the drawing order.
       Mark(Hidden(_, _) | InlineEquation(_, _, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
@@ -452,6 +463,8 @@ fn Walker::visit_frame(
         self.lines.push(self.open_lines.copy())
         self.downs.push(down(region, pos))
         self.shifts.push(self.open_shifts.fold(init=0.0, (a, b) => a + b))
+        self.underlines.push(if item is Text(_) { underline } else { None })
+        underline = None
         self.drawn += 1
       }
     }
