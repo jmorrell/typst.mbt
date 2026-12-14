@@ -51,10 +51,7 @@ fn omml_of(
 ) -> @xml.XmlElement {
   let display = text.display
   guard display else { return element("oMath", omml_nodes(formula, text)) }
-  let lines = match formula {
-    Aligned(lines) if !lines.iter().any(has_align_point) => lines
-    formula => [formula]
-  }
+  let lines = display_lines(formula)
   // Typst centres each line; `centerGroup` would line them up at the left.
   let jc = match align {
     Left => "left"
@@ -69,6 +66,17 @@ fn omml_of(
       ..lines.map(line => node("oMath", omml_nodes(line, text))),
     ],
   )
+}
+
+///|
+/// The lines of a display equation (`m:oMathPara`), each an `m:oMath`:
+/// lines without alignment points are lines of their own; with them, one
+/// equation array (`m:eqArr`), Word's form.
+fn display_lines(formula : Formula) -> Array[Formula] {
+  match formula {
+    Aligned(lines) if !lines.iter().any(has_align_point) => lines
+    formula => [formula]
+  }
 }
 
 ///|

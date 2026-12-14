@@ -28,8 +28,8 @@ fn finalize(
 
   // Stack the lines into one frame per region.
   let frames = []
-  for line in lines {
-    frames.push(commit(engine, p, line, width, region.y, locator))
+  for index, line in lines {
+    frames.push(commit(engine, p, line, index, width, region.y, locator))
   }
   @library.Fragment::frames(frames)
 }

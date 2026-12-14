@@ -57,7 +57,7 @@ test "PowerPoint rounds an exact line and the distance to its baseline to whole 
 }
 
 ///|
-test "a display equation's line is its font's about its baseline, or its ink's" {
+test "a display equation's line is its font's about its baseline, or its extent's" {
   let size = 20.0
   let near = (a : (Double, Double), b : (Double, Double)) => {
     (a.0 - b.0).abs() < 1.0e-9 && (a.1 - b.1).abs() < 1.0e-9
@@ -66,21 +66,70 @@ test "a display equation's line is its font's about its baseline, or its ink's" 
   // whole points (18.67, so 19) below its top.
   assert_true(
     near(
-      math_line(100.0, 100.0, (90.0, 100.0), size),
+      math_line(100.0, 100.0, (90.0, 100.0, 1), size),
       (81.0, 100.0 + math_descent * size),
     ),
   )
-  // A script that reaches higher grows the line to its ink and headroom
-  // (3pt).
+  // A script that reaches higher grows the line to its ink: PowerPoint
+  // leaves no leading above scripts.
   assert_true(
     near(
-      math_line(100.0, 100.0, (80.5, 100.0), size),
-      (77.0, 100.0 + math_descent * size),
+      math_line(100.0, 100.0, (80.5, 100.0, 1), size),
+      (80.0, 100.0 + math_descent * size),
     ),
   )
-  // `1/2`: the ink is taller than a line about any baseline in it, and the
-  // baseline that a stacked numerator gives the line does not count.
-  assert_true(near(math_line(78.0, 78.0, (65.0, 107.0), size), (62.0, 107.0)))
+  // `1/2`, with its leading: the extent is taller than a line about any
+  // baseline in it, so the line is its ink alone, whatever its baseline
+  // (measured: `equations` p1).
+  assert_true(
+    near(math_line(78.0, 78.0, (62.0, 107.0, 1), size), (62.0, 107.0)),
+  )
+  // Two rows (`$ 1/2 \\ x $`) have baselines: the first is whole points
+  // below the top, the last's descent below.
+  assert_true(
+    near(
+      math_line(78.0, 110.0, (62.0, 112.0, 2), size),
+      (78.0 - 19.0, 110.0 + math_descent * size),
+    ),
+  )
+}
+
+///|
+test "a line spaced by percentage grows above until its part below is a quarter" {
+  // Measured in PowerPoint 16.115 with Aptos at 32pt, its baselines on
+  // whole points (so the model is checked within 0.6 and 0.8pt): above
+  // and below the baseline of a line single spaced, the line at 109% or
+  // 120%, and PowerPoint's.
+  let cases = [
+    // Text: 0.9 and 0.3em; below is a quarter of the line.
+    (28.8, 9.6, 1.2, 35.12, 11.32),
+    // `1/2`: its denominator reaches below a quarter of the line single
+    // spaced, and keeps a quarter of the growth.
+    (37.94, 16.0, 1.2, 46.12, 19.44),
+    // `1/(1 + 1/x)`: its denominator reaches below a quarter of the line
+    // spaced, which grows above alone.
+    (37.94, 31.25, 1.09, 44.0, 31.73),
+    (37.94, 31.25, 1.2, 52.12, 31.44),
+  ]
+  for case in cases {
+    let (above, below, m, powerpoint_above, powerpoint_below) = case
+    let (a, b) = spaced_line(above, below, m)
+    assert_true((a + b - m * (above + below)).abs() < 1.0e-9)
+    assert_true((a - powerpoint_above).abs() < 0.6)
+    assert_true((b - powerpoint_below).abs() < 0.8)
+  }
+  // Its part below is a quarter of the line where that is more than what
+  // it was and a quarter of the growth.
+  debug_inspect(spaced_line(40.0, 5.0, 1.2), content="(40.5, 13.5)")
+  // The part below jumps where it falls under a quarter of the line, as
+  // measured on both sides (`1/2` above: 16.6pt at 109%, 19.4pt at 120%).
+  // A line 40pt high single spaced is 48pt at 120%: 12pt below its
+  // baseline stays, 11.5pt becomes 13.5.
+  debug_inspect(spaced_line(28.0, 12.0, 1.2), content="(36, 12)")
+  debug_inspect(spaced_line(28.5, 11.5, 1.2), content="(34.5, 13.5)")
+  // Single spaced, a line is as it is, even when its part below is less
+  // than a quarter.
+  debug_inspect(spaced_line(40.0, 5.0, 1.0), content="(40, 5)")
 }
 
 ///|
@@ -199,6 +248,118 @@ test "a long paragraph just under a heading leaves it the title" {
     content=(
       #|box 10,4.93 280x20 heading [title]
       #|box 10,17.18 280x144
+      #|
+    ),
+  )
+}
+
+///|
+test "the spacing search finds what trying every percentage finds" {
+  // Lines of text and of tall equations, against every thousandth from
+  // 100% to the most: the search is exact, ties going to the larger.
+  let cases : Array[(Array[LineMath], Array[Double], Double)] = [
+    (
+      [
+        { largest: 20.0, reach: Some((40.0, 6.0)), },
+        { largest: 20.0, reach: None, },
+      ],
+      [0.0, 24.1],
+      105.0,
+    ),
+    (
+      [
+        { largest: 11.0, reach: None, },
+        { largest: 11.0, reach: Some((20.0, 14.0)), },
+        { largest: 11.0, reach: None, },
+      ],
+      [0.0, 30.0, 44.0],
+      112.0,
+    ),
+    (
+      [
+        { largest: 11.0, reach: Some((9.0, 2.5)), },
+        { largest: 11.0, reach: Some((9.0, 2.5)), },
+      ],
+      [0.0, 14.66],
+      111.06,
+    ),
+    (
+      [
+        { largest: 12.0, reach: Some((30.0, 30.0)), },
+        { largest: 12.0, reach: None, },
+        { largest: 12.0, reach: Some((8.0, 12.0)), },
+      ],
+      [0.0, 50.0, 70.0],
+      130.0,
+    ),
+  ]
+  for case in cases {
+    let (math, typst, most) = case
+    let spans = math.map(_ => 1)
+    let empties = math.map(line => line.largest)
+    let pitch = typst[1] - typst[0]
+    let spread = (k : Int32) => {
+      let set = set_lines(
+        math,
+        spans,
+        empties,
+        pitch,
+        Some(k.to_double() / 1000.0),
+      )
+      let errors = typst.mapi((i, y) => y - set.baselines[i])
+      errors.fold(init=-@double.infinity, @cmp.maximum) -
+      errors.fold(init=@double.infinity, @cmp.minimum)
+    }
+    let last = (most * 1000.0).round().to_int()
+    let mut best = last
+    for k in 100_000..<=last {
+      let s = spread(k)
+      if s < spread(best) - 1.0e-6 || (s <= spread(best) + 1.0e-6 && k > best) {
+        best = k
+      }
+    }
+    let found = nearest_percent(typst, math, spans, empties, pitch, most)
+    assert_true(
+      (spread((found * 1000.0).round().to_int()) - spread(best)).abs() <= 1.0e-6,
+      msg="\{found} against \{best.to_double() / 1000.0}",
+    )
+    assert_eq((found * 1000.0).round().to_int(), best)
+  }
+}
+
+///|
+test "empty lines between all the lines keep Typst's baselines" {
+  // Every gap holds an empty line (`marked_span`): the pitch is a gap's
+  // share of a line, and PowerPoint's lines, empty ones too, are a pitch
+  // apart.
+  let cases = [
+    "A \\ \\ B \\ \\ C", "#set par(leading: 1.5em)\nA \\ \\ B", "#set text(size: 16pt)\n#text(size: 32pt)[Result] \\ \\ Next",
+  ]
+  let out = StringBuilder()
+  for markup in cases {
+    let (document, plan) = planned(
+      "#set page(width: 300pt, height: 300pt, margin: 10pt)\n" + markup,
+    )
+    let typst = typst_baselines(document)
+    guard plan.slides[0].shapes is [shape] && shape.text() is Some(text) else {
+      fail("one text box")
+    }
+    guard text.paragraphs is [par] else { fail("one paragraph") }
+    let pitch = par.line_spacing
+    let top = text.y.to_double() / emu_per_pt
+    let most = typst
+      .mapi((k, y) => {
+        (top + exact_above(pitch) + (2 * k).to_double() * pitch - y).abs()
+      })
+      .fold(init=0.0, @cmp.maximum)
+    out.write_string("\{typst.length()} lines, \{most < 1.0}\n")
+  }
+  inspect(
+    out.to_string(),
+    content=(
+      #|3 lines, true
+      #|2 lines, true
+      #|2 lines, true
       #|
     ),
   )
