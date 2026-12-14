@@ -1979,14 +1979,14 @@ test "text reads in the order of the levels layout set it at" {
   // Spacing between texts in both directions is a space, also between
   // equations, and between a mark and the next letter. An equation shown
   // as text reads as its parts were set in a row, right-to-left text in it
-  // in its order. Two boxes (or a box and text, also boxes in a box) that
-  // Typst sets apart, as text read the other way around them does not
-  // join them (numbers and punctuation between them, a number before),
-  // are kept apart with a mark of the paragraph's direction, and so is an
-  // equation or a box right after a number in Arabic; not where a space
-  // parts them anyway, nor in a box read against its line. A box's words
-  // and a stack's child are one object between gaps; a box's fill makes
-  // no gap but where it is between drawn neighbours.
+  // in its order. Where PowerPoint's bidi algorithm, which has no
+  // embeddings and reads a box as its text, would draw items in another
+  // order than Typst (two boxes that Typst sets apart, as text read the
+  // other way around them does not join them; numbers in boxes; an
+  // equation after a number in Arabic; words parted by hidden text), a
+  // mark keeps them apart. A box's words and a stack's child are one
+  // object between gaps, also in a box; a box's fill makes no gap but
+  // where it is between drawn neighbours, measured there.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2119,6 +2119,24 @@ test "text reads in the order of the levels layout set it at" {
       #|#text(lang: "ar")[اضغط #box(fill: yellow)[Save]، #box(fill: aqua)[Cancel] هنا]
       #|
       #|#text(lang: "ar")[مثال 1 #box(fill: yellow, inset: 2pt)[Save] 2 هنا]
+      #|
+      #|#text(lang: "ar")[التحديث Windows #text(fill: red)[11] #box[Beta] Android 15 هنا]
+      #|
+      #|#text(lang: "ar")[اضغط هنا \
+      #|#box(fill: yellow)[Save] #box(fill: aqua)[Cancel] \
+      #|اضغط هنا]
+      #|
+      #|#text(lang: "ar")[#box(fill: yellow)[12]:#box(fill: aqua)[10]]
+      #|
+      #|#text(lang: "ar")[الحالة #box[#box[Build *42*]#h(0.5em)#box[Passed]] هنا]
+      #|
+      #|#text(lang: "ar")[الحالة #box[#stack(dir: rtl, spacing: 6pt, [99 USD], [Windows 11])] هنا]
+      #|
+      #|#text(lang: "ar")[الحالة #box[#text(lang: "en")[Result $1/2$]]#h(0.5em)#box[Done]]
+      #|
+      #|#text(lang: "ar")[$ a + #text(lang: "ar")[أول ثاني] + #highlight[x] $]
+      #|
+      #|Press #box(fill: yellow)[#text(lang: "ar")[حفظ]] 2026 here
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2182,7 +2200,7 @@ test "text reads in the order of the levels layout set it at" {
       #|rtl: الطول 3 km الجديد و 3‏km و 2‏π
       #|ltr: Translation: לפני 3 ימים in English.
       #|rtl: المسافة 3 km و 1 2
-      #|rtl: الرمز 1 2
+      #|rtl: الرمز 1 ‏2
       #|rtl: مثال 3‏km و 3 km و 2‏π اليوم
       #|ltr: Distance: المسافة 3km هنا.
       #|ltr: See قبل 3 أيام here.
@@ -2191,9 +2209,9 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: سلام عليكم
       #|rtl: Knuth, Donald — كتاب
       #|rtl: سلامHello world
-      #|ltr: Terms: שלום עולם.
+      #|ltr: Terms: שלום ‎עולם.
       #|ltr: See 1 2 here.
-      #|rtl: مثال 1: 1 2
+      #|rtl: مثال 1: 1 ‏2
       #|ltr: ab אבef
       #|ltr: שלום עולם – hello
       #|rtl: جرّب iOS!
@@ -2201,8 +2219,8 @@ test "text reads in the order of the levels layout set it at" {
       #|rtl: 2‏f هنا و 3‏f
       #|ltr: Hello قبل ا world
       #|rtl: قبل i OS بعد
-      #|ltr: See قبل بعد here.
-      #|rtl: الرمز 1234
+      #|ltr: See قبل ‎بعد here.
+      #|rtl: الرمز 12‏34
       #|rtl: النص Type مرحبا here
       #|rtl: abc def نص
       #|rtl: اضغط Save ‏Cancel هنا
@@ -2219,6 +2237,15 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: This is قبل مهم بعد in English.
       #|rtl: اضغط Save، ‏Cancel هنا
       #|rtl: مثال 1 Save ‏2 هنا
+      #|rtl: التحديث Windows 11 Beta Android 15 هنا
+      #|rtl: اضغط هناSave ‏Cancel
+      #|rtl: اضغط هنا
+      #|rtl: 12:‏10
+      #|rtl: الحالة Build 42 ‏Passed هنا
+      #|rtl: الحالة Windows 11 99 USD هنا
+      #|rtl: الحالة Result 12 ‏Done
+      #|rtl: 𝑎 +أول ثاني+ x
+      #|ltr: Press حفظ‎ 2026 here
     ),
   )
 }

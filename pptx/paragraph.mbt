@@ -1093,7 +1093,9 @@ fn analyse(
     // paragraph's one piece.
     let mut opens = !display && line.reads_rtl != rtl && open is None
     let spaced = line.spaced()
-    let parted = line.parted(i == 0, i == n - 1)
+    // Where each item's text is in the paragraph's, for `settle_order`.
+    let line_from = piece_chars(pieces)
+    let placed : Array[(Int32, Int32, Int32, RunStyle)] = []
     let adjacent = line.adjacent()
     // The copies of a `repeat` keep the pitch Typst set them at: the room
     // after a copy is the letter spacing of its last character (`Fill`).
@@ -1144,10 +1146,10 @@ fn analyse(
       }
       if !empty(item) && b >= 0 && !line.logical[b].ctx.label {
         let before = line.logical[b]
-        let image = if adjacent(before, item) is Some(_) {
-          image_gap(unit.holes, line, before, item)
-        } else {
-          None
+        // Measured where the two are next to each other.
+        let image = match adjacent(before, item) {
+          Some((_, l, r)) => image_gap(unit.holes, line, l, r)
+          None => None
         }
         match image {
           Some(width) =>
@@ -1249,10 +1251,7 @@ fn analyse(
         open = Some(mark)
         opens = false
       }
-      if parted[j] {
-        let mark = if line.reads_rtl { '\u{200F}' } else { '\u{200E}' }
-        pieces.push(Run(mark.to_string(), mark_style(style)))
-      }
+      let item_from = piece_chars(pieces)
       match equation {
         Some(equation) => {
           equation.placed = true
@@ -1298,6 +1297,21 @@ fn analyse(
           }
         }
       }
+      let item_to = piece_chars(pieces)
+      if item_to > item_from {
+        let rank = line.items
+          .search_by(x => physical_equal(x, item))
+          .unwrap_or(j)
+        placed.push((item_from, item_to, rank, mark_style(style)))
+      }
+    }
+    if !display &&
+      (
+        rtl ||
+        line.reads_rtl ||
+        line.logical.iter().any(item => item.level % 2 == 1)
+      ) {
+      settle_order(pieces, rtl, line_from, placed)
     }
     guard i < n - 1 else { break }
     // PowerPoint breaks an equation's lines itself, where the box wraps.
@@ -1881,6 +1895,183 @@ fn push_run(pieces : Array[Piece], text : String, style : RunStyle) -> Unit {
       !is_mark(prev) &&
       !is_mark(text) => pieces[pieces.length() - 1] = Run(prev + text, style)
     _ => pieces.push(Run(text, style))
+  }
+}
+
+///|
+/// The characters of pieces as PowerPoint reads them (`settle_order`): an
+/// equation is one object it sets left to right (OMML has no direction),
+/// a line break a line separator.
+fn piece_text(piece : Piece) -> String {
+  match piece {
+    Run(text, _) => text
+    LineBreak(_) => "\u{2028}"
+    Math(_, _) => "x"
+  }
+}
+
+///|
+/// The number of characters (code points) of pieces' text.
+fn piece_chars(pieces : Array[Piece]) -> Int32 {
+  pieces.iter().fold(init=0, (n, piece) => n + piece_text(piece).iter().count())
+}
+
+///|
+/// Directional marks (LRM, RLM) before items of a line where PowerPoint,
+/// reading the paragraph's text with the bidi algorithm and no embedding
+/// levels (it has none), would draw them in another order than Typst. Each
+/// of `items` is the characters of one item's text in the pieces', from
+/// `from` on, its place from the left in Typst's line and the style a mark
+/// before it takes. A mark goes where it brings the most items to Typst's
+/// order, as long as one does: layout reads an inline box as one neutral
+/// character, which PowerPoint cannot know (two English buttons in Arabic
+/// would else be one run with each one's text on the other's background).
+/// Items of neutrals only do not count: Typst may set a bracket in a run
+/// of the other direction, mirrored, where PowerPoint sets it outside.
+fn settle_order(
+  pieces : Array[Piece],
+  rtl : Bool,
+  from : Int32,
+  items : Array[(Int32, Int32, Int32, RunStyle)],
+) -> Unit {
+  guard items.length() > 1 else { return }
+  let chars : Array[Char] = pieces
+    .iter()
+    .flat_map(piece => piece_text(piece).iter())
+    .collect()
+  let level = if rtl { @bidi.Level::rtl() } else { @bidi.Level::ltr() }
+  // Items of punctuation only look the same on either side, mirrored, and
+  // an item is where its letters and digits are.
+  let is_strong = (c : Char) => @bidi.bidi_class(c) is (L | R | AL | EN | AN)
+  let strong = items.map(item => chars[item.0:item.1].iter().any(is_strong))
+  // The pairs of items PowerPoint draws in the other order than Typst,
+  // with marks at the given characters (each before the one there).
+  let wrong = (marks : Array[(Int32, Char)]) => {
+    let text = StringBuilder()
+    let mut m = 0
+    // Each character's place in the text with the marks.
+    let at = Array::make(chars.length() + 1, 0)
+    for k, c in chars {
+      while m < marks.length() && marks[m].0 == k {
+        text.write_char(marks[m].1)
+        m += 1
+      }
+      at[k] = k + m
+      text.write_char(c)
+    }
+    at[chars.length()] = chars.length() + marks.length()
+    let text = text.to_string()
+    let info = @bidi.BidiInfo::new(text, Some(level))
+    // UTF-8 offsets of the characters, as the algorithm counts.
+    let bytes = [0]
+    for c in text {
+      let n = c.to_int()
+      let len = if n < 0x80 {
+        1
+      } else if n < 0x800 {
+        2
+      } else if n < 0x10000 {
+        3
+      } else {
+        4
+      }
+      bytes.push(bytes[bytes.length() - 1] + len)
+    }
+    let (start, end) = (at[from], text.iter().count())
+    guard info.paragraphs.search_by(para => {
+        para.range.start <= bytes[start] && bytes[start] < para.range.end
+      })
+      is Some(p) else {
+      return 0
+    }
+    let para = info.paragraphs[p]
+    let line : @bidi.Range = {
+      start: bytes[start],
+      end: @cmp.minimum(bytes[end], para.range.end),
+    }
+    let levels = info.reordered_levels_per_char(para, line)
+    let last = levels.length().min(end)
+    let visual = @bidi.BidiInfo::reorder_visual(levels[start:last])
+    let place = Array::make(visual.length(), 0)
+    for v, logical in visual {
+      place[logical] = v
+    }
+    let left = items.map(item => {
+      let mut x = place.length()
+      for c in item.0..<item.1 {
+        let k = at[c] - start
+        if is_strong(chars[c]) && k >= 0 && k < place.length() {
+          x = x.min(place[k])
+        }
+      }
+      x
+    })
+    let mut count = 0
+    for a in 0..<items.length() {
+      for b in (a + 1)..<items.length() {
+        if strong[a] &&
+          strong[b] &&
+          (left[a] < left[b]) != (items[a].2 < items[b].2) {
+          count += 1
+        }
+      }
+    }
+    count
+  }
+  let marks : Array[(Int32, Char)] = []
+  let mut now = wrong(marks)
+  while now > 0 {
+    let mut best : ((Int32, Char), Int32)? = None
+    for k in 1..<items.length() {
+      guard strong[k] else { continue }
+      let at = items[k].0
+      guard !marks.iter().any(mark => mark.0 == at) else { continue }
+      for mark in ['\u{200F}', '\u{200E}'] {
+        let tried = marks.copy()
+        tried.push((at, mark))
+        tried.sort_by_key(mark => mark.0)
+        let n = wrong(tried)
+        if n < now && (best is None || (best is Some((_, m)) && n < m)) {
+          best = Some(((at, mark), n))
+        }
+      }
+    }
+    guard best is Some((mark, n)) else { break }
+    marks.push(mark)
+    marks.sort_by_key(mark => mark.0)
+    now = n
+  }
+  // Into the pieces, from the end.
+  for mark in marks.rev_iter() {
+    let (at, c) = mark
+    let style = items.search_by(item => item.0 == at).map(k => items[k].3)
+    guard style is Some(style) else { continue }
+    let mut seen = 0
+    for p, piece in pieces {
+      let len = piece_text(piece).iter().count()
+      if seen + len > at || seen == at {
+        let inner = at - seen
+        if inner > 0 && piece is Run(text, run_style) {
+          let cut = text.offset_of_nth_char(inner).unwrap_or(text.length())
+          pieces[p] = Run(
+            text.exact_view(start=0, end=cut).to_owned(),
+            run_style,
+          )
+          pieces.insert(p + 1, Run(c.to_string(), style))
+          pieces.insert(
+            p + 2,
+            Run(
+              text.exact_view(start=cut, end=text.length()).to_owned(),
+              run_style,
+            ),
+          )
+        } else {
+          pieces.insert(p, Run(c.to_string(), style))
+        }
+        break
+      }
+      seen += len
+    }
   }
 }
 

@@ -333,7 +333,8 @@ XML.
     its neighbours' direction when those agree (N1), otherwise the
     paragraph's. Items next to each other in reading order have a space
     for the gap between them where they are next to each other on the
-    line, an equation's items, a box's and a stack child's each as one
+    line, an equation's items and a paragraph's in the deepest one two
+    items share (a box's, a stack child's, also in a box) each as one
     object and items that show nothing (a ligature's or a diacritic's
     empty mark) as none; an image's room is a gap only between such
     neighbours too:
@@ -343,19 +344,18 @@ XML.
     of two styles in Arabic text that the bidi algorithm reversed around
     `h` between them, `12#h(0.3em)#strong[3]4`), the space is lost.
   - Layout reads an inline box (and an equation) as one neutral
-    character: it goes with the text around it only where that reads one
-    way on both sides (rule N1, numbers counting as right to left but at
-    level 0). Where two boxes (or a box and text) that PowerPoint would
-    make one run of (both read against the paragraph, a number taking the
-    letters before it, rule W7, or a number right before letters) are set
-    apart in Typst, a mark of the line's direction goes between them, in
-    the deepest paragraph the two share where it is read the line's way
-    (`Line::parted`): two English buttons in Arabic,
+    character; PowerPoint reads the box's text, sets OMML left to right
+    and has no embeddings. After a line's text is set, the bidi algorithm
+    is run over the paragraph's text as PowerPoint would read it, and a
+    mark (LRM or RLM) goes before an item wherever it brings the most of
+    the line's items (by their letters and digits; punctuation looks the
+    same mirrored) to Typst's order, as long as one does
+    (`settle_order`): two English buttons in Arabic,
     `اضغط #box[Save] #box[Cancel] هنا`, would else be one left-to-right
-    run with their texts on each other's backgrounds. A line's ends count
-    as the paragraph's only on its first and last line. Boxes inside a
-    span read against the line cannot be set so: PowerPoint has no
-    embedding levels.
+    run with their texts on each other's backgrounds; so would numbers in
+    boxes, an equation after a number in Arabic and words that hidden
+    text parts. Boxes inside a span read against the line cannot always
+    be set so.
     The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item
