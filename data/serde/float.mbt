@@ -4,7 +4,10 @@
 ///|
 /// The shortest round-trip decimal digits and exponent of a finite, non-zero
 /// double: `|x| = 0.d1d2d3... * 10^point` (digits without leading or trailing
-/// zeros).
+/// zeros), as `ryu` and `zmij` choose them: the candidate closest to `x`,
+/// and the even one of two equally close candidates (which needs at least
+/// 16 digits). Rust's `core::fmt` rounds such a tie up instead: see
+/// `format_display`.
 pub fn shortest_digits(x : Double) -> (String, Int32) {
   // MoonBit's `to_string` produces the shortest round-trip representation,
   // either as plain decimal or with an `e` exponent.
@@ -149,52 +152,11 @@ pub fn format_zmij(x : Double) -> String {
 }
 
 ///|
-/// Place the decimal point into `digits` (`0.digits * 10^point`), padding
-/// with zeros, and ensure at least `min_frac` fractional digits.
-fn place_point(digits : String, point : Int32, min_frac : Int32) -> String {
-  let buf = StringBuilder()
-  let n = digits.length()
-  if point <= 0 {
-    buf.write_string("0.")
-    for _ in 0..<-point {
-      buf.write_char('0')
-    }
-    buf.write_string(digits)
-  } else if point >= n {
-    buf.write_string(digits)
-    for _ in 0..<(point - n) {
-      buf.write_char('0')
-    }
-    if min_frac > 0 {
-      buf.write_char('.')
-      for _ in 0..<min_frac {
-        buf.write_char('0')
-      }
-    }
-  } else {
-    buf.write_string(digits.unsafe_substring(start=0, end=point))
-    buf.write_char('.')
-    buf.write_string(digits.unsafe_substring(start=point, end=n))
-  }
-  buf.to_string()
-}
-
-///|
 /// Rust's `impl Display for f64` (`{}`): shortest round-trip digits, never
-/// using exponent notation.
+/// using exponent notation. Unlike `ryu` and `zmij`, `core::fmt` rounds an
+/// exact tie between two shortest candidates up.
 pub fn format_display(x : Double) -> String {
-  if x.is_nan() {
-    return "NaN"
-  }
-  let sign = if is_negative(x) { "-" } else { "" }
-  if x.is_inf() {
-    return sign + "inf"
-  }
-  if x == 0.0 {
-    return sign + "0"
-  }
-  let (digits, point) = shortest_digits(x)
-  sign + place_point(digits, point, 0)
+  @rust_fmt.rust_display_f64(x)
 }
 
 ///|
@@ -202,31 +164,7 @@ pub fn format_display(x : Double) -> String {
 /// fractional part, and in exponent notation when `|x| < 1e-4` or
 /// `|x| >= 1e16`.
 pub fn format_debug(x : Double) -> String {
-  if x.is_nan() {
-    return "NaN"
-  }
-  let sign = if is_negative(x) { "-" } else { "" }
-  if x.is_inf() {
-    return sign + "inf"
-  }
-  if x == 0.0 {
-    return sign + "0.0"
-  }
-  let a = x.abs()
-  let (digits, point) = shortest_digits(x)
-  if a < 1.0e-4 || a >= 1.0e16 {
-    let exp = point - 1
-    let mantissa = if digits.length() == 1 {
-      digits
-    } else {
-      digits.unsafe_substring(start=0, end=1) +
-      "." +
-      digits.unsafe_substring(start=1, end=digits.length())
-    }
-    sign + mantissa + "e" + exp.to_string()
-  } else {
-    sign + place_point(digits, point, 1)
-  }
+  @rust_fmt.rust_debug_f64(x)
 }
 
 ///|
@@ -264,6 +202,17 @@ test "format_zmij" {
 
 ///|
 test "format_display_debug" {
+  // Exact ties between two shortest candidates, which Rust's `core::fmt`
+  // (flt2dec) rounds up and `shortest_digits` to even. 2^-25 is
+  // 2.98023223876953125e-8 (rustc 1.89 prints ...313), 5 * 2^-23 is
+  // 5.9604644775390625e-7.
+  let x = 4494592428115755008UL.reinterpret_as_double()
+  inspect(format_display(x), content="0.000000029802322387695313")
+  inspect(format_debug(x), content="2.9802322387695313e-8")
+  let y = 4513732726532079616UL.reinterpret_as_double()
+  inspect(format_display(y), content="0.0000005960464477539063")
+  inspect(format_debug(-y), content="-5.960464477539063e-7")
+
   inspect(format_display(1.0), content="1")
   inspect(format_display(1.0e21), content="1000000000000000000000")
   inspect(format_debug(1.0), content="1.0")
