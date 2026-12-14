@@ -1665,3 +1665,56 @@ test "an empty line's break is at its size, turned or with other edges" {
     ),
   )
 }
+
+///|
+test "a marker is drawn as Typst draws it" {
+  // PowerPoint draws a number in the font of its paragraph's first run, so
+  // a zero-width space in the number's font leads where the text's first
+  // run is in another; it draws a bullet that may be an emoji only as text
+  // (U+FE0E), and the others as they are.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(font: "Libertinus Serif")
+      #|+ `code` first
+      #|+ plain second
+      #|#list(marker: [▪])[square]
+      #|#list(marker: [✔])[check]
+      #|#list(marker: [•])[dot]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  inspect(
+    xml
+    .split("<a:p>")
+    .drop(1)
+    .map(p => {
+      let p = p.to_owned()
+      let bullet = if p.contains("<a:buChar") {
+        let c = between(p, "<a:buChar char=\"", "\"")
+        c
+        .iter()
+        .map(c => "U+" + c.to_int().to_string(radix=16))
+        .collect()
+        .join(" ")
+      } else {
+        "number"
+      }
+      let first = between(p, "<a:t>", "</a:t>")
+      let font = between(
+        between(p, "<a:r>", "</a:r>"),
+        "<a:latin typeface=\"",
+        "\"",
+      )
+      "\{bullet}: first run \{first.iter().map(c => if c == '\u{200B}' { "ZWSP" } else { c.to_string() }).collect().join("")} in \{font}"
+    })
+    .join("\n"),
+    content=(
+      #|number: first run ZWSP in +mn-lt
+      #|number: first run plain second in +mn-lt
+      #|U+25aa U+fe0e: first run square in +mn-lt
+      #|U+2714 U+fe0e: first run check in +mn-lt
+      #|U+2022: first run dot in +mn-lt
+    ),
+  )
+}

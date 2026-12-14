@@ -795,7 +795,16 @@ fn paragraph(
   let run = (style : RunStyle) => {
     run_properties(style, writer, full=placeholder)
   }
-  let content : Array[@slide.ParagraphContent] = plan.pieces.map(piece => {
+  // PowerPoint (16.115) draws a paragraph's number in the font of its first
+  // run, whatever `buFont` says (it draws a bullet character in it): where
+  // the number's font is another, a zero-width space in it leads, as large
+  // as the text after it.
+  let pieces = match (plan.marker, plan.pieces.get(0)) {
+    (Some(Number(_, _, { font: Some(font), .. })), Some(Run(_, style))) =>
+      [Run("\u{200B}", { ..style, font, link: None, }), ..plan.pieces]
+    _ => plan.pieces
+  }
+  let content : Array[@slide.ParagraphContent] = pieces.map(piece => {
     match piece {
       Run(text, style) =>
         RunContent({ properties: run(style), text, extension: [], })
@@ -906,9 +915,21 @@ fn marker_properties(marker : Marker?) -> @slide.ParagraphProperties {
   match marker {
     None => none
     Some(NoMarker) => { ..none, bullet: Some(BulNone), }
-    Some(Bullet(mark, style)) => styled(Char(mark), style)
+    Some(Bullet(mark, style)) => styled(Char(text_presentation(mark)), style)
     Some(Number(scheme, start, style)) =>
       styled(AutoNum(auto_number(scheme), start), style)
+  }
+}
+
+///|
+/// A bullet character as PowerPoint draws it. PowerPoint (16.115) draws no
+/// bullet that may be an emoji (`▪`, `✔`, `♦`, `▶`), in any font, unless
+/// the character asks to be text (U+FE0E, the text presentation selector);
+/// it draws the other bullets as they are.
+fn text_presentation(mark : String) -> String {
+  match mark.iter().last() {
+    Some(c) if @unicode.is_extended_pictographic(c) => mark + "\u{FE0E}"
+    _ => mark
   }
 }
 
