@@ -4623,15 +4623,13 @@ test "items are on the lines layout set them on" {
 
 ///|
 test "empty lines are at the size of the text they were told by" {
-  // The empty line is at 16pt, not at the 32pt of the line above it. A
-  // line of text after a line of another size parts the paragraph, and
-  // the gap is space before (`resized`).
-  let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n#set text(size: 16pt)\n"
+  // The empty line is at 16pt, not at the 32pt of the line above it.
   inspect(
-    boxes(page + "Intro $x$ \\ #text(size: 32pt)[Result] \\ \\ Next $y$") +
-    boxes(page + "Intro $x$ \\ #text(size: 32pt)[Result] \\ \\ Next"),
+    boxes(
+      "#set page(width: 220pt, height: 200pt, margin: 10pt)\n#set text(size: 16pt)\nIntro $x$ \\ #text(size: 32pt)[Result] \\ \\ Next",
+    ),
     content=(
-      #|box 10,4.98 200x96
+      #|box 10,4.78 200x96
       #|  par left spacing 31.46 as 100%
       #|    "Intro " Libertinus Serif 16 #000000 en
       #|    inline "𝑥" NewComputerModernMath 16 #000000 en
@@ -4639,15 +4637,6 @@ test "empty lines are at the size of the text they were told by" {
       #|    "Result" Libertinus Serif 32 #000000 en
       #|    <br>
       #|    <br>
-      #|    "Next " Libertinus Serif 16 #000000 en
-      #|    inline "𝑦" NewComputerModernMath 16 #000000 en
-      #|box 10,5.46 200x93.6
-      #|  par left spacing 31.46 as 100%
-      #|    "Intro " Libertinus Serif 16 #000000 en
-      #|    inline "𝑥" NewComputerModernMath 16 #000000 en
-      #|    <br>
-      #|    "Result" Libertinus Serif 32 #000000 en
-      #|  par left spacing 21 before 15
       #|    "Next" Libertinus Serif 16 #000000 en
       #|
     ),
@@ -6274,8 +6263,10 @@ test "a paragraph is parted where its lines change size" {
   // Exact spacing gives every line one pitch, which a line of larger text
   // would overlap: the paragraph is parted where a line's top edge changes,
   // each part at its own pitch and the gap between them space before, a
-  // line of larger text first in its part (`resized`). In a list item or
-  // a cell too.
+  // line of larger text first in its part (`part_starts`), where the
+  // parts stack in one box (`parted`). In a list item and a placed block
+  // too; text in a cell, a heading and parts that would not stack stay
+  // one paragraph.
   let page = "#set page(width: 300pt, height: 300pt, margin: 10pt)\n"
   inspect(
     boxes(page + "Revenue \\\n#text(48pt)[TOTAL] \\\nForecast") +
@@ -6290,6 +6281,20 @@ test "a paragraph is parted where its lines change size" {
       page +
       "#table(columns: (160pt,), inset: 2pt, [Revenue \\ #text(24pt)[TOTAL] \\ Forecast], [Next row])",
     ) +
+    // Larger lines in a row, then a smaller one; sizes going down; a
+    // placed block; a numbered list; lines with no space to break at.
+    boxes(page + "#text(40pt)[ONE \\ TWO \\ THREE] \\ 2026") +
+    boxes(page + "#text(48pt)[Title] \\ #text(16pt)[Subtitle] \\ 2026") +
+    boxes(
+      page +
+      "#place(center + horizon)[#align(center)[Revenue \\ #text(48pt)[TOTAL] \\ Forecast]]",
+    ) +
+    boxes(page + "+ Revenue \\ #text(28pt)[TOTAL] \\ Forecast\n+ Costs") +
+    boxes(
+      page + "#set text(lang: \"ja\")\n売上 \\ #text(40pt)[合計] \\ 予測",
+    ) +
+    // A heading's box stays one paragraph, the slide's title.
+    boxes(page + "= Revenue \\ #text(36pt)[TOTAL] \\ Forecast") +
     // A soft break parts nothing.
     boxes(
       "#set page(width: 200pt, height: 300pt, margin: 10pt)\n#set par(justify: true)\nSome words to wrap here #text(24pt)[Large] and more words to wrap onto the lines below it.",
@@ -6338,16 +6343,61 @@ test "a paragraph is parted where its lines change size" {
       #|    "TOTAL" Libertinus Serif 48 #000000 en
       #|    <br>
       #|    "Forecast" Libertinus Serif 11 #000000 en
-      #|cell 0,0: box 12,8.24 156x51
+      #|cell 0,0: box 12,12.9 156x42
       #|  par left spacing 14
       #|    "Revenue" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14 before 9
+      #|    <br>
       #|    "TOTAL" Libertinus Serif 24 #000000 en
       #|    <br>
       #|    "Forecast" Libertinus Serif 11 #000000 en
       #|cell 1,0: box 12,56.81 156x10
       #|  par left spacing 10
       #|    "Next row" Libertinus Serif 11 #000000 en
+      #|box 10,11.56 280x109
+      #|  par left spacing 33
+      #|    "ONE" Libertinus Serif 40 #000000 en
+      #|    <br>
+      #|    "TWO" Libertinus Serif 40 #000000 en
+      #|  par left spacing 14 before 15
+      #|    "THREE" Libertinus Serif 40 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
+      #|box 10,32.62 280x42
+      #|  par left spacing 14
+      #|    "Title" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Subtitle" Libertinus Serif 16 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
+      #|box 76.56,116.06 146.88x67 nowrap
+      #|  par center spacing 14
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par center spacing 14 before 25
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x68
+      #|  par left spacing 14 margin 13.03 indent -13.03 number ArabicPeriod from 1
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 12 margin 13.03 no-marker
+      #|    "TOTAL" Libertinus Serif 28 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 margin 13.03 indent -13.03 number ArabicPeriod from 2
+      #|    "Costs" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 45x62
+      #|  par left spacing 14
+      #|    "売上" Libertinus Serif 11 #000000 ja
+      #|  par left spacing 14 before 20
+      #|    "合計" Libertinus Serif 40 #000000 ja
+      #|    "予測" Libertinus Serif 11 #000000 ja
+      #|box 10,11.55 280x60 heading [title]
+      #|  par left spacing 20
+      #|    "Revenue" Libertinus Serif 15.4 #000000 en bold
+      #|    <br>
+      #|    "TOTAL" Libertinus Serif 36 #000000 en bold
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 15.4 #000000 en bold
       #|box 10,15.18 180x42
       #|  par justify spacing 14
       #|    "Some words to wrap here " Libertinus Serif 11 #000000 en

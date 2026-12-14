@@ -249,6 +249,11 @@ priv struct Paragraph {
   /// How much wider than the column the box may be before PowerPoint fits
   /// a word on a line that Typst moved to the next.
   slack : Double
+  /// Whether PowerPoint ends each line but the last with a line break,
+  /// rather than wrapping it, and with no empty line after it.
+  forced : Array[Bool]
+  /// Whether it is a part of the paragraph before (`parted`).
+  continues : Bool
 }
 
 ///|
@@ -486,6 +491,70 @@ fn assign_columns(
     unit.column = column
     unit.framed = framed
   }
+}
+
+///|
+/// A paragraph of text whose lines change size, in parts where they do
+/// (`part_starts`), each at its own exact pitch and the gap between them
+/// space before; a part of one line is spaced by the paragraph's leading
+/// (`TextUnit::leading`). `par` is the paragraph `unit` makes whole, whose
+/// role, column, surface and cell the parts keep. Only where the parts
+/// stack in one box, each joining the part before; else the paragraph
+/// stays whole, at one pitch. Not headings and titles, whose box must be
+/// one paragraph (`TextBoxPlan::titles`), nor text in a cell of
+/// PowerPoint's table, whose rows fit one paragraph's pitch, nor lines
+/// with equations, spaced relatively (`nearest_percent`).
+fn parted(
+  unit : TextUnit,
+  par : Paragraph,
+  equations : Array[EquationPlan?],
+  sizes : Map[Int32, Double],
+) -> Array[Paragraph] {
+  let lines = unit.lines
+  guard par.role == Body &&
+    par.slot is None &&
+    par.plan.percent is None &&
+    lines.length() >= 3 &&
+    unit.items.iter().all(item => item.ctx.equation == 0) else {
+    return [par]
+  }
+  let starts = part_starts(lines, par.forced, sizes)
+  guard starts.length() > 1 else { return [par] }
+  let leading = lines
+    .iter()
+    .filter_map(marked_leading)
+    .filter(leading => leading >= 0.0)
+    .fold(init=@double.infinity, @cmp.minimum)
+  let parts = starts.mapi((k, start) => {
+    let end = if k + 1 < starts.length() {
+      starts[k + 1]
+    } else {
+      lines.length()
+    }
+    let lines = lines[start:end].to_owned()
+    // A part's last line has no next line in it.
+    lines[lines.length() - 1] = { ..lines[lines.length() - 1], gap: None, }
+    let items = []
+    for line in lines {
+      items.append(line.logical)
+    }
+    let leading = if leading.is_inf() { None } else { Some(leading) }
+    {
+      ..analyse({ ..unit, items, lines, leading, }, equations, sizes),
+      surface: par.surface,
+      slot: par.slot,
+      continues: k > 0,
+    }
+  })
+  for k in 1..<parts.length() {
+    let (prev, next) = (parts[k - 1], parts[k])
+    guard joins(prev, next) &&
+      widens_alike([prev], next) &&
+      wraps_alike([prev], next) else {
+      return [par]
+    }
+  }
+  parts
 }
 
 ///|
@@ -908,6 +977,8 @@ fn analyse(
       let end = lines[i].logical[lines[i].logical.length() - 1]
       end.ctx.equation != 0 && equation_goes_on(lines, i)
     })
+  // Whether a line break of one line ends each line (`Paragraph::forced`).
+  let forced = Array::make(@cmp.maximum(n - 1, 0), false)
   // Whether PowerPoint breaks the line before this one itself.
   let mut soft_before = false
   for i, line in lines {
@@ -1152,6 +1223,7 @@ fn analyse(
       wraps = true
       slack = @cmp.minimum(slack, next - available)
     } else {
+      forced[i] = true
       push_break(pieces, last)
     }
   }
@@ -1267,6 +1339,8 @@ fn analyse(
     widest: lines.fold(init=0.0, (m, l) => @cmp.maximum(m, l.x1 - l.x0)),
     wraps,
     filled: filled_par,
+    forced,
+    continues: false,
     // On the side the lines grow to.
     keeps: match (align, rtl) {
       (Center, _) => Middle
@@ -1690,8 +1764,12 @@ fn joins(prev : Paragraph, next : Paragraph) -> Bool {
   (prev.column.right - next.column.right).abs() <= position_tolerance &&
   (prev.angle - next.angle).abs() <= 1.0e-6 &&
   space >= -position_tolerance &&
-  space <=
-  paragraph_gap * @cmp.maximum(prev.plan.line_spacing, next.plan.line_spacing) &&
+  // Parts of one paragraph are as far apart as its lines are.
+  (
+    next.continues ||
+    space <=
+    paragraph_gap * @cmp.maximum(prev.plan.line_spacing, next.plan.line_spacing)
+  ) &&
   space <= max_space_before
 }
 

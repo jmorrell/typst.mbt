@@ -1349,9 +1349,6 @@ fn split_at_leaps(
 ) -> Array[TextUnit] {
   let lines = unit.lines
   let pieces = [[lines[0]]]
-  // Whether each piece is a part of a paragraph split at a change of size
-  // (`resized`).
-  let parts = [false]
   for i in 1..<lines.length() {
     let single = @cmp.maximum(
       single_spacing(lines[i - 1].items, sizes),
@@ -1383,84 +1380,57 @@ fn split_at_leaps(
           false,
         )
     }
-    let resized = !same &&
-      resized(lines, i, pieces[pieces.length() - 1].length(), sizes)
-    if parted || resized || (!same && (gap > leap_lines * single || up)) {
-      let part = resized && !parted
-      // The piece before is a part of the paragraph too.
-      if part {
-        parts[parts.length() - 1] = true
-      }
+    if parted || (!same && (gap > leap_lines * single || up)) {
       pieces.push([lines[i]])
-      parts.push(part)
     } else {
       pieces[pieces.length() - 1].push(lines[i])
     }
   }
   guard pieces.length() > 1 else { return [unit] }
-  // The paragraph's leading, where layout tells: a part split off at a
-  // change of size is spaced by it, though its own lines may not tell.
-  let leading = lines
-    .iter()
-    .filter_map(marked_leading)
-    .filter(leading => leading >= 0.0)
-    .fold(init=@double.infinity, @cmp.minimum)
-  pieces.mapi((k, lines) => {
+  pieces.map(lines => {
     let items = []
     for line in lines {
       items.append(line.logical)
     }
     // A piece's last line has no next line in it.
     lines[lines.length() - 1].gap = None
-    let leading = if parts[k] && !leading.is_inf() {
-      Some(leading)
-    } else {
-      unit.leading
-    }
-    { ..unit, items, lines, leading, }
+    { ..unit, items, lines, }
   })
 }
 
 ///|
-/// Whether a paragraph is parted before line `i`, the `n`th of its part:
-/// PowerPoint sets a paragraph's lines one pitch apart, and Typst sets
-/// each line its top edge (`top_edge`) and the leading below the line
-/// before, so a line whose top edge differs from the line before's is
-/// further apart or nearer than the lines before it. Each part is set at
-/// its own pitch, the gap between parts space before. A part's first line
-/// is in no gap of it, so a line parts the paragraph
-/// - when its top edge differs from that of the line before, which is
-///   not its part's first line (a smaller or larger first line changes
-///   nothing);
-/// - or when it would space its part by a larger top edge than the line
-///   after it, which would then part it again: a line of larger text is
-///   better first, where it sets no pitch (one space before reaches it
-///   and the part after it).
+/// Where a paragraph of text is parted at a change of size: the first line
+/// of each part. PowerPoint sets a paragraph's lines one pitch apart, and
+/// Typst sets each line its top edge (`top_edge`) and the leading below
+/// the line before, so a line whose top edge differs from the line
+/// before's is further apart or nearer than the lines before it. Each part
+/// is set at its own pitch (`parted`). A part's first line is in no gap of
+/// it, so a smaller or larger first line changes nothing, and where a
+/// smaller line follows a larger one, the larger goes first in the new
+/// part: it sets no pitch, and the part before keeps its own.
 ///
-/// Only a forced break parts a paragraph: across a soft one PowerPoint
-/// would no longer reflow the paragraph as one, nor justify the line
-/// before. Lines with equations are spaced relatively, each by its own
-/// text (`nearest_percent`), and are left alone.
-fn resized(
+/// Only a forced break between lines of text (`forced`) parts a paragraph:
+/// across a soft one PowerPoint would no longer reflow the paragraph as
+/// one, nor justify the line before.
+fn part_starts(
   lines : Array[Line],
-  i : Int32,
-  n : Int32,
+  forced : Array[Bool],
   sizes : Map[Int32, Double],
-) -> Bool {
-  let text_only = (line : Line) => {
-    line.items.iter().all(item => item.ctx.equation == 0)
+) -> Array[Int32] {
+  let top = lines.map(line => top_edge(line, sizes))
+  let starts = [0]
+  for i in 1..<lines.length() {
+    let start = starts[starts.length() - 1]
+    guard i - start >= 2 && (top[i] - top[i - 1]).abs() > position_tolerance else {
+      continue
+    }
+    if top[i] < top[i - 1] && forced[i - 2] {
+      starts.push(i - 1)
+    } else if forced[i - 1] {
+      starts.push(i)
+    }
   }
-  let top = (k : Int32) => top_edge(lines[k], sizes)
-  let tol = position_tolerance
-  guard text_only(lines[i - 1]) && text_only(lines[i]) else { return false }
-  guard !can_break(lines, i - 1) else { return false }
-  if n >= 2 {
-    (top(i) - top(i - 1)).abs() > tol
-  } else {
-    i + 1 < lines.length() &&
-    text_only(lines[i + 1]) &&
-    top(i) > top(i + 1) + tol
-  }
+  starts
 }
 
 ///|

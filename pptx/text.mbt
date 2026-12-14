@@ -404,7 +404,7 @@ priv struct TextUnit {
   /// `split_at_gaps`) or an equation's number, whose box hugs it.
   hug : Bool
   /// The leading of the paragraph it is a part of, where it is split off
-  /// at a change of size (`resized`) and layout tells: its own lines may
+  /// at a change of size (`parted`) and layout tells: its own lines may
   /// not.
   leading : Double?
   /// The places of the images in its lines.
@@ -691,13 +691,24 @@ fn plan_text(
   // Paragraphs, stacked into boxes.
   let surfaces = units.map(unit => surface(unit, shapes, floor(unit)))
   fit_to_surfaces(units, surfaces, shapes)
-  let paragraphs = plan_markers(
-    units.mapi((i, unit) => {
-      ..analyse(unit, collector.equations, sizes),
-      surface: surfaces[i].map(k => shapes[k].order),
-      slot: units[i].slot,
-    }),
-  )
+  // Each unit's paragraph, in parts where its lines change size.
+  let parts = units.mapi((i, unit) => {
+    parted(
+      unit,
+      {
+        ..analyse(unit, collector.equations, sizes),
+        surface: surfaces[i].map(k => shapes[k].order),
+        slot: units[i].slot,
+      },
+      collector.equations,
+      sizes,
+    )
+  })
+  let paragraphs = []
+  for unit_parts in parts {
+    paragraphs.append(unit_parts)
+  }
+  let paragraphs = plan_markers(paragraphs)
   let boxes = []
   let group : Array[Paragraph] = []
   let flush = () => {
@@ -713,19 +724,23 @@ fn plan_text(
     }
   }
   let mut next = 0
+  let mut unit = 0
   for entry in entries {
     match entry {
       Barrier => flush()
       Unit(_) => {
-        let par = paragraphs[next]
-        next += 1
-        if group.last() is Some(prev) &&
-          !(joins(prev, par) &&
-          widens_alike(group, par) &&
-          wraps_alike(group, par)) {
-          flush()
+        for _ in parts[unit] {
+          let par = paragraphs[next]
+          next += 1
+          if group.last() is Some(prev) &&
+            !(joins(prev, par) &&
+            widens_alike(group, par) &&
+            wraps_alike(group, par)) {
+            flush()
+          }
+          group.push(par)
         }
-        group.push(par)
+        unit += 1
       }
     }
   }

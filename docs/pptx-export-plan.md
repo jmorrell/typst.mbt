@@ -342,19 +342,25 @@ XML.
     a line spacing as tall as the gap, putting its box's top far above
     it; `spcPts` is also clamped at DrawingML's 1584pt.
   - A paragraph of text is parted where its lines change size
-    (`resized`). PowerPoint sets a paragraph's lines one pitch apart; Typst
-    sets each line its top edge (the cap height of its largest text) and
-    the leading below the one before, so one pitch overlaps a line of
-    larger text or misplaces the lines after it. Each part is set at its
-    own exact pitch, the gap between parts is space before, and a part of
-    one line is spaced by the paragraph's leading and its top edge
-    (`TextUnit::leading`). A part's first line is in no gap of it, so a
-    larger line goes first in its part where the next line is smaller,
-    and a smaller or larger first line parts nothing. Only a forced break
-    parts a paragraph: across a soft one PowerPoint would no longer reflow
-    it as one, nor justify the line before, so a wrapped paragraph keeps
-    one pitch. Lines with equations are spaced relatively instead
-    (`nearest_percent`).
+    (`parted`, `part_starts`). PowerPoint sets a paragraph's lines one
+    pitch apart; Typst sets each line its top edge (the cap height of its
+    largest text) and the leading below the one before, so one pitch
+    overlaps a line of larger text or misplaces the lines after it. Each
+    part is set at its own exact pitch, the gap between parts is space
+    before, and a part of one line is spaced by the paragraph's leading
+    and its top edge (`TextUnit::leading`). A part's first line is in no
+    gap of it, so a smaller or larger first line parts nothing, and where
+    a smaller line follows a larger one the larger goes first in the new
+    part. The parts are made after the paragraph is planned whole and
+    keep its role, column, surface and list item (`Paragraph::continues`
+    joins them whatever the space between), and only where they stack in
+    one box; else the paragraph stays whole, at one pitch. Only a forced
+    break between lines of text parts a paragraph: across a soft one
+    PowerPoint would no longer reflow it as one, nor justify the line
+    before. Headings and titles (whose box must be one paragraph to be
+    the slide's title), text in a cell of PowerPoint's table (whose rows
+    fit one paragraph's pitch) and lines with equations (spaced
+    relatively, `nearest_percent`) are not parted.
 - **Columns.**
   - Layout sizes a block without a set width (a heading, a stroked block,
     an inline box) to its content. So a paragraph's column is the smallest
