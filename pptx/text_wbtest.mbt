@@ -1474,7 +1474,9 @@ test "content placed in an inline box off its line is apart from its paragraph" 
   // line (a badge, badges side by side, a custom list number, also in
   // content placed as a whole) stays in its paragraph, which keeps its
   // title and its list's indent and numbering, and so does a line of its
-  // own before the paragraph's next.
+  // own before the paragraph's next. A circuit's gate label beside a wire
+  // is apart from the label at the wire's start, a little off its
+  // baseline (quill's, scaled).
   let page = "#set page(width: 400pt, height: 150pt, margin: 20pt)\n#set text(size: 20pt)\n"
   inspect(
     boxes(
@@ -1519,6 +1521,18 @@ test "content placed in an inline box off its line is apart from its paragraph" 
     boxes(
       page +
       "= #box(width: 1em, height: 1em)[#place(center + horizon)[1]] \\ Welcome",
+    ) +
+    boxes(
+      page +
+      (
+        #|#align(center, box(width: 160pt, height: 70pt, {
+        #|  place(dx: 0pt, dy: 10pt)[$|0〉$]
+        #|  place(dx: 30pt, dy: 14pt, line(length: 80pt))
+        #|  place(dx: 70pt, dy: 6pt, box(stroke: 1pt, fill: white, inset: 5pt)[$H$])
+        #|  place(dx: 0pt, dy: 45pt)[$|0〉$]
+        #|  place(dx: 30pt, dy: 49pt, line(length: 80pt))
+        #|}))
+      ),
     ),
     content=(
       #|box 20,60 360x26
@@ -1593,8 +1607,16 @@ test "content placed in an inline box off its line is apart from its paragraph" 
       #|    "1" Libertinus Serif 28 #000000 en bold
       #|    <br>
       #|    "Welcome" Libertinus Serif 28 #000000 en bold
+      #|box 120,23.67 25.56x26.66 nowrap
+      #|  par left spacing 26.66 as 111.08%
+      #|    inline "|0〉" NewComputerModernMath 20 #000000 en
+      #|box 195,24.67 18.18x26.66 nowrap
+      #|  par left spacing 26.66 as 111.08%
+      #|    inline "𝐻" NewComputerModernMath 20 #000000 en
+      #|box 120,58.67 25.56x26.66 nowrap
+      #|  par left spacing 26.66 as 111.08%
+      #|    inline "|0〉" NewComputerModernMath 20 #000000 en
       #|
-
     ),
   )
 }
