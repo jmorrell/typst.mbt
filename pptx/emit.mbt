@@ -800,8 +800,8 @@ fn paragraph(
   // the number's font is another, a zero-width space in it leads, as large
   // as the text after it.
   let pieces = match (plan.marker, plan.pieces.get(0)) {
-    (Some(Number(_, _, { font: Some(font), .. })), Some(Run(_, style))) =>
-      [Run("\u{200B}", { ..style, font, link: None, }), ..plan.pieces]
+    (Some(Number(_, _, { font: Some(font), hints, .. })), Some(Run(_, style))) =>
+      [Run("\u{200B}", { ..style, font, hints, link: None, }), ..plan.pieces]
     _ => plan.pieces
   }
   let content : Array[@slide.ParagraphContent] = pieces.map(piece => {
