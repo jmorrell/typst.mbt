@@ -2131,7 +2131,11 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
         .drop(1)
         .map(t => t.split("</a:t>").next().unwrap_or("").to_owned())
         .collect()
-      "\{dir}: \{texts.join("|")}"
+      let text = texts
+        .join("|")
+        .replace_all(old="\u{200E}", new="<lrm>")
+        .replace_all(old="\u{200F}", new="<rlm>")
+      "\{dir}: \{text}"
     })
     .join("\n"),
     content=(
@@ -2145,7 +2149,7 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|rtl: مرحبا| |بكم| |في| Typst |اليوم
       #|ltr: سلام| |Welcome to Typst
       #|ltr: سعر| |=| |𝑥| |+| |𝑦| |+| |100
-      #|ltr: Many English words come first here|مرحبا| |بكم| |في| Typst |اليوم
+      #|ltr: Many English words come first here|<rlm>مرحبا| |بكم| |في| Typst |اليوم<rlm>
     ),
   )
 }
@@ -2157,7 +2161,9 @@ test "a list item is on its label's side" {
   // own text (code). An item whose text reads in one direction is on its
   // label's side, and the label reads in its own paragraph's direction (an
   // automatic number); one with text in both directions reads in its own
-  // paragraph's.
+  // paragraph's. Text read in another direction than its paragraph's is
+  // marked with its own at its ends, where PowerPoint would set
+  // punctuation by the paragraph's.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2184,6 +2190,13 @@ test "a list item is on its label's side" {
       #|- `git status`
       #|- #text(lang: "ar")[مرحبا Typst]
       #|- #text(lang: "ar")[Typst مرحبا]
+      #|- #text(lang: "ar")[مرحبا بكم.]
+      #|#block[
+      #|  #set text(lang: "ar")
+      #|  #set align(right)
+      #|  - `--help`
+      #|  - `main()`
+      #|]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2213,19 +2226,26 @@ test "a list item is on its label's side" {
         .drop(1)
         .map(t => t.split("</a:t>").next().unwrap_or("").to_owned())
         .collect()
-      "rtl \{attr(p, "rtl")} marL \{attr(p, "marL")} \{bullet}: \{texts.join("")}"
+      let text = texts
+        .join("")
+        .replace_all(old="\u{200E}", new="<lrm>")
+        .replace_all(old="\u{200F}", new="<rlm>")
+      "rtl \{attr(p, "rtl")} marL \{attr(p, "marL")} \{bullet}: \{text}"
     })
     .join("\n"),
     content=(
-      #|rtl 1 marL 2183345 char •: git status
-      #|rtl 1 marL 0 auto arabicPeriod: ​git status
-      #|rtl 1 marL 2230005 auto arabicPeriod: ​git log
+      #|rtl 1 marL 2183345 char •: <lrm>git status<lrm>
+      #|rtl 1 marL 0 auto arabicPeriod: ​<lrm>git status<lrm>
+      #|rtl 1 marL 2230005 auto arabicPeriod: ​<lrm>git log<lrm>
       #|rtl 1 marL 2230005 auto arabicPeriod: ​التالي
       #|rtl 1 marL 0 char &gt;: مرحبا
       #|rtl 1 marL 0 none: •	مرحبا بكمعالم
       #|rtl - marL 118885 char •: git status
       #|rtl 1 marL 0 char •: مرحبا Typst
       #|rtl 1 marL 0 char •: Typst مرحبا
+      #|rtl - marL 2164346 char •: <rlm>مرحبا بكم.<rlm>
+      #|rtl 1 marL 0 char •: <lrm>--help<lrm>
+      #|rtl 1 marL 0 char •: <lrm>main()<lrm>
     ),
   )
 }

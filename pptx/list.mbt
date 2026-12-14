@@ -376,18 +376,21 @@ fn label_as_text(par : Paragraph) -> Paragraph {
 ///|
 /// Give the paragraphs of each level of a list one indent: the widest
 /// label's. Typst aligns numbers at their end by default, PowerPoint at
-/// their start.
+/// their start. Only paragraphs whose text starts at one margin, from one
+/// side, share it: an item whose text Typst sets elsewhere (right-aligned
+/// text in another direction than its list's) keeps its own.
 fn align_markers(paragraphs : Array[Paragraph]) -> Array[Paragraph] {
   let indents = paragraphs.map(par => par.plan.indent)
   let levels = group_indices(
     paragraphs,
     par => {
       match (par.list, par.label) {
-        (Some({ list, .. }), [_, ..]) => Some((list, par.plan.level))
+        (Some({ list, .. }), [_, ..]) =>
+          Some((list, par.plan.level, par.plan.margin, par.plan.rtl))
         _ => None
       }
     },
-    (a, b) => physical_equal(a.0, b.0) && a.1 == b.1,
+    (a, b) => physical_equal(a.0, b.0) && a.1 == b.1 && a.2 == b.2 && a.3 == b.3,
   )
   for level in levels {
     let indent = level.fold(init=indents[level[0]], (m, i) => {

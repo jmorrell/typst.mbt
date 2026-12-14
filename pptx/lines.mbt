@@ -63,6 +63,9 @@ priv struct Line {
   mut rtl : Array[Bool]
   /// The items in reading order.
   mut logical : Array[Item]
+  /// Whether it is read right to left: its paragraph's direction
+  /// (`read_line`).
+  mut reads_rtl : Bool
   mut x0 : Double
   mut x1 : Double
   /// The baseline: that of the line's text, not of raised or lowered parts.
@@ -241,6 +244,7 @@ fn split_lines(
           items: [item],
           rtl: [],
           logical: [],
+          reads_rtl: false,
           equations: [],
           x0: item.x,
           x1: item.x + item.width,
@@ -405,6 +409,7 @@ fn read_line(
   base_rtl : Bool,
 ) -> Unit {
   let base = text_rtl(line.items, par_lines).unwrap_or(base_rtl)
+  line.reads_rtl = base
   let labels = line.items.filter(item => item.ctx.label)
   if labels.is_empty() || labels.length() == line.items.length() {
     line.rtl = directions(line.items, base, par_lines)
@@ -1606,6 +1611,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       items: items.copy(),
       rtl: directions(items, unit.rtl, []),
       logical: [],
+      reads_rtl: unit.rtl,
       x0: items.fold(init=items[0].x, (m, i) => @cmp.minimum(m, i.x)),
       x1: items.fold(init=items[0].x + items[0].width, (m, i) => {
         @cmp.maximum(m, i.x + i.width)
