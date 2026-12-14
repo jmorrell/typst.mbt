@@ -1045,10 +1045,5 @@ test "a shifted text's items are what its shift mark encloses" {
     ),
   ]).compile_paged(@doc.DocWorld::in_memory())
   let page = walk(report.unwrap())[0]
-  inspect(
-    page.shifts,
-    content=(
-      #|[0, -2, 0, 0, 0, 3]
-    ),
-  )
+  inspect(page.shifts.map(y => y.to_string()).join(" "), content="0 -2 0 0 0 3")
 }
