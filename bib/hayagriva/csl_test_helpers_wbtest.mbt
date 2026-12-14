@@ -247,3 +247,14 @@ fn dump_elem(e : Elem) -> String {
   }
   "<" + display + "|" + meta + ">" + dump_children(e.children) + "</>"
 }
+
+///|
+test "load/yaml float: serde's `Unexpected::Float` keeps the decimal point" {
+  inspect(
+    load_case("yaml", "foo: 1.0\n"),
+    content=(
+      #|yaml error: foo: invalid type: floating point `1.0`, expected a map representing a bibliography entry at line 1 column 6 @ 5:1:6
+      #|
+    ),
+  )
+}
