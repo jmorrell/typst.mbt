@@ -1467,6 +1467,40 @@ test "loose text far apart is not one paragraph" {
 }
 
 ///|
+test "content placed in an inline box is apart from its paragraph" {
+  // A diagram's labels on a canvas in a line of text: each is where it is
+  // placed, a box of its own, not a line of the paragraph or of the label
+  // beside it; the paragraph goes on after the canvas.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 300pt, height: auto, margin: 20pt)
+        #|#set text(size: 20pt)
+        #|Before #box(width: 150pt, height: 60pt, {
+        #|  place(top + left, move(dy: 12pt, box(inset: 4pt)[Source]))
+        #|  place(top + left, move(dx: 65pt, box(inset: 4pt)[edit]))
+        #|}) after.
+      ),
+    ),
+    content=(
+      #|box 20,60 58.2x26 nowrap
+      #|  par left spacing 26
+      #|    "Before" Libertinus Serif 20 #000000 en
+      #|box 78.2,29.16 150x26
+      #|  par left spacing 26 indent 4
+      #|    "Source" Libertinus Serif 20 #000000 en
+      #|box 78.2,17.16 150x26
+      #|  par left spacing 26 indent 69
+      #|    "edit" Libertinus Serif 20 #000000 en
+      #|box 228.2,60 45.66x26 nowrap
+      #|  par left spacing 26
+      #|    " after." Libertinus Serif 20 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
 test "a word wider than its block widens the box, which keeps its lines" {
   inspect(
     boxes(

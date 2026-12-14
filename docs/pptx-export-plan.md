@@ -282,7 +282,10 @@ XML.
     their places when the first is edited. A heading or title gets its own
     box.
   - Text turned or scaled unlike its paragraph (an inline `rotate`) gets a
-    box of its own; `place` content is a block (`Placed`) of its own.
+    box of its own; `place` content is a block (`Placed`) of its own,
+    also in an inline box of a paragraph (a fletcher or CeTZ canvas in a
+    line: each label is where it is placed, not a line of the paragraph),
+    which goes on after it.
 - **Lines.**
   - Items are sorted left to right, keeping an equation's pieces together:
     layout keeps a run against the paragraph's direction in reading order.

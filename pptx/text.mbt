@@ -1438,6 +1438,19 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
         } else {
           self.gather(sub, Collector::number_ctx(ctx))
         }
+      // Content placed in an inline box of the paragraph (a diagram's
+      // labels on its canvas) is positioned on its own, in its own boxes,
+      // as it is outside paragraphs (`walk`); the paragraph goes on after
+      // it.
+      Sub({ kind: Placed, .. } as sub) => {
+        let (open, side, last_par) = (self.open, self.side, self.last_par)
+        self.close()
+        self.walk(sub, sub, self.within(sub, ctx))
+        self.close()
+        self.open = open
+        self.side = side
+        self.last_par = last_par
+      }
       Sub(sub) => self.gather(sub, self.within(sub, ctx))
     }
   }
