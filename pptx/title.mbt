@@ -178,21 +178,44 @@ fn shows(text : String, heading : String) -> Bool {
 /// A box's text with breaks (`\u{1}`) as the heading has them, each a
 /// space or nothing: a line break in a heading's text is a space in its
 /// plain text, but a stack's children run on (a title over a subtitle with
-/// a break of its own). Read from the end, before the heading's number;
-/// a space beside a break (a no-break one) is still there, to squeeze.
+/// a break of its own). Read from the end, before the heading's number,
+/// spaces as `squeezed` has them: breaks and spaces together (a no-break
+/// space before a break) are one space.
 fn resolve_breaks(text : String, heading : String) -> String {
   let chars : Array[Char] = text.iter().collect()
-  let goal : Array[Char] = heading.iter().collect()
+  let goal : Array[Char] = squeezed(heading).iter().collect()
+  let blank = (c : Char) => {
+    c is (' ' | '\t' | '\n' | '\u{A0}' | '\u{2028}' | '\u{1}')
+  }
   let out = []
   let mut j = goal.length() - 1
-  for i = chars.length() - 1; i >= 0; i = i - 1 {
+  let mut i = chars.length() - 1
+  while i >= 0 {
     let c = chars[i]
-    if c == '\u{1}' {
-      let space = j < 0 || goal[j] == ' '
+    if c is ('\u{AD}' | '\u{200B}') {
+      out.push(c)
+      i -= 1
+    } else if blank(c) {
+      // The run of spaces and breaks, with what squeezes away in it.
+      let mut start = i
+      while start > 0 &&
+            (
+              blank(chars[start - 1]) ||
+              chars[start - 1] is ('\u{AD}' | '\u{200B}')
+            ) {
+        start -= 1
+      }
+      let given = chars[start:i + 1].iter().any(c => blank(c) && c != '\u{1}')
+      let space = given || j < 0 || goal[j] == ' '
       if space {
         out.push(' ')
-        j -= 1
+        if j >= 0 && goal[j] == ' ' {
+          j -= 1
+        } else if given {
+          j = -1
+        }
       }
+      i = start - 1
     } else {
       out.push(c)
       if j >= 0 && goal[j] == c {
@@ -200,6 +223,7 @@ fn resolve_breaks(text : String, heading : String) -> String {
       } else {
         j = -1
       }
+      i -= 1
     }
   }
   out.rev_in_place()

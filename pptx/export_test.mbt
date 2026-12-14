@@ -2412,6 +2412,8 @@ test "a forced break stays where the next word would not have fitted" {
       "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 5pt, [研究背景], [調査結果]))\n#set page(margin: (top: 60pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(12pt)[第一部の研究背景], text(24pt)[調査結果], text(12pt)[詳細説明について]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(24pt)[市場調査レポート], text(16pt)[調査方法 \\ 調査結果]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#let t = box(stack(spacing: 4pt, [Quarterly report –], [Results~\\ Outlook]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#let t = box(stack(spacing: 4pt, [Chapter 1], [Part 1~], [Part 2]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#let t = box[~ \\ Hello]\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#let t = box[Quarterly results~\\ Outlook]\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#set text(24pt)\n#rect(width: 172pt, height: 100pt, fill: yellow, inset: (x: 10pt, y: 12pt))[#place(top + right, dx: 10pt, dy: -12pt, rect(width: 8pt, height: 100pt, fill: red))\nPhase 1 - \\ A survey of the proposal]",
@@ -2435,6 +2437,8 @@ test "a forced break stays where the next word would not have fitted" {
       #|none: 研究背景|調査結果 / Body (2) [title]
       #|none: 第一部の研究背景 / 調査結果|詳細説明について / Body (2) [title]
       #|none: 市場調査レポート|調査方法 / 調査結果 / Body (2) [title]
+      #|none: Quarterly report –|Results  / Outlook / Body (2) [title]
+      #|square: Chapter 1|Part 1 |Part 2 / Body (2) [title]
       #|square:  |Hello / Body (2) [title]
       #|square: Quarterly results |Outlook / Body (2) [title]
       #|square: Phase 1 -|A survey of the proposal (2)
