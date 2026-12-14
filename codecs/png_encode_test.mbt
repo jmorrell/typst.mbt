@@ -57,3 +57,56 @@ test "encode_png matches upstream" {
     assert_eq(@codecs.crc32([png[:]]), crc, msg="\{enc} \{w}x\{h} \{kind}")
   }
 }
+
+///|
+test "encode_png writes the ICC profile like upstream" {
+  let pixels = Bytes::makei(4 * 3 * 3, j => (j * 11 % 256).to_byte())
+  let icc = Bytes::makei(600, j => (j % 37 + j / 50).to_byte())
+  let plain = @codecs.encode_png(pixels[:], 4, 3, Rgb)
+  let png = @codecs.encode_png(pixels[:], 4, 3, Rgb, icc_profile=icc[:])
+  // Upstream `Writer::encode_header`: the `iCCP` chunk directly follows
+  // `IHDR` (8 + 25 bytes); its data is the name `_`, a NUL, the compression
+  // method 0 and the profile compressed by `flate2` at its default level.
+  let data = Bytes::from_array(
+    [b'_', b'\x00', b'\x00'] + @codecs.zlib_compress(icc[:]).to_array(),
+  )
+  let n = data.length()
+  let len = Bytes::makei(4, i => (n >> (8 * (3 - i))).to_byte())
+  let chunk = Bytes::from_array(
+    len.to_array() +
+    b"iCCP".to_array() +
+    data.to_array() +
+    Bytes::makei(4, i => {
+      (@codecs.crc32([b"iCCP"[:], data[:]]) >> (8 * (3 - i))).to_byte()
+    }).to_array(),
+  )
+  assert_eq(png[:33], plain[:33])
+  assert_eq(png[33:33 + chunk.length()], chunk[:])
+  assert_eq(png[33 + chunk.length():], plain[33:])
+  assert_eq(@codecs.read_png_info(png[:]).icc_profile, Some(icc))
+  // An empty profile is not written (`PngEncoder` ignores it).
+  assert_eq(@codecs.encode_png(pixels[:], 4, 3, Rgb, icc_profile=b""[:]), plain)
+}
+
+///|
+test "encode_png compresses the ICC profile like flate2" {
+  // The profile of the flate2 vector `(6, 70000, 67030, 0x9D01591D)` in
+  // `zlib_deflate_test.mbt`, written whole like `write_iccp_chunk` does.
+  let icc = gen_data(70000)
+  let png = @codecs.encode_png(
+    b"\x00\x00\x00"[:],
+    1,
+    1,
+    Rgb,
+    icc_profile=icc[:],
+  )
+  // Signature, IHDR, then the iCCP length and type.
+  let n = (png[33].to_int() << 24) |
+    (png[34].to_int() << 16) |
+    (png[35].to_int() << 8) |
+    png[36].to_int()
+  assert_eq(png[37:41], b"iCCP"[:])
+  assert_eq(n, 3 + 67030)
+  assert_eq(png[41:44], b"_\x00\x00"[:])
+  assert_eq(@codecs.crc32([png[44:41 + n]]), 0x9D01591DU)
+}

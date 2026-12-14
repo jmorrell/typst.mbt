@@ -24,10 +24,6 @@ pub fn svg_in_html(@library.Frame, @library.Abs, Bool, String?, String, ArrayVie
 pub fn svg_merged(@layout.PagedDocument, SvgOptions, @library.Abs) -> String
 
 // Errors
-#derive(@debug.Debug)
-pub(all) suberror WebImageError {
-  WebImageError(String)
-}
 
 // Types and methods
 #derive(Eq)
@@ -107,7 +103,7 @@ pub(all) struct WebImage {
   format : WebImageFormat
   data : Bytes
 }
-pub fn WebImage::new(@library.Image) -> Self raise WebImageError
+pub fn WebImage::new(@library.Image) -> Self
 pub fn WebImage::to_base64_url(Self) -> String
 
 #derive(Eq, @debug.Debug)

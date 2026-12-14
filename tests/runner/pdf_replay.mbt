@@ -3,12 +3,14 @@
 // the `paged` goldens, exports it to PDF and compares the result with the
 // `pdf-semantic` goldens.
 //
-// The decoded document has no document info, format options or
-// introspection data (headings, element positions), so only the page
-// content is compared (see [pdf_replay_canonicalize]): pages, text, paths,
-// images, shadings and annotation rectangles with their URI targets.
-// Documents with export errors upstream (which depend on the document's
-// format options) are skipped.
+// The decoded document has no document info and no introspection data
+// (headings, element positions; a link to a location goes to the first
+// page), and of the format options only `pdf.pages` is decoded (it selects
+// the exported pages). So only the page content is compared (see
+// [pdf_replay_canonicalize]): pages, text, paths, images, shadings and
+// annotation rectangles with their URI targets. Documents with export errors
+// upstream (which depend on the PDF standard and tagging options) are
+// skipped.
 
 ///|
 /// Decode a document from its `typst-frame-v1` records and export it.
@@ -27,7 +29,7 @@ fn pdf_replay_report(rel : String, tc : TestCase) -> String {
     }
     records.push(fields)
   }
-  let decoder = FrameDecoder::new()
+  let decoder = FrameDecoder::new(rel, tc, svg_fonts=true)
   for rec in records {
     if rec[0] is String("diagnostics") && rec[1] is String("err") {
       return "<error>\n"
@@ -39,7 +41,7 @@ fn pdf_replay_report(rel : String, tc : TestCase) -> String {
   let doc = decoder.document(records) catch {
     Unsupported(msg) => return "<unsupported: \{msg}>\n"
   }
-  // Export errors depend on the document's format options, which the
+  // Export errors depend on the PDF standard and tagging options, which the
   // decoded document lacks.
   if pdf_semantic_golden(rel)
     .get(tc.name)
@@ -48,9 +50,12 @@ fn pdf_replay_report(rel : String, tc : TestCase) -> String {
     return "export-error\n"
   }
   doc.info_mut().title = Some(tc.name)
+  let pages = decode_pdf_pages(records) catch {
+    Unsupported(msg) => return "<unsupported: \{msg}>\n"
+  }
   // The decoded frames have no introspection tags, so the logical tree
-  // can't be built; export untagged unless PDF/UA requires tags.
-  let warned = make_live(doc, untagged=true)
+  // can't be built; export untagged.
+  let warned = make_live(doc, untagged=true, pages~)
   match warned.output {
     Err(_) => "export-error\n"
     Ok(bytes) => {
@@ -114,4 +119,70 @@ fn pdf_replay_canonicalize(dump : String) -> String {
   } else {
     out.to_string()
   }
+}
+
+///|
+/// The `pdf.pages` format option of the `document` record: `None` for all
+/// pages. The option is recorded as the repr of its value, an array of
+/// `(from: n, to: n)` dictionaries whose bounds may be `none`.
+fn decode_pdf_pages(
+  records : Array[Array[Json]],
+) -> @library.PageRanges? raise Unsupported {
+  for rec in records {
+    guard rec[0] is String("document") && rec[2] is Array(formats) else {
+      continue
+    }
+    for format in formats {
+      guard format is Array([String("pdf"), Array(fields)]) else { continue }
+      for field in fields {
+        guard field is Array([String("pages"), String(repr), ..]) else {
+          continue
+        }
+        return parse_page_ranges(repr)
+      }
+    }
+  }
+  None
+}
+
+///|
+fn parse_page_ranges(repr : String) -> @library.PageRanges? raise Unsupported {
+  let s = String::from_iter(repr.iter().filter(c => !c.is_whitespace()))
+  if s == "none" {
+    return None
+  }
+  // `Array::repr` elides the items after the 40th.
+  guard s.has_prefix("(") && s.has_suffix(")") && !s.contains("..") else {
+    raise Unsupported("page range \{repr}")
+  }
+  let bound = (v : StringView) => {
+    if v == "none" {
+      return None
+    }
+    let n = @string.parse_int(v) catch {
+      _ => raise Unsupported("page range \{repr}")
+    }
+    Some(n)
+  }
+  let ranges = []
+  let mut rest = s[1:s.length() - 1]
+  while rest.find("(from:") is Some(i) {
+    guard rest[:i] is ("" | ",") else {
+      raise Unsupported("page range \{repr}")
+    }
+    let tail = rest[i + 6:]
+    guard tail.find(")") is Some(j) else {
+      raise Unsupported("page range \{repr}")
+    }
+    guard tail[:j].split(",to:").to_array() is [from, to] else {
+      raise Unsupported("page range \{repr}")
+    }
+    let range : @library.PageRange = { start: bound(from), end: bound(to), }
+    ranges.push(range)
+    rest = tail[j + 1:]
+  }
+  guard rest.iter().all(c => c == ',') else {
+    raise Unsupported("page range \{repr}")
+  }
+  Some(@library.PageRanges(ranges))
 }
