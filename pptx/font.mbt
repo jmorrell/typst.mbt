@@ -434,17 +434,23 @@ priv struct NamedInstance {
 /// one given. The default instance is named even without a record of its
 /// own. Coordinates are as precise as the style table's (`@otf.Fixed`).
 fn Fvar::instance(self : Fvar, coords : Array[Int32]) -> NamedInstance? {
-  let named = (coords : Array[Int32]) => {
-    tags: self.tags,
-    coords: coords.map(c => (Float::from_int(c) / 65536.0).to_double()),
-    default: coords == self.defaults,
+  // Typst's values are as precise as a `Float`, a 16.16 number more so.
+  let at = (c : Int32) => Float::from_int(c) / 65536.0
+  let same = (a : Array[Int32], b : Array[Int32]) => {
+    a.length() == b.length() &&
+    a.iter().zip(b.iter()).all(pair => at(pair.0) == at(pair.1))
   }
   let find = (coords : Array[Int32]) => {
-    if coords == self.defaults || self.instances.contains(coords) {
-      Some(named(coords))
+    let found = if same(coords, self.defaults) {
+      Some(self.defaults)
     } else {
-      None
+      self.instances.iter().find_first(instance => same(coords, instance))
     }
+    found.map(found => {
+      tags: self.tags,
+      coords: found.map(c => at(c).to_double()),
+      default: same(found, self.defaults),
+    })
   }
   let defaults = coords.mapi((k, c) => {
     if self.tags[k] == "opsz" {

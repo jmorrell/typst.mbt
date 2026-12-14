@@ -105,6 +105,14 @@ test "a variable font's named instance is the one its variations select" {
     ].join(", "),
     content="none, none, none, none",
   )
+  // A value as precise as Typst's matches the instance it rounds to.
+  let fine = fvar_of([("wght", 400.0)], [(300, [43004723.0 / 65536.0])])
+  inspect(
+    pick(fine, [("wght", Float::from_double(656.2).to_double())]),
+    content=(
+      #|at 656.2000122070312
+    ),
+  )
   // The default instance is named without a record of its own.
   let light = fvar_of([("wght", 200.0)], [(300, [400.0])])
   inspect(
