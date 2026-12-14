@@ -650,7 +650,8 @@ test "equations are PowerPoint's: inline in their paragraph, display ones centre
 test "a slide's title is its topmost heading or the text of its hidden heading" {
   // Touying hides the slide's heading and draws its title in the header:
   // the header's box with the heading's text is the title. A heading
-  // below other text is not a title.
+  // below other text is not a title, nor a heading of a column beside
+  // another, padded or not. A paragraph in parts (`parted`) is one.
   inspect(
     boxes(
       (
@@ -664,6 +665,21 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
         #|= A heading
         #|#pagebreak()
         #|#title[Deck]
+        #|#pagebreak()
+        #|#grid(columns: (1fr, 1fr))[= Pros][#pad(top: 6pt)[= Cons]]
+        #|#pagebreak()
+        #|#grid(columns: (1fr, 1fr), align: horizon)[= Total \ cost of \ ownership][= Revenue]
+        #|#pagebreak()
+        #|#show math.equation: set text(size: 20pt)
+        #|= Identity
+        #|$ x = y $
+        #|#pagebreak()
+        #|#set math.equation(numbering: "(1)")
+        #|= Identity
+        #|$ x = y $
+        #|#pagebreak()
+        #|#place(hide(heading[ANNUAL REPORT 2026]))
+        #|#text(40pt)[ANNUAL \ REPORT] \ 2026
       ),
     ),
     content=(
@@ -688,6 +704,49 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
       #|box 20,14.06 260x24 title [centre title]
       #|  par left spacing 24
       #|    "Deck" Libertinus Serif 18.7 #000000 en bold
+      #|slide 4
+      #|box 20,14.93 30.98x20 nowrap heading
+      #|  par left spacing 20
+      #|    "Pros" Libertinus Serif 15.4 #000000 en bold
+      #|box 150,20.93 35.42x20 nowrap heading
+      #|  par left spacing 20
+      #|    "Cons" Libertinus Serif 15.4 #000000 en bold
+      #|slide 5
+      #|box 20,14.88 73.97x60 nowrap heading
+      #|  par left spacing 20
+      #|    "Total" Libertinus Serif 15.4 #000000 en bold
+      #|    <br>
+      #|    "cost of" Libertinus Serif 15.4 #000000 en bold
+      #|    <br>
+      #|    "ownership" Libertinus Serif 15.4 #000000 en bold
+      #|box 150,34.88 60.23x20 nowrap heading
+      #|  par left spacing 20
+      #|    "Revenue" Libertinus Serif 15.4 #000000 en bold
+      #|slide 6
+      #|box 20,14.93 260x20 heading [title]
+      #|  par left spacing 20
+      #|    "Identity" Libertinus Serif 15.4 #000000 en bold
+      #|box 20,28.02 260x24.33
+      #|  par center spacing 26.66 as 100%
+      #|    display "𝑥 = 𝑦" NewComputerModernMath 20 #000000 en
+      #|slide 7
+      #|box 20,14.93 260x20 heading [title]
+      #|  par left spacing 20
+      #|    "Identity" Libertinus Serif 15.4 #000000 en bold
+      #|box 20,32.84 260x24.33
+      #|  par center spacing 26.66 as 100%
+      #|    display "𝑥 = 𝑦" NewComputerModernMath 20 #000000 en
+      #|box 254.44,31.84 25.56x27 nowrap
+      #|  par left spacing 27
+      #|    "(1)" NewComputerModernMath 20 #000000 en
+      #|slide 8
+      #|box 20,21.32 260x76 [title]
+      #|  par left spacing 33
+      #|    "ANNUAL" Libertinus Serif 40 #000000 en
+      #|  par left spacing 14 before 15
+      #|    "REPORT" Libertinus Serif 40 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
       #|
     ),
   )
@@ -6076,18 +6135,18 @@ test "empty lines between lines of different sizes" {
       page + "Call #text(font: \"DejaVu Sans Mono\")[foo()] \\ \\ Returns 0",
     ),
     content=(
-      #|box 10,-1.86 180x104
-      #|  par left spacing 26
+      #|box 10,1.9 180x100
+      #|  par left spacing 21
       #|    "Intro" Libertinus Serif 12 #000000 en
-      #|    <br>
+      #|  par left spacing 26 before 1
       #|    "Alpha" Libertinus Serif 20 #000000 en
       #|    <br>
       #|    <br>
       #|    "Beta" Libertinus Serif 20 #000000 en
-      #|box 10,1.79 180x84
-      #|  par left spacing 21
+      #|box 10,3.9 180x82
+      #|  par left spacing 18
       #|    "Note:" Libertinus Serif 12 #000000 en
-      #|    <br>
+      #|  par left spacing 21 before 1
       #|    "First line" Libertinus Serif 16 #000000 en
       #|    <br>
       #|    <br>
@@ -6569,6 +6628,340 @@ test "shaping's offsets, shifts apart, a shifted piece set apart" {
       #|box 203.03,6.09 6.97x15.3 nowrap
       #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a paragraph is parted where its lines change size" {
+  // Exact spacing gives every line one pitch, which a line of larger text
+  // would overlap: the paragraph is parted where the gap between its
+  // baselines changes, each part at its own pitch and the gap between them
+  // space before, a line of larger text first in its part (`part_starts`),
+  // where the parts stack in one box (`parted`). In a list item and a placed block
+  // too; text in a cell, a heading and parts that would not stack stay
+  // one paragraph.
+  let page = "#set page(width: 300pt, height: 300pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "Revenue \\\n#text(48pt)[TOTAL] \\\nForecast") +
+    boxes(page + "Revenue \\\n#text(48pt)[TOTAL] \\\nForecast \\\nNext") +
+    boxes(page + "Revenue \\\nForecast \\\n#text(48pt)[TOTAL]") +
+    boxes(page + "#text(48pt)[ANNUAL \\ REPORT] \\ 2026") +
+    boxes(
+      page +
+      "- Revenue \\ #text(48pt)[TOTAL] \\ Forecast\n- Revenue \\ #text(48pt)[TOTAL] \\ Forecast",
+    ) +
+    boxes(
+      page +
+      "#table(columns: (160pt,), inset: 2pt, [Revenue \\ #text(24pt)[TOTAL] \\ Forecast], [Next row])",
+    ) +
+    // Larger lines in a row, then a smaller one; sizes going down, which
+    // would not stack and stay one paragraph; a placed block; a numbered
+    // list; lines with no space to break at.
+    boxes(page + "#text(40pt)[ONE \\ TWO \\ THREE] \\ 2026") +
+    boxes(page + "#text(48pt)[Title] \\ #text(16pt)[Subtitle] \\ 2026") +
+    boxes(
+      page +
+      "#place(center + horizon)[#align(center)[Revenue \\ #text(48pt)[TOTAL] \\ Forecast]]",
+    ) +
+    boxes(page + "+ Revenue \\ #text(28pt)[TOTAL] \\ Forecast\n+ Costs") +
+    boxes(
+      page + "#set text(lang: \"ja\")\n売上 \\ #text(40pt)[合計] \\ 予測",
+    ) +
+    // A line made taller by an inline box parts the paragraph as a larger
+    // line does, and a centred paragraph's parts are all centred.
+    boxes(
+      "#set page(width: 400pt, height: 300pt, margin: 24pt)\n#text(40pt)[ANNUAL \\ SALES \\ REPORT] \\\n#box(width: 32pt, height: 32pt, fill: black) Europe \\\n2026",
+    ) +
+    boxes(
+      page +
+      "#place(center + horizon)[#align(center)[#text(48pt)[ANNUAL \\ REPORT] \\ 2026]]",
+    ) +
+    // A list item's parts keep its margin, though its first line starts
+    // after a swatch: the next item's bullet stays where it is.
+    boxes(
+      page +
+      "- #box(width: 20pt, height: 7pt, fill: blue)Revenue \\\n  #text(28pt)[TOTAL] \\\n  Forecast\n- Costs",
+    ) +
+    boxes(
+      page +
+      "- #h(20pt)Revenue \\\n  #text(28pt)[TOTAL] \\\n  Forecast\n- Costs",
+    ) +
+    // A box that would take a parted paragraph's first part but not its
+    // second (a leader's line, a wrapped one) takes none of them.
+    boxes(
+      "#set page(width: 150pt, height: 300pt, margin: 10pt)\nSoup #box(width: 1fr, repeat[.]) 8\n\nRevenue \\\n#text(28pt)[TOTAL] \\\nForecast text that wraps over the lines of this narrow column",
+    ) +
+    // A larger line after a smaller first starts a part, so the heading
+    // above stays the slide's title.
+    boxes(
+      page +
+      "= Results\nRegional winner \\\n#text(48pt)[Alex \\ Rivera] \\\nProduct design \\\nSingapore",
+    ) +
+    // Where a larger line wraps onto the first, the first part's pitch
+    // would set its box into the heading: the paragraph stays whole.
+    boxes(
+      "#set page(width: 160pt, height: 300pt, margin: 10pt)\n= Results\nRegional winner #text(48pt)[Alex \\ Rivera] \\\nProduct design \\\nSingapore",
+    ) +
+    // A wide leading under a heading: the parted box reaches above the
+    // heading's middle, its text does not, and the heading is the title.
+    boxes(
+      page +
+      "#set par(leading: 2em)\n= Results\nRevenue \\\nExpenses \\\n#text(24pt)[Profit]",
+    ) +
+    // Text too short to show its tracking has that of the text before
+    // it, in a part before too.
+    boxes(
+      page +
+      "#set text(font: \"DejaVu Sans Mono\", tracking: 4pt)\nREGIONS \\ #text(36pt)[US] \\ #text(36pt)[UK]",
+    ) +
+    // A part's last line keeps a hyphen that Typst broke a word at.
+    boxes(
+      "#set page(width: 100pt, height: 150pt, margin: 10pt)\n#set text(hyphenate: true)\nExtras \\\nIncomprehensibilities #box(width: 1fr, repeat[.]) #text(18pt)[2]",
+    ) +
+    // A part that a soft break keeps of two sizes: the paragraph stays
+    // whole.
+    boxes(
+      "#set page(width: 150pt, height: 200pt, margin: 10pt)\nSales \\ #text(36pt)[NORTH] compared with #text(36pt)[SOUTH]",
+    ) +
+    // Parts that would not share a box: a leader's line and a wrapped one.
+    boxes(
+      "#set page(width: 150pt, height: 300pt, margin: 10pt)\nSoup #box(width: 1fr, repeat[.]) 8 \\\n#text(18pt)[Mains] \\\nVegetarian \\\n#text(16pt)[Wild mushroom risotto with seasonal greens]",
+    ) +
+    // A heading's box stays one paragraph, the slide's title.
+    boxes(page + "= Revenue \\ #text(36pt)[TOTAL] \\ Forecast") +
+    // A soft break parts nothing.
+    boxes(
+      "#set page(width: 200pt, height: 300pt, margin: 10pt)\n#set par(justify: true)\nSome words to wrap here #text(24pt)[Large] and more words to wrap onto the lines below it.",
+    ),
+    content=(
+      #|box 10,6.24 280x67
+      #|  par left spacing 14
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 25
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x81
+      #|  par left spacing 14
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 25
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Next" Libertinus Serif 11 #000000 en
+      #|box 10,6.43 280x74
+      #|  par left spacing 14
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|  par left spacing 39 before 7
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|box 10,12.58 280x85
+      #|  par left spacing 39
+      #|    "ANNUAL" Libertinus Serif 48 #000000 en
+      #|  par left spacing 14 before 18
+      #|    "REPORT" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x134
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 25 margin 9.36 no-marker
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 1 margin 9.36 indent -9.36 bullet "•"
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 24 margin 9.36 no-marker
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|cell 0,0: box 12,12.9 156x42
+      #|  par left spacing 14
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "TOTAL" Libertinus Serif 24 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|cell 1,0: box 12,56.81 156x10
+      #|  par left spacing 10
+      #|    "Next row" Libertinus Serif 11 #000000 en
+      #|box 10,11.56 280x109
+      #|  par left spacing 33
+      #|    "ONE" Libertinus Serif 40 #000000 en
+      #|    <br>
+      #|    "TWO" Libertinus Serif 40 #000000 en
+      #|  par left spacing 14 before 15
+      #|    "THREE" Libertinus Serif 40 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
+      #|box 10,32.62 280x42
+      #|  par left spacing 14
+      #|    "Title" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Subtitle" Libertinus Serif 16 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
+      #|box 76.56,116.06 146.88x67 nowrap
+      #|  par center spacing 14
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par center spacing 14 before 25
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x68
+      #|  par left spacing 14 margin 13.03 indent -13.03 number ArabicPeriod from 1
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 12 margin 13.03 no-marker
+      #|    "TOTAL" Libertinus Serif 28 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 margin 13.03 indent -13.03 number ArabicPeriod from 2
+      #|    "Costs" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 45x62
+      #|  par left spacing 14
+      #|    "売上" Libertinus Serif 11 #000000 ja
+      #|  par left spacing 14 before 20
+      #|    "合計" Libertinus Serif 40 #000000 ja
+      #|    "予測" Libertinus Serif 11 #000000 ja
+      #|box 24,25.79 352x148
+      #|  par left spacing 33
+      #|    "ANNUAL" Libertinus Serif 40 #000000 en
+      #|    <br>
+      #|    "SALES" Libertinus Serif 40 #000000 en
+      #|    <br>
+      #|    "REPORT" Libertinus Serif 40 #000000 en
+      #|  par left spacing 14 before 21 indent 32
+      #|    " Europe" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
+      #|box 55.39,110.23 189.22x85 nowrap
+      #|  par center spacing 39
+      #|    "ANNUAL" Libertinus Serif 48 #000000 en
+      #|  par center spacing 14 before 18
+      #|    "REPORT" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x14
+      #|  par left spacing 14 indent -9.36 no-marker
+      #|    "•" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x68
+      #|  par left spacing 14 margin 9.36 indent 20 no-marker
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 12 margin 9.36 no-marker
+      #|    "TOTAL" Libertinus Serif 28 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
+      #|    "Costs" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x68
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 12 margin 9.36 no-marker
+      #|    "TOTAL" Libertinus Serif 28 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
+      #|    "Costs" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 130x14 nowrap
+      #|  par left spacing 14
+      #|    "Soup ........................................ 8" Libertinus Serif 11 #000000 en
+      #|box 10,26.68 130.15x82
+      #|  par left spacing 14
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 12
+      #|    "TOTAL" Libertinus Serif 28 #000000 en
+      #|    <br>
+      #|    "Forecast text that wraps over the lines of this narrow column" Libertinus Serif 11 #000000 en
+      #|box 10,4.93 280x20 heading [title]
+      #|  par left spacing 20
+      #|    "Results" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,24.42 280x120
+      #|  par left spacing 14
+      #|    "Regional winner" Libertinus Serif 11 #000000 en
+      #|  par left spacing 39 before 7
+      #|    "Alex" Libertinus Serif 48 #000000 en
+      #|  par left spacing 14 before 18
+      #|    "Rivera" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Product design" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Singapore" Libertinus Serif 11 #000000 en
+      #|box 10,4.93 140x20 heading [title]
+      #|  par left spacing 20
+      #|    "Results" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,49.54 152x70
+      #|  par left spacing 14
+      #|    "Regional winner " Libertinus Serif 11 #000000 en
+      #|    "Alex" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Rivera" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Product design" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Singapore" Libertinus Serif 11 #000000 en
+      #|box 10,4.93 280x20 heading [title]
+      #|  par left spacing 20
+      #|    "Results" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,13.54 280x98
+      #|  par left spacing 29
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Expenses" Libertinus Serif 11 #000000 en
+      #|  par left spacing 38 before 2
+      #|    "Profit" Libertinus Serif 24 #000000 en
+      #|box 10,6.36 280x90
+      #|  par left spacing 16
+      #|    "REGIONS" DejaVu Sans Mono 11 #000000 en tracking 4
+      #|  par left spacing 35 before 4
+      #|    "US" DejaVu Sans Mono 36 #000000 en tracking 4
+      #|    <br>
+      #|    "UK" DejaVu Sans Mono 36 #000000 en tracking 4
+      #|box 10,6.43 80x49 nowrap
+      #|  par left spacing 14
+      #|    "Extras" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Incomprehensi-" Libertinus Serif 11 #000000 en
+      #|  par left spacing 19 before 2
+      #|    "bilities " Libertinus Serif 11 #000000 en
+      #|    "............." Libertinus Serif 11 #000000 en tracking 0.18
+      #|    ". " Libertinus Serif 11 #000000 en
+      #|    "2" Libertinus Serif 18 #000000 en
+      #|box 10,-14.23 139x124
+      #|  par left spacing 31
+      #|    "Sales" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "NORTH" Libertinus Serif 36 #000000 en
+      #|    " compared with " Libertinus Serif 11 #000000 en
+      #|    "SOUTH" Libertinus Serif 36 #000000 en
+      #|box 10,1.94 130x108 nowrap
+      #|  par left spacing 18
+      #|    "Soup ........................................ 8" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Mains" Libertinus Serif 18 #000000 en
+      #|    <br>
+      #|    "Vegetarian" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Wild mushroom" Libertinus Serif 16 #000000 en
+      #|    <br>
+      #|    "risotto with" Libertinus Serif 16 #000000 en
+      #|    <br>
+      #|    "seasonal greens" Libertinus Serif 16 #000000 en
+      #|box 10,11.55 280x60 heading [title]
+      #|  par left spacing 20
+      #|    "Revenue" Libertinus Serif 15.4 #000000 en bold
+      #|    <br>
+      #|    "TOTAL" Libertinus Serif 36 #000000 en bold
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,15.18 180x42
+      #|  par justify spacing 14
+      #|    "Some words to wrap here " Libertinus Serif 11 #000000 en
+      #|    "Large" Libertinus Serif 24 #000000 en
+      #|    " and more words to wrap onto the lines below it." Libertinus Serif 11 #000000 en
       #|
     ),
   )

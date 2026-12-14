@@ -24,6 +24,10 @@ outline p3 pass bands 5/5 y 0.4pt x 0.5pt
 raised p1 differ bands 5/5 y 1.5pt x 1.9pt y-over 1
 raised p2 differ bands 3/3 y 6.6pt x 0.2pt y-over 1
 raised p3 differ bands 6/4 y 7.1pt x 3.9pt y-over 3 x-over 1 unmatched 2
+sizes p1 pass bands 3/3 y 0.6pt x 0.2pt
+sizes p2 pass bands 4/4 y 0.4pt x 0.2pt
+sizes p3 pass bands 6/6 y 0.5pt x 0.1pt
+sizes p4 pass bands 3/3 y 0.1pt x 0.1pt
 spacing p1 pass bands 5/5 y 0.6pt x 1.0pt
 spacing p2 pass bands 5/5 y 0.6pt x 0.2pt
 spacing p3 pass bands 5/5 y 0.6pt x 0.1pt
