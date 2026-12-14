@@ -57,3 +57,33 @@ test "encode_png matches upstream" {
     assert_eq(@codecs.crc32([png[:]]), crc, msg="\{enc} \{w}x\{h} \{kind}")
   }
 }
+
+///|
+test "encode_png writes the ICC profile like upstream" {
+  let pixels = Bytes::makei(4 * 3 * 3, j => (j * 11 % 256).to_byte())
+  let icc = Bytes::makei(600, j => (j % 37 + j / 50).to_byte())
+  let plain = @codecs.encode_png(pixels[:], 4, 3, Rgb)
+  let png = @codecs.encode_png(pixels[:], 4, 3, Rgb, icc_profile=icc[:])
+  // Upstream `Writer::encode_header`: the `iCCP` chunk directly follows
+  // `IHDR` (8 + 25 bytes); its data is the name `_`, a NUL, the compression
+  // method 0 and the profile compressed by `flate2` at its default level.
+  let data = Bytes::from_array(
+    [b'_', b'\x00', b'\x00'] + @codecs.zlib_compress(icc[:]).to_array(),
+  )
+  let n = data.length()
+  let len = Bytes::makei(4, i => (n >> (8 * (3 - i))).to_byte())
+  let chunk = Bytes::from_array(
+    len.to_array() +
+    b"iCCP".to_array() +
+    data.to_array() +
+    Bytes::makei(4, i => {
+      (@codecs.crc32([b"iCCP"[:], data[:]]) >> (8 * (3 - i))).to_byte()
+    }).to_array(),
+  )
+  assert_eq(png[:33], plain[:33])
+  assert_eq(png[33:33 + chunk.length()], chunk[:])
+  assert_eq(png[33 + chunk.length():], plain[33:])
+  assert_eq(@codecs.read_png_info(png[:]).icc_profile, Some(icc))
+  // An empty profile is not written (`PngEncoder` ignores it).
+  assert_eq(@codecs.encode_png(pixels[:], 4, 3, Rgb, icc_profile=b""[:]), plain)
+}

@@ -11,8 +11,6 @@ fn SVGRenderer::render_image(
   image : @library.Image,
   size : @library.Axes[@library.Abs],
 ) -> Unit {
-  // TODO: Images whose web preparation isn't ported (see `WebImage::new`)
-  // are written with an empty data URL.
   let url = WebImage::new(image).to_base64_url() catch { _ => "data:," }
   let svg = svg.elem("image")
   if !state.transform.is_identity() {
@@ -92,7 +90,10 @@ pub(all) struct WebImage {
 }
 
 ///|
-/// An error for image kinds whose web preparation is not ported yet.
+/// An error of [WebImage::new], which no longer raises it: upstream's
+/// `WebImage::new` is infallible.
+///
+/// TODO: Remove it with the `catch` of its callers (`pptx/media.mbt`).
 #derive(Debug)
 pub(all) suberror WebImageError {
   WebImageError(String)
@@ -101,9 +102,9 @@ pub(all) suberror WebImageError {
 ///|
 /// Prepare an image for embedding in SVG or HTML.
 ///
-/// TODO: Not ported yet: pixel images with an ICC profile (upstream embeds it
-/// as an `iCCP` chunk compressed with `flate2`'s default level). These raise
-/// a [WebImageError].
+/// Upstream's is infallible; this one keeps its [WebImageError] until its
+/// callers drop their `catch` (see the TODO there).
+#warnings("-unused_error_type")
 pub fn WebImage::new(image : @library.Image) -> WebImage raise WebImageError {
   let (format, data) = match image.kind() {
     Raster(raster) =>
@@ -119,11 +120,6 @@ pub fn WebImage::new(image : @library.Image) -> WebImage raise WebImageError {
             raster.data(),
           )
         Pixel(_) => {
-          if raster.icc() is Some(_) {
-            raise WebImageError(
-              "embedding ICC profiles in PNG images is not yet ported",
-            )
-          }
           let dynamic = raster.dynamic()
           let color : @codecs.PngColorType = match dynamic.color {
             L8 => Grayscale
@@ -137,6 +133,7 @@ pub fn WebImage::new(image : @library.Image) -> WebImage raise WebImageError {
             dynamic.width.reinterpret_as_int(),
             dynamic.height.reinterpret_as_int(),
             color,
+            icc_profile?=raster.icc().map(icc => icc[:]),
           )
           (WebImageFormat::Png, png)
         }
