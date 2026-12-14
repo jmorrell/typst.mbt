@@ -4719,3 +4719,39 @@ test "a leader beside an image, in a card or with an equation that breaks" {
     ),
   )
 }
+
+///|
+test "a leader of pointed letters keeps its pitch" {
+  // A raised mark is an item of its own with no text: the room after each
+  // copy goes on the copy's letter, from where it ends, in either
+  // direction.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 400pt, margin: 10pt)
+        #|#box(width: 60pt, repeat(gap: 8pt)[x\u{0302}])
+        #|
+        #|#text(lang: "he")[#box(width: 60pt, repeat(gap: 8pt)[לָ])]
+        #|
+        #|Title #box(width: 1fr, inset: (x: 4pt), repeat(gap: 4pt)[x\u{0302}]) 1
+      ),
+    ),
+    content=(
+      #|box 10,6.24 200x55 nowrap
+      #|  par left spacing 14
+      #|    "x̂x̂x̂x̂" Libertinus Serif 11 #000000 en tracking 8.26
+      #|    "x̂" Libertinus Serif 11 #000000 en
+      #|  par right spacing 14 before 6 rtl
+      #|    "לָ" Libertinus Serif 11 #000000 he tracking 8.45
+      #|    "לָלָלָ" Libertinus Serif 11 #000000 he tracking 8.46
+      #|    "לָ" Libertinus Serif 11 #000000 he
+      #|  par left spacing 14 before 7
+      #|    "Title" Libertinus Serif 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en tracking 4
+      #|    "x̂x̂x̂x̂x̂x̂x̂x̂x̂x̂x̂x̂x̂x̂x̂x̂" Libertinus Serif 11 #000000 en tracking 4.31
+      #|    "x̂" Libertinus Serif 11 #000000 en tracking 4
+      #|    " 1" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}

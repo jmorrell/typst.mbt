@@ -1006,10 +1006,20 @@ fn Line::fills(self : Line) -> Array[Fill?] {
   // In hundredths of a point.
   let round = (x : Double) => (x * 100.0).round() / 100.0
   let gap = (a : Int32, b : Int32) => items[b].x - items[a].x - items[a].width
+  // The item's glyphs that own text, or all where none does.
+  let owned = (k : Int32) => {
+    let glyphs = items[k].source.glyphs
+    let owned = glyphs.filter(g => g.range_start < g.range_end)
+    if owned.is_empty() {
+      glyphs[:]
+    } else {
+      owned[:]
+    }
+  }
   // What Typst adds to the advance of the item's last character.
   let extra = (k : Int32) => {
     let item = items[k]
-    let glyphs = item.source.glyphs
+    let glyphs = owned(k)
     guard glyphs.length() > 0 else { return 0.0 }
     let last = glyphs.fold(init=glyphs[0], (m, g) => {
       if g.range_start > m.range_start {
@@ -1027,7 +1037,7 @@ fn Line::fills(self : Line) -> Array[Fill?] {
   // last, on average.
   let inner = (k : Int32) => {
     let item = items[k]
-    let glyphs = item.source.glyphs
+    let glyphs = owned(k)
     guard glyphs.length() >= 2 else { return 0.0 }
     let last = glyphs.fold(init=glyphs[0].range_start, (m, g) => {
       if g.range_start > m {
@@ -1070,7 +1080,26 @@ fn Line::fills(self : Line) -> Array[Fill?] {
         start.until(end - p).all(k => items[k].text == items[k + p].text)
       })
       .unwrap_or(count)
-    let rtl = self.rtl[start]
+    // An item with no text of its own (a mark raised apart from its
+    // letter) is not written: what falls to it falls to the nearest item of
+    // its copy that has text, toward the copy's inside.
+    let spoken = (k : Int32, step : Int32) => {
+      let lo = start + (k - start) / period * period
+      let hi = lo + period
+      let mut i = k
+      while i >= lo && i < hi && items[i].text == "" {
+        i += step
+      }
+      if i >= lo && i < hi {
+        i
+      } else {
+        k
+      }
+    }
+    let rtl = self.rtl[start
+      .until(end)
+      .find_first(k => items[k].text != "")
+      .unwrap_or(start)]
     for k in start..<end {
       let copy_ends = (k - start + 1) % period == 0 && k + 1 < end
       // Inside a copy, what Typst added to its items' last character
@@ -1089,18 +1118,16 @@ fn Line::fills(self : Line) -> Array[Fill?] {
     // text that starts with a space, follows the copy read first: the
     // item before in `items`, or after if they are right to left.
     let (first, last, before, after) = if rtl {
-      (end - 1, start, end, start - 1)
+      (spoken(end - 1, -1), spoken(start, 1), end, start - 1)
     } else {
-      (start, end - 1, start - 1, end)
+      (spoken(start, 1), spoken(end - 1, -1), start - 1, end)
     }
     for c in 1..<(count / period) {
       let next = start + c * period
-      let ends = if rtl { next } else { next - 1 }
+      let ends = if rtl { spoken(next, 1) } else { spoken(next - 1, -1) }
+      let room = if rtl { gap(next - 1, ends) } else { gap(ends, next) }
       if fills[ends] is Some(fill) {
-        fills[ends] = Some({
-          ..fill,
-          room: round(fill.room + gap(next - 1, next)),
-        })
+        fills[ends] = Some({ ..fill, room: round(fill.room + room), })
       }
     }
     // Where a space faces the room, no space stands for it
