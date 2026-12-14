@@ -1,6 +1,6 @@
 // Port of typst-syntax/src/kind.rs, items in upstream's order (`SyntaxMode`
-// is upstream's lib.rs; `index`, `from_index` and `debug_name` stand for
-// `#[repr(u8)]` and the derived `Debug`).
+// is upstream's lib.rs; `index` and `debug_name` stand for `#[repr(u8)]`
+// and the derived `Debug`).
 
 ///|
 /// The syntax mode of a portion of Typst code.

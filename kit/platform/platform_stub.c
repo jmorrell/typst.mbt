@@ -27,7 +27,6 @@
 #endif
 #else
 #include <dirent.h>
-#include <fcntl.h>
 #include <sys/resource.h>
 #include <unistd.h>
 #endif

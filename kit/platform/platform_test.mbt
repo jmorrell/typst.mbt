@@ -70,6 +70,14 @@ test "file errors" {
     err,
     content="InvalidInput: file name contained an unexpected NUL byte",
   )
+  // The directory of the tests is the module's or the package's.
+  let dir = if @platform.exists("kit/platform") { "kit/platform" } else { "." }
+  let err = try @platform.read_file(dir) catch {
+    e => "\{@debug.to_string(e.kind())}: \{e}"
+  } noraise {
+    _ => "ok"
+  }
+  inspect(err, content="IsADirectory: Is a directory (os error 21)")
 }
 
 ///|
