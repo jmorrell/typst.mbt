@@ -886,19 +886,30 @@ fn paragraph(
 fn marker_properties(marker : Marker?) -> @slide.ParagraphProperties {
   let none = @slide.ParagraphProperties::default()
   let styled = (bullet : @slide.Bullet, style : MarkerStyle) => {
-    ..none,
-    bullet: Some(bullet),
-    bullet_font: style.font.map(typeface => {
-      @slide.BulletFont::BulletFontTypeface(
-        text_font(typeface, style.hints, Latin, ""),
-      )
-    }),
-    bullet_size: style.size.map(size => {
-      @slide.BulletSize::BulletSizePercent(Percentage(size))
-    }),
-    bullet_color: style.color.map(color => {
-      @slide.BulletColor::BulletColorOf(color_of(color))
-    }),
+    // The slot of a bullet's character, as for a run's.
+    let slot = match bullet {
+      Char(mark) =>
+        match mark.iter().next() {
+          Some(c) => char_slot(c)
+          None => Latin
+        }
+      _ => Latin
+    }
+    {
+      ..none,
+      bullet: Some(bullet),
+      bullet_font: style.font.map(typeface => {
+        @slide.BulletFont::BulletFontTypeface(
+          text_font(typeface, style.hints, slot, style.lang),
+        )
+      }),
+      bullet_size: style.size.map(size => {
+        @slide.BulletSize::BulletSizePercent(Percentage(size))
+      }),
+      bullet_color: style.color.map(color => {
+        @slide.BulletColor::BulletColorOf(color_of(color))
+      }),
+    }
   }
   match marker {
     None => none

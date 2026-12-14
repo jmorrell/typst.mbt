@@ -51,31 +51,56 @@ test "a run's character set is the one of its slot and language" {
     (1U << 17) |
     (1U << 18) |
     (1U << 20)
-  let hints = { panose: None, pitch_family: 34, code_pages: Some(pages), }
-  let pick = (slot : Slot, lang : String) => {
+  let hints = {
+    panose: None,
+    pitch_family: 34,
+    code_pages: Some(pages),
+    symbol: false,
+  }
+  let pick = (hints : FontHints, slot : Slot, lang : String) => {
     charset_of(hints, slot, lang).map(c => c.to_string()).unwrap_or("-")
   }
+  // The language's, also by its three-letter code; Cantonese is
+  // traditional.
   inspect(
     [
-      pick(Latin, "ru"),
-      pick(EastAsian, "ja"),
-      pick(EastAsian, "zh"),
-      pick(EastAsian, "zh-TW"),
-      pick(EastAsian, "ko"),
-      pick(EastAsian, "en"),
-      pick(Complex, "he"),
-      pick(Complex, "ar"),
-      pick(Complex, "en"),
+      pick(hints, Latin, "en"),
+      pick(hints, Latin, "ru"),
+      pick(hints, Latin, "rus"),
+      pick(hints, EastAsian, "ja"),
+      pick(hints, EastAsian, "zh"),
+      pick(hints, EastAsian, "zh-TW"),
+      pick(hints, EastAsian, "zho-TW"),
+      pick(hints, EastAsian, "yue-HK"),
+      pick(hints, Complex, "he"),
+      pick(hints, Complex, "heb"),
+      pick(hints, Complex, "ar"),
     ].join(" "),
-    content="0 -128 -122 -120 -128 -128 -79 -78 -78",
+    content="0 -52 -52 -128 -122 -120 -120 -120 -79 -79 -78",
   )
-  // A symbol font is the symbol character set; a font with no code pages
-  // has none.
-  debug_inspect(
+  // Without the language's, several of the slot's tell no script: Latin's.
+  inspect(
     [
-      charset_of({ ..hints, code_pages: Some(1U << 31), }, Latin, "en"),
-      charset_of({ ..hints, code_pages: None, }, Latin, "en"),
-    ],
-    content="[Some(2), None]",
+      pick(hints, EastAsian, "en"),
+      pick(hints, EastAsian, "ko"),
+      pick(hints, Complex, "hi"),
+      pick(hints, Complex, "en"),
+    ].join(" "),
+    content="0 0 0 0",
+  )
+  // A font of one of the slot's is for it, whatever the language.
+  let japanese = { ..hints, code_pages: Some((1U << 0) | (1U << 17)), }
+  inspect(pick(japanese, EastAsian, "en"), content="-128")
+  // A font in the symbol encoding is the symbol character set in every
+  // slot; a font with no code pages has none.
+  let symbol = { ..hints, code_pages: Some(1U << 31), symbol: true, }
+  inspect(
+    [
+      pick(symbol, Latin, "en"),
+      pick(symbol, EastAsian, "ja"),
+      pick({ ..hints, code_pages: Some(1U << 31), }, Latin, "en"),
+      pick({ ..hints, code_pages: None, }, Latin, "en"),
+    ].join(" "),
+    content="2 2 - -",
   )
 }

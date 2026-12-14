@@ -576,6 +576,32 @@ test "list markers become bullets and numbers PowerPoint keeps counting" {
 }
 
 ///|
+test "a bullet's font carries the hints of its character's slot" {
+  // An Arabic digit in a font of its own: the bullet's font is for Arabic,
+  // as a run's complex-script font would be.
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 400pt, height: 300pt, margin: 20pt)
+      #|#list(marker: text(font: "DejaVu Sans Mono", lang: "ar")[١])[First]
+      #|#list(marker: text(font: "DejaVu Sans Mono")[--])[Second]
+    ),
+  )
+  debug_inspect(warnings, content="[]")
+  let xml = slide_xml(deck.unwrap(), 0)
+  inspect(
+    xml
+    .split("<a:buFont")
+    .drop(1)
+    .map(f => "<a:buFont" + between(f.to_owned(), "", "/>") + "/>")
+    .join("\n"),
+    content=(
+      #|<a:buFont typeface="DejaVu Sans Mono" panose="020B0609030804020204" pitchFamily="49" charset="-78"/>
+      #|<a:buFont typeface="DejaVu Sans Mono" panose="020B0609030804020204" pitchFamily="49" charset="0"/>
+    ),
+  )
+}
+
+///|
 /// The paragraph properties of a shape's text, one paragraph a line.
 fn paragraph_properties(xml : String, name : String) -> String {
   text_body_xml(xml, name)

@@ -29,6 +29,8 @@ priv struct MarkerStyle {
   font : String?
   /// What PowerPoint picks a substitute for `font` by.
   hints : FontHints?
+  /// The marker's language, with `hints`.
+  lang : String
   /// The size, in percent of the text's.
   size : Double?
   color : Rgba?
@@ -453,6 +455,7 @@ fn marker_style(label : Item, pieces : Array[Piece]) -> MarkerStyle {
     return {
       font: Some(mark.font),
       hints: mark.hints,
+      lang: mark.lang,
       size: None,
       color: Some(mark.color),
     }
@@ -468,6 +471,11 @@ fn marker_style(label : Item, pieces : Array[Piece]) -> MarkerStyle {
       mark.hints
     } else {
       None
+    },
+    lang: if mark.font != text.font {
+      mark.lang
+    } else {
+      ""
     },
     // PowerPoint's bullets are 25% to 400% of the text's size.
     size: if (percent - 100.0).abs() < 0.5 {

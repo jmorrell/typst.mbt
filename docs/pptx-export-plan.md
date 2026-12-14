@@ -156,8 +156,10 @@ Not done, and not needed for the MVP:
   `noGrp="1"`. Follow-up: a placeholder builder with locks.
 - **Right margin.** Paragraph properties have no `marR`.
 - **Fonts.** Font embedding is unsupported, so decks rely on fonts installed
-  where they are opened. Each named typeface carries substitution hints
-  (see run properties), so a missing one is replaced by a similar font.
+  where they are opened. A typeface a run names carries substitution
+  hints (see run properties), so a missing one may be replaced by a
+  similar font; theme fonts carry none (`FontCollection` has typefaces
+  only).
 
 ## 3. Architecture
 
@@ -492,16 +494,24 @@ XML.
     "Inter SemiBold"), so they keep their weight. A variable font's `wght`
     of 600 or more counts as bold; other weights warn.
   - A run that names its typeface (not a theme font) gives each slot's
-    font the hints PowerPoint picks a substitute by where it is not
-    installed, from the font's OS/2 table: `panose` (its PANOSE digits,
-    left out where all zero), `pitchFamily` (fixed pitch from the `post`
-    table or PANOSE, else variable; the family from PANOSE, else the IBM
-    family class: roman for serifs, swiss for sans, modern for fixed
-    pitch, script, decorative) and `charset`, from its code pages: the
-    run's language's where the font covers it (Japanese, Korean or
-    Chinese for East Asian; Hebrew, Arabic or Thai for complex scripts),
-    else the slot's first (Latin 1 for Latin), else Latin's. A bullet's
-    font gets them too. Theme fonts get none: the theme names them.
+    font the hints a viewer may pick a substitute by where it is not
+    installed (best effort: Office documents that it ignores `panose`),
+    from the font's OS/2 table: `panose` (its PANOSE digits, left out
+    where all zero), `pitchFamily` (fixed pitch from the `post` table or
+    PANOSE, else variable; the family from PANOSE, else the IBM family
+    class: roman for serifs, swiss for sans, modern for fixed pitch,
+    script, decorative, none for pictorial and symbolic fonts, as Windows
+    has Wingdings) and `charset`. The character set is the symbol one for
+    a font whose `cmap` is in the symbol encoding, which shaping maps
+    characters through; else, from the font's code pages, the run's
+    language's where the font covers it (two- or three-letter codes:
+    Central European, Cyrillic, Greek, Turkish, Baltic or Vietnamese for
+    Latin; Japanese, Korean, Chinese by script or region for East Asian,
+    Cantonese traditional; Hebrew, Arabic or Thai for complex scripts),
+    else the slot's one where the font covers only one (a Japanese font),
+    Latin 1 first for Latin, else Latin's. A bullet's font gets them too,
+    for its character's slot and the marker's language. Theme fonts get
+    none, nor does the theme.
   - Size, colour with alpha, and BCP-47 `lang` (`lang-REGION`) are written
     on every run. Adjacent pieces with equal style merge into one run.
   - Every run sets `kern="100"`: Typst kerns text of every size, PowerPoint's
@@ -1082,9 +1092,10 @@ XML.
   - Code must not wrap where Typst did not: a box (or shape) whose text is
     all code lines (`Code(true)`) does not wrap, even where it is wider than
     its widest line. A line Typst wrapped still wraps.
-  - Known limits: the code font is a name; a viewer without it substitutes
-    the font its hints describe (fixed pitch, modern), and fonts are not
-    embedded. Wrapped code in an
+  - Known limits: the code font is a name, with hints (fixed pitch,
+    modern) unless it is a theme font, as in a deck of code only; a
+    viewer without it may substitute a font that is not monospace, and
+    fonts are not embedded. Wrapped code in an
     auto-width block with a fill is not seated in its shape: the column is
     moved to the page by `settle`, and the shape is drawn behind it.
 - **Links** (`link.mbt`):

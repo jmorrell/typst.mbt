@@ -35,12 +35,17 @@ priv struct FontHints {
   /// The Windows code pages the font covers (`ulCodePageRange1`); `None`
   /// before OS/2 version 1, which has none.
   code_pages : UInt32?
+  /// Whether the font maps its characters in the Windows symbol encoding,
+  /// as shaping takes them where its `cmap` has such a table.
+  symbol : Bool
 }
 
 ///|
 /// A font's substitution hints, from its OS/2 table: the PANOSE digits,
 /// the family from them (else from the IBM family class), fixed pitch from
-/// the `post` table or PANOSE, and the code pages.
+/// the `post` table or PANOSE, and the code pages; and whether its `cmap`
+/// is in the symbol encoding. A pictorial or symbolic font (Wingdings) is
+/// of no family, as Windows has it.
 fn hints_of(ttf : @otf.Face) -> FontHints? {
   guard ttf.raw_face().table(@otf.Tag::from_str("OS/2")) is Some(os2) &&
     os2.length() >= 42 else {
@@ -66,7 +71,7 @@ fn hints_of(ttf : @otf.Face) -> FontHints? {
   let by_class = match class {
     1..<=5 | 7 => FF_ROMAN
     8 => FF_SWISS
-    9 | 12 => FF_DECORATIVE
+    9 => FF_DECORATIVE
     10 => FF_SCRIPT
     _ => 0
   }
@@ -84,7 +89,7 @@ fn hints_of(ttf : @otf.Face) -> FontHints? {
           _ => by_class
         }
       3 => FF_SCRIPT
-      4 | 5 => FF_DECORATIVE
+      4 => FF_DECORATIVE
       _ => by_class
     }
   }
@@ -96,10 +101,20 @@ fn hints_of(ttf : @otf.Face) -> FontHints? {
   } else {
     None
   }
+  let symbol = match ttf.tables().cmap {
+    Some(cmap) =>
+      cmap.subtables
+      .iter()
+      .any(subtable => {
+        subtable.platform_id is Windows && subtable.encoding_id.to_int() == 0
+      })
+    None => false
+  }
   Some({
     panose,
     pitch_family: family | (if fixed { 1 } else { 2 }),
     code_pages,
+    symbol,
   })
 }
 
@@ -138,52 +153,142 @@ let charsets : ReadOnlyArray[(Int32, Int32)] = [
   (19, 129), // Korean
   (20, 136), // Traditional Chinese
   (21, 130), // Korean Johab
-  (31, 2), // Symbol
 ]
 
 ///|
-/// The character set a slot's font is for, among the code pages it covers:
-/// the one of the run's language where the font covers it, else the
-/// slot's first (Latin 1 for Latin, the Chinese, Japanese and Korean ones
-/// for East Asian, Arabic, Hebrew and Thai for complex scripts), else
-/// Latin's; `None` where the font names no code page.
+/// The character set a slot's font is for: the symbol one for a font in
+/// the symbol encoding; else, among the code pages the font covers, the
+/// one of the run's language; else the slot's one (a Japanese font), or
+/// the first of Latin's for Latin; else the first of Latin's; `None`
+/// where the font names no code page.
 fn charset_of(hints : FontHints, slot : Slot, lang : String) -> Int32? {
+  if hints.symbol {
+    return Some(2)
+  }
   guard hints.code_pages is Some(pages) else { return None }
   let covers = (bit : Int32) => ((pages >> bit) & 1U) != 0U
-  let primary = match lang.split("-").next() {
-    Some(primary) => primary.to_lower()
-    None => ""
+  let set = (bit : Int32) => {
+    charsets
+    .iter()
+    .find_first(c => c.0 == bit)
+    .map(c => if c.1 > 127 { c.1 - 256 } else { c.1 })
   }
+  let parts = lang.split("-").map(p => p.to_owned()).collect()
+  let primary = language_alias(parts.get(0).unwrap_or("").to_lower())
+  let traditional = primary == "yue" ||
+    parts[1:].iter().any(p => p is ("Hant" | "TW" | "HK" | "MO"))
   let own = match (slot, primary) {
+    (Latin, "pl" | "cs" | "sk" | "hu" | "ro" | "hr" | "sl" | "bs" | "sq") => [1]
+    (Latin, "ru" | "uk" | "bg" | "sr" | "be" | "mk" | "kk" | "ky" | "tg" | "mn") =>
+      [2]
+    (Latin, "el") => [3]
+    (Latin, "tr" | "az") => [4]
+    (Latin, "lt" | "lv" | "et") => [7]
+    (Latin, "vi") => [8]
     (EastAsian, "ja") => [17]
     (EastAsian, "ko") => [19, 21]
-    (EastAsian, "zh") =>
-      if lang.contains("Hant") ||
-        lang.contains("TW") ||
-        lang.contains("HK") ||
-        lang.contains("MO") {
-        [20]
-      } else {
-        [18]
-      }
+    (EastAsian, "zh" | "yue") => if traditional { [20] } else { [18] }
     (Complex, "he" | "yi") => [5]
     (Complex, "ar" | "fa" | "ur" | "ps" | "sd" | "ug") => [6]
     (Complex, "th") => [16]
     _ => []
   }
-  let latin = [0, 1, 2, 3, 4, 7, 8, 31]
-  let order = match slot {
-    Latin => latin
-    EastAsian => [..own, 17, 18, 20, 19, 21, ..latin]
-    Complex => [..own, 6, 5, 16, ..latin]
-  }
-  for bit in order {
-    if covers(bit) &&
-      charsets.iter().find_first(c => c.0 == bit) is Some((_, set)) {
-      return Some(if set > 127 { set - 256 } else { set })
+  let latin = [0, 1, 2, 3, 4, 7, 8]
+  for bit in own {
+    if covers(bit) {
+      return set(bit)
     }
   }
-  None
+  let covered = (match slot {
+    Latin => latin
+    EastAsian => [17, 18, 20, 19, 21]
+    Complex => [6, 5, 16]
+  }).filter(covers)
+  // Several Chinese, Japanese and Korean pages, or Arabic and Hebrew,
+  // tell no script.
+  if covered.length() == 1 || (slot is Latin && covered.length() > 0) {
+    return set(covered[0])
+  }
+  match latin.iter().find_first(covers) {
+    Some(bit) => set(bit)
+    None => None
+  }
+}
+
+///|
+/// The two-letter code of a three-letter language code, where it has one
+/// a character set is chosen by; Cantonese stays `yue`.
+fn language_alias(code : String) -> String {
+  match code {
+    "zho" | "chi" | "cmn" | "wuu" | "hak" | "nan" => "zh"
+    "jpn" => "ja"
+    "kor" => "ko"
+    "heb" => "he"
+    "yid" => "yi"
+    "ara" | "arb" => "ar"
+    "fas" | "per" | "pes" => "fa"
+    "urd" => "ur"
+    "pus" | "pbt" => "ps"
+    "snd" => "sd"
+    "uig" => "ug"
+    "tha" => "th"
+    "rus" => "ru"
+    "ukr" => "uk"
+    "bul" => "bg"
+    "srp" => "sr"
+    "bel" => "be"
+    "mkd" | "mac" => "mk"
+    "kaz" => "kk"
+    "kir" => "ky"
+    "tgk" => "tg"
+    "mon" => "mn"
+    "ell" | "gre" => "el"
+    "tur" => "tr"
+    "aze" => "az"
+    "pol" => "pl"
+    "ces" | "cze" => "cs"
+    "slk" | "slo" => "sk"
+    "hun" => "hu"
+    "ron" | "rum" => "ro"
+    "hrv" => "hr"
+    "slv" => "sl"
+    "bos" => "bs"
+    "sqi" | "alb" => "sq"
+    "lit" => "lt"
+    "lav" => "lv"
+    "est" => "et"
+    "vie" => "vi"
+    code => code
+  }
+}
+
+///|
+/// The slot of a run PowerPoint sets a character in, by its script.
+fn char_slot(c : Char) -> Slot {
+  match @unicode.script(c) {
+    "Han" | "Hiragana" | "Katakana" | "Hangul" | "Bopomofo" | "Yi" => EastAsian
+    "Arabic"
+    | "Hebrew"
+    | "Syriac"
+    | "Thaana"
+    | "Nko"
+    | "Thai"
+    | "Lao"
+    | "Khmer"
+    | "Myanmar"
+    | "Devanagari"
+    | "Bengali"
+    | "Gurmukhi"
+    | "Gujarati"
+    | "Oriya"
+    | "Tamil"
+    | "Telugu"
+    | "Kannada"
+    | "Malayalam"
+    | "Sinhala"
+    | "Tibetan" => Complex
+    _ => Latin
+  }
 }
 
 ///|
