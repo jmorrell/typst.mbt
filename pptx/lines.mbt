@@ -1183,11 +1183,14 @@ fn char_at(text : String, offset : Int32) -> Char? {
 /// line above or below, the leading is the least of the gaps less the next
 /// line's extent, and a paragraph of two lines takes Typst's default, 0.65em
 /// of its largest text, as there is nothing else to tell a wide leading
-/// from an empty line.
+/// from an empty line. A part of a paragraph (`Whole::leading`) takes
+/// the paragraph's leading instead of Typst's default, and a part of one
+/// line is spaced by it and its top edge, as Typst set it.
 fn line_spacing(
   lines : Array[Line],
   single : Double,
   sizes : Map[Int32, Double],
+  part : Double?,
 ) -> (Double, Array[Int32], Array[Int32], Array[Double?]) {
   let growth = lines.map(line => equation_growth(line, sizes))
   let edges = lines.map(line => top_edge(line, sizes))
@@ -1219,8 +1222,11 @@ fn line_spacing(
   } else {
     @double.infinity
   }
-  // Typst's default leading, 0.65em of the largest text.
-  let leading = if leading.is_inf() {
+  // The paragraph's, for a part of one; else Typst's default leading,
+  // 0.65em of the largest text.
+  let leading = if leading.is_inf() && part is Some(part) {
+    part
+  } else if leading.is_inf() {
     0.65 *
     lines.fold(init=0.0, (m, line) => {
       line.items.fold(init=m, (m, item) => {
@@ -1282,7 +1288,11 @@ fn line_spacing(
   let spacing = match best {
     Some((key, _)) => key.to_double() / 100.0
     None if !smallest.is_inf() => smallest
-    None => single
+    None =>
+      match part {
+        Some(part) => part + growth[0].0 + edges[0]
+        None => single
+      }
   }
   // An empty line's size, as layout set it.
   let told = Array::makei(spans.length(), i => {
@@ -1399,6 +1409,65 @@ fn split_at_leaps(
     lines[lines.length() - 1].gap = None
     { ..unit, items, lines, }
   })
+}
+
+///|
+/// The distance from each line's baseline to the baseline above, per line
+/// of the gap where layout tells it spans empty lines (`marked_span`): the
+/// pitch PowerPoint must set it at. The first line's is 0.
+fn line_gaps(lines : Array[Line]) -> Array[Double] {
+  lines.mapi((i, line) => {
+    if i == 0 {
+      0.0
+    } else {
+      (line.y - lines[i - 1].y) /
+      marked_span(lines[i - 1]).unwrap_or(1).to_double()
+    }
+  })
+}
+
+///|
+/// Where a paragraph of text is parted at a change of pitch: the first line
+/// of each part. PowerPoint sets a paragraph's lines one pitch apart, and
+/// Typst sets each line its top edge (the cap height of its largest text,
+/// or what it holds that is taller, an inline box) and the leading below
+/// the line before, so a line of another size is further apart or nearer
+/// than the lines before it. Each part is set at its own pitch (`parted`).
+/// A part's first line is in no gap of it, so a smaller or larger first
+/// line changes nothing to its pitch. A line of larger text is best first
+/// in its part, where its gap is in none: where the gap above a line is
+/// smaller than the gap above the line before (a smaller line after a
+/// larger), the line before goes first in the new part, and a line whose
+/// text is larger than its part's first (`top_edge`) starts a part, so
+/// that the larger pitch does not set the smaller line's box far above it.
+///
+/// Only a forced break between lines of text (`forced`) parts a paragraph:
+/// across a soft one PowerPoint would no longer reflow the paragraph as
+/// one, nor justify the line before.
+fn part_starts(
+  lines : Array[Line],
+  forced : Array[Bool],
+  sizes : Map[Int32, Double],
+) -> Array[Int32] {
+  let gap = line_gaps(lines)
+  let top = lines.map(line => top_edge(line, sizes))
+  let starts = [0]
+  for i in 1..<lines.length() {
+    let start = starts[starts.length() - 1]
+    if i - start == 1 {
+      if top[i] > top[start] + position_tolerance && forced[i - 1] {
+        starts.push(i)
+      }
+      continue
+    }
+    guard (gap[i] - gap[i - 1]).abs() > position_tolerance else { continue }
+    if gap[i] < gap[i - 1] && forced[i - 2] {
+      starts.push(i - 1)
+    } else if forced[i - 1] {
+      starts.push(i)
+    }
+  }
+  starts
 }
 
 ///|

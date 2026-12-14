@@ -23,6 +23,12 @@ priv struct TextBoxPlan {
   x : Int64
   /// The top edge of the box, before rotation.
   y : Int64
+  /// Where its text starts and its last baseline, as Typst sets them, for
+  /// a box that is not turned (`Paragraph::text_top`). PowerPoint's line
+  /// spacing may set the box's top well above its text. A turned box's are
+  /// its top and bottom.
+  text_top : Int64
+  text_bottom : Int64
   w : Int64
   h : Int64
   /// The clockwise rotation about the box's centre, in degrees, in
@@ -61,6 +67,9 @@ priv struct TextBoxPlan {
   /// The table cell its text is in, if the cell is PowerPoint's (an index
   /// into the page's `CellSlot`s).
   cell : Int32?
+  /// Whether its text is a display equation's number, which is beside its
+  /// equation: the equation's box is where its text is.
+  number : Bool
   paragraphs : Array[ParPlan]
 }
 
@@ -141,6 +150,9 @@ priv struct ParPlan {
   /// The bullet or number of a paragraph in a list.
   marker : Marker?
   pieces : Array[Piece]
+  /// Whether it is a part of the paragraph before, one paragraph of Typst
+  /// (`parted`).
+  continues : Bool
 }
 
 ///|
@@ -423,8 +435,27 @@ priv struct TextUnit {
   /// Whether the unit is a piece of a line set apart from the rest (see
   /// `split_at_gaps`) or an equation's number, whose box hugs it.
   hug : Bool
+  /// What it keeps of the paragraph it is a part of (`parted`).
+  whole : Whole?
   /// The places of the images in its lines.
   holes : Array[Hole]
+}
+
+///|
+/// What a part of a paragraph (`parted`) keeps of the whole paragraph,
+/// which its own lines may not tell: a part of one line tells no leading,
+/// nor whether it is centred, nor where the lines after a list item's
+/// first start.
+priv struct Whole {
+  /// The paragraph's leading, where layout tells.
+  leading : Double?
+  /// Its alignment, in its direction.
+  align : ParAlign
+  /// Its margin, in points.
+  margin : Double
+  /// The tracking of the text before the part, which text too short to
+  /// show its own has.
+  tracked : Double?
 }
 
 ///|
@@ -709,13 +740,24 @@ fn plan_text(
   // Paragraphs, stacked into boxes.
   let surfaces = units.map(unit => surface(unit, shapes, floor(unit)))
   fit_to_surfaces(units, surfaces, shapes)
-  let paragraphs = plan_markers(
-    units.mapi((i, unit) => {
-      ..analyse(unit, collector.equations, sizes),
-      surface: surfaces[i].map(k => shapes[k].order),
-      slot: units[i].slot,
-    }),
-  )
+  // Each unit's paragraph, in parts where its lines change size.
+  let parts = units.mapi((i, unit) => {
+    parted(
+      unit,
+      {
+        ..analyse(unit, collector.equations, sizes),
+        surface: surfaces[i].map(k => shapes[k].order),
+        slot: units[i].slot,
+      },
+      collector.equations,
+      sizes,
+    )
+  })
+  let paragraphs = []
+  for unit_parts in parts {
+    paragraphs.append(unit_parts)
+  }
+  let paragraphs = plan_markers(paragraphs)
   let boxes = []
   let group : Array[Paragraph] = []
   let flush = () => {
@@ -731,19 +773,34 @@ fn plan_text(
     }
   }
   let mut next = 0
+  let mut unit = 0
   for entry in entries {
     match entry {
       Barrier => flush()
       Unit(_) => {
-        let par = paragraphs[next]
-        next += 1
-        if group.last() is Some(prev) &&
-          !(joins(prev, par) &&
-          widens_alike(group, par) &&
-          wraps_alike(group, par)) {
-          flush()
+        let count = parts[unit].length()
+        let pars = paragraphs[next:next + count]
+        next += count
+        unit += 1
+        // The parts of one paragraph share a box (`parted`): where the
+        // box so far would take its first part but not a later one, they
+        // start a box of their own.
+        if count > 1 && fits(group, pars[0]) {
+          let joined = group.copy()
+          for par in pars {
+            guard fits(joined, par) else {
+              flush()
+              break
+            }
+            joined.push(par)
+          }
         }
-        group.push(par)
+        for par in pars {
+          if !group.is_empty() && !fits(group, par) {
+            flush()
+          }
+          group.push(par)
+        }
       }
     }
   }
@@ -1435,6 +1492,7 @@ fn TextUnit::new(
     list: ctx.list,
     par,
     hug: ctx.number,
+    whole: None,
     holes: [],
   }
 }
