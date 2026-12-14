@@ -3436,7 +3436,7 @@ test "text with raised accents of their own stays together" {
         #|- #box(fill: luma(230), inset: 2pt)[p\u{0302}] followed by text
         #|$ #text(font: "Libertinus Serif")[p\u{0302}]_1 $
         #|#set text(size: 28pt, tracking: -0.02em)
-        #|$ #text(font: "Libertinus Serif")[p\u{0302}] / n $
+        #|$ #text(font: "Libertinus Serif")[p̂x] / n $
       ),
     ),
     content=(
@@ -3451,11 +3451,11 @@ test "text with raised accents of their own stays together" {
       #|box 10,76.48 280x26
       #|  par left spacing 26 margin 19.02 no-marker
       #|    "p̂ followed by text" Libertinus Serif 20 #000000 en
-      #|box 10,117.76 280x115.99
+      #|box 10,117.76 280x115.56
       #|  par center spacing 26.16 as 100%
       #|    display "(p ̂)₁" Libertinus Serif 20 #000000 en
-      #|  par center spacing 62.66 as 100% before 29
-      #|    display "(p ̂)/𝑛" Libertinus Serif 28 #000000 en
+      #|  par center spacing 61.24 as 100% before 30
+      #|    display "p̂x/𝑛" Libertinus Serif 28 #000000 en
       #|
     ),
   )
