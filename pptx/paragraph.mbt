@@ -834,7 +834,7 @@ fn analyse(
   } else {
     single_spacing(unit.items, sizes)
   }
-  let (spacing, spans) = line_spacing(lines, single)
+  let (spacing, spans) = line_spacing(lines, single, sizes)
   // Spaces that Typst shrank to justify a line; PowerPoint keeps them whole.
   let shrunk = lines.map(Line::shrink)
   // The width each line leaves for its text, and how much more it needs
@@ -1016,7 +1016,16 @@ fn analyse(
     // between lines one of which an equation made taller is too much: of
     // the percentages up to it, the one that sets the lines nearest
     // Typst's baselines.
-    let most = @cmp.maximum(100.0, spacing / (single_line_em * size) * 100.0)
+    // PowerPoint spaces each line by its own text: the line of the
+    // smallest text needs the most to keep Typst's pitch.
+    let least = math.fold(init=size, (m, line) => {
+      if line.largest > 0.0 {
+        @cmp.minimum(m, line.largest)
+      } else {
+        m
+      }
+    })
+    let most = @cmp.maximum(100.0, spacing / (single_line_em * least) * 100.0)
     let typst = lines.map(line => line.y - lines[0].y)
     Some(nearest_percent(typst, math, spans, spacing, most))
   } else {

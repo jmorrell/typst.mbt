@@ -253,6 +253,10 @@ priv struct MathReader {
   /// points, if any (`text(size: ..)`): what `MathReader::drawn_size`
   /// reads.
   read : Array[(@syntax.Span, @library.MathSize, Bool, Double?)]
+  /// How many `hide`s the part being read is in: Typst draws none of it,
+  /// so it says nothing of the size the rest is drawn at, even where
+  /// content reused there is drawn elsewhere.
+  mut hidden : Int32
 }
 
 ///|
@@ -352,7 +356,15 @@ fn read_equation(
   drawn_rows~ : Array[String]? = None,
 ) -> Result[EquationRead, Unread] {
   let read = (size : @library.MathSize) => {
-    let reader = { flags: [], top: None, layout, space, fraction, read: [], }
+    let reader = {
+      flags: [],
+      top: None,
+      layout,
+      space,
+      fraction,
+      read: [],
+      hidden: 0,
+    }
     let chain = @library.StyleChain::empty().chain_one(
       @library.EquationElem::set_size(size),
     )
@@ -537,7 +549,7 @@ fn MathReader::read_at(
   chain : @library.StyleChain,
   bar~ : Bool = false,
 ) -> Unit {
-  if !span.is_detached() {
+  if !span.is_detached() && self.hidden == 0 {
     // As set, before Typst scales it down for scripts
     // (`TextSize::resolve`): parts of one size at different levels are
     // alike.
@@ -1113,7 +1125,9 @@ fn MathReader::atoms(
     // Typst lays the body out as ever, spaced by its classes, and draws
     // none of it (`HideElem`'s show rule styles it hidden).
     let start = out.length()
+    self.hidden += 1
     self.atoms(hide.body(), chain, out)
+    self.hidden -= 1
     // Its items stay in the row: an alignment point or a line break draws
     // nothing, and still aligns and breaks. What is hidden already stays
     // as it is.

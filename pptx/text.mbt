@@ -568,6 +568,13 @@ fn plan_text(
             unit.items[i] = { ..item, ctx, }
           }
         }
+        // So are its rows' hidden pieces.
+        unit.rooms = unit.rooms.map(room => {
+          match first_rows.get(room.equation) {
+            Some(first) if room.piece >= 0 => { ..room, piece: first, }
+            _ => room
+          }
+        })
         unit.rtl = base_rtl(unit.items)
         unit.lines = split_lines(
           unit.items,
@@ -812,8 +819,7 @@ fn Collector::walk(
 ///|
 /// Whether an item is a piece of the rule's equation within the rule's
 /// width (by a tenth of `size`, the equation's): above or below it, a
-/// part of the fraction whose bar it would be (`split_lines`, `baseline`,
-/// `linear_stacks`).
+/// part of the fraction whose bar it would be (`linear_stacks`).
 fn Rule::holds(self : Rule, item : Item, size : Double) -> Bool {
   item.ctx.equation == self.equation &&
   item.x >= self.x0 - 0.1 * size &&

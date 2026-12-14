@@ -2306,8 +2306,9 @@ test "lines far apart split around an inline fraction at its text's size" {
 }
 
 ///|
-test "an equation turned by a show rule is not placed by its tag" {
-  // Its end tag is outside the turned group: it is not its glyphs'.
+test "an equation turned by a show rule is placed by its piece" {
+  // The piece layout marks is turned with its glyphs; its tags are
+  // outside the turned group.
   inspect(
     boxes(
       "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#show math.equation.where(block: false): it => box(rotate(90deg, reflow: true, it))\nA \\ $a/b$",
@@ -2374,11 +2375,12 @@ test "a fraction's bar is read in the equation's math font" {
 }
 
 ///|
-test "a turned fraction is placed by its bar, not an overline as wide" {
+test "a turned fraction is one line, an overline as wide too" {
   // A fraction's parts are one line, a narrow numerator over a wide
-  // denominator too. The overline over the whole denominator, or the
-  // underline under the whole numerator, has parts above and below it
-  // too; the fraction's bar is drawn after its parts.
+  // denominator too: the piece layout marks, turned with its glyphs. An
+  // overline over the whole denominator, or an underline under the whole
+  // numerator, has parts above and below it too, and the fraction is
+  // read at its own bar.
   let rule = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#show math.equation.where(block: false): it => box(rotate(90deg, reflow: true, it))\n"
   inspect(
     [
@@ -2447,8 +2449,8 @@ test "a part with a text size of its own keeps the equation's size" {
 
 ///|
 test "text beside a tall inline equation is on its line" {
-  // The equation's first glyph is far above its baseline; its end tag is
-  // on it.
+  // The equation's first glyph is far above its baseline; the piece
+  // layout marks is on it.
   let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
   inspect(
     boxes(page + "$display((1/2)/3)$Z") + boxes(page + "Z$display((1/2)/3)$"),
@@ -2494,9 +2496,9 @@ test "a fraction's parts are one piece of its row, however they are drawn" {
 }
 
 ///|
-test "an inline equation broken across wrapped lines keeps its end tag" {
+test "an inline equation in a group of its own keeps its pieces" {
   // Layout wraps a line of more than five items in a group of its own,
-  // which does not transform it.
+  // which does not transform it: the pieces it marks stay one line.
   inspect(
     boxes(
       "#set page(width: 75pt, height: 100pt, margin: 10pt)\n$a + b + c + sqrt(1/2) sqrt(3/4)$",
@@ -2741,7 +2743,8 @@ test "reused content of different lengths says nothing of its place" {
 ///|
 test "a fraction's bar is the one that holds its parts" {
   // A function's fractions have one source: the bar of the one nested in
-  // a numerator is not the other's.
+  // a numerator is not the other's, when the parts are read as text
+  // (`linear_stacks`).
   let narrow = "#set page(width: 80pt, height: 200pt, margin: 10pt)\n"
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
   let half = "#let half(a, b) = math.frac(a, b)\n"
@@ -4106,6 +4109,97 @@ test "what a wrapped piece cannot show is in its row" {
       #|    display "𝑐; 𝑑" NewComputerModernMath 12.77 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|warning: PowerPoint's equations cannot hold `box` (the equation is text)
+      #|
+    ),
+  )
+}
+
+///|
+test "a tall inline equation is no empty line" {
+  // Typst puts the leading between the lines' extents: what an equation
+  // adds beyond its text's edges (its room, past the slack layout lets it
+  // reach into the leading) is no line. An empty line still is one.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  let mat = "$mat(delim: #none, a; b; c; d; e)$"
+  inspect(
+    boxes(page + "A \\ " + mat) +
+    boxes(page + "A \\ \\ " + mat) +
+    boxes("#set text(size: 20pt)\n$a/b$ \\ \\ $c/d$"),
+    content=(
+      #|box 10,7.14 180x57.76
+      #|  par left spacing 28.47 as 100%
+      #|    "A" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    inline "𝑎; 𝑏; 𝑐; 𝑑; 𝑒" NewComputerModernMath 11 #000000 en
+      #|box 10,7.21 180x71.87
+      #|  par left spacing 14.39 as 101.29%
+      #|    "A" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    inline "𝑎; 𝑏; 𝑐; 𝑑; 𝑒" NewComputerModernMath 11 #000000 en
+      #|box 70.87,64.6 12.68x79.79 nowrap
+      #|  par left spacing 26.66 as 107.71%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 20 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    inline "𝑐/𝑑" NewComputerModernMath 20 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "the spacing search reaches the line of the smallest text" {
+  // PowerPoint spaces each line by its own text: Typst's pitch above a
+  // line of smaller text is a larger percentage of it.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#set text(size: 20pt)\n#set par(leading: 1em)\nA $x$ \\ #text(size: 12pt)[B]",
+    ),
+    content=(
+      #|box 10,-6.23 180x63.76
+      #|  par left spacing 27.9 as 166.05%
+      #|    "A " Libertinus Serif 20 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 20 #000000 en
+      #|    <br>
+      #|    "B" Libertinus Serif 12 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "what is hidden says nothing of an equation's size" {
+  // The hidden part is reused content drawn visible beside it, at another
+  // level: the visible one is at the equation's size.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#let v = $x$\n$ #hide[$script(#v)$] #v $",
+    ),
+    content=(
+      #|box 23.81,4.86 152.38x12.93
+      #|  par center spacing 14.66 as 100%
+      #|    display "𝑥" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "an equation array's hidden row is on its line" {
+  // An equation array is one line: a row's hidden pieces are on it too,
+  // so it is as wide as the same array shown.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#show math.equation: set align(left)\n"
+  inspect(
+    boxes(page + "$ a &= 1 \\ #hide[$123456$] &= 2 $") +
+    boxes(page + "$ a &= 1 \\ 123456 &= 2 $"),
+    content=(
+      #|box 10,8.39 166.19x23.66
+      #|  par left spacing 23.66 as 100%
+      #|    display "𝑎 = 1; = 2" NewComputerModernMath 11 #000000 en
+      #|box 10,8.39 166.19x23.9
+      #|  par left spacing 23.9 as 100%
+      #|    display "𝑎 = 1; 123456 = 2" NewComputerModernMath 11 #000000 en
       #|
     ),
   )

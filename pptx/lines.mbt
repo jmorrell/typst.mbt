@@ -75,6 +75,11 @@ priv struct Line {
   /// hidden pieces, and the pieces of inline equations with the spacing at
   /// their ends.
   marks : Array[(Int32, Extent)]
+  /// How far the pieces of inline equations in the line reach above and
+  /// below its baseline, as layout sets them in the line (their rooms,
+  /// `Room`): into the leading by up to 0.7 of it before the line grows
+  /// (`layout_equation_inline`).
+  mut reach : (Double, Double)
   /// The spacing after pieces of inline equations that layout gives the
   /// paragraph as items of their own, by equation: it is the equation's
   /// (`Line::gap`), and in no extent, as a line's end trims it.
@@ -119,6 +124,7 @@ fn split_lines(
           x1: item.x + item.width,
           y: piece_baseline(pieces, item).unwrap_or(item.y),
           marks: [],
+          reach: (0.0, 0.0),
           spacing: [],
         })
       }
@@ -157,6 +163,12 @@ fn split_lines(
     }
     guard best is Some(line) else { continue }
     line.marks.push((room.equation, { left: room.x0, right: room.x1, }))
+    if !room.hidden {
+      line.reach = (
+        @cmp.maximum(line.reach.0, room.y - room.top),
+        @cmp.maximum(line.reach.1, room.bottom - room.y),
+      )
+    }
     line.x0 = @cmp.minimum(line.x0, room.x0)
     line.x1 = @cmp.maximum(line.x1, room.x1)
     if room.after is Some(after) {
@@ -410,15 +422,16 @@ fn equation_ink(items : Array[Item]) -> Array[(Int32, Double, Double)] {
 /// on the baseline are its limits: they become a subscript and a
 /// superscript after it.
 fn linear_stacks(line : Line, rules : Array[Rule]) -> Unit {
-  let base = (equation : Int32) => {
-    line.items.fold(init=0.0, (m, p) => {
-      if p.ctx.equation == equation {
-        @cmp.maximum(m, p.size)
-      } else {
-        m
-      }
-    })
+  // The largest size of each equation's items: its base size. A
+  // fraction's parts take it at their bar, so it stays as it is.
+  let largest : Map[Int32, Double] = Map([])
+  for p in line.items {
+    largest[p.ctx.equation] = @cmp.maximum(
+      largest.get(p.ctx.equation).unwrap_or(0.0),
+      p.size,
+    )
   }
+  let base = (equation : Int32) => largest.get(equation).unwrap_or(0.0)
   let ordered = rules.filter(r => {
     line.items.iter().any(p => p.ctx.equation == r.equation)
   })
@@ -792,9 +805,19 @@ fn char_at(text : String, offset : Int32) -> Char? {
 /// A forced break onto an empty line leaves no text there, so the next line
 /// is two lines down. The step between lines is the smallest gap; a single
 /// gap is compared with `single`, the spacing of a paragraph of one line,
-/// as there is nothing else to tell a wide leading from an empty line.
-fn line_spacing(lines : Array[Line], single : Double) -> (Double, Array[Int32]) {
-  let gaps = Array::makei(lines.length() - 1, i => lines[i + 1].y - lines[i].y)
+/// as there is nothing else to tell a wide leading from an empty line. A
+/// line's equations may reach beyond its text's edges, and Typst sets the
+/// leading between the lines' extents: what they add (`equation_growth`)
+/// is no empty line.
+fn line_spacing(
+  lines : Array[Line],
+  single : Double,
+  sizes : Map[Int32, Double],
+) -> (Double, Array[Int32]) {
+  let growth = lines.map(line => equation_growth(line, sizes))
+  let gaps = Array::makei(lines.length() - 1, i => {
+    lines[i + 1].y - lines[i].y - growth[i].1 - growth[i + 1].0
+  })
   let positive = gaps.filter(g => g > 0.0)
   let step = positive.fold(
     init=if positive.length() >= 2 { @double.infinity } else { single },
@@ -811,7 +834,8 @@ fn line_spacing(lines : Array[Line], single : Double) -> (Double, Array[Int32]) 
   // The most common gap between adjacent lines: a line made taller by
   // large inline content doesn't change it.
   let counts : Map[Int64, Int32] = Map([])
-  for i, g in gaps {
+  for i in 0..<gaps.length() {
+    let g = lines[i + 1].y - lines[i].y
     if spans[i] == 1 && g > 0.0 {
       let key = (g * 100.0).round().to_int64()
       counts[key] = counts.get(key).unwrap_or(0) + 1
@@ -829,6 +853,19 @@ fn line_spacing(lines : Array[Line], single : Double) -> (Double, Array[Int32]) 
     None => step
   }
   (spacing, spans)
+}
+
+///|
+/// How far a line's inline equations reach above and below its text's
+/// edges as Typst sets them (`Line::reach`): the top edge at the cap height
+/// of its largest text, an equation's at the size of its text, the bottom
+/// edge at the baseline. Typst puts the leading between the lines'
+/// extents, so this is what the line adds to the gaps above and below it.
+fn equation_growth(line : Line, sizes : Map[Int32, Double]) -> (Double, Double) {
+  let top_edge = line.items.fold(init=0.0, (m, item) => {
+    @cmp.maximum(m, item.face.cap_height * text_size(sizes, item).abs())
+  })
+  (@cmp.maximum(0.0, line.reach.0 - top_edge), line.reach.1)
 }
 
 ///|
@@ -879,7 +916,11 @@ fn split_at_leaps(
     let equation = lines[i].items[0].ctx.equation
     let same = equation != 0 &&
       lines[i - 1].items.iter().any(item => item.ctx.equation == equation)
-    if !same && lines[i].y - lines[i - 1].y > leap_lines * single {
+    let gap = lines[i].y -
+      lines[i - 1].y -
+      equation_growth(lines[i - 1], sizes).1 -
+      equation_growth(lines[i], sizes).0
+    if !same && gap > leap_lines * single {
       pieces.push([lines[i]])
     } else {
       pieces[pieces.length() - 1].push(lines[i])
@@ -941,6 +982,8 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
         @cmp.maximum(m, i.x + i.width)
       }),
       marks: line.marks.filter(mark => own(mark.0)),
+      // Typst's line is as tall for every piece of it.
+      reach: line.reach,
       spacing: line.spacing.filter(mark => own(mark.0)),
       y: 0.0,
       equations: line.equations.filter(ink => {

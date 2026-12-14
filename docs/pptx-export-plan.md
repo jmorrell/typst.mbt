@@ -297,7 +297,12 @@ XML.
   - Line spacing is the smallest gap between baselines; a gap that is a
     multiple of it (within 5%) holds empty lines. A paragraph of two lines
     compares its gap with Typst's default spacing instead, so a wide
-    leading there reads as an empty line, which looks the same.
+    leading there reads as an empty line, which looks the same. Typst
+    puts the leading between the lines' extents: what an inline
+    equation's room reaches beyond its line's text edges (the cap height
+    above, the baseline below), which layout has already trimmed by the
+    0.7 of the leading it lets the equation reach into, is taken off a
+    gap first (`equation_growth`), so a tall matrix is no empty line.
   - A one-line paragraph whose items are more than 1em apart (a footer's
     `h(1fr)`) is split into pieces with hugging boxes, so each part stays
     in place.
@@ -462,7 +467,8 @@ XML.
       between lines of text land within 1pt, where taking the
       line to start at the ink left a lone `x` 9pt low;
     - a paragraph with equations is spaced at the percentage, up to
-      Typst's pitch over single spacing, at which PowerPoint sets its
+      Typst's pitch over single spacing of its line of smallest text
+      (PowerPoint spaces each line by its own), at which PowerPoint sets its
       lines nearest Typst's baselines (`nearest_percent`): PowerPoint
       grows a line to its equations before spacing it, so Typst's pitch
       between lines that an equation made taller would count the
@@ -502,7 +508,7 @@ XML.
     So a display equation is single spaced; the emitter writes the space
     above it as the space after the paragraph above. A paragraph with
     inline equations gets the percentage of 1.2em, from 100% to Typst's
-    pitch, that sets its lines nearest Typst's (`nearest_percent`,
+    pitch over its line of smallest text, that sets its lines nearest Typst's (`nearest_percent`,
     above). Each line holding an equation is set single spaced to its
     equations' extents, then spaced (`set_lines`, `line_math`), which
     places the paragraphs after it.
@@ -990,7 +996,9 @@ XML.
       with that font's, is read with the first one's. A part with a text
       size of its own set in the equation (`text(size: ..)`), which OMML
       has not, says nothing of the equation's size and is at it, with a
-      warning, in display equations too; where neither style holds for
+      warning, in display equations too. A hidden part (`hide`) says
+      nothing either: Typst draws none of it, and content reused there
+      may be drawn elsewhere at another level. Where neither style holds for
       all the rest, the one more of it agrees with is taken. Without
       sources (`eval`), the largest glyphs that draw something give it,
       scaled up by their level (`Formula::glyph_level`). That needs no
