@@ -3430,7 +3430,6 @@ test "an accent with no text of its own keeps its ink in an equation" {
     content=(
       #|box 14.29,7.33 171.43x61.14
       #|box 14.29,5.9 171.43x54.95
-
     ),
   )
 }
@@ -3471,7 +3470,6 @@ test "text with raised accents of their own stays together" {
       #|  par center spacing 61.14 as 100% before 31
       #|    display "p̂x/𝑛" Libertinus Serif 28 #000000 en
       #|
-
     ),
   )
 }
