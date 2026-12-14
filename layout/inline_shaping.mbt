@@ -311,6 +311,9 @@ priv struct ShapedGlyph {
   mut x_offset : @library.Em
   /// The vertical offset of the glyph.
   y_offset : @library.Em
+  /// The part of `y_offset` that synthesizes a sub- or superscript, not
+  /// the font's (not upstream; see `Mark::OwnText`).
+  script_shift : @library.Em
   /// The font size for the glyph.
   size : @library.Abs
   /// The adjustability of the glyph.
@@ -330,6 +333,9 @@ priv struct ShapedGlyph {
   mut is_justifiable : Bool
   /// The script of the glyph.
   script : String
+  /// The tracking `track_and_space` added to the advance. Not upstream:
+  /// `own_texts` compares glyphs as the font set them.
+  mut tracking : @library.Em
 }
 
 ///|
@@ -581,6 +587,10 @@ fn ShapedText::build(
   let span_offset = @library.TextElem::span_offset_in(self.styles).0
   let mut i = 0
   let all = self.glyphs.all()
+  // The text of each item that is its own, where items share clusters
+  // (not upstream; see `Mark::OwnText`).
+  let owns = own_texts(all)
+  let mut group_index = 0
   let mut gstart = 0
   while gstart < all.length() {
     // Group by font, y offset and size.
@@ -679,15 +689,30 @@ fn ShapedText::build(
       glyphs,
     }
     let width = item.width()
+    // The underline's stroke, for exporters (not upstream; see
+    // `@library.Mark`), before `OwnText`, which is right before its text.
+    if underline_stroke(decos, item) is Some(stroke) {
+      frame.push(pos, Mark(Underline(stroke)))
+    }
+    // How far the font raised the item off its run's baseline (a mark
+    // over a letter, a glyph of a cascading word): not a script's shift,
+    // which raises the run.
+    let rise = (y_offset - first.script_shift).at(size)
+    match owns {
+      Some(owns) if owns[group_index] is Some((own_start, own_end)) =>
+        frame.push(
+          pos,
+          Mark(OwnText(own_start - range_start, own_end - range_start, rise)),
+        )
+      _ if !rise.is_zero() =>
+        frame.push(pos, Mark(OwnText(0, range_end - range_start, rise)))
+      _ => ()
+    }
+    group_index += 1
     if decos.is_empty() {
       frame.push(pos, Text(item))
     } else {
       // Apply line decorations.
-      // The underline's stroke, for exporters (not upstream; see
-      // `@library.Mark`).
-      if underline_stroke(decos, item) is Some(stroke) {
-        frame.push(pos, Mark(Underline(stroke)))
-      }
       frame.push(pos, Text(item))
       for deco in decos {
         decorate(frame, deco, item, width, shift, pos)
@@ -703,6 +728,98 @@ fn ShapedText::build(
   }
   modify_text(frame, self.styles)
   frame
+}
+
+///|
+/// The text that each item `ShapedText::build` makes of these glyphs has
+/// of its own, where items share clusters: `None` for an item whose text
+/// is all its own, and empty if none is (not upstream; see
+/// `Mark::OwnText`). The build groups the glyphs into items by font,
+/// vertical offset and size, and an item has the text of all its glyphs'
+/// clusters, so a cluster whose glyphs differ (a letter and its raised
+/// accent; a base and marks that fallback shaped again, whose clusters
+/// overlap) is the text of several items. Each byte is the own text of
+/// the item with the glyph over it that advances most (a mark may move
+/// back or on a little), of the glyphs the font has (a tofu shows no
+/// character), the first of those if several do: the one whose room it
+/// takes. `None` if no item shares a cluster, without allocating: this is
+/// every run's path.
+fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?]? {
+  let same = (a : ShapedGlyph, b : ShapedGlyph) => {
+    a.font == b.font && a.y_offset == b.y_offset && a.size == b.size
+  }
+  // Items share text only where the glyphs on both sides of a change of
+  // item have text in common: a cluster, or overlapping clusters where
+  // fallback shaped part of one again.
+  let mut shared = false
+  for k in 1..<all.length() {
+    let (a, b) = (all[k - 1], all[k])
+    if a.range_start < b.range_end && b.range_start < a.range_end && !same(a, b) {
+      shared = true
+      break
+    }
+  }
+  guard shared else { return None }
+  // The item of each glyph, and of each byte of the text the item whose
+  // glyph over it advances most, and how much.
+  let items : Array[Int32] = Array::make(all.length(), 0)
+  let mut lo = all[0].range_start
+  let mut hi = all[0].range_end
+  for k, glyph in all {
+    if k > 0 {
+      items[k] = items[k - 1] + (if same(all[k - 1], glyph) { 0 } else { 1 })
+    }
+    lo = @cmp.minimum(lo, glyph.range_start)
+    hi = @cmp.maximum(hi, glyph.range_end)
+  }
+  let owner : Array[Int32] = Array::make(hi - lo, -1)
+  let most : Array[Double] = Array::make(hi - lo, 0.0)
+  // Without the tracking that `track_and_space` gave a cluster's last
+  // glyph (a raised accent after a narrow letter).
+  // A glyph the font has comes before a tofu (the `.notdef` glyph of a
+  // font that has none for a mark), which shows no character.
+  let real : Array[Bool] = Array::make(hi - lo, false)
+  for k, glyph in all {
+    let advance = (glyph.x_advance - glyph.tracking).get()
+    let shows = glyph.glyph_id != 0
+    for b in glyph.range_start..<glyph.range_end {
+      if owner[b - lo] < 0 ||
+        (shows && !real[b - lo]) ||
+        (shows == real[b - lo] && advance > most[b - lo]) {
+        owner[b - lo] = items[k]
+        most[b - lo] = advance
+        real[b - lo] = shows
+      }
+    }
+  }
+  let count = items[all.length() - 1] + 1
+  let ranges : Array[(Int32, Int32)?] = Array::make(count, None)
+  let whole : Array[(Int32, Int32)?] = Array::make(count, None)
+  let widen = (range : (Int32, Int32)?, start : Int32, end : Int32) => {
+    match range {
+      Some((s, e)) => Some((@cmp.minimum(s, start), @cmp.maximum(e, end)))
+      None => Some((start, end))
+    }
+  }
+  for k, glyph in all {
+    let item = items[k]
+    whole[item] = widen(whole[item], glyph.range_start, glyph.range_end)
+  }
+  for b in 0..<(hi - lo) {
+    if owner[b] >= 0 {
+      ranges[owner[b]] = widen(ranges[owner[b]], lo + b, lo + b + 1)
+    }
+  }
+  Some(
+    Array::makei(count, i => {
+      match (ranges[i], whole[i]) {
+        (Some(own), Some(all)) if own == all => None
+        (Some(own), _) => Some(own)
+        (None, Some((start, _))) => Some((start, start))
+        (None, None) => None
+      }
+    }),
+  )
 }
 
 ///|
@@ -932,6 +1049,7 @@ fn ShapedText::hyphen(
           x_advance,
           x_offset: @library.Em::zero(),
           y_offset: @library.Em::zero(),
+          script_shift: @library.Em::zero(),
           size,
           adjustability: Adjustability::default(),
           range_start: pos,
@@ -940,6 +1058,7 @@ fn ShapedText::hyphen(
           c,
           is_justifiable: false,
           script: "Common",
+          tracking: @library.Em::zero(),
         },
       ]),
     })
@@ -1508,6 +1627,7 @@ fn shape_segment(
         x_advance,
         x_offset: font.to_em(pos[i].x_offset.to_double()) + script_compensation,
         y_offset: font.to_em(pos[i].y_offset.to_double()) + script_shift,
+        script_shift,
         size: scale.at(ctx.size),
         adjustability: Adjustability::default(),
         range_start: start,
@@ -1522,6 +1642,7 @@ fn shape_segment(
           @library.Em::zero(),
         ),
         script,
+        tracking: @library.Em::zero(),
       })
     } else {
       // First, search for the end of the tofu sequence.
@@ -1684,6 +1805,7 @@ fn shape_tofus(
       x_advance,
       x_offset: @library.Em::zero(),
       y_offset: @library.Em::zero(),
+      script_shift: @library.Em::zero(),
       size: ctx.size,
       adjustability: Adjustability::default(),
       range_start: start,
@@ -1698,6 +1820,7 @@ fn shape_tofus(
         @library.Em::zero(),
       ),
       script,
+      tracking: @library.Em::zero(),
     })
   }
   // `text.char_indices()` (reversed for RTL) without collecting them.
@@ -1740,6 +1863,7 @@ fn track_and_space(ctx : ShapingContext) -> Unit {
     }
     if i + 1 < glyphs.length() && glyph.range_start != glyphs[i + 1].range_start {
       glyph.x_advance = glyph.x_advance + tracking
+      glyph.tracking = tracking
     }
   }
 }

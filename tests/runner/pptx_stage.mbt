@@ -10,8 +10,10 @@
 //   multiset, equal those the slide shows: its runs, its equations (the
 //   OMML, not the fallback for other viewers) and the numbers PowerPoint
 //   draws for its numbered paragraphs. Mathematical letters count as their
-//   plain letters. Order is not compared: reading order and drawing order
-//   differ on purpose.
+//   plain letters. An item that shares clusters with another, or is
+//   raised apart, counts only its own text (`Mark::OwnText`). Order is not
+//   compared: reading
+//   order and drawing order differ on purpose.
 // - **Lint.** Shape ids are unique; every relationship a slide refers to
 //   exists; no shape has a negative size or none at all; a slide has no
 //   more pictures than the page has images; the slide size is one
@@ -218,13 +220,25 @@ fn PptxText::add(self : PptxText, text : String) -> Unit {
 }
 
 ///|
-/// The text a frame draws, and the number of images in it.
+/// The text a frame draws, and the number of images in it. Of an item
+/// that shares clusters with another, or is raised apart, only its own text
+/// counts (`Mark::OwnText`).
 fn PptxText::frame(self : PptxText, frame : @library.Frame) -> Int32 {
   let mut images = 0
+  let mut own = None
   for entry in frame.items() {
+    let own_text = own
+    own = None
     match entry.1 {
       Group(group) => images += self.frame(group.frame)
-      Text(text) => self.add(text.text)
+      Mark(OwnText(start, end, _)) => own = Some((start, end))
+      Text(text) =>
+        self.add(
+          match own_text {
+            Some((start, end)) => @syntax.utf8_slice(text.text, start, end)
+            None => text.text
+          },
+        )
       Image(_, _, _) => images += 1
       _ => ()
     }

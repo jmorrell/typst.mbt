@@ -817,12 +817,27 @@ pub(all) enum Mark {
   /// how far down its glyphs are from that baseline: the text's baseline
   /// shift (`text(baseline:)`), which each glyph takes.
   InlineEquation(Axes[Abs], Abs, Abs, Abs)
+  /// The next item of the frame is text that shares clusters with other
+  /// items of its run, or that the font raised off the run's baseline:
+  /// shaping put the glyphs of a cluster (a letter and its raised accent,
+  /// a base and a mark from another font) in items of their own, and each
+  /// item has the text of all its glyphs' clusters (`ShapedText::build`).
+  /// Of its text, only that from the first to the second UTF-8 offset is
+  /// its own; none if they are equal. A cluster is the own text of the
+  /// item of the run with the glyph of it that advances most, of those the
+  /// font has (not tofu), the first of those, which may come after it
+  /// (right to left). The item is drawn raised by the third value off its
+  /// run's baseline: its glyphs' y offset, which layout puts in the item's
+  /// position, without a synthesized script's shift, which raises the
+  /// run. `Frame::hide` drops the mark with its text.
+  OwnText(Int32, Int32, Abs)
   /// The next item of the frame is text that layout underlines with this
   /// stroke (`ShapedText::build`): its paint and thickness as `decorate`
   /// draws the line, the innermost underline's where several are. The
   /// mark is there where evasion leaves no piece of the line under the
   /// text (a descender alone), and not where no underline applies (a show
-  /// rule replaced it). `Frame::hide` drops it with its text.
+  /// rule replaced it). It comes before the item's `OwnText` mark, if any.
+  /// `Frame::hide` drops it with its text.
   Underline(FixedStroke)
 }
 
