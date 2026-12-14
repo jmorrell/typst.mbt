@@ -4798,3 +4798,96 @@ test "layout tells how many empty lines are between" {
     ),
   )
 }
+
+///|
+test "a line that draws no text parts a paragraph" {
+  // A box on a line of its own is no empty line (`Gap::empty`): the text
+  // above and below it are pieces of their own.
+  let page = "#set page(width: 220pt, height: 260pt, margin: 10pt)\n"
+  inspect(
+    boxes(
+      page +
+      "#set text(size: 20pt)\nA $x$ \\\n#box(width: 60pt, height: 60pt, fill: red) \\\nB",
+    ) +
+    boxes(
+      page +
+      "Line 1 \\ #box(width: 2cm, height: 1.5cm, fill: luma(220)) \\ Line 2 \\ Line 3",
+    ),
+    content=(
+      #|box 10,4.04 200x26.16
+      #|  par left spacing 26.16 as 109%
+      #|    "A " Libertinus Serif 20 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 20 #000000 en
+      #|box 10,102.82 200x26
+      #|  par left spacing 26
+      #|    "B" Libertinus Serif 20 #000000 en
+      #|box 10,6.24 27.53x14 nowrap
+      #|  par left spacing 14
+      #|    "Line 1" Libertinus Serif 11 #000000 en
+      #|box 10,70.49 27.53x28 nowrap
+      #|  par left spacing 14
+      #|    "Line 2" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Line 3" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "lines as layout set them: turned, custom edges, a column's tall top" {
+  // Layout's extents are along the text's vertical, whatever its edges; a
+  // tall equation at the next column's top is above the end of the line
+  // before (`split_at_leaps`); the search reaches the percentage an empty
+  // line of smaller text needs (`nearest_percent`).
+  let page = "#set page(width: 220pt, height: 260pt, margin: 10pt)\n"
+  inspect(
+    boxes(
+      page +
+      "#rotate(90deg, reflow: true)[#set text(size: 16pt); Some rotated $x$ \\ \\ Next line]",
+    ) +
+    boxes(
+      page +
+      "#set text(size: 16pt, top-edge: \"ascender\", bottom-edge: \"descender\")\nA $x$ \\ B \\ \\ C",
+    ) +
+    boxes(
+      "#set page(width: 300pt, height: 90pt, margin: (x: 10pt, y: 24pt), columns: 2)\nA \\ $mat(delim: #none, a; b; c; d; e)$",
+    ) +
+    boxes(
+      page +
+      "#set text(size: 16pt)\n#set par(leading: 20pt)\n#text(size: 24pt)[A $x$] \\ \\ #text(size: 24pt)[B]",
+    ),
+    content=(
+      #|box -13.56,28.33 99.44x62.78 rot 90 nowrap
+      #|  par left spacing 20.93 as 109%
+      #|    "Some rotated " Libertinus Serif 16 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 16 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    "Next line" Libertinus Serif 16 #000000 en
+      #|box 10,2.82 200x114.56
+      #|  par left spacing 28.64 as 149.17%
+      #|    "A " Libertinus Serif 16 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 16 #000000 en
+      #|    <br>
+      #|    "B" Libertinus Serif 16 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    "C" Libertinus Serif 16 #000000 en
+      #|box 10,20.24 280x14
+      #|  par left spacing 14
+      #|    "A" Libertinus Serif 11 #000000 en
+      #|box 155.6,14.81 4.77x49.5 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑎; 𝑏; 𝑐; 𝑑; 𝑒" NewComputerModernMath 11 #000000 en
+      #|box 10,-3.45 200x106.11
+      #|  par left spacing 33.16 as 138.17%
+      #|    "A " Libertinus Serif 24 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 24 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    "B" Libertinus Serif 24 #000000 en
+      #|
+    ),
+  )
+}

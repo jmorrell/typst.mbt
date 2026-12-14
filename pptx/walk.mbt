@@ -44,10 +44,35 @@ priv struct PageModel {
   /// drawing order, outermost first, as a paragraph in an inline box has
   /// lines in its line. Empty for an item on none (a display equation's).
   lines : Array[Array[MarkedLine]]
-  /// How tall each paragraph line on the page is, by its paragraph and its
-  /// index (`MarkedLine`), from the corners its marks are at: an empty
-  /// line's extent is its text's top and bottom edges.
-  heights : Map[(Int32, Int32), Double]
+  /// Where each paragraph line on the page is, by its paragraph and its
+  /// index (`MarkedLine`).
+  extents : Map[(Int32, Int32), LineExtent]
+}
+
+///|
+/// Where a paragraph line is, from the corners its marks are at, along
+/// its text's vertical (turned with it), and its text's size if it is
+/// empty (`@library.MarkKind::Line`).
+priv struct LineExtent {
+  top : Double
+  bottom : Double
+  empty : Double?
+}
+
+///|
+/// The extent on a slide, at the page's scale on it.
+fn LineExtent::scaled(self : LineExtent, scale : Double) -> LineExtent {
+  {
+    top: self.top * scale,
+    bottom: self.bottom * scale,
+    empty: self.empty.map(size => size * scale),
+  }
+}
+
+///|
+/// How tall a line is.
+fn LineExtent::height(self : LineExtent) -> Double {
+  self.bottom - self.top
 }
 
 ///|
@@ -117,8 +142,8 @@ priv struct Walker {
   /// The paragraph lines of each item drawn on the current page
   /// (`PageModel::lines`).
   lines : Array[Array[MarkedLine]]
-  /// `PageModel::heights` of the current page.
-  heights : Map[(Int32, Int32), Double]
+  /// `PageModel::extents` of the current page.
+  extents : Map[(Int32, Int32), LineExtent]
 }
 
 ///|
@@ -143,7 +168,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     line_count: 0,
     par_count: 0,
     lines: [],
-    heights: Map([]),
+    extents: Map([]),
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -171,7 +196,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         links: links.on(index),
         pdfpc: walker.pdfpc.copy(),
         lines: walker.lines.copy(),
-        heights: walker.heights.copy(),
+        extents: walker.extents.copy(),
       }
     })
     .collect()
@@ -198,7 +223,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.line_count = 0
   self.par_count = 0
   self.lines.clear()
-  self.heights.clear()
+  self.extents.clear()
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -311,15 +336,23 @@ fn Walker::visit_frame(
       Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
       // A paragraph's lines tell which items share one; they are no block,
       // as tags may span them.
-      Mark(Start(Line(index))) => {
-        self.line_tops.push(page_y(region, pos))
+      Mark(Start(Line(index, _))) => {
+        self.line_tops.push(down(region, pos))
         self.start_line(index)
       }
-      Mark(End(Line(_))) => {
+      Mark(End(Line(_, empty))) => {
         // The mark is at the line's bottom, the start at its top.
         if (self.open_lines.pop(), self.line_tops.pop())
           is (Some(line), Some(top)) {
-          self.heights[(line.par, line.index)] = (page_y(region, pos) - top).abs()
+          let ts = region.ts
+          let scale = (ts.sx.get() * ts.sy.get() - ts.kx.get() * ts.ky.get())
+            .abs()
+            .sqrt()
+          self.extents[(line.par, line.index)] = {
+            top,
+            bottom: down(region, pos),
+            empty: empty.map(size => size.to_pt() * scale),
+          }
         }
         self.groups_in_line = self.groups_outside.pop().unwrap_or(0)
         // A paragraph laid out in the line's own frame (a math text) is an
@@ -364,7 +397,7 @@ fn Walker::visit_frame(
                 // what is open in it.
                 EquationPiece(_) => open.each(entry => self.reopen(entry))
                 // No block (above).
-                Line(_) => ()
+                Line(_, _) => ()
               }
               break
             }
@@ -460,10 +493,17 @@ fn Walker::visit_detached(
 }
 
 ///|
-/// Where a point of a frame in a region is on the page, from the top.
-fn page_y(region : Region, pos : @library.Point) -> Double {
+/// How far down a point of a frame in a region is on the page, along the
+/// frame's vertical, which turns with it.
+fn down(region : Region, pos : @library.Point) -> Double {
   let ts = region.ts
-  ts.ky.get() * pos.x.to_pt() + ts.sy.get() * pos.y.to_pt() + ts.ty.to_pt()
+  let (x, y) = (pos.x.to_pt(), pos.y.to_pt())
+  let page_x = ts.sx.get() * x + ts.kx.get() * y + ts.tx.to_pt()
+  let page_y = ts.ky.get() * x + ts.sy.get() * y + ts.ty.to_pt()
+  let (vx, vy) = (ts.kx.get(), ts.sy.get())
+  let length = (vx * vx + vy * vy).sqrt()
+  guard length > 0.0 else { return page_y }
+  (page_x * vx + page_y * vy) / length
 }
 
 ///|

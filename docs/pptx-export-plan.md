@@ -314,9 +314,12 @@ XML.
     gap less those; what a gap has beyond it holds empty lines, each a
     leading and a top edge at the size of the line above or below (within
     5%), so a tall matrix or larger text is no empty line. Where the
-    lines are of one paragraph, their indices tell how many empty lines
-    are between (`marked_span`), and the empty lines take the size that
-    fits their room best. A paragraph of two lines takes Typst's default
+    lines are of one paragraph, layout tells (`Line::gap`): its line
+    marks sit at each line's corners and give an empty line's text size,
+    so the indices count the empty lines (`marked_span`), the extents give
+    the leading (`marked_leading`), and the empty lines are at their own
+    size. A line between that draws no text (an image's) parts the
+    paragraph. Elsewhere a paragraph of two lines takes Typst's default
     leading. The break ending a line is at the size of its largest text,
     an empty line's at the size it is set at (`set_lines`).
   - A one-line paragraph whose items are more than 1em apart (a footer's

@@ -1044,10 +1044,17 @@ fn analyse(
     // the percentages up to it, the one that sets the lines nearest
     // Typst's baselines.
     // PowerPoint spaces each line by its own text: the line of the
-    // smallest text needs the most to keep Typst's pitch.
+    // smallest text needs the most to keep Typst's pitch, an empty one too.
     let least = math.fold(init=size, (m, line) => {
       if line.largest > 0.0 {
         @cmp.minimum(m, line.largest)
+      } else {
+        m
+      }
+    })
+    let least = empties.foldi(init=least, (i, m, empty) => {
+      if spans[i] > 1 && empty > 0.0 {
+        @cmp.minimum(m, empty)
       } else {
         m
       }

@@ -103,7 +103,7 @@ fn kind_name(kind : BlockKind) -> String {
     Marked(EquationPart(first~, end~, rows~)) =>
       "equation-part \{first}..\{end} of \{rows}"
     Marked(EquationRow(row)) => "equation-row \{row}"
-    Marked(Line(index)) => "line \{index}"
+    Marked(Line(index, _)) => "line \{index}"
     Marked(EquationPiece(piece)) => "equation-piece \{piece}"
     Table => "table"
     TableCell(false) => "cell"

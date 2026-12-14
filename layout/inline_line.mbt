@@ -674,15 +674,36 @@ fn commit(
   frames.sort_by_key(entry => entry.2)
 
   // Construct the line's frame.
-  // The line's items, for exporters (not upstream; see `@library.Mark`).
-  output.push(@library.Point::zero(), Mark(Start(Line(index))))
+  // The line's items, for exporters (not upstream; see `@library.Mark`),
+  // and the size of its text if it draws nothing.
+  let mut empty = None
+  let mut drawn = false
+  for entry in line.items.0 {
+    match entry.1.item {
+      Text(shaped) =>
+        if shaped.glyphs.kept().length() > 0 {
+          drawn = true
+        } else if empty is None {
+          empty = Some(
+            @library.TextElem::size_in(shaped.styles).resolve(shaped.styles),
+          )
+        }
+      Frame(_) | Fractional(_, Some(_)) => drawn = true
+      _ => ()
+    }
+  }
+  let empty = if drawn { None } else { empty }
+  output.push(@library.Point::zero(), Mark(Start(Line(index, empty))))
   for entry in frames {
     let (offset, frame, _) = entry
     let x = offset + p.config.align.position(remaining)
     let y = top - frame.baseline()
     output.push_frame(@library.Point::new(x, y), frame)
   }
-  output.push(@library.Point::new(width, top + bottom), Mark(End(Line(index))))
+  output.push(
+    @library.Point::new(width, top + bottom),
+    Mark(End(Line(index, empty))),
+  )
   output
 }
 

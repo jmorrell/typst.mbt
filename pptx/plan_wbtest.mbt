@@ -11,7 +11,7 @@ fn page(width : Double, height : Double, fill? : @library.Paint) -> PageModel {
     links: Links::none(),
     pdfpc: [],
     lines: [],
-    heights: Map([]),
+    extents: Map([]),
   }
 }
 

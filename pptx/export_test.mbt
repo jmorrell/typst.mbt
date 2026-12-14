@@ -1631,3 +1631,37 @@ test "an empty line's break is at the size layout set it at" {
     ),
   )
 }
+
+///|
+test "an empty line's break is at its size, turned or with other edges" {
+  // Layout tells an empty line's size (`@library.MarkKind::Line`): 16pt
+  // here, beside 24pt equations, in turned text, with its edges at its
+  // bounds.
+  let out = []
+  for
+    markup in [
+      "#set text(size: 16pt)\n#text(size: 24pt)[$x$] \\ \\ #text(size: 24pt)[$y$]",
+      "#rotate(90deg, reflow: true)[#set text(size: 16pt); Some rotated $x$ \\ \\ Next line]",
+      "#set text(size: 16pt, top-edge: \"bounds\")\nA $x$ \\ B \\ \\ C",
+    ] {
+    let (deck, _, _) = export_markup(markup)
+    guard deck is Some(deck) else { fail("no deck") }
+    let xml = slide_xml(deck, 0)
+    let sizes = xml
+      .split("<a:br>")
+      .drop(1)
+      .map(r => {
+        between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+      })
+      .collect()
+    out.push(sizes.join(" "))
+  }
+  inspect(
+    out.join("\n"),
+    content=(
+      #|2400 1600 2400 1600
+      #|1600 1600 1600 1600
+      #|1600 1600 1600 1600 1600 1600
+    ),
+  )
+}

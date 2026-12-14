@@ -631,7 +631,9 @@ fn plan_text(
           unit.rules,
           page.lines,
           (par, index) => {
-            page.heights.get((par, index)).map(h => h * collector.fit.scale)
+            page.extents
+            .get((par, index))
+            .map(extent => extent.scaled(collector.fit.scale))
           },
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
@@ -789,7 +791,7 @@ fn Collector::walk(
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // No block (`Walker::visit_frame`).
-          Marked(Line(_)) => self.walk(sub, container, ctx)
+          Marked(Line(_, _)) => self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))
