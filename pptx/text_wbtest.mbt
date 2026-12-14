@@ -4552,18 +4552,18 @@ test "empty lines between lines of different sizes" {
       page + "Call #text(font: \"DejaVu Sans Mono\")[foo()] \\ \\ Returns 0",
     ),
     content=(
-      #|box 10,-1.86 180x104
-      #|  par left spacing 26
+      #|box 10,1.9 180x100
+      #|  par left spacing 21
       #|    "Intro" Libertinus Serif 12 #000000 en
-      #|    <br>
+      #|  par left spacing 26 before 1
       #|    "Alpha" Libertinus Serif 20 #000000 en
       #|    <br>
       #|    <br>
       #|    "Beta" Libertinus Serif 20 #000000 en
-      #|box 10,1.79 180x84
-      #|  par left spacing 21
+      #|box 10,3.9 180x82
+      #|  par left spacing 18
       #|    "Note:" Libertinus Serif 12 #000000 en
-      #|    <br>
+      #|  par left spacing 21 before 1
       #|    "First line" Libertinus Serif 16 #000000 en
       #|    <br>
       #|    <br>
@@ -6321,10 +6321,24 @@ test "a paragraph is parted where its lines change size" {
       page +
       "- #box(width: 20pt, height: 7pt, fill: blue)Revenue \\\n  #text(28pt)[TOTAL] \\\n  Forecast\n- Costs",
     ) +
+    boxes(
+      page +
+      "- #h(20pt)Revenue \\\n  #text(28pt)[TOTAL] \\\n  Forecast\n- Costs",
+    ) +
     // A box that would take a parted paragraph's first part but not its
     // second (a leader's line, a wrapped one) takes none of them.
     boxes(
       "#set page(width: 150pt, height: 300pt, margin: 10pt)\nSoup #box(width: 1fr, repeat[.]) 8\n\nRevenue \\\n#text(28pt)[TOTAL] \\\nForecast text that wraps over the lines of this narrow column",
+    ) +
+    // A larger line after a smaller first starts a part, so the heading
+    // above stays the slide's title.
+    boxes(
+      page +
+      "= Results\nRegional winner \\\n#text(48pt)[Alex \\ Rivera] \\\nProduct design \\\nSingapore",
+    ) +
+    // A part's last line keeps a hyphen that Typst broke a word at.
+    boxes(
+      "#set page(width: 100pt, height: 150pt, margin: 10pt)\n#set text(hyphenate: true)\nExtras \\\nIncomprehensibilities #box(width: 1fr, repeat[.]) #text(18pt)[2]",
     ) +
     // A part that a soft break keeps of two sizes: the paragraph stays
     // whole.
@@ -6463,6 +6477,15 @@ test "a paragraph is parted where its lines change size" {
       #|    "Forecast" Libertinus Serif 11 #000000 en
       #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
       #|    "Costs" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x68
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 12 margin 9.36 no-marker
+      #|    "TOTAL" Libertinus Serif 28 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
+      #|    "Costs" Libertinus Serif 11 #000000 en
       #|box 10,6.24 130x14 nowrap
       #|  par left spacing 14
       #|    "Soup ........................................ 8" Libertinus Serif 11 #000000 en
@@ -6473,6 +6496,30 @@ test "a paragraph is parted where its lines change size" {
       #|    "TOTAL" Libertinus Serif 28 #000000 en
       #|    <br>
       #|    "Forecast text that wraps over the lines of this narrow column" Libertinus Serif 11 #000000 en
+      #|box 10,4.93 280x20 heading [title]
+      #|  par left spacing 20
+      #|    "Results" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,24.42 280x120
+      #|  par left spacing 14
+      #|    "Regional winner" Libertinus Serif 11 #000000 en
+      #|  par left spacing 39 before 7
+      #|    "Alex" Libertinus Serif 48 #000000 en
+      #|  par left spacing 14 before 18
+      #|    "Rivera" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Product design" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Singapore" Libertinus Serif 11 #000000 en
+      #|box 10,6.43 80x49 nowrap
+      #|  par left spacing 14
+      #|    "Extras" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Incomprehensi-" Libertinus Serif 11 #000000 en
+      #|  par left spacing 19 before 2
+      #|    "bilities " Libertinus Serif 11 #000000 en
+      #|    "............." Libertinus Serif 11 #000000 en tracking 0.18
+      #|    ". " Libertinus Serif 11 #000000 en
+      #|    "2" Libertinus Serif 18 #000000 en
       #|box 10,-14.23 139x124
       #|  par left spacing 31
       #|    "Sales" Libertinus Serif 11 #000000 en

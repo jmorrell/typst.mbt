@@ -519,7 +519,7 @@ fn parted(
     unit.items.iter().all(item => item.ctx.equation == 0) else {
     return [par]
   }
-  let starts = part_starts(lines, par.forced)
+  let starts = part_starts(lines, par.forced, sizes)
   guard starts.length() > 1 else { return [par] }
   let gap = line_gaps(lines)
   for k, start in starts {
@@ -577,6 +577,10 @@ fn parted(
       equations,
       sizes,
     )
+    // Typst broke the line ending a part but the last.
+    if k + 1 < starts.length() {
+      end_line(paragraph.plan.pieces)
+    }
     {
       ..paragraph,
       plan: { ..paragraph.plan, continues: k > 0, },
@@ -1773,6 +1777,15 @@ fn push_run(pieces : Array[Piece], text : String, style : RunStyle) -> Unit {
 ///|
 /// Append a line break, dropping the spaces before it.
 fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
+  end_line(pieces)
+  pieces.push(LineBreak(style))
+}
+
+///|
+/// End a line where PowerPoint does not break it itself, at a line break
+/// or the end of a part of a paragraph (`parted`): without its trailing
+/// spaces, a soft hyphen shown.
+fn end_line(pieces : Array[Piece]) -> Unit {
   if pieces.last() is Some(Run(text, run_style)) {
     let text = text.trim_end(chars=" ").to_owned()
     // PowerPoint shows a soft hyphen only where it breaks a line itself.
@@ -1786,7 +1799,6 @@ fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
       pieces.push(Run(text, run_style))
     }
   }
-  pieces.push(LineBreak(style))
 }
 
 ///|

@@ -354,7 +354,10 @@ XML.
     gap of it, so a smaller or larger first line parts nothing, and where
     the gap above a line is smaller than the one above the line before
     (a smaller line after a larger), the line before goes first in the new
-    part. The parts are made after the paragraph is planned whole and
+    part; a line larger than its part's first starts a part, so a large
+    pitch does not set a small first line's box far above it (into a
+    heading above, which would then not be the slide's title). A part's
+    last line keeps a hyphen Typst broke a word at (`end_line`). The parts are made after the paragraph is planned whole and
     keep its role, column, alignment, margin, surface and list item
     (`Whole`, `ParPlan::continues`
     joins them whatever the space between, and a box of them is one

@@ -1421,22 +1421,34 @@ fn line_gaps(lines : Array[Line]) -> Array[Double] {
 /// the line before, so a line of another size is further apart or nearer
 /// than the lines before it. Each part is set at its own pitch (`parted`).
 /// A part's first line is in no gap of it, so a smaller or larger first
-/// line changes nothing, and where the gap above a line is smaller than
-/// the gap above the line before (a smaller line after a larger), the line
-/// before goes first in the new part: its gap is in none, and the part
-/// before keeps its pitch.
+/// line changes nothing to its pitch. A line of larger text is best first
+/// in its part, where its gap is in none: where the gap above a line is
+/// smaller than the gap above the line before (a smaller line after a
+/// larger), the line before goes first in the new part, and a line whose
+/// text is larger than its part's first (`top_edge`) starts a part, so
+/// that the larger pitch does not set the smaller line's box far above it
+/// (into a heading above).
 ///
 /// Only a forced break between lines of text (`forced`) parts a paragraph:
 /// across a soft one PowerPoint would no longer reflow the paragraph as
 /// one, nor justify the line before.
-fn part_starts(lines : Array[Line], forced : Array[Bool]) -> Array[Int32] {
+fn part_starts(
+  lines : Array[Line],
+  forced : Array[Bool],
+  sizes : Map[Int32, Double],
+) -> Array[Int32] {
   let gap = line_gaps(lines)
+  let top = lines.map(line => top_edge(line, sizes))
   let starts = [0]
   for i in 1..<lines.length() {
     let start = starts[starts.length() - 1]
-    guard i - start >= 2 && (gap[i] - gap[i - 1]).abs() > position_tolerance else {
+    if i - start == 1 {
+      if top[i] > top[start] + position_tolerance && forced[i - 1] {
+        starts.push(i)
+      }
       continue
     }
+    guard (gap[i] - gap[i - 1]).abs() > position_tolerance else { continue }
     if gap[i] < gap[i - 1] && forced[i - 2] {
       starts.push(i - 1)
     } else if forced[i - 1] {
