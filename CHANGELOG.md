@@ -8,7 +8,53 @@ the module (`library` is `moonbitlang/typst/library`).
 
 ## Unreleased
 
-Since 0.1.7. Nothing yet.
+Nothing yet.
+
+## 0.1.13
+
+Since 0.1.12 (commit 87a30de). Sections 0.1.8 to 0.1.12 were not written.
+
+### Added
+
+- `library`: frames can carry marks (`Mark`, `MarkKind`, and
+  `FrameItem::Mark`). Layout uses them to tell exporters about structure, such
+  as where an equation and its rows are. Marks never change layout, and
+  exporters that ignore them see upstream's frames
+  ([docs/export-marks.md](docs/export-marks.md)). Also new: `Frame::content_len`.
+- `library`: `StyledMemo` and `memoized_styled`, a style-aware memo that caches
+  math glyph planning as upstream does. `layout.math_glyph_memo_stats` reports
+  its hits.
+- `codecs`: `WebPDecoder`, and an `icc_profile?` argument to `encode_png`
+  (SVG export embeds the colour profile of pixel images like upstream).
+- `libm`: the Rust `libm` crate functions and the C math wrappers that several
+  packages used to copy (`sin`, `atan2f`, `powf`, `f64_hypot`, ...).
+- `internal/rust_fmt`: Rust-style float formatting, shared by the packages
+  that each had a copy.
+
+### Changed
+
+- `library`: `NumericUnit` is the syntax tree's `@ast.NumericUnit`,
+  re-exported, and `Value::numeric` takes it.
+- `codecs`: `decode_gif_first_frame` raises `GifDecodingError`, not
+  `ImageError`.
+- `svg`: `WebImage::new` no longer raises, as upstream; `WebImageError` is
+  gone.
+- The module depends on `moonbitlang/pptx` 0.3.0.
+
+### Deprecated
+
+- `library.libm_erf`: use `libm.erf`.
+- `skia`'s `acosf`, `atan2f`, `ceilf`, `cosf`, `floorf`, `fmaf`, `fmodf`,
+  `powf`, `rintf`, `roundf`, `sinf`, `tanf` and `truncf`: use `libm`.
+
+### Not public API
+
+- PPTX export: equations are sized as Typst lays them out, links keep Typst's
+  colour and underline, and the export reads equations from layout's marks.
+- Performance: math is about 30% faster on documents with many equations,
+  and PPTX export is about 30% faster on long text.
+- Parity fixes in SVG and PDF export (dashed strokes, filtered SVG groups,
+  GIF and WebP errors in SVGs) and in text (family names split into words).
 
 ## 0.1.7
 
