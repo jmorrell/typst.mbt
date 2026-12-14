@@ -15,33 +15,15 @@
 // ====================================================
 
 ///|
-fn f32_powf(x : Float, y : Float) -> Float {
+/// `libm::powf` (MoonBit's `@math.powf` ports the same musl source).
+pub fn powf(x : Float, y : Float) -> Float {
   @math.powf(x, y)
 }
 
 ///|
-fn f32_cbrt(x : Float) -> Float {
+/// `libm::cbrtf` (MoonBit's `@math.cbrtf` ports the same musl source).
+pub fn cbrtf(x : Float) -> Float {
   @math.cbrtf(x)
-}
-
-///|
-fn f32_sin(x : Float) -> Float {
-  libm_sincosf(x).0
-}
-
-///|
-fn f32_cos(x : Float) -> Float {
-  libm_sincosf(x).1
-}
-
-///|
-fn f32_atan2(y : Float, x : Float) -> Float {
-  libm_atan2f(y, x)
-}
-
-///|
-fn f32_hypot(x : Float, y : Float) -> Float {
-  libm_hypotf(x, y)
 }
 
 ///|
@@ -51,7 +33,7 @@ fn f32_bits(x : UInt32) -> Float {
 
 ///|
 /// `libm::hypotf`.
-fn libm_hypotf(x : Float, y : Float) -> Float {
+pub fn hypotf(x : Float, y : Float) -> Float {
   let x1p90 = f32_bits(0x6c800000)
   let x1p_90 = f32_bits(0x12800000)
   let mut uxi = x.reinterpret_as_uint() & 0x7fffffff
@@ -164,7 +146,7 @@ fn libm_atanf(x : Float) -> Float {
 
 ///|
 /// `libm::atan2f`.
-fn libm_atan2f(y : Float, x : Float) -> Float {
+pub fn atan2f(y : Float, x : Float) -> Float {
   let pi : Float = 3.1415927410e+00
   let pi_lo : Float = -8.7422776573e-08
   if x.is_nan() || y.is_nan() {
@@ -277,7 +259,7 @@ fn libm_rem_pio2f(x : Float) -> (Int32, Double) {
 
 ///|
 /// `libm::sincosf`.
-fn libm_sincosf(x : Float) -> (Float, Float) {
+pub fn sincosf(x : Float) -> (Float, Float) {
   let pi_2 = @math.PI / 2.0
   let s1pio2 = 1.0 * pi_2
   let s2pio2 = 2.0 * pi_2

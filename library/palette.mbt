@@ -136,7 +136,7 @@ fn hue_eq(a : Float, b : Float) -> Bool {
 fn hue_from_cartesian(a : Float, b : Float) -> Float {
   // atan2 returns values in the interval [-π, π]; use negative a and b and
   // rotate to ensure the hue is normalized.
-  let hue_rad = f32_(@math.PI) + f32_atan2(-b, -a)
+  let hue_rad = f32_(@math.PI) + @libm.atan2f(-b, -a)
   f32_to_degrees(hue_rad)
 }
 
@@ -144,7 +144,8 @@ fn hue_from_cartesian(a : Float, b : Float) -> Float {
 /// Palette `into_cartesian` of a raw hue in degrees: `(cos, sin)`.
 fn hue_into_cartesian(hue : Float) -> (Float, Float) {
   let rad = f32_to_radians(hue)
-  (f32_cos(rad), f32_sin(rad))
+  let (sin, cos) = @libm.sincosf(rad)
+  (cos, sin)
 }
 
 // Color types (all with alpha, upstream `Alpha<C, f32>`).
@@ -290,7 +291,7 @@ fn srgb_into_linear(x : Float) -> Float {
     f32_(1.0 / 12.92) * x
   } else {
     // `mul_add` is fused (`libm::fmaf`).
-    f32_powf(f32_fma(x, f32_(1.0 / 1.055), f32_(0.055 / 1.055)), f32_(2.4))
+    @libm.powf(f32_fma(x, f32_(1.0 / 1.055), f32_(0.055 / 1.055)), f32_(2.4))
   }
 }
 
@@ -299,7 +300,7 @@ fn srgb_from_linear(x : Float) -> Float {
   if x <= f32_(0.0031308) {
     f32_(12.92) * x
   } else {
-    f32_powf(x, f32_(1.0 / 2.4)) * f32_(1.055) - f32_(0.055)
+    @libm.powf(x, f32_(1.0 / 2.4)) * f32_(1.055) - f32_(0.055)
   }
 }
 
@@ -403,7 +404,7 @@ fn Xyz::from_oklab(l : Float, a : Float, b : Float) -> Xyz {
 ///|
 fn Xyz::to_oklab(self : Xyz) -> (Float, Float, Float) {
   let (l, m, s) = mul3(oklab_m1, (self.x, self.y, self.z))
-  mul3(oklab_m2, (f32_cbrt(l), f32_cbrt(m), f32_cbrt(s)))
+  mul3(oklab_m2, (@libm.cbrtf(l), @libm.cbrtf(m), @libm.cbrtf(s)))
 }
 
 ///|
@@ -421,9 +422,9 @@ fn linear_srgb_to_oklab(
   let s = f32_(0.0883024619) * r +
     f32_(0.2817188376) * g +
     f32_(0.6299787005) * b
-  let l_ = f32_cbrt(l)
-  let m_ = f32_cbrt(m)
-  let s_ = f32_cbrt(s)
+  let l_ = @libm.cbrtf(l)
+  let m_ = @libm.cbrtf(m)
+  let s_ = @libm.cbrtf(s)
   (
     f32_(0.2104542553) * l_ + f32_(0.7936177850) * m_ - f32_(0.0040720468) * s_,
     f32_(1.9779984951) * l_ - f32_(2.4285922050) * m_ + f32_(0.4505937099) * s_,
@@ -454,7 +455,7 @@ fn oklab_to_linear_srgb(
 /// Oklch from Oklab (unclamped).
 fn oklab_to_oklch_raw(l : Float, a : Float, b : Float) -> (Float, Float, Float) {
   let hue = hue_from_cartesian(a, b)
-  let chroma = f32_hypot(a, b)
+  let chroma = @libm.hypotf(a, b)
   (l, chroma, hue)
 }
 

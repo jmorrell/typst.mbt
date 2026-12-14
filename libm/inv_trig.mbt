@@ -1,7 +1,7 @@
 // Inverse trigonometric functions of the `libm` crate (0.2, a port of musl),
 // which upstream uses for `Angle::asin`/`acos`/`atan`/`atan2`
 // (typst-library/src/layout/angle.rs), i.e. `calc.asin`, `calc.acos`,
-// `calc.atan` and `calc.atan2`. See `libm_trig.mbt` and `libm_wbtest.mbt`.
+// `calc.atan` and `calc.atan2`. See `trig.mbt` and `libm_wbtest.mbt`.
 
 // origin: FreeBSD /usr/src/lib/msun/src/e_asin.c, e_acos.c, s_atan.c,
 // e_atan2.c
@@ -73,7 +73,7 @@ fn libm_asin_r(z : Double) -> Double {
 /// Special cases:
 ///      if x is NaN, return x itself;
 ///      if |x|>1, return NaN with invalid signal.
-fn libm_asin(x : Double) -> Double {
+pub fn asin(x : Double) -> Double {
   let mut x = x
   let hx = libm_high_word(x)
   let ix = hx & 0x7fffffff
@@ -139,7 +139,7 @@ fn libm_asin(x : Double) -> Double {
 /// Special cases:
 ///      if x is NaN, return x itself;
 ///      if |x|>1, return NaN with invalid signal.
-fn libm_acos(x : Double) -> Double {
+pub fn acos(x : Double) -> Double {
   let x1p_120f = LIBM_X1P_120.reinterpret_as_double() // 0x1p-120 === 2 ^ -120
   let hx = libm_high_word(x)
   let ix = hx & 0x7fffffff
@@ -225,7 +225,7 @@ let libm_at : ReadOnlyArray[Double] = [
 ///      [11/16.19/16] atan(x) = atan( 1 ) + atan( (t-1)/(1+t) )
 ///      [19/16,39/16] atan(x) = atan(3/2) + atan( (t-1.5)/(1+1.5t) )
 ///      [39/16,INF]   atan(x) = atan(INF) + atan( -1/t )
-fn libm_atan(x : Double) -> Double {
+pub fn atan(x : Double) -> Double {
   let mut x = x
   let mut ix = libm_high_word(x)
   let sign = ix >> 31
@@ -308,7 +308,7 @@ fn libm_atan(x : Double) -> Double {
 ///      ATAN2(+-INF,+INF ) is +-pi/4 ;
 ///      ATAN2(+-INF,-INF ) is +-3pi/4;
 ///      ATAN2(+-INF, (anything but,0,NaN, and INF)) is +-pi/2;
-fn libm_atan2(y : Double, x : Double) -> Double {
+pub fn atan2(y : Double, x : Double) -> Double {
   let pi = 3.1415926535897931160E+00 // 0x400921FB, 0x54442D18
   let pi_lo = 1.2246467991473531772E-16 // 0x3CA1A626, 0x33145C07
   if x.is_nan() || y.is_nan() {
@@ -320,7 +320,7 @@ fn libm_atan2(y : Double, x : Double) -> Double {
   let ly = y.reinterpret_as_uint64().to_uint()
   if ((ix - 0x3ff00000) | lx) == 0 {
     // x = 1.0
-    return libm_atan(y)
+    return atan(y)
   }
   let m = ((iy >> 31) & 1) | ((ix >> 30) & 2) // 2*sign(x)+sign(y)
   ix = ix & 0x7fffffff
@@ -364,7 +364,7 @@ fn libm_atan2(y : Double, x : Double) -> Double {
     // |y/x| < 0x1p-64, x<0
     0.0
   } else {
-    libm_atan((y / x).abs())
+    atan((y / x).abs())
   }
   match m {
     0 => z // atan(+,+)

@@ -63,7 +63,7 @@ const LIBM_X1P54 : UInt64 = 0x4350000000000000UL
 ///      Here ln2 is split into two floating point number:
 ///                   ln2_hi + ln2_lo,
 ///      where n*ln2_hi is always exact for |n| < 2000.
-fn libm_log(x : Double) -> Double {
+pub fn log(x : Double) -> Double {
   let x1p54 = LIBM_X1P54.reinterpret_as_double() // 0x1p54 === 2 ^ 54
   let mut x = x
   let mut ui = x.reinterpret_as_uint64()
@@ -113,7 +113,7 @@ fn libm_log(x : Double) -> Double {
 /// Reduce x to 2^k (1+f) and calculate r = log(1+f) - f + f*f/2
 /// as in log.c, then combine and scale in extra precision:
 ///    log2(x) = (f - f*f/2 + r)/log(2) + k
-fn libm_log2(x : Double) -> Double {
+pub fn log2(x : Double) -> Double {
   let ivln2hi = 1.44269504072144627571e+00 // 0x3ff71547, 0x65200000
   let ivln2lo = 1.67517131648865118353e-10 // 0x3de705fc, 0x2eefa200
   let x1p54 = LIBM_X1P54.reinterpret_as_double() // 0x1p54 === 2 ^ 54
@@ -176,7 +176,7 @@ fn libm_log2(x : Double) -> Double {
 /// Reduce x to 2^k (1+f) and calculate r = log(1+f) - f + f*f/2
 /// as in log.c, then combine and scale in extra precision:
 ///    log10(x) = (f - f*f/2 + r)/log(10) + k*log10(2)
-fn libm_log10(x : Double) -> Double {
+pub fn log10(x : Double) -> Double {
   let ivln10hi = 4.34294481878168880939e-01 // 0x3fdbcb7b, 0x15200000
   let ivln10lo = 2.50829467116452752298e-11 // 0x3dbb9438, 0xca9aadd5
   let log10_2hi = 3.01029995663611771306e-01 // 0x3FD34413, 0x509F6000
@@ -256,7 +256,7 @@ fn libm_log10(x : Double) -> Double {
 ///   2. Approximation of log(1+f): See log.c
 ///
 ///   3. Finally, log1p(x) = k*ln2 + log(1+f) + c/u. See log.c
-fn libm_log1p(x : Double) -> Double {
+pub fn log1p(x : Double) -> Double {
   let mut ui = x.reinterpret_as_uint64()
   let mut f = 0.0
   let mut c = 0.0

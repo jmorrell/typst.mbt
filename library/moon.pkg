@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/typst/libm",
   "moonbitlang/typst/syntax",
   "moonbitlang/typst/unicode",
   "moonbitlang/typst/regex",

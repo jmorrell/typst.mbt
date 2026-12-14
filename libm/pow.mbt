@@ -57,7 +57,7 @@
 
 ///|
 /// `libm::pow`: `x` to the power of `y`.
-fn libm_pow(x : Double, y : Double) -> Double {
+pub fn pow(x : Double, y : Double) -> Double {
   let dp_h1 = 5.84962487220764160156e-01 // 0x3fe2b803_40000000
   let dp_l1 = 1.35003920212974897128e-08 // 0x3E4CFDEB, 0x43CFD006
   let two53 = 9007199254740992.0 // 0x43400000_00000000

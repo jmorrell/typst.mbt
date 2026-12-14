@@ -1,5 +1,5 @@
 // The table of `libm::exp2` (`TBL` in the `libm` crate's `exp2.rs`, copied
-// verbatim; see `libm_exp.mbt`).
+// verbatim; see `exp.mbt`).
 //
 // origin: FreeBSD /usr/src/lib/msun/src/s_exp2.c
 //-

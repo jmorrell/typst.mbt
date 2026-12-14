@@ -2,7 +2,39 @@
 package "moonbitlang/typst/libm"
 
 // Values
+pub fn acos(Double) -> Double
+
+pub fn acosh(Double) -> Double
+
+pub fn asin(Double) -> Double
+
+pub fn asinh(Double) -> Double
+
+pub fn atan(Double) -> Double
+
+pub fn atan2(Double, Double) -> Double
+
+pub fn atan2f(Float, Float) -> Float
+
+pub fn atanh(Double) -> Double
+
 pub fn cbrt(Double) -> Double
+
+pub fn cbrtf(Float) -> Float
+
+pub fn cos(Double) -> Double
+
+pub fn cosh(Double) -> Double
+
+pub fn erf(Double) -> Double
+
+pub fn exp(Double) -> Double
+
+pub fn exp10(Double) -> Double
+
+pub fn exp2(Double) -> Double
+
+pub fn expm1(Double) -> Double
 
 pub fn f32_acos(Float) -> Float
 
@@ -61,6 +93,30 @@ pub fn f64_sincos_cos(Double) -> Double
 pub fn f64_sincos_sin(Double) -> Double
 
 pub fn f64_tan(Double) -> Double
+
+pub fn hypotf(Float, Float) -> Float
+
+pub fn log(Double) -> Double
+
+pub fn log10(Double) -> Double
+
+pub fn log1p(Double) -> Double
+
+pub fn log2(Double) -> Double
+
+pub fn pow(Double, Double) -> Double
+
+pub fn powf(Float, Float) -> Float
+
+pub fn sin(Double) -> Double
+
+pub fn sincosf(Float) -> (Float, Float)
+
+pub fn sinh(Double) -> Double
+
+pub fn tan(Double) -> Double
+
+pub fn tanh(Double) -> Double
 
 // Errors
 
