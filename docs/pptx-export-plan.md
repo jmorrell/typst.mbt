@@ -992,10 +992,17 @@ XML.
   - `Links::page` maps a position to its page; `DeckPlan::slide_of_page`
     maps a page to its slide, which page selection (`--pages`) and merged
     subslides change.
-  - Known limit: PowerPoint draws hyperlink text in the theme's hyperlink
-    colour, underlined. Keeping Typst's colour needs the
-    `ahyp:hlinkClr val="tx"` extension in `a:hlinkClick`, which office.mbt
-    cannot write yet (follow-up there).
+  - A link run keeps Typst's look. PowerPoint draws hyperlinked text in the
+    theme's hyperlink colour, underlined, whatever the run says. The colour
+    is the run's own with the Office 2019 extension
+    `ahyp:hlinkClr val="tx"` in `a:hlinkClick` (office.mbt's
+    `with_hyperlink_color(HlinkColorText)`). The underline can't be turned
+    off: PowerPoint 16.115 ignores `u="none"` on hyperlinked text. It draws
+    that underline with the run's underline fill, though, so a link Typst
+    doesn't underline gets `<a:uFill><a:noFill/></a:uFill>`; an underlined
+    link keeps `u="sng"` and the text's colour. Measured in PowerPoint
+    through the clipboard (`terms` p3, §6.6). Someone who underlines such a
+    link in PowerPoint sees no underline until they set its colour.
 
 ### 3.5 Presentation features and assembly (`present.mbt`)
 

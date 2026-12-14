@@ -968,6 +968,45 @@ test "a link in a table's cell is a hyperlink" {
 }
 
 ///|
+test "a link keeps its colour and has no underline Typst didn't draw" {
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: 200pt, margin: 20pt)
+      #|Go to #text(fill: rgb("#1b4b8f"), link("https://typst.app")[the site]),
+      #|or #underline(link("https://typst.app")[here]).
+    ),
+  )
+  debug_inspect(warnings, content="[]")
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let site = between(xml, "<a:t>Go to </a:t>", "<a:t>the site</a:t>")
+  // The run's own colour, an underline without fill, and the colour
+  // extension in the hyperlink.
+  inspect(
+    between(site, "<a:solidFill>", "</a:solidFill>"),
+    content="<a:srgbClr val=\"1B4B8F\"/>",
+  )
+  inspect(site.contains("<a:uFill><a:noFill/></a:uFill>"), content="true")
+  inspect(
+    between(site, "<a:extLst>", "</a:extLst>"),
+    content=(
+      #|<a:ext uri="{A12FA001-AC4F-418D-AE19-62706E023703}"><ahyp:hlinkClr xmlns:ahyp="http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor" val="tx"/></a:ext>
+    ),
+  )
+  // Typst's underline is kept, so its fill is left alone.
+  let here = between(xml, "<a:t>, or </a:t>", "<a:t>here</a:t>")
+  inspect(here.contains("u=\"sng\""), content="true")
+  inspect(here.contains("uFill"), content="false")
+  inspect(here.contains("val=\"tx\""), content="true")
+  // Text that isn't a link has neither.
+  let plain = between(xml, "<a:r>", "<a:t>Go to </a:t>")
+  inspect(
+    plain.contains("uFill") || plain.contains("hlinkClr"),
+    content="false",
+  )
+}
+
+///|
 test "an equation is PowerPoint's, with its text for other viewers" {
   let (deck, warnings, _) = export_markup(
     (

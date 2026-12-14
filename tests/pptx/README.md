@@ -89,7 +89,7 @@ The harness is not in CI: it needs PowerPoint and a logged-in user.
 
 ### Results (PowerPoint 16.115, macOS)
 
-20 of 34 pages pass (the first run passed 9 of the 24 pages it had). The
+21 of 34 pages pass (the first run passed 9 of the 24 pages it had). The
 rest differ in these ways:
 
 - **Whole points** (`lines` 1–3). PowerPoint rounds exact line spacing
@@ -120,9 +120,6 @@ rest differ in these ways:
   - A superscript in a display equation (`lines` 5) is drawn a little
     lower than the 0.15em of headroom the line model gives it: 0.6pt,
     and the line below is 1.4pt high.
-- **Links** (`terms` p3): PowerPoint draws hyperlinks underlined in the
-  theme's hyperlink colour, a known limit (§3.4). The underline of the
-  wrapped URL is an extra band.
 
 PowerPoint doesn't hyphenate, a known limit (§3.2). The fixtures leave
 hyphenation off (no justified text), so it doesn't show here.
