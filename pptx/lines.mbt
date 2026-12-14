@@ -390,7 +390,7 @@ fn split_lines(
   // A line is read in its paragraph's direction, which a PowerPoint
   // paragraph of several may not have.
   for line in lines {
-    let base = par_rtl(line.items, par_lines).unwrap_or(base_rtl)
+    let base = text_rtl(line.items, par_lines).unwrap_or(base_rtl)
     line.rtl = directions(line.items, base)
     line.logical = reading_order(line.items, line.rtl, base)
   }
@@ -491,7 +491,7 @@ fn read_lines(unit : TextUnit, par_lines : Array[Array[MarkedLine]]) -> Unit {
     linear_stacks(line, unit.rules)
     equation_scripts(line)
     restore_script_sizes(line)
-    let base = par_rtl(line.items, par_lines).unwrap_or(unit.rtl)
+    let base = text_rtl(line.items, par_lines).unwrap_or(unit.rtl)
     line.rtl = directions(line.items, base)
     line.logical = reading_order(line.items, line.rtl, base)
   }

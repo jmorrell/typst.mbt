@@ -1803,15 +1803,29 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 }
 
 ///|
-/// Whether a paragraph is written right to left: as layout set it
-/// (`Mark::Line`), the deepest paragraph whose lines hold all its text
-/// but a list label's, as a box in a line has a paragraph of its own; a
-/// word in another direction leaves it alone. Where there is none (text
-/// on no line, a display equation's, or of paragraphs side by side),
+/// Whether a paragraph is written right to left, as layout set it
+/// (`Mark::Line`): its text's (`text_rtl`). A list item's is its
+/// label's where its text reads in one direction, as Typst places a label
+/// by its list's direction, which its body's paragraph may not have (an
+/// item of inline code in an Arabic list); text in both directions reads
+/// in its own paragraph's, the side of the label aside. Where neither says
+/// (text on no line, a display equation's, or of paragraphs side by side),
 /// whether most of its text, leaving out code, is in a language written
 /// right to left.
 fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
-  if par_rtl(items, lines) is Some(rtl) {
+  let text = text_rtl(items, lines)
+  let labels = items.filter(item => item.ctx.label)
+  if !labels.is_empty() && par_rtl(labels, lines) is Some(rtl) {
+    let directions = items
+      .iter()
+      .filter(item => !item.ctx.label)
+      .map(item => @bidi.get_base_direction(item.text))
+    let both = directions.any(d => d is Ltr) && directions.any(d => d is Rtl)
+    if !both || text is None {
+      return rtl
+    }
+  }
+  if text is Some(rtl) {
     return rtl
   }
   let mut rtl = 0
@@ -1833,14 +1847,21 @@ fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
 }
 
 ///|
-/// The direction layout set the deepest paragraph in (`Mark::Line`) whose
-/// lines hold all of `items` but a list label's; `None` where there is
-/// none (text on no line, paragraphs side by side).
-fn par_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+/// The direction of the paragraph of `items`' text but a list label's
+/// (`par_rtl`), in which it reads.
+fn text_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
   let body = items.filter(item => !item.ctx.label)
-  let body = if body.is_empty() { items } else { body }
+  par_rtl(if body.is_empty() { items } else { body }, lines)
+}
+
+///|
+/// The direction layout set the deepest paragraph in (`Mark::Line`) whose
+/// lines hold all of `items`, as a box in a line has a paragraph of its
+/// own; `None` where there is none (text on no line, paragraphs side by
+/// side).
+fn par_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
   let mut shared : ArrayView[MarkedLine]? = None
-  for item in body {
+  for item in items {
     let stack = lines.get(item.order).unwrap_or([])
     shared = Some(
       match shared {

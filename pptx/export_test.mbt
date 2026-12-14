@@ -1754,7 +1754,9 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
   // English word is right to left. A list label, paragraphs side by side,
   // boxes in a line and an equation with a boxed word in it do not decide
   // it. Paragraphs that
-  // share a PowerPoint paragraph each read in their own direction.
+  // share a PowerPoint paragraph each read in their own direction. A list
+  // item is on its label's side, as Typst places it by its list's
+  // direction, though its body of code is left to right.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -1776,6 +1778,8 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|$ #box(stroke: 0.5pt, inset: 2pt)[#text(lang: "ar")[سعر]] = x + y + 100 $
       #|
       #|#stack(spacing: 0.5em, [Many English words come first here], [#text(lang: "ar")[مرحبا بكم في Typst اليوم]])
+      #|
+      #|#[#set text(lang: "ar"); #set align(right); - `git status`]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -1807,6 +1811,7 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|ltr: سلام| |Welcome to Typst
       #|ltr: سعر| |=| |𝑥| |+| |𝑦| |+| |100
       #|ltr: Many English words come first here|مرحبا| |بكم| |في| Typst |اليوم
+      #|rtl: - |git status
     ),
   )
 }
