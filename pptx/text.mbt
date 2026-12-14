@@ -265,8 +265,8 @@ priv struct Context {
   /// Whether the item is in the page's background or watermark, which
   /// can be anywhere on the page.
   backdrop : Bool
-  /// Whether the item is page furniture: a header, a footer, hidden or
-  /// repeated content.
+  /// Whether the item is page furniture: a header, a footer, hidden
+  /// content.
   artifact : Bool
   /// The innermost bullet or numbered list the item is in.
   list : ListMark?
@@ -1327,7 +1327,9 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
     Code(_) => { ..ctx, code: true, }
     Artifact(Background | Watermark) =>
       { ..ctx, backdrop: true, artifact: true, }
-    Artifact(Repeat) => { ..ctx, artifact: true, repeat: Some(block), }
+    // A `repeat` is an artifact to PDF readers, but its copies are part of
+    // the text: no page furniture.
+    Artifact(Repeat) => { ..ctx, repeat: Some(block), }
     Artifact(_) => { ..ctx, artifact: true, }
     List(Bullet | Numbered | Bibliography as kind) =>
       {

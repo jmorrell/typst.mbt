@@ -3523,3 +3523,94 @@ test "a repeat's copies keep their pitch whatever they hold" {
     ),
   )
 }
+
+///|
+test "a short leader in a card stays where it is" {
+  // A fixed-width `repeat` that stops short of the column's end does not
+  // make the line as wide as the card, nor is a box that starts with a
+  // `repeat` page furniture; copies that are equations make the line
+  // filled all the same.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 240pt, height: 160pt, margin: 10pt)
+        #|#rect(width: 200pt, inset: 10pt)[
+        #|  Label #box(width: 20pt, repeat[.])
+        #|]
+        #|#block[#box(width: 20pt, repeat[\*]) Note]
+        #|#pad(left: 20pt)[Sub #box(width: 1fr, repeat[$dot.c$]) 2]
+      ),
+    ),
+    content=(
+      #|box 20,16.24 180x14
+      #|  par left spacing 14
+      #|    "Label " Libertinus Serif 11 #000000 en
+      #|    "......." Libertinus Serif 11 #000000 en tracking 0.09
+      #|    "." Libertinus Serif 11 #000000 en
+      #|box 10,42.15 220x41.42
+      #|  par left spacing 20.71 as 156.89% margin 20 indent -20
+      #|    "***" Libertinus Serif 11 #000000 en tracking 1.25
+      #|    "* Note" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Sub " Libertinus Serif 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    inline "·" NewComputerModernMath 11 #000000 en
+      #|    " 2" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}

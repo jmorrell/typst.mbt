@@ -1068,11 +1068,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     above: set.above,
     ink,
     size,
-    // A line with a `repeat` reaches across its column, from its start:
-    // PowerPoint must not wrap it where its measure differs a little.
-    widest: lines.fold(init=0.0, (m, l) => {
-      @cmp.maximum(m, if l.filled() { right - left } else { l.x1 - l.x0 })
-    }),
+    widest: lines.fold(init=0.0, (m, l) => @cmp.maximum(m, l.x1 - l.x0)),
     wraps,
     // On the side the lines grow to.
     keeps: match (align, rtl) {

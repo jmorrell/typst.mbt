@@ -1063,11 +1063,10 @@ fn Line::fills(self : Line) -> Array[Fill?] {
 }
 
 ///|
-/// Whether a `repeat` fills part of the line.
+/// Whether a `repeat` fills part of the line, its copies text or
+/// equations (which keep no pitch: PowerPoint places each).
 fn Line::filled(self : Line) -> Bool {
-  self.items
-  .iter()
-  .any(item => item.ctx.repeat is Some(_) && item.ctx.equation == 0)
+  self.items.iter().any(item => item.ctx.repeat is Some(_))
 }
 
 ///|
