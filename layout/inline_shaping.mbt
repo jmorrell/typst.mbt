@@ -683,7 +683,7 @@ fn ShapedText::build(
       glyphs,
     }
     let width = item.width()
-    if owns.get(group_index) is Some(Some((own_start, own_end))) {
+    if owns is Some(owns) && owns[group_index] is Some((own_start, own_end)) {
       frame.push(
         pos,
         Mark(OwnText(own_start - range_start, own_end - range_start)),
@@ -713,35 +713,36 @@ fn ShapedText::build(
 /// `Mark::OwnText`). The build groups the glyphs into items by font,
 /// vertical offset and size, and an item has the text of all its glyphs'
 /// clusters, so a cluster whose glyphs differ (a letter and its raised
-/// accent) is the text of several items. It is the own text of the first
-/// item with a glyph of it that advances, or of the first item with a
-/// glyph of it if none advances: the one whose room it takes. Empty if
-/// no item shares a cluster.
-fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?] {
+/// accent) is the text of several items. It is the own text of the item
+/// with the glyph of it that advances most (a mark may move back or on a
+/// little), the first of those if several do: the one whose room it
+/// takes. `None` if no item shares a cluster, without allocating: this is
+/// every run's path.
+fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?]? {
   let same = (a : ShapedGlyph, b : ShapedGlyph) => {
     a.font == b.font && a.y_offset == b.y_offset && a.size == b.size
   }
   // Items share a cluster only where one ends inside a cluster.
-  guard (1)
-    .until(all.length())
-    .any(k => {
-      !same(all[k - 1], all[k]) && all[k - 1].range_start == all[k].range_start
-    }) else {
-    return []
+  let mut shared = false
+  for k in 1..<all.length() {
+    if all[k - 1].range_start == all[k].range_start && !same(all[k - 1], all[k]) {
+      shared = true
+      break
+    }
   }
+  guard shared else { return None }
   // The item of each glyph, and the owner of each cluster, by its start:
   // the item, and whether its glyph advances.
   let items : Array[Int32] = Array::make(all.length(), 0)
-  let owners : Map[Int32, (Int32, Bool)] = Map([])
+  let owners : Map[Int32, (Int32, Double)] = Map([])
   for k, glyph in all {
     if k > 0 {
       items[k] = items[k - 1] + (if same(all[k - 1], glyph) { 0 } else { 1 })
     }
-    let advances = glyph.x_advance != @library.Em::zero()
+    let advance = glyph.x_advance.get()
     match owners.get(glyph.range_start) {
-      Some((_, true)) => ()
-      Some((_, false)) if !advances => ()
-      _ => owners[glyph.range_start] = (items[k], advances)
+      Some((_, most)) if advance <= most => ()
+      _ => owners[glyph.range_start] = (items[k], advance)
     }
   }
   let count = items[all.length() - 1] + 1
@@ -761,14 +762,16 @@ fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?] {
       }
     }
   }
-  Array::makei(count, i => {
-    match (ranges[i], whole[i]) {
-      (Some(own), Some(all)) if own == all => None
-      (Some(own), _) => Some(own)
-      (None, Some((start, _))) => Some((start, start))
-      (None, None) => None
-    }
-  })
+  Some(
+    Array::makei(count, i => {
+      match (ranges[i], whole[i]) {
+        (Some(own), Some(all)) if own == all => None
+        (Some(own), _) => Some(own)
+        (None, Some((start, _))) => Some((start, start))
+        (None, None) => None
+      }
+    }),
+  )
 }
 
 ///|

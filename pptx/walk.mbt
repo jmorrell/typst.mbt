@@ -281,10 +281,11 @@ fn Walker::visit_frame(
       Mark(Hidden(_, _) | InlineEquation(_, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
       Mark(OwnText(start, end)) => own = Some((start, end))
-      // An item with no text of its own repeats that of the items it
-      // shares clusters with, which PowerPoint shapes again: it shows
-      // nothing more.
-      Text(_) if own_text is Some((start, end)) && start == end => ()
+      // An item with no text of its own and no room (a raised accent; a
+      // mark that moves back) shows nothing PowerPoint does not.
+      Text(text) if own_text is Some((start, end)) &&
+        start == end &&
+        text.width().to_pt() <= 0.0 => ()
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         let item = match (item, own_text) {
           (Text(text), Some((start, end))) =>
@@ -302,8 +303,10 @@ fn Walker::visit_frame(
 
 ///|
 /// The text item with only its text from UTF-8 offset `start` to before
-/// `end`, its own (`Mark::OwnText`). Its glyphs keep their places; the
-/// ranges of those outside it are clamped to its ends.
+/// `end`, its own (`Mark::OwnText`): none, if they are equal. Its glyphs
+/// keep their places, so it keeps the room it takes (tracking after a
+/// raised accent); the ranges of those outside it are clamped to its
+/// ends.
 fn own_text_of(
   text : @library.TextItem,
   start : Int32,

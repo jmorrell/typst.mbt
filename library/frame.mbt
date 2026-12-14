@@ -805,12 +805,15 @@ pub(all) enum Mark {
   /// after it that layout gives the paragraph as an item of its own (after
   /// an operator, where a line may break), which a line's end trims.
   InlineEquation(Axes[Abs], Abs, Abs)
-  /// The next item of the frame is text that repeats text an item before
-  /// it in the frame gives: shaping put the glyphs of a cluster (a letter
-  /// and its raised accent, a base and a mark from another font) in items
-  /// of their own, and each item has the text of all its glyphs' clusters
+  /// The next item of the frame is text that shares clusters with other
+  /// items of its run: shaping put the glyphs of a cluster (a letter and
+  /// its raised accent, a base and a mark from another font) in items of
+  /// their own, and each item has the text of all its glyphs' clusters
   /// (`ShapedText::build`). Of its text, only that from the first to the
-  /// second UTF-8 offset is its own; none if they are equal.
+  /// second UTF-8 offset is its own; none if they are equal. A cluster is
+  /// the own text of the item of the run with the glyph of it that
+  /// advances most, the first of those, which may come after it (right to
+  /// left). `Frame::hide` drops the mark with its text.
   OwnText(Int32, Int32)
 }
 

@@ -3239,7 +3239,7 @@ test "marks that Typst gives items of their own are written once" {
         #|
         #|#text(lang: "he")[לָֽנוּ]
         #|
-        #|#text(tracking: 1pt)[x̂y] and $"x̂"$
+        #|#text(tracking: 1pt)[x̂y] and $"x̂"$ and #text(tracking: 0.25em)[x̂y]
         #|
         #|#let show-char(c) = [*#c*]
         #|Letter #show-char("a") and accent #show-char("\u{0302}").
@@ -3262,6 +3262,7 @@ test "marks that Typst gives items of their own are written once" {
       #|  par left spacing 14.39 as 109% before 7
       #|    "x̂y and " Libertinus Serif 11 #000000 en
       #|    inline "x̂" NewComputerModernMath 11 #000000 en
+      #|    " and x̂y" Libertinus Serif 11 #000000 en
       #|  par left spacing 14 before 6
       #|    "Letter " Libertinus Serif 11 #000000 en
       #|    "a" Libertinus Serif 11 #000000 en bold

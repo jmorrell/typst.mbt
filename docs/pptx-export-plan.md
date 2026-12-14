@@ -422,10 +422,9 @@ XML.
     items of their own, each with the text of all its clusters (upstream's
     `ShapedText::build` groups a run's glyphs by font, vertical offset and
     size). Layout marks the text that is an item's own
-    (`Mark::OwnText`, [export marks](export-marks.md)): an item with
-    none is left out and the rest keep only their own, so a cluster is
-    written once, with the letter whose room it takes, and PowerPoint
-    places its marks.
+    (`Mark::OwnText`, [export marks](export-marks.md)): each item keeps
+    only its own text and its room, so a cluster is written once, with
+    the letter whose room it takes, and PowerPoint places its marks.
 - **Line spacing.**
   - `lnSpc` is in exact points: the most common gap between adjacent
     baselines. Single-line paragraphs use `0.65em + cap height`, Typst's
