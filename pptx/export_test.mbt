@@ -2370,7 +2370,6 @@ test "a forced break stays where the next word would not have fitted" {
       #|none: ?|​|答 / ?|1 + 2 = 3​|答
       #|square: London 2026—Paris
       #|square: London 2026|—Paris
-
     ),
   )
 }
