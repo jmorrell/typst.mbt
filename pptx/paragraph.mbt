@@ -508,12 +508,14 @@ fn assign_columns(
     let (column, framed) = match columns[i] {
       Frame(column) => (column, true)
       Page => (page, true)
-      InColumn(column) =>
-        match
-          in_columns.iter().find_first(c => physical_equal(c.0, column.laid)) {
-          Some((_, extent)) => (extent, true)
-          None => (column.extent, true)
-        }
+      InColumn(column) => {
+        // Every column a paragraph settled in has its inset (above).
+        let found = in_columns
+          .iter()
+          .find_first(c => physical_equal(c.0, column.laid))
+        guard! found is Some((_, extent))
+        (extent, true)
+      }
       Lines =>
         match unit.cell {
           Some(cell) if !unit.hug =>
