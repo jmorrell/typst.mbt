@@ -156,7 +156,10 @@ Not done, and not needed for the MVP:
   `noGrp="1"`. Follow-up: a placeholder builder with locks.
 - **Right margin.** Paragraph properties have no `marR`.
 - **Fonts.** Font embedding is unsupported, so decks rely on fonts installed
-  where they are opened.
+  where they are opened. A typeface a run names carries substitution
+  hints (see run properties), so a missing one may be replaced by a
+  similar font; theme fonts carry none (`FontCollection` has typefaces
+  only).
 
 ## 3. Architecture
 
@@ -519,6 +522,14 @@ XML.
     embeddings (U+202A to U+202C), not always both in one item. They are
     dropped: runs are in reading order, and PowerPoint finds their
     direction from their letters.
+  - Typst gives glyphs that shaping raises or lowers (a combining
+    circumflex, Arabic and Hebrew points), or that come from another font,
+    items of their own, each with the text of all its clusters (upstream's
+    `ShapedText::build` groups a run's glyphs by font, vertical offset and
+    size). Layout marks the text that is an item's own
+    (`Mark::OwnText`, [export marks](export-marks.md)): each item keeps
+    only its own text and its room, so a cluster is written once, with
+    the letter whose room it takes, and PowerPoint places its marks.
 - **Line spacing.**
   - `lnSpc` is in exact points: the most common gap between adjacent
     baselines. Single-line paragraphs use `0.65em + cap height`, Typst's
@@ -647,6 +658,27 @@ XML.
     weights other than regular and bold have their own legacy family (e.g.
     "Inter SemiBold"), so they keep their weight. A variable font's `wght`
     of 600 or more counts as bold; other weights warn.
+  - A run that names its typeface (not a theme font) gives each slot's
+    font the hints a viewer may pick a substitute by where it is not
+    installed (best effort: Office documents that it ignores `panose`),
+    from the font's OS/2 table: `panose` (its PANOSE digits, left out
+    where all zero), `pitchFamily` (fixed pitch from the `post` table or
+    PANOSE, else variable; the family from PANOSE, else the IBM family
+    class: roman for serifs, swiss for sans, modern for fixed pitch,
+    script, decorative, none for pictorial and symbolic fonts, as Windows
+    has Wingdings) and `charset`. The character set is the symbol one for
+    a font whose `cmap` is in the symbol encoding, which shaping maps
+    characters through; else, from the font's code pages, the run's
+    language's where the font covers it, for East Asian and complex
+    scripts (two- or three-letter codes: Japanese, Korean, Chinese by
+    region, Cantonese traditional; Hebrew, Arabic or Thai), else the
+    slot's one where the font covers only one (a Japanese font; Korean's
+    two count as one), Latin 1 first for Latin (a language does not tell
+    Latin's: Serbian is written in two scripts), else Latin's. A bullet's
+    font gets them too, for its character's slot (a character of no
+    script, `・`, in its language's; an automatic circled number as `①`)
+    and the marker's language. Theme
+    fonts get none, nor does the theme.
   - Size, colour with alpha, and BCP-47 `lang` (`lang-REGION`) are written
     on every run. Adjacent pieces with equal style merge into one run.
   - Every run sets `kern="100"`: Typst kerns text of every size, PowerPoint's
@@ -660,8 +692,20 @@ XML.
     recognised by adjacency: a horizontal line (or, in a highlight, a filled
     unstroked rect) next to a text item in the same region that spans the
     shape's x range. They are then skipped, so they aren't drawn twice.
-    PowerPoint has no overline: it warns and is dropped. Underline colour
-    and thickness are not kept.
+    PowerPoint has no overline: it warns and is dropped. Text is
+    underlined where layout says it is (`Mark::Underline`, before each
+    text item it underlines), so a show rule that replaces an underline
+    leaves none, nor one of no thickness (the one around it stays), and
+    in an equation only text is underlined, not glyphs, as Typst draws it.
+    The mark gives the stroke layout draws with (folded with its set rules,
+    an em thickness at the underline's size, on each line and under a
+    descender the line evades), kept as the run's underline fill
+    (`uFill`) and line width (`uLn`, scaled with the text, at most
+    DrawingML's 1584pt) where they are not what PowerPoint draws itself:
+    the text's colour and the font's thickness. Its offset,
+    extent, dash and evasion of descenders are not kept, nor a strike's
+    stroke (DrawingML has none), nor an underline of text in an equation
+    PowerPoint shows (`$"total" = x$`).
   - A highlight takes the fill of the first filled shape inside it, and its
     alpha is flattened over white, since PowerPoint draws highlights opaque.
   - Synthesised `sub`/`super` shrink the text, so the run is written at the
@@ -780,7 +824,18 @@ XML.
     interrupt, and any other paragraph at that level or above starts a
     new count at its own number.
   - The marker's font, size (25–400%) and colour are set where they differ
-    from the text after it.
+    from the text after it. PowerPoint (16.115) draws an automatic number
+    in the font of its paragraph's first run whatever `buFont` says
+    (measured: a number in Calibri before Consolas text came out in
+    Consolas, and before text in a font it lacks, larger), so a
+    zero-width space in the number's font leads such a paragraph, and
+    one that starts with no run (an equation, a break), as large as the
+    first text and with none of its spacing, decorations or link. Known
+    limit: one who deletes it in PowerPoint gets the number in the text's
+    font. It draws a bullet character in `buFont`, but none that may be
+    an emoji (Extended_Pictographic: `▪`, `▫`, `▶`, `✔`, `♦`, `◾`), in any
+    font, unless it asks to be text (U+FE0E, which such a bullet gets;
+    one with no text variation, `★`, is drawn the same with it).
   - Typst aligns numbers at their end by default and PowerPoint at their
     start, so the paragraphs of one level of a list share the widest
     label's indent.
@@ -1281,7 +1336,9 @@ XML.
     `equation_segment`). Measured: `equations` p7 within 1pt.
     Whether PowerPoint breaks inside an equation's delimiters, where
     Typst breaks a fenced body, is not measured.
-    A delimiter assembled from
+    PowerPoint sets an inline equation alone on its line as a display
+    one, centred in the box (a table cell): a zero-width space after it
+    keeps it inline. A delimiter assembled from
     pieces is as wide as its widest piece. Its line is as tall as the
     equation above its baseline, so that the box holds it.
   - Runs and structures carry DrawingML run properties as PowerPoint
@@ -1317,9 +1374,10 @@ XML.
   - Code must not wrap where Typst did not: a box (or shape) whose text is
     all code lines (`Code(true)`) does not wrap, even where it is wider than
     its widest line. A line Typst wrapped still wraps.
-  - Known limits: the code font is a name; a viewer without it substitutes
-    a font that may not be monospace (office.mbt cannot write a run's
-    `pitchFamily` or embed fonts yet: follow-up there). Wrapped code in an
+  - Known limits: the code font is a name, with hints (fixed pitch,
+    modern) unless it is a theme font, as in a deck of code only; a
+    viewer without it may substitute a font that is not monospace, and
+    fonts are not embedded. Wrapped code in an
     auto-width block with a fill is not seated in its shape: the column is
     moved to the page by `settle`, and the shape is drawn behind it.
 - **Links** (`link.mbt`):
@@ -1353,7 +1411,8 @@ XML.
     off: PowerPoint 16.115 ignores `u="none"` on hyperlinked text. It draws
     that underline with the run's underline fill, though, so a link Typst
     doesn't underline gets `<a:uFill><a:noFill/></a:uFill>`; an underlined
-    link keeps `u="sng"` and the text's colour. Measured in PowerPoint
+    link keeps `u="sng"` and the text's colour, or its stroke's paint
+    where that is another (above). Measured in PowerPoint
     through the clipboard (`terms` p3, §6.6). Someone who underlines such a
     link in PowerPoint sees no underline until they set its colour.
 
@@ -1536,7 +1595,8 @@ cannot hide anything.
   unnumbered paragraph, an empty one included, restarts them. It skips the
   `mc:Fallback` of equations, nested or empty ones included, and phantoms
   with `m:show` off, which show nothing. Mathematical
-  alphanumerics count as their plain letters.
+  alphanumerics count as their plain letters. On the page side, an item
+  that shares clusters counts only its own text (`Mark::OwnText`).
 - The lints that are implemented:
   - unique shape ids, the slide tree's own included, outside equation
     fallbacks, which repeat their shape as PowerPoint does;

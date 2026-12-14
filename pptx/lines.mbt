@@ -948,10 +948,15 @@ fn restore_script_sizes(line : Line) -> Unit {
 /// they agree, else the paragraph's (Unicode's rule N1).
 fn directions(items : Array[Item], base_rtl : Bool) -> Array[Bool] {
   let own = items.map(item => {
+    // Glyphs of text another item has (`Mark::OwnText`) have their
+    // clusters clamped to the item's text, empty at the end they were
+    // past: in order still, by where they start and then end (a point
+    // before a parenthesis of its own, right to left).
     let glyphs = item.source.glyphs
     let n = glyphs.length()
-    if n >= 2 && glyphs[0].range_start != glyphs[n - 1].range_start {
-      Some(glyphs[0].range_start > glyphs[n - 1].range_start)
+    let key = (k : Int32) => (glyphs[k].range_start, glyphs[k].range_end)
+    if n >= 2 && key(0) != key(n - 1) {
+      Some(key(0) > key(n - 1))
     } else {
       match @bidi.get_base_direction(item.text) {
         Ltr => Some(false)
@@ -1117,7 +1122,7 @@ fn hang(item : Item, from_end~ : Bool) -> Double {
   let n = glyphs.length()
   for k in 0..<n {
     let glyph = glyphs[if from_end { n - 1 - k } else { k }]
-    let c = char_at(item.source.text, glyph.range_start.to_int())
+    let c = glyph_char(item.source, glyph)
     // Past the spaces that layout trimmed.
     if glyph.x_advance.get() == 0.0 || c is Some(' ') {
       continue
@@ -1140,6 +1145,14 @@ fn hang(item : Item, from_end~ : Bool) -> Double {
 
 ///|
 /// The character at a UTF-8 offset of a string.
+/// The character a glyph of the text item starts at: none for a glyph of
+/// text another item has (`Mark::OwnText`), whose range is empty.
+fn glyph_char(text : @library.TextItem, glyph : @library.Glyph) -> Char? {
+  guard glyph.range_start < glyph.range_end else { return None }
+  char_at(text.text, glyph.range_start.to_int())
+}
+
+///|
 fn char_at(text : String, offset : Int32) -> Char? {
   let mut at = 0
   for c in text {
@@ -1577,11 +1590,24 @@ let space_gap = 0.2
 /// hyphen or a zero-width space. Other breaks are forced, unless the next
 /// word did not fit.
 fn Line::shows_break(self : Line) -> Bool {
-  let text = self.logical[self.logical.length() - 1].text
+  let text = self.last_text().text
   text.has_suffix(" ") ||
   text.has_suffix("\u{AD}") ||
   text.has_suffix("-") ||
   text.has_suffix("\u{200B}")
+}
+
+///|
+/// The last item of the line in reading order with text: an item whose
+/// text another item has (`Mark::OwnText`) keeps only its room.
+fn Line::last_text(self : Line) -> Item {
+  let logical = self.logical
+  for k = logical.length() - 1; k > 0; k = k - 1 {
+    if logical[k].text != "" {
+      return logical[k]
+    }
+  }
+  logical[0]
 }
 
 ///|
@@ -1598,8 +1624,7 @@ fn Line::shrink(self : Line) -> Double {
       let advance = glyph.x_advance.get()
       // A space that layout trimmed at the end of the line has no advance.
       guard advance > 0.0 &&
-        char_at(item.source.text, glyph.range_start.to_int())
-        is Some(' ' | '\u{A0}' | '\u{3000}') &&
+        glyph_char(item.source, glyph) is Some(' ' | '\u{A0}' | '\u{3000}') &&
         font.x_advance(glyph.id) is Some(natural) else {
         continue
       }
@@ -1627,7 +1652,7 @@ fn Line::stretched(self : Line) -> Bool {
       }
       let changed = (natural.get() + item.tracking.unwrap_or(0.0) - advance).abs() >
         1.0e-3
-      match char_at(item.source.text, glyph.range_start.to_int()) {
+      match glyph_char(item.source, glyph) {
         Some(' ' | '\u{A0}' | '\u{3000}') => if changed { return true }
         Some(c) if is_ideograph(c) => {
           ideographs += 1
@@ -1658,12 +1683,12 @@ fn is_ideograph(c : Char) -> Bool {
 /// The width of the space that layout trimmed at the end of the line, as
 /// the font has it: what PowerPoint puts before a word it fits there.
 fn Line::trailing_space(self : Line) -> Double {
-  let item = self.logical[self.logical.length() - 1]
+  let item = self.last_text()
   let to_pt = item.source.size.to_pt() * item.scale
   let mut width = 0.0
   for glyph in item.source.glyphs {
     if glyph.x_advance.get() == 0.0 &&
-      char_at(item.source.text, glyph.range_start.to_int()) is Some(' ') &&
+      glyph_char(item.source, glyph) is Some(' ') &&
       item.source.font.x_advance(glyph.id) is Some(natural) {
       width = natural.get() * to_pt
     }
@@ -1720,10 +1745,20 @@ fn Line::fills(self : Line) -> Array[Fill?] {
   // In hundredths of a point.
   let round = (x : Double) => (x * 100.0).round() / 100.0
   let gap = (a : Int32, b : Int32) => items[b].x - items[a].x - items[a].width
+  // The item's glyphs that own text, or all where none does.
+  let owned = (k : Int32) => {
+    let glyphs = items[k].source.glyphs
+    let owned = glyphs.filter(g => g.range_start < g.range_end)
+    if owned.is_empty() {
+      glyphs[:]
+    } else {
+      owned[:]
+    }
+  }
   // What Typst adds to the advance of the item's last character.
   let extra = (k : Int32) => {
     let item = items[k]
-    let glyphs = item.source.glyphs
+    let glyphs = owned(k)
     guard glyphs.length() > 0 else { return 0.0 }
     let last = glyphs.fold(init=glyphs[0], (m, g) => {
       if g.range_start > m.range_start {
@@ -1741,7 +1776,7 @@ fn Line::fills(self : Line) -> Array[Fill?] {
   // last, on average.
   let inner = (k : Int32) => {
     let item = items[k]
-    let glyphs = item.source.glyphs
+    let glyphs = owned(k)
     guard glyphs.length() >= 2 else { return 0.0 }
     let last = glyphs.fold(init=glyphs[0].range_start, (m, g) => {
       if g.range_start > m {
@@ -1784,7 +1819,26 @@ fn Line::fills(self : Line) -> Array[Fill?] {
         start.until(end - p).all(k => items[k].text == items[k + p].text)
       })
       .unwrap_or(count)
-    let rtl = self.rtl[start]
+    // An item with no text of its own (a mark raised apart from its
+    // letter) is not written: what falls to it falls to the nearest item of
+    // its copy that has text, toward the copy's inside.
+    let spoken = (k : Int32, step : Int32) => {
+      let lo = start + (k - start) / period * period
+      let hi = lo + period
+      let mut i = k
+      while i >= lo && i < hi && items[i].text == "" {
+        i += step
+      }
+      if i >= lo && i < hi {
+        i
+      } else {
+        k
+      }
+    }
+    let rtl = self.rtl[start
+      .until(end)
+      .find_first(k => items[k].text != "")
+      .unwrap_or(start)]
     for k in start..<end {
       let copy_ends = (k - start + 1) % period == 0 && k + 1 < end
       // Inside a copy, what Typst added to its items' last character
@@ -1803,18 +1857,16 @@ fn Line::fills(self : Line) -> Array[Fill?] {
     // text that starts with a space, follows the copy read first: the
     // item before in `items`, or after if they are right to left.
     let (first, last, before, after) = if rtl {
-      (end - 1, start, end, start - 1)
+      (spoken(end - 1, -1), spoken(start, 1), end, start - 1)
     } else {
-      (start, end - 1, start - 1, end)
+      (spoken(start, 1), spoken(end - 1, -1), start - 1, end)
     }
     for c in 1..<(count / period) {
       let next = start + c * period
-      let ends = if rtl { next } else { next - 1 }
+      let ends = if rtl { spoken(next, 1) } else { spoken(next - 1, -1) }
+      let room = if rtl { gap(next - 1, ends) } else { gap(ends, next) }
       if fills[ends] is Some(fill) {
-        fills[ends] = Some({
-          ..fill,
-          room: round(fill.room + gap(next - 1, next)),
-        })
+        fills[ends] = Some({ ..fill, room: round(fill.room + room), })
       }
     }
     // Where a space faces the room, no space stands for it

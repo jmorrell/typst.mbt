@@ -1147,6 +1147,11 @@ pub fn frame_cacheable(frame : Frame) -> Bool {
           return false
         }
       }
+      // An underline's stroke, which layout states for exporters.
+      Mark(Underline(stroke)) =>
+        if !paint_cacheable(stroke.paint) {
+          return false
+        }
       _ => ()
     }
   }
