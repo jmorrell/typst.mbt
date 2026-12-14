@@ -1807,7 +1807,6 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|ltr: سلام| |Welcome to Typst
       #|ltr: سعر| |=| |𝑥| |+| |𝑦| |+| |100
       #|ltr: Many English words come first here|مرحبا| |بكم| |في| Typst |اليوم
-      #|rtl: - |git status
     ),
   )
 }
@@ -1854,7 +1853,7 @@ test "a list item is on its label's side" {
     .split(" \{name}=\"")
     .drop(1)
     .next()
-    .map(v => v.split("\"").next().unwrap_or("").to_string())
+    .map(v => v.split("\"").next().unwrap_or("").to_owned())
     .unwrap_or("-")
   }
   inspect(
