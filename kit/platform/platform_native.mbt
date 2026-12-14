@@ -12,19 +12,6 @@ extern "C" fn ffi_read_file(path : Bytes) -> Bytes = "typst_platform_read_file"
 
 ///|
 #borrow(path)
-extern "C" fn ffi_ranged_open(path : Bytes) -> Int32 = "typst_platform_ranged_open"
-
-///|
-extern "C" fn ffi_ranged_size(fd : Int32) -> Int64 = "typst_platform_ranged_size"
-
-///|
-extern "C" fn ffi_ranged_read(fd : Int32, offset : Int64, len : Int32) -> Bytes = "typst_platform_ranged_read"
-
-///|
-extern "C" fn ffi_ranged_close(fd : Int32) = "typst_platform_ranged_close"
-
-///|
-#borrow(path)
 extern "C" fn ffi_stat_kind(path : Bytes) -> Int32 = "typst_platform_stat_kind"
 
 ///|
@@ -98,73 +85,6 @@ pub fn read_file(path : String) -> Bytes raise IoError {
   let bytes = ffi_read_file(c_path(path))
   check_last_error()
   bytes
-}
-
-///|
-/// A file that is open for ranged reads: here a descriptor that is read
-/// with `pread`, so that a piece costs one system call (`platform_stub.c`
-/// says why the file is not mapped). It must be closed.
-pub struct RangedFile {
-  priv mut fd : Int32
-}
-
-///|
-/// Whether ranged reads are cheap (otherwise, a `RangedFile` holds the
-/// whole file).
-pub fn supports_ranged_reads() -> Bool {
-  true
-}
-
-///|
-/// Opens a file for ranged reads.
-pub fn RangedFile::open(path : String) -> RangedFile raise IoError {
-  let fd = ffi_ranged_open(c_path(path))
-  if fd < 0 {
-    raise os_error(ffi_last_error())
-  }
-  { fd, }
-}
-
-///|
-/// The size of the file in bytes.
-pub fn RangedFile::size(self : RangedFile) -> Int64 raise IoError {
-  self.check_open()
-  let size = ffi_ranged_size(self.fd)
-  check_last_error()
-  size
-}
-
-///|
-/// A closed file has no descriptor: the system is not asked (the C library
-/// of Windows aborts on an invalid one).
-fn RangedFile::check_open(self : RangedFile) -> Unit raise IoError {
-  if self.fd < 0 {
-    // EBADF
-    raise os_error(9)
-  }
-}
-
-///|
-/// Reads up to `len` bytes at `offset`: fewer only if the file ends
-/// before. `len` must not exceed the file's size.
-pub fn RangedFile::read(
-  self : RangedFile,
-  offset : Int64,
-  len : Int32,
-) -> Bytes raise IoError {
-  self.check_open()
-  let bytes = ffi_ranged_read(self.fd, offset, len)
-  check_last_error()
-  bytes
-}
-
-///|
-/// Closes the file. Reads fail afterwards.
-pub fn RangedFile::close(self : RangedFile) -> Unit {
-  if self.fd >= 0 {
-    ffi_ranged_close(self.fd)
-    self.fd = -1
-  }
 }
 
 ///|
@@ -351,12 +271,6 @@ pub fn stderr_is_terminal() -> Bool {
 /// The local UTC offset in seconds (east positive) at a UNIX timestamp.
 pub fn local_offset(timestamp : Int64) -> Int32 {
   ffi_local_offset(timestamp)
-}
-
-///|
-/// Whether the local time zone is known (otherwise, UTC is assumed).
-pub fn knows_local_time_zone() -> Bool {
-  true
 }
 
 ///|
