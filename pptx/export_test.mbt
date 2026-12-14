@@ -2352,7 +2352,6 @@ test "a forced break stays where the next word would not have fitted" {
       #|square: מקום: תל אביב יפו חיפה
       #|square: מקום: תל-|אביב
       #|square: ?|​|答 / ?|1 + 2 = 3​|答
-
     ),
   )
 }
