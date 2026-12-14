@@ -2405,7 +2405,7 @@ test "a forced break stays where the next word would not have fitted" {
       "#box[Alpha \\ Gamma \\ Delta]", "#align(center, text(size: 40pt)[Thank you! \\ #text(size: 0.6em)[Questions?]])",
       "#set page(width: 200pt)\nA paragraph that wraps over more than one line by itself.",
       "#set text(lang: \"ja\", size: 20pt)\n会場：#box[東京 \\ 大阪]", "#set text(lang: \"ja\", size: 20pt)\n#box[#stack(spacing: 4pt, [東京都], [大阪府])]",
-      "#box[co\u{ad}#linebreak()operate]", "#set text(lang: \"he\")\n#box[מקום:] #box(width: 35pt)[תל אביב יפו חיפה]",
+      "#box[co\u{ad}#linebreak()operate]", "#box[co\u{ad} \\ \\ operate]", "#set text(lang: \"he\")\n#box[מקום:] #box(width: 35pt)[תל אביב יפו חיפה]",
       "#set text(lang: \"he\")\nמקום: #box[תל- \\ אביב]", "#box[#stack(spacing: 4pt, [?], [$ 1 + 2 = 3 $], [答])]",
       "#set text(lang: \"he\")\n#box[2026] #box(width: 35pt)[London—Paris]", "#set text(lang: \"he\")\n2026 #box[London \\ —Paris]",
       "#set text(24pt)\n#let card = rect(width: 160pt, fill: red, inset: (x: 4pt, y: 12pt))[Phase 1 - \\ A survey of the proposal]\n#stack(dir: ltr, card, card)",
@@ -2413,6 +2413,7 @@ test "a forced break stays where the next word would not have fitted" {
       "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(12pt)[第一部の研究背景], text(24pt)[調査結果], text(12pt)[詳細説明について]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(24pt)[市場調査レポート], text(16pt)[調査方法 \\ 調査結果]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#let t = box(stack(spacing: 4pt, [Quarterly report –], [Results~\\ Outlook]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#let t = box(stack(spacing: 4pt, [Quarterly report –], [Q4~], [~]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#let t = box(stack(spacing: 4pt, [Chapter 1], [Part 1~], [Part 2]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#let t = box[~ \\ Hello]\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
       "#let t = box[Quarterly results~\\ Outlook]\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
@@ -2428,6 +2429,7 @@ test "a forced break stays where the next word would not have fitted" {
       #|none: 会場：東京|大阪 (1)
       #|none: 東京都|大阪府 (1)
       #|none: co|operate (1)
+      #|none: co|operate (1)
       #|square: מקום: תל אביב יפו חיפה (1)
       #|square: מקום: תל-|אביב (1)
       #|none: ?|​|答 / ?|1 + 2 = 3​|答 (2)
@@ -2438,6 +2440,7 @@ test "a forced break stays where the next word would not have fitted" {
       #|none: 第一部の研究背景 / 調査結果|詳細説明について / Body (2) [title]
       #|none: 市場調査レポート|調査方法 / 調査結果 / Body (2) [title]
       #|none: Quarterly report –|Results  / Outlook / Body (2) [title]
+      #|none: Quarterly report –|Q4 |  / Body (2) [title]
       #|square: Chapter 1|Part 1 |Part 2 / Body (2) [title]
       #|square:  |Hello / Body (2) [title]
       #|square: Quarterly results |Outlook / Body (2) [title]

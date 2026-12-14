@@ -1312,7 +1312,7 @@ fn analyse(
           size
         },
       }
-      push_break(pieces, at(math[i].largest))
+      push_break(pieces, at(math[i].largest), hyphen=!mandatory_break(lines, i))
       for _ in 1..<spans[i] {
         push_break(pieces, at(empties[i]))
       }

@@ -180,7 +180,7 @@ fn shows(text : String, heading : String) -> Bool {
 /// plain text, but a stack's children run on (a title over a subtitle with
 /// a break of its own). Read from the end, before the heading's number,
 /// spaces as `squeezed` has them: breaks and spaces together (a no-break
-/// space before a break) are one space.
+/// space before a break) are one space, and those that end the text none.
 fn resolve_breaks(text : String, heading : String) -> String {
   let chars : Array[Char] = text.iter().collect()
   let goal : Array[Char] = squeezed(heading).iter().collect()
@@ -211,7 +211,7 @@ fn resolve_breaks(text : String, heading : String) -> String {
         out.push(' ')
         if j >= 0 && goal[j] == ' ' {
           j -= 1
-        } else if given {
+        } else if given && i < chars.length() - 1 {
           j = -1
         }
       }
