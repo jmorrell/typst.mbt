@@ -57,6 +57,18 @@ priv struct PageModel {
   /// The stroke layout underlines each drawn item with
   /// (`@library.Mark::Underline`), by its place in the drawing order.
   underlines : Array[@library.FixedStroke?]
+  /// The column of a page or a `columns` element that each drawn item is
+  /// in (`@library.MarkKind::Column`), by its place in the drawing order.
+  columns : Array[LaidColumn?]
+}
+
+///|
+/// A column that layout set text in (`@library.MarkKind::Column`): from
+/// `x` in `region`'s frame, which it was inlined into, and `width` wide.
+priv struct LaidColumn {
+  region : Region
+  x : @library.Abs
+  width : @library.Abs
 }
 
 ///|
@@ -167,6 +179,9 @@ priv struct Walker {
   open_shifts : Array[Double]
   /// `PageModel::underlines` of the current page.
   underlines : Array[@library.FixedStroke?]
+  /// `PageModel::columns` of the current page, and the columns open.
+  columns : Array[LaidColumn?]
+  open_columns : Array[LaidColumn]
 }
 
 ///|
@@ -196,6 +211,8 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     shifts: [],
     open_shifts: [],
     underlines: [],
+    columns: [],
+    open_columns: [],
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -227,6 +244,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         downs: walker.downs.copy(),
         shifts: walker.shifts.copy(),
         underlines: walker.underlines.copy(),
+        columns: walker.columns.copy(),
       }
     })
     .collect()
@@ -258,6 +276,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.shifts.clear()
   self.open_shifts.clear()
   self.underlines.clear()
+  self.columns.clear()
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -410,6 +429,10 @@ fn Walker::visit_frame(
         self.open_shifts.push(shift.to_pt() * vertical)
       }
       Mark(End(Shift(_))) => self.open_shifts.pop() |> ignore
+      // Nor is a column.
+      Mark(Start(Column(width))) =>
+        self.open_columns.push({ region, x: pos.x, width, })
+      Mark(End(Column(_))) => self.open_columns.pop() |> ignore
       Mark(Start(kind)) => {
         if kind is EquationNumber {
           self.beside_number.push(self.set_aside())
@@ -448,7 +471,7 @@ fn Walker::visit_frame(
                 // what is open in it.
                 EquationPiece(_) => open.each(entry => self.reopen(entry))
                 // No block (above).
-                Line(_, _, _) | Shift(_) => ()
+                Line(_, _, _) | Shift(_) | Column(_) => ()
               }
               break
             }
@@ -485,6 +508,7 @@ fn Walker::visit_frame(
         self.downs.push(down(region, pos))
         self.shifts.push(self.open_shifts.fold(init=0.0, (a, b) => a + b))
         self.underlines.push(if item is Text(_) { underline } else { None })
+        self.columns.push(self.open_columns.last())
         underline = None
         self.drawn += 1
       }

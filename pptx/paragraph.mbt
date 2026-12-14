@@ -405,6 +405,7 @@ fn assign_columns(
   size : @library.Size,
   fit : PageFit,
   slots : Array[CellSlot],
+  laid : Array[LaidColumn?],
 ) -> Unit {
   let frames = []
   let page_left = fit.dx
@@ -443,8 +444,8 @@ fn assign_columns(
             Frame(inset_column(of_cell(cell), column_of(frame, fit, angle)))
           None => Lines
         }
-      (Some((frame, angle)), None) =>
-        match
+      (Some((frame, angle)), None) => {
+        let column = match
           settle(
             units,
             frame,
@@ -455,6 +456,22 @@ fn assign_columns(
           Page if unit.container.kind is Placed => Lines
           column => column
         }
+        // Layout inlines a column of a page or a `columns` element into a
+        // frame around all of them: text right in the column (its frame
+        // is that one, or one around it) has the column, as has text in a
+        // frame in the column that the column holds.
+        match laid_column(unit, laid, fit, angle) {
+          Some((laid, at)) if at.within(frame) => Frame(laid)
+          Some((laid, _)) =>
+            match column {
+              Page => Frame(laid)
+              Frame(inner) if inner.left < laid.left - position_tolerance ||
+                inner.right > laid.right + position_tolerance => Frame(laid)
+              _ => column
+            }
+          None => column
+        }
+      }
     }
   })
   let on_page = []
@@ -486,6 +503,51 @@ fn assign_columns(
     unit.column = column
     unit.framed = framed
   }
+}
+
+///|
+/// The column of a page or a `columns` element that layout set all of a
+/// paragraph's text in (`LaidColumn`), with its lines, which may reach out
+/// of it, in the box space of text turned by `angle`; and the frame layout
+/// inlined it into.
+fn laid_column(
+  unit : TextUnit,
+  laid : Array[LaidColumn?],
+  fit : PageFit,
+  angle : Double,
+) -> (Extent, Region)? {
+  let text = unit.items.filter(i => i.ctx.equation == 0 || i.ctx.display)
+  guard text is [first, ..] &&
+    laid.get(first.order) is Some(Some(column)) &&
+    text
+    .iter()
+    .all(item => {
+      laid.get(item.order) is Some(Some(c)) && physical_equal(c, column)
+    }) else {
+    return None
+  }
+  let (a, _) = to_box(
+    column.region,
+    @library.Point::with_x(column.x),
+    fit,
+    angle,
+  )
+  let (b, _) = to_box(
+    column.region,
+    @library.Point::with_x(column.x + column.width),
+    fit,
+    angle,
+  )
+  let lines = extent_of([unit])
+  Some(
+    (
+      {
+        left: @cmp.minimum(@cmp.minimum(a, b), lines.left),
+        right: @cmp.maximum(@cmp.maximum(a, b), lines.right),
+      },
+      column.region.frame(),
+    ),
+  )
 }
 
 ///|

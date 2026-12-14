@@ -107,6 +107,7 @@ fn kind_name(kind : BlockKind) -> String {
     Marked(Line(index, _, _)) => "line \{index}"
     Marked(Shift(shift)) => "shift \{shift.to_pt()}"
     Marked(EquationPiece(piece)) => "equation-piece \{piece}"
+    Marked(Column(width)) => "column \{width.to_pt()}"
     Table => "table"
     TableCell(false) => "cell"
     TableCell(true) => "cell(repeated)"

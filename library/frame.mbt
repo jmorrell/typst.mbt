@@ -873,6 +873,11 @@ pub(all) enum MarkKind {
   /// down by this much (`ShapedText::build`, where it is not zero): what
   /// shaping moves (a mark over a letter) is in their positions too.
   Shift(Abs)
+  /// A column of a page or a `columns` element that layout sets in several
+  /// (`page_contents`), with its width: its items are laid out at that
+  /// width, from where its start is. Layout inlines a column's frame into
+  /// the frame of all its columns, which is as wide as all of them.
+  Column(Abs)
 }
 
 ///|
