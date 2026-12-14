@@ -128,8 +128,6 @@ fn top_heading(boxes : Array[TextBoxPlan]) -> Int32? {
       !physical_equal(box, title) &&
       !box.artifact &&
       !box.number &&
-      // A badge split off the title's line is beside it, not above it.
-      !(box.aside && box.text_bottom > title.text_top) &&
       box.text_top < title.text_bottom
     })
   if above {

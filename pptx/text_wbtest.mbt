@@ -1754,18 +1754,15 @@ test "content placed in an inline box off its line is apart from its paragraph" 
       #|    "CHAPTER 1" Libertinus Serif 16.8 #000000 en bold
       #|    <br>
       #|    "Overview" Libertinus Serif 28 #000000 en bold
-      #|box 20,41.06 120x36
+      #|box 20,41.06 120x36 heading
       #|  par left spacing 36
       #|    "A" Libertinus Serif 28 #000000 en bold
-      #|box 20,11.06 120x36
-      #|  par left spacing 36 indent 40
+      #|box 20,14.03 284x64 heading
+      #|  par left spacing 32 margin 100 indent -60
       #|    "f" Libertinus Serif 28 #000000 en bold
-      #|box 20,41.06 120x36
-      #|  par left spacing 36 indent 100
-      #|    "B" Libertinus Serif 28 #000000 en bold
-      #|box 20,43 284x36 heading
-      #|  par right spacing 36
-      #|    " Linear maps" Libertinus Serif 28 #000000 en bold
+      #|    <br>
+      #|    "B Linear maps" Libertinus Serif 28 #000000 en bold
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
     ),
   )
@@ -7463,15 +7460,16 @@ test "a paragraph is parted where its lines change size" {
 }
 
 ///|
-test "labels placed on a canvas: stacked lines, badges and decorations, rows, text after" {
-  // Lines of placed text aligned one under the other a line apart (a
-  // section label over a title, both placed) are one text, the slide's
-  // title. A badge whose dot is drawn above its label, a highlighted
-  // label and a highlight that reaches past its text leave the heading
-  // its title: a box encloses a label only around its start, and a
-  // highlight is a decoration up to an em past its text. Labels along a
-  // slope are on one row only with every label of the row, and text after
-  // a canvas goes on with its paragraph, not with the canvas's last label.
+test "labels placed on a canvas: headings, badges and highlights, rows, text after" {
+  // A heading's canvas is its title's: a section label over a placed
+  // title, a badge whose dot is drawn above its label, a highlighted label
+  // and a highlight that reaches past its text leave the heading its
+  // title. A box encloses a label only around its start, a highlight's
+  // fill draws no canvas, and a box's fill in highlighted text stays.
+  // Labels along a slope are on one row only with every label of the row,
+  // text after a canvas goes on with its paragraph, not with the canvas's
+  // last label, a short badge before a paragraph's text is of its line, and
+  // a scaled badge is as tall as it is on the slide.
   let page = "#set page(width: 400pt, height: 150pt, margin: 20pt)\n#set text(size: 20pt)\n"
   inspect(
     boxes(
@@ -7530,6 +7528,24 @@ test "labels placed on a canvas: stacked lines, badges and decorations, rows, te
         #|  place(dx: 64pt, dy: 10pt)[B]
         #|}) next.
       ),
+    ) +
+    boxes(page + "#highlight[Press #box(fill: blue, inset: 4pt)[Enter] now]") +
+    boxes(
+      page +
+      (
+        #|#box(width: 2.4em, height: .9em)[#place(horizon, dx: .2em)[#text(.6em)[NOTE]]] This
+        #|paragraph is long enough to wrap onto a second line here.
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|#let badge = box(width: 2em, height: 1em)[
+        #|  #place(left + horizon)[#circle(fill: green, radius: .12em)]
+        #|  #place(left + horizon, dx: .4em)[OK]
+        #|]
+        #|#scale(70%, reflow: true)[= Status #badge today]
+      ),
     ),
     content=(
       #|box 28,-7.28 344x102 heading [title]
@@ -7540,8 +7556,7 @@ test "labels placed on a canvas: stacked lines, badges and decorations, rows, te
       #|box 20,21 182.03x36 heading [title]
       #|  par left spacing 36
       #|    "Status OK" Libertinus Serif 28 #000000 en bold
-      #|box 108.03,21.32 90x25
-      #|  par right spacing 25
+      #|    " " Libertinus Serif 19.6 #000000 en bold tracking 11.42
       #|    "99%" Libertinus Serif 19.6 #000000 en bold
       #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|box 20,21 182.03x36 heading [title]
@@ -7585,6 +7600,18 @@ test "labels placed on a canvas: stacked lines, badges and decorations, rows, te
       #|box 20,30 360x26
       #|  par left spacing 26 indent 132.72
       #|    " next." Libertinus Serif 20 #000000 en
+      #|box 20,17.16 360x26
+      #|  par left spacing 26
+      #|    "Press Enter now" Libertinus Serif 20 #000000 en highlight #fffd11a1
+      #|box 20,18.08 365x52
+      #|  par left spacing 26 indent 4
+      #|    "NOTE" Libertinus Serif 12 #000000 en
+      #|    " This paragraph is long enough to wrap onto a second line here." Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,20.6 172.32x25 nowrap heading [title]
+      #|  par left spacing 25
+      #|    "Status OK today" Libertinus Serif 19.6 #000000 en bold
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
 
     ),

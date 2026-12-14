@@ -31,7 +31,7 @@ fn Decorations::within(self : Decorations, kind : BlockKind) -> Decorations {
 /// Whether child `i` of a block is a shape that draws the decoration of the
 /// text next to it: a horizontal line in underlined, struck or overlined
 /// content, or a fill without a stroke in highlighted content, in the
-/// text's frame and within its extent (a highlight's up to an em past it). Layout draws decorations right
+/// text's frame and within its extent. Layout draws decorations right
 /// before or after their text.
 fn Decorations::draws_at(
   self : Decorations,
@@ -42,12 +42,11 @@ fn Decorations::draws_at(
     return false
   }
   let x0 = pos.x.to_pt()
-  let (x1, fill) = match shape.geometry {
-    Line(to) if self.lines && to.y == @library.Abs::zero() =>
-      (x0 + to.x.to_pt(), false)
+  let x1 = match shape.geometry {
+    Line(to) if self.lines && to.y == @library.Abs::zero() => x0 + to.x.to_pt()
     Rect(size) if self.highlight &&
       shape.fill is Some(_) &&
-      shape.stroke is None => (x0 + size.x.to_pt(), true)
+      shape.stroke is None => x0 + size.x.to_pt()
     _ => return false
   }
   let tol = 0.01
@@ -59,14 +58,9 @@ fn Decorations::draws_at(
       match children[j] {
         Leaf({ item: Text(text), pos: at, region: other, .. }) => {
           let start = at.x.to_pt()
-          let end = start + text.width().to_pt()
-          // A highlight reaches past its text by its `extent`, up to an em.
-          let reach = if fill { text.size.to_pt() } else { 0.0 }
           if physical_equal(other, region) &&
-            @cmp.minimum(x0, x1) >= start - reach - tol &&
-            @cmp.maximum(x0, x1) <= end + reach + tol &&
-            @cmp.minimum(x0, x1) < end &&
-            @cmp.maximum(x0, x1) > start {
+            @cmp.minimum(x0, x1) >= start - tol &&
+            @cmp.maximum(x0, x1) <= start + text.width().to_pt() + tol {
             return true
           }
           break

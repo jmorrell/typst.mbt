@@ -53,10 +53,6 @@ priv struct TextBoxPlan {
   /// What the box's text is: a heading's font is the theme's heading
   /// font, and a slide's title can be one.
   role : TextRole
-  /// Whether its text is placed on its own, split off a heading's other
-  /// text (`TextUnit::aside`): it does not keep that heading from being
-  /// the slide's title.
-  aside : Bool
   /// Whether the box is page furniture: a header or footer.
   artifact : Bool
   /// The slide placeholder the box is, if it is one.
@@ -441,9 +437,6 @@ priv struct TextUnit {
   /// `CellSlot`s).
   mut slot : Int32?
   role : TextRole
-  /// Whether it is text placed on its own split off a heading's other
-  /// text (a badge beside it, `split_at_leaps`).
-  aside : Bool
   /// Whether the paragraph is page furniture (see `Context::artifact`).
   artifact : Bool
   /// The list the paragraph is in. Its first item is the list item's
@@ -1459,9 +1452,17 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
           self.gather(sub, Collector::number_ctx(ctx))
         }
       Sub({ kind: Placed, .. } as sub) => {
+        // A heading's canvas is its title's (a badge in it): its labels
+        // are text of the heading.
+        let heading = self.open is Some({ role: Heading, .. })
         let placed = match ctx.placed {
           Some(_) => ctx.placed
-          None => if on_canvas(block, sub, ctx.deco) { Some(sub) } else { None }
+          None =>
+            if !heading && on_canvas(block, sub, ctx.deco) {
+              Some(sub)
+            } else {
+              None
+            }
         }
         self.gather(sub, { ..self.within(sub, ctx), placed, })
       }
@@ -1503,7 +1504,12 @@ fn on_canvas(block : Block, placed : Block, deco : Decorations) -> Bool {
         Leaf({ item: Shape(shape, _), pos, region, .. }) =>
           region.within(canvas) &&
           !own(shape, pos, region) &&
-          !deco.draws_at(block.children, i)
+          !deco.draws_at(block.children, i) &&
+          // A highlight's fill, also past its text (`extent`).
+          !(deco.highlight &&
+          shape.geometry is Rect(_) &&
+          shape.fill is Some(_) &&
+          shape.stroke is None)
         Leaf(_) => false
         // A shape in a line of text (a status dot before a label) is text.
         Sub({ kind: Par, .. }) => false
@@ -1563,7 +1569,6 @@ fn TextUnit::new(
     cell: ctx.cell,
     slot: None,
     role,
-    aside: false,
     artifact: ctx.artifact,
     list: ctx.list,
     par,

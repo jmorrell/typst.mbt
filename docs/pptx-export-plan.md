@@ -285,27 +285,27 @@ XML.
     box of its own; `place` content is a block (`Placed`) of its own.
     Placed on a canvas in a paragraph (a fletcher, CeTZ or quill diagram
     in a line: an inline box that draws shapes besides its own fill and
-    stroke, also set out of it, its text's decorations, a highlight up to
-    an em past its text, and shapes in its labels' lines), its text is
+    stroke, also set out of it, its text's decorations, a highlight's fill,
+    and shapes in its labels' lines; not in a heading, whose canvas is its
+    title's), its text is
     the paragraph's, but on a line with text placed apart from it in the
     same frame, or with the paragraph's text where the canvas is taller
-    than the line's text (1.25 em), only on a baseline of the line (or,
+    than the line's text (1.25 em, as large as on the slide), only on a
+    baseline of the line (or,
     but in a node or a gate, the box drawn around a label's start, a
     quarter em off every label's of the line: sizes centred on a row, not
     labels along a slope), and in no paragraph with a line of the same
     line of layout's (of the deepest paragraph they share) that shares no
-    placed content with its own, unless the two are aligned one under
-    the other a line apart (two em): each label is a box of its own where
+    placed content with its own: each label is a box of its own where
     it is placed, a badge in a node with the node's text. Text after a
-    canvas whose labels are all its line has goes on with the paragraph.
+    tall canvas whose labels are all its line has goes on with the
+    paragraph.
     In a canvas no taller than the line's text (a badge in a heading,
     badges side by side, a custom list number) it is as text raised or
     lowered is, and so is text placed in a box that draws nothing else (a
     badge of two sizes, a section label over a title) and the box's own
     text beside a canvas's labels; content placed as a whole is not
-    placed text of its paragraphs. A diagram's labels in a heading are
-    not its title (and, above it, keep it from being one); a badge split
-    off a heading's line beside it does not.
+    placed text of its paragraphs.
 - **Lines.**
   - Items are sorted left to right, keeping an equation's pieces together:
     layout keeps a run against the paragraph's direction in reading order.

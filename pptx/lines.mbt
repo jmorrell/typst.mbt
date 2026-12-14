@@ -603,17 +603,10 @@ fn continues_line(
   }
   // A canvas no taller than the line's text (a badge's box) is in the
   // line: its labels are text of the line, raised or lowered.
-  let tall = match item.ctx.placed {
-    Some({ start: Some(start), .. }) =>
-      start.frame().size.y.to_pt() >
-      badge_height *
-      line.items
-      .iter()
-      .fold(init=item.size.abs(), (m, other) => {
-        @cmp.maximum(m, other.size.abs())
-      })
-    _ => false
-  }
+  let largest = line.items
+    .iter()
+    .fold(init=item.size.abs(), (m, other) => @cmp.maximum(m, other.size.abs()))
+  let tall = tall_canvas(item, largest)
   if placed(item) &&
     !line.items.iter().any(other => placed(other) && same_placed(other, item)) &&
     line.items
@@ -645,6 +638,7 @@ fn continues_line(
   if !placed(item) &&
     !item.ctx.label &&
     line.items.iter().all(placed) &&
+    tall_canvas(line.items[0], largest) &&
     (baseline_of(item) - line.y).abs() > position_tolerance {
     return false
   }
@@ -708,6 +702,26 @@ let row_shift = 0.25
 /// How tall, in em of a line's largest text, a canvas may be and still be
 /// in the line, as a badge's box is (`continues_line`).
 let badge_height = 1.25
+
+///|
+/// Whether the canvas an item is placed on (`Context::placed`) is taller
+/// than `badge_height` em of text `size` points large, on the slide as the
+/// item's size is: scaled as the canvas and as the item.
+fn tall_canvas(item : Item, size : Double) -> Bool {
+  guard item.ctx.placed is Some({ start: Some(start), .. }) else {
+    return false
+  }
+  let canvas = start.frame()
+  let scale = (region : Region) => {
+    let ts = region.ts
+    (ts.sx.get() * ts.sy.get() - ts.kx.get() * ts.ky.get()).abs().sqrt()
+  }
+  let own = scale(item.region)
+  guard own > 0.0 else { return false }
+  // The slide's points per point of the canvas.
+  let ratio = scale(canvas) * item.scale / own
+  canvas.size.y.to_pt() * ratio > badge_height * size
+}
 
 ///|
 /// Whether text placed on its own is in a box its placement draws
@@ -791,8 +805,7 @@ fn same_frame(a : Item, b : Item) -> Bool {
 /// they share have no text placed on its own in common, and one has some
 /// (`Context::placed`, not a list's label): they are where each was
 /// placed, not lines of one paragraph. Lines of a paragraph one after the
-/// other (a badge above a heading's next line, also in a box) are not, nor
-/// are lines aligned one under the other a line apart.
+/// other (a badge above a heading's next line, also in a box) are not.
 fn placed_apart(a : Line, b : Line) -> Bool {
   let placed = (item : Item) => item.ctx.placed is Some(_) && !item.ctx.label
   // Text in the canvas itself, not placed (a title under its section
@@ -808,19 +821,6 @@ fn placed_apart(a : Line, b : Line) -> Bool {
     })
   }
   guard !in_canvas(a, b) && !in_canvas(b, a) else { return false }
-  // Lines one under the other, aligned at an end or the centre, a line's
-  // pitch apart (a section label over a title) are lines of one text.
-  let size = a.items
-    .iter()
-    .concat(b.items.iter())
-    .fold(init=0.0, (m, item) => @cmp.maximum(m, item.size.abs()))
-  let tol = position_tolerance
-  let aligned = (a.x0 - b.x0).abs() <= tol ||
-    (a.x1 - b.x1).abs() <= tol ||
-    (a.x0 + a.x1 - b.x0 - b.x1).abs() <= 2.0 * tol
-  guard !(aligned && (a.y - b.y).abs() <= stacked_pitch * size) else {
-    return false
-  }
   let mut shared = -1
   while shared + 1 < a.marked.length() &&
         shared + 1 < b.marked.length() &&
@@ -832,12 +832,6 @@ fn placed_apart(a : Line, b : Line) -> Bool {
   (a.items.iter().any(placed) || b.items.iter().any(placed)) &&
   !a.items.iter().any(x => b.items.iter().any(y => same_placed(x, y)))
 }
-
-///|
-/// How far apart, in em of the largest text, the baselines of two lines of
-/// placed text aligned one under the other may be as lines of one text
-/// (`placed_apart`).
-let stacked_pitch = 2.0
 
 ///|
 /// Whether an item is above or below the pieces of its equation on the
@@ -1628,9 +1622,8 @@ fn split_at_leaps(
     }
     // A piece's last line has no next line in it.
     lines[lines.length() - 1].gap = None
-    let aside = own && placed(lines) && unit.role is Heading
     let role = if own && placed(lines) { Body } else { unit.role }
-    { ..unit, items, lines, role, aside, }
+    { ..unit, items, lines, role, }
   })
 }
 
