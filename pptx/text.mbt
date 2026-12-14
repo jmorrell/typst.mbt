@@ -774,7 +774,7 @@ fn plan_text(
       None
     }
   })
-  assign_columns(units, page.root, page.size, fit, slots)
+  assign_columns(units, page.root, page.size, fit, slots, page.columns)
   // Paragraphs, stacked into boxes.
   let surfaces = units.map(unit => surface(unit, shapes, floor(unit)))
   fit_to_surfaces(units, surfaces, shapes)
@@ -976,7 +976,7 @@ fn Collector::walk(
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // No block (`Walker::visit_frame`).
-          Marked(Line(_, _, _, _, _) | Shift(_)) =>
+          Marked(Line(_, _, _, _, _) | Shift(_) | Column(_)) =>
             self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {

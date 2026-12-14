@@ -2563,14 +2563,14 @@ test "a breakable equation has a number in each region" {
       ),
     ),
     content=(
-      #|box 10,34.86 200x39.97
-      #|  par left spacing 13.52 as 100% margin 45.48 indent -0.39
+      #|box 10,34.86 96x39.97
+      #|  par center spacing 13.52 as 100%
       #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 11 #000000 en
       #|box 91.94,48.77 14.06x15 nowrap
       #|  par left spacing 15
       #|    "(1)" NewComputerModernMath 11 #000000 en
-      #|box 10,7.63 200x25.06
-      #|  par center spacing 12.13 as 100% margin 104
+      #|box 114,7.63 96x25.06
+      #|  par center spacing 12.13 as 100%
       #|    display "𝑑; 𝑒" NewComputerModernMath 11 #000000 en
       #|box 195.94,12.7 14.06x15 nowrap
       #|  par left spacing 15
@@ -2693,8 +2693,8 @@ test "each region's part of a broken equation is an equation of its own" {
     ),
     content=(
       #|slide 1
-      #|box 11.61,8 232.26x42
-      #|  par left spacing 14 margin 52.91 indent -0.54
+      #|box 11.61,8 111.48x42
+      #|  par center spacing 14
       #|    "𝑎" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "𝑏" NewComputerModernMath 12.77 #000000 en
@@ -2703,8 +2703,8 @@ test "each region's part of a broken equation is an equation of its own" {
       #|box 106.77,21.61 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(1)" NewComputerModernMath 12.77 #000000 en
-      #|box 11.61,9.52 232.26x28
-      #|  par center spacing 14 margin 120.77
+      #|box 132.39,9.52 111.48x28
+      #|  par center spacing 14
       #|    "d" NewComputerModernMath 12.77 #000000 en underline
       #|    <br>
       #|    "𝑒" NewComputerModernMath 12.77 #000000 en
@@ -2712,21 +2712,21 @@ test "each region's part of a broken equation is an equation of its own" {
       #|  par left spacing 17
       #|    "(1)" NewComputerModernMath 12.77 #000000 en
       #|slide 2
-      #|box 11.61,5.26 232.26x46.8
-      #|  par left spacing 15.7 as 100% indent 52.36
+      #|box 11.61,5.26 111.48x46.8
+      #|  par center spacing 15.7 as 100%
       #|    display "𝑎" NewComputerModernMath 12.77 #000000 en
       #|box 106.77,21.57 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(2)" NewComputerModernMath 12.77 #000000 en
-      #|box 11.61,8.48 232.26x15.4
-      #|  par center spacing 17.03 as 100% margin 120.77
+      #|box 132.39,8.48 111.48x15.4
+      #|  par center spacing 17.03 as 100%
       #|    display "𝑑" NewComputerModernMath 12.77 #000000 en
       #|box 227.55,7.48 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(2)" NewComputerModernMath 12.77 #000000 en
       #|slide 3
-      #|box 11.61,7.96 232.26x42
-      #|  par left spacing 14 margin 52.82 indent -0.45
+      #|box 11.61,7.96 111.48x42
+      #|  par center spacing 14
       #|    "𝑎" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "𝑏" NewComputerModernMath 12.77 #000000 en
@@ -2735,21 +2735,21 @@ test "each region's part of a broken equation is an equation of its own" {
       #|box 106.77,21.57 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(3)" NewComputerModernMath 12.77 #000000 en
-      #|box 11.61,7.34 232.26x17
-      #|  par center spacing 17 margin 120.77
+      #|box 132.39,7.34 111.48x17
+      #|  par center spacing 17
       #|    "d" NewComputerModernMath 12.77 #000000 en
       #|box 227.55,7.34 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(3)" NewComputerModernMath 12.77 #000000 en
       #|slide 4
-      #|box 11.61,9.74 232.26x42.94
-      #|  par left spacing 42.94 as 100% indent 39.81
+      #|box 11.61,9.74 111.48x42.94
+      #|  par center spacing 42.94 as 100%
       #|    display "𝑥 + 𝑎; 1/2" NewComputerModernMath 12.77 #000000 en
       #|box 106.77,38.62 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(4)" NewComputerModernMath 12.77 #000000 en
-      #|box 11.61,9.74 232.26x27.79
-      #|  par center spacing 27.79 as 100% margin 120.77
+      #|box 132.39,9.74 111.48x27.79
+      #|  par center spacing 27.79 as 100%
       #|    display "2/1" NewComputerModernMath 12.77 #000000 en
       #|box 227.55,15.77 16.33x17 nowrap
       #|  par left spacing 17
@@ -2769,21 +2769,21 @@ test "each region's part of a broken equation is an equation of its own" {
       #|  par left spacing 24
       #|    "(5)" NewComputerModernMath 17.88 #000000 en
       #|slide 7
-      #|box 11.61,5.26 232.26x46.8
-      #|  par left spacing 15.7 as 100% margin 52.82 indent -0.45
+      #|box 11.61,5.26 111.48x46.8
+      #|  par center spacing 15.7 as 100%
       #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 12.77 #000000 en
       #|box 106.77,21.57 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(6)" NewComputerModernMath 12.77 #000000 en
-      #|box 11.61,8.48 232.26x15.4
-      #|  par center spacing 17.03 as 100% margin 120.77
+      #|box 132.39,8.48 111.48x15.4
+      #|  par center spacing 17.03 as 100%
       #|    display "𝑑" NewComputerModernMath 12.77 #000000 en
       #|box 227.55,7.48 16.33x17 nowrap
       #|  par left spacing 17
       #|    "(6)" NewComputerModernMath 12.77 #000000 en
       #|slide 8
-      #|box 11.61,5.26 232.26x32.71
-      #|  par center spacing 17.31 as 100% margin 120.77
+      #|box 132.39,5.26 111.48x32.71
+      #|  par center spacing 17.31 as 100%
       #|    display "𝑎; 𝑏" NewComputerModernMath 12.77 #000000 en
       #|box 227.55,14.52 16.33x17 nowrap
       #|  par left spacing 17
@@ -3112,39 +3112,39 @@ test "a part that draws only what PowerPoint cannot hold is told" {
     ),
     content=(
       #|slide 1
-      #|box 11.61,5.26 232.26x46.8
-      #|  par left spacing 15.7 as 100% margin 52.82 indent -0.45
+      #|box 11.61,5.26 111.48x46.8
+      #|  par center spacing 15.7 as 100%
       #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 12.77 #000000 en
-      #|box 11.61,32.36 232.26x17
-      #|  par center spacing 17 margin 120.77
+      #|box 132.39,32.36 111.48x17
+      #|  par center spacing 17
       #|    "𝑎" NewComputerModernMath 12.77 #000000 en
       #|slide 2
-      #|box 11.61,7.99 232.26x46.89
-      #|  par left spacing 14.09 as 101.96% margin 52.27 indent 0.65
+      #|box 11.61,7.99 111.48x46.89
+      #|  par center spacing 14.09 as 101.96%
       #|    "𝑏" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "𝑐" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    inline "𝑑" NewComputerModernMath 12.77 #000000 en
-      #|box 11.61,10.78 232.26x45
-      #|  par center spacing 15 margin 120.77
+      #|box 132.39,10.78 111.48x45
+      #|  par center spacing 15
       #|    "A-" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "B+" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "𝑐" NewComputerModernMath 12.77 #000000 en
       #|slide 3
-      #|box 11.61,7.34 232.26x17
-      #|  par left spacing 17 indent 52.19
+      #|box 11.61,7.34 111.48x17
+      #|  par center spacing 17
       #|    "d" NewComputerModernMath 12.77 #000000 en
       #|slide 4
-      #|box 11.61,2.52 232.26x46 heading
+      #|box 11.61,2.52 111.48x46 heading
       #|  par left spacing 23
       #|    "𝑝" NewComputerModernMath 17.88 #000000 en
       #|    <br>
       #|    "𝑞" NewComputerModernMath 17.88 #000000 en
-      #|box 11.61,1.54 232.26x48 heading
-      #|  par center spacing 24 margin 18.55
+      #|box 132.39,1.54 111.48x48 heading
+      #|  par left spacing 24 margin 1.11 indent -1.11
       #|    "𝑟" NewComputerModernMath 17.88 #000000 en
       #|    <br>
       #|    "s" NewComputerModernMath 17.88 #000000 en
@@ -3173,13 +3173,13 @@ test "what draws nothing tells nothing" {
     content=(
       #|slide 1
       #|slide 2
-      #|box 11.61,28.75 232.26x34
-      #|  par left spacing 17 margin 52.91 indent -0.55
+      #|box 11.61,28.75 111.48x34
+      #|  par center spacing 17
       #|    "𝑎" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "𝑏" NewComputerModernMath 12.77 #000000 en
-      #|box 11.61,4.34 232.26x34
-      #|  par center spacing 17 margin 120.77
+      #|box 132.39,4.34 111.48x34
+      #|  par center spacing 17
       #|    "𝑐" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "d" NewComputerModernMath 12.77 #000000 en
@@ -3281,13 +3281,13 @@ test "what a wrapped piece cannot show is in its row" {
       ),
     ),
     content=(
-      #|box 11.61,25.56 232.26x34
-      #|  par left spacing 17 margin 52.91 indent -0.55
+      #|box 11.61,25.56 111.48x34
+      #|  par center spacing 17
       #|    "𝑎" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "𝑏" NewComputerModernMath 12.77 #000000 en
-      #|box 11.61,5.26 232.26x32.71
-      #|  par center spacing 17.31 as 100% margin 120.77
+      #|box 132.39,5.26 111.48x32.71
+      #|  par center spacing 17.31 as 100%
       #|    display "𝑐; 𝑑" NewComputerModernMath 12.77 #000000 en
       #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
       #|warning: PowerPoint's equations cannot hold `box` (the equation is text)
@@ -6210,14 +6210,14 @@ test "items are on the lines layout set them on" {
       #|    "Label " Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
       #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
-      #|box 12,7.49 240x35.19
+      #|box 12,7.49 115.2x35.19
       #|  par left spacing 17.6 as 111.08%
       #|    "Line one" Libertinus Serif 13.2 #000000 en
       #|    <br>
       #|    "Line two " Libertinus Serif 13.2 #000000 en
       #|    inline "𝑥" NewComputerModernMath 13.2 #000000 en
-      #|box 12,7.82 240x34
-      #|  par left spacing 17 margin 124.8
+      #|box 136.8,7.82 115.2x34
+      #|  par left spacing 17
       #|    "Line three" Libertinus Serif 13.2 #000000 en
       #|    <br>
       #|    "Line four" Libertinus Serif 13.2 #000000 en
@@ -6354,6 +6354,195 @@ test "lines in an inline box that are not where it is" {
 }
 
 ///|
+test "text in a column of a page or a `columns` element has the column" {
+  // Layout inlines a column's frame into one around all the columns
+  // (`@library.MarkKind::Column`): a box as wide as the page's text would
+  // let PowerPoint pull a word up where Typst wrapped the line.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 90pt, margin: (x: 10pt, y: 30pt), columns: 2)
+        #|#set text(font: "DejaVu Sans Mono", size: 11pt)
+        #|Abstract Summary Results Appendix
+      ),
+    ) +
+    // Overflow: a word wider than its column keeps Typst's breaks.
+    boxes(
+      (
+        #|#set page(width: 260pt, height: 200pt, margin: 30pt, columns: 2)
+        #|#set text(font: "DejaVu Sans Mono", size: 11pt)
+        #|Intro #colbreak()
+        #|TransactionHistory is the main table
+      ),
+    ) +
+    // An inset in a column (`pad`, a soft frame) narrows it; a placed
+    // text hugs its lines; a turned frame keeps its space.
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 160pt, margin: 10pt, columns: 2)
+        #|#set text(font: "DejaVu Sans Mono", size: 11pt)
+        #|Left #colbreak()
+        #|#pad(x: 18pt)[Daily team notes]
+        #|#place(bottom + right)[Placed]
+      ),
+    ) +
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 160pt, margin: 10pt, columns: 2)
+        #|#rotate(90deg, reflow: true)[#block(width: 60pt)[#align(center)[A turned label]]]
+      ),
+    ) +
+    // Columns in a cell of a grid.
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 160pt, margin: 10pt)
+        #|#set text(font: "DejaVu Sans Mono", size: 11pt)
+        #|#grid(columns: (200pt, 40pt), [#columns(2)[Abstract Summary #colbreak() Results]], [X])
+      ),
+    ) +
+    // The paragraphs in a column show its inset together, as on the page:
+    // not a grid's cells, but a block or a heading in its own frame.
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 160pt, margin: 10pt, columns: 2)
+        #|#set text(font: "DejaVu Sans Mono", size: 11pt)
+        #|#pad(x: 18pt)[Daily team notes]
+        #|#grid(columns: (1fr, 1fr), [Week], [Revenue])
+        #|#colbreak()
+        #|#block[Abstract Summary]
+        #|#pad(x: 4pt)[Note]
+        #|#place(bottom + right)[#block[Placed]]
+      ),
+    ) +
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 160pt, margin: 10pt, columns: 2)
+        #|#set list(indent: 6pt)
+        #|= Section Heading
+        #|- First bullet
+        #|- Second bullet
+      ),
+    ) +
+    // A heading wrapped in a column.
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 160pt, margin: 10pt, columns: 2)
+        #|= A heading that Typst wraps in its column
+        #|Text under it.
+      ),
+    ) +
+    // A list, and text after it, in the next column.
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 80pt, margin: 10pt, columns: 2)
+        #|- First point of the list
+        #|- Second point, a little longer than the first
+        #|
+        #|Text after the list, in the second column.
+      ),
+    ) +
+    // A `columns` element, and a centred line in its second column.
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 120pt, margin: 10pt)
+        #|#columns(2)[Text in a columns element, long enough to wrap a few times. #colbreak() #align(center)[Centred] Right column text.]
+        #|Below the columns, across the page.
+      ),
+    ),
+    content=(
+      #|box 10,26.11 98.75x32
+      #|  par left spacing 16
+      #|    "Abstract Summary" DejaVu Sans Mono 11 #000000 en
+      #|box 114,26.11 98.75x32
+      #|  par left spacing 16
+      #|    "Results Appendix" DejaVu Sans Mono 11 #000000 en
+      #|box 30,26.36 96x16
+      #|  par left spacing 16
+      #|    "Intro" DejaVu Sans Mono 11 #000000 en
+      #|box 134,25.86 119.21x48 nowrap
+      #|  par left spacing 16
+      #|    "TransactionHistory" DejaVu Sans Mono 11 #000000 en
+      #|    <br>
+      #|    "is the main" DejaVu Sans Mono 11 #000000 en
+      #|    <br>
+      #|    "table" DejaVu Sans Mono 11 #000000 en
+      #|box 10,6.36 96x16
+      #|  par left spacing 16
+      #|    "Left" DejaVu Sans Mono 11 #000000 en
+      #|box 132,5.86 35.86x48
+      #|  par left spacing 16
+      #|    "Daily team notes" DejaVu Sans Mono 11 #000000 en
+      #|box 170.26,138 39.74x16 nowrap
+      #|  par left spacing 16
+      #|    "Placed" DejaVu Sans Mono 11 #000000 en
+      #|box -10.18,26 62.75x28 rot 90
+      #|  par center spacing 14
+      #|    "A turned label" Libertinus Serif 11 #000000 en
+      #|box 10,6.11 98.75x32
+      #|  par left spacing 16
+      #|    "Abstract Summary" DejaVu Sans Mono 11 #000000 en
+      #|box 114,6.36 96x16
+      #|  par left spacing 16
+      #|    "Results" DejaVu Sans Mono 11 #000000 en
+      #|box 210,6.36 6.62x16 nowrap
+      #|  par left spacing 16
+      #|    "X" DejaVu Sans Mono 11 #000000 en
+      #|box 28,5.86 35.86x48
+      #|  par left spacing 16
+      #|    "Daily team notes" DejaVu Sans Mono 11 #000000 en
+      #|box 10,58.93 26.49x16 nowrap
+      #|  par left spacing 16
+      #|    "Week" DejaVu Sans Mono 11 #000000 en
+      #|box 58,58.93 46.36x16 nowrap
+      #|  par left spacing 16
+      #|    "Revenue" DejaVu Sans Mono 11 #000000 en
+      #|box 114,6.11 98.75x53
+      #|  par left spacing 16
+      #|    "Abstract Summary" DejaVu Sans Mono 11 #000000 en
+      #|  par left spacing 16 before 5 indent 4
+      #|    "Note" DejaVu Sans Mono 11 #000000 en
+      #|box 170.26,138 39.74x16 nowrap
+      #|  par left spacing 16
+      #|    "Placed" DejaVu Sans Mono 11 #000000 en
+      #|box 10,4.93 134.4x20 heading [title]
+      #|  par left spacing 20
+      #|    "Section Heading" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,24.42 134.4x28
+      #|  par left spacing 14 margin 15.36 indent -9.36 bullet "•"
+      #|    "First bullet" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 margin 15.36 indent -9.36 bullet "•"
+      #|    "Second bullet" Libertinus Serif 11 #000000 en
+      #|box 10,4.88 138.25x60 heading [title]
+      #|  par left spacing 20
+      #|    "A heading that Typst wraps in its column" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,64.31 134.4x14
+      #|  par left spacing 14
+      #|    "Text under it." Libertinus Serif 11 #000000 en
+      #|box 10,6.24 137.15x43
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
+      #|    "First point of the list" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 1 margin 9.36 indent -9.36 bullet "•"
+      #|    "Second point, a little longer than the first" Libertinus Serif 11 #000000 en
+      #|box 155.6,6.43 137.15x28
+      #|  par left spacing 14
+      #|    "Text after the list, in the second column." Libertinus Serif 11 #000000 en
+      #|box 10,6.63 137.15x42
+      #|  par left spacing 14
+      #|    "Text in a columns element, long enough to wrap a few times." Libertinus Serif 11 #000000 en
+      #|box 155.6,6.24 134.4x34
+      #|  par center spacing 14
+      #|    "Centred" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 6
+      #|    "Right column text." Libertinus Serif 11 #000000 en
+      #|box 10,55.45 280x14
+      #|  par left spacing 14
+      #|    "Below the columns, across the page." Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
 test "a paragraph's line in the next column at the same height" {
   // Each column holds one line (`split_at_leaps`), the second lower with
   // larger text, but not below the first.
@@ -6362,20 +6551,20 @@ test "a paragraph's line in the next column at the same height" {
     boxes(page + "Left $x$ \\ Right $y$") +
     boxes(page + "Left $x$ \\ #text(size: 16pt)[Right $y$]"),
     content=(
-      #|box 10,32.72 280x14.39
+      #|box 10,32.72 134.4x14.39
       #|  par left spacing 14.39 as 109%
       #|    "Left " Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
-      #|box 10,32.72 280x14.39
-      #|  par left spacing 14.39 as 109% indent 145.6
+      #|box 155.6,32.72 134.4x14.39
+      #|  par left spacing 14.39 as 109%
       #|    "Right " Libertinus Serif 11 #000000 en
       #|    inline "𝑦" NewComputerModernMath 11 #000000 en
-      #|box 10,32.72 280x14.39
+      #|box 10,32.72 134.4x14.39
       #|  par left spacing 14.39 as 109%
       #|    "Left " Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
-      #|box 10,31.23 280x20.93
-      #|  par left spacing 20.93 as 109% indent 145.6
+      #|box 155.6,31.23 134.4x20.93
+      #|  par left spacing 20.93 as 109%
       #|    "Right " Libertinus Serif 16 #000000 en
       #|    inline "𝑦" NewComputerModernMath 16 #000000 en
       #|
@@ -6492,7 +6681,7 @@ test "lines as layout set them: turned, custom edges, a column's tall top" {
       #|    <br>
       #|    <br>
       #|    "C" Libertinus Serif 16 #000000 en
-      #|box 10,20.24 280x14
+      #|box 10,20.24 134.4x14
       #|  par left spacing 14
       #|    "A" Libertinus Serif 11 #000000 en
       #|box 155.6,14.81 4.77x49.5 nowrap

@@ -61,6 +61,20 @@ priv struct PageModel {
   /// paragraph's text its own text starts (`@library.Mark::BidiLevel`,
   /// else 0 and -1), by its place in the drawing order.
   levels : Array[(Int32, Int32)]
+  /// The column of a page or a `columns` element that each drawn item is
+  /// in (`@library.MarkKind::Column`), by its place in the drawing order.
+  columns : Array[LaidColumn?]
+}
+
+///|
+/// A column that layout set text in (`@library.MarkKind::Column`): from
+/// `x` in `region`'s frame, which it was inlined into, and `width` wide;
+/// and the cell of a table or a grid it is laid out in, if any.
+priv struct LaidColumn {
+  region : Region
+  x : @library.Abs
+  width : @library.Abs
+  cell : Block?
 }
 
 ///|
@@ -189,6 +203,9 @@ priv struct Walker {
   underlines : Array[@library.FixedStroke?]
   /// `PageModel::levels` of the current page.
   levels : Array[(Int32, Int32)]
+  /// `PageModel::columns` of the current page, and the columns open.
+  columns : Array[LaidColumn?]
+  open_columns : Array[LaidColumn]
 }
 
 ///|
@@ -221,6 +238,8 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     open_shifts: [],
     underlines: [],
     levels: [],
+    columns: [],
+    open_columns: [],
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -253,6 +272,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         shifts: walker.shifts.copy(),
         underlines: walker.underlines.copy(),
         levels: walker.levels.copy(),
+        columns: walker.columns.copy(),
       }
     })
     .collect()
@@ -287,6 +307,8 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.open_shifts.clear()
   self.underlines.clear()
   self.levels.clear()
+  self.columns.clear()
+  self.open_columns.clear()
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -450,6 +472,18 @@ fn Walker::visit_frame(
         self.open_shifts.push(shift.to_pt() * vertical)
       }
       Mark(End(Shift(_))) => self.open_shifts.pop() |> ignore
+      // Nor is a column.
+      Mark(Start(Column(width))) =>
+        self.open_columns.push({
+          region,
+          x: pos.x,
+          width,
+          cell: self.stack
+          .rev_iter()
+          .map(entry => entry.1)
+          .find_first(block => block.kind is (TableCell(_) | GridCell(_))),
+        })
+      Mark(End(Column(_))) => self.open_columns.pop() |> ignore
       Mark(Start(kind)) => {
         if kind is EquationNumber {
           self.beside_number.push(self.set_aside())
@@ -488,7 +522,7 @@ fn Walker::visit_frame(
                 // what is open in it.
                 EquationPiece(_) => open.each(entry => self.reopen(entry))
                 // No block (above).
-                Line(_, _, _, _, _) | Shift(_) => ()
+                Line(_, _, _, _, _) | Shift(_) | Column(_) => ()
               }
               break
             }
@@ -538,6 +572,7 @@ fn Walker::visit_frame(
             _ => (0, -1)
           },
         )
+        self.columns.push(self.open_columns.last())
         underline = None
         level = (0, -1)
         self.drawn += 1
