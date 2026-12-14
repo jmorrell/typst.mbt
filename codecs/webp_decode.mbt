@@ -832,29 +832,22 @@ pub fn decode_webp(data : BytesView) -> WebpImage raise ImageError {
 pub fn decode_webp_image(
   data : BytesView,
 ) -> (ImageInfo, Bytes) raise ImageError {
-  let parser = WebpParser::new(data)
   try {
-    parser.read_data()
-    // `read_chunk(ICCP, ..)`: `read_exact` of the chunk's range.
-    let icc = match parser.chunk(b"ICCP") {
-      Some(range) if range.end <= data.length().to_int64() =>
-        Some(data[range.start.to_int():range.end.to_int()].to_owned())
-      _ => None
-    }
-    let bpp = if parser.has_alpha { 4 } else { 3 }
-    let buf = FixedArray::make(parser.width * parser.height * bpp, b'\x00')
-    parser.read_image(buf)
+    let decoder = WebPDecoder::new(data)
+    let icc = decoder.icc_profile() catch { _ => None }
+    let pixels = decoder.read_image()
+    let (width, height) = decoder.dimensions()
     let info = {
-      width: parser.width.reinterpret_as_uint(),
-      height: parser.height.reinterpret_as_uint(),
-      color: if parser.has_alpha {
+      width,
+      height,
+      color: if decoder.has_alpha() {
         Rgba8
       } else {
         Rgb8
       },
       icc,
     }
-    (info, Bytes::from_array(buf))
+    (info, pixels)
   } catch {
     ImageError(msg) =>
       if msg == webp_eof {
@@ -863,4 +856,70 @@ pub fn decode_webp_image(
         decoding_error("WebP", msg)
       }
   }
+}
+
+///|
+/// image-webp's `WebPDecoder`: `new` reads the container (`read_data`), the
+/// other methods read from it. Errors are the `Display` output of
+/// image-webp's `DecodingError`.
+struct WebPDecoder {
+  parser : WebpParser
+}
+
+///|
+/// `WebPDecoder::new`.
+pub fn WebPDecoder::new(data : BytesView) -> WebPDecoder raise ImageError {
+  let parser = WebpParser::new(data)
+  parser.read_data()
+  { parser, }
+}
+
+///|
+/// `WebPDecoder::dimensions`.
+pub fn WebPDecoder::dimensions(self : WebPDecoder) -> (UInt32, UInt32) {
+  (
+    self.parser.width.reinterpret_as_uint(),
+    self.parser.height.reinterpret_as_uint(),
+  )
+}
+
+///|
+/// `WebPDecoder::has_alpha`.
+pub fn WebPDecoder::has_alpha(self : WebPDecoder) -> Bool {
+  self.parser.has_alpha
+}
+
+///|
+/// `WebPDecoder::icc_profile`: `read_chunk(ICCP, ..)`, whose `read_exact`
+/// fails for a range past the end of the data (the memory limit is
+/// unlimited).
+pub fn WebPDecoder::icc_profile(self : WebPDecoder) -> Bytes? raise ImageError {
+  let data = self.parser.data
+  match self.parser.chunk(b"ICCP") {
+    Some(range) =>
+      if range.end <= data.length().to_int64() {
+        Some(data[range.start.to_int():range.end.to_int()].to_owned())
+      } else {
+        raise ImageError(webp_eof)
+      }
+    None => None
+  }
+}
+
+///|
+/// `WebPDecoder::read_image` into a buffer of `output_buffer_size` bytes
+/// (RGBA pixels if the image has alpha, RGB pixels otherwise).
+///
+/// Deviation: a buffer that does not fit an `Int32` (a canvas of up to
+/// 2^24 x 2^24 pixels) raises `ImageTooLarge` instead of being allocated.
+pub fn WebPDecoder::read_image(self : WebPDecoder) -> Bytes raise ImageError {
+  let parser = self.parser
+  let bpp = if parser.has_alpha { 4 } else { 3 }
+  let size = parser.width.to_int64() * parser.height.to_int64() * bpp.to_int64()
+  if size > 0x7FFF_FFFFL {
+    raise ImageError("Image too large")
+  }
+  let buf = FixedArray::make(size.to_int(), b'\x00')
+  parser.read_image(buf)
+  Bytes::from_array(buf)
 }

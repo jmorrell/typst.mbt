@@ -18,12 +18,15 @@ fn morphology_apply(
   let height = src.height()
   // No point in making matrix larger than image.
   let columns = umin(
-    f32_to_u32(@skia.ceilf(rx)) * 2,
+    f32_to_u32(@libm.f32_ceil(rx)) * 2,
     width.reinterpret_as_uint(),
   ).reinterpret_as_int()
-  let rows = umin(f32_to_u32(@skia.ceilf(ry)) * 2, height.reinterpret_as_uint()).reinterpret_as_int()
-  let target_x = f32_to_u32(@skia.floorf(Float::from_int(columns) / 2.0)).reinterpret_as_int()
-  let target_y = f32_to_u32(@skia.floorf(Float::from_int(rows) / 2.0)).reinterpret_as_int()
+  let rows = umin(
+    f32_to_u32(@libm.f32_ceil(ry)) * 2,
+    height.reinterpret_as_uint(),
+  ).reinterpret_as_int()
+  let target_x = f32_to_u32(@libm.f32_floor(Float::from_int(columns) / 2.0)).reinterpret_as_int()
+  let target_y = f32_to_u32(@libm.f32_floor(Float::from_int(rows) / 2.0)).reinterpret_as_int()
   let width_max = width - 1
   let height_max = height - 1
   let data = src.pixels()

@@ -387,8 +387,8 @@ is stored once as a UTF-8 indexed `Utf8Str` (`inline_text.mbt`); substrings
 are `Utf8Slice`s. Inline-private types that clash with flow's names are
 prefixed (`InlineItem`, `InlineConfig`, `InlineCollector`,
 `collect_inline`). `Glyphs` keeps upstream's `Cow` semantics (shared until
-`to_mut`). `libm_native.mbt` binds the C libm (`atan2`, `sin`, `cos`) like
-`svg/` for kurbo's `solve_cubic`, whose `cbrt` is `@libm.f64_cbrt`.
+`to_mut`). Kurbo's `solve_cubic` calls the C libm through `@libm.f64_atan2`,
+`f64_sin` and `f64_cos` like `svg/`; its `cbrt` is `@libm.f64_cbrt`.
 
 **Shared with math:** `rusty(font)` (cached `@shape.Face` per
 `FontInstance`, upstream `FontInstance::rusty`), `create_shape_plan`
@@ -553,9 +553,9 @@ in `data/xml`), the converter (`converter.mbt`, `style.mbt`, `units.mbt`,
 `text_flatten.mbt` outlines/COLR/SVG/bitmap glyphs, `text_colr.mbt`) with a
 `fontdb` subset (`fontdb.mbt`), kurbo pieces for `arc_to` and text-on-path
 (`kurbo*.mbt`), and the writer (`writer.mbt`, `Tree::to_string`). f32
-arithmetic matches Rust bit for bit: libm via FFI (`libm_*.mbt`, with
+arithmetic matches Rust bit for bit: libm via FFI (`@libm.f32_*`, with
 `__sincos_stret` on Apple like LLVM merges `sin`/`cos`), `powi`, Rust f32
-`Display` (`rust_fmt.mbt`). `Arc::get_mut` in `paint_server.mbt` is emulated
+`Display` (`internal/rust_fmt`). `Arc::get_mut` in `paint_server.mbt` is emulated
 with reference counting over the tree (`RefCounter`).
 
 **Wiring:** `library/image_svg.mbt` (`SvgImage::with_fonts_images` with
@@ -640,8 +640,8 @@ matrix, convolve, morphology, displacement map, turbulence, lighting) with
 `filter_convolve_matrix.mbt`, `filter_displacement_map.mbt`,
 `filter_lighting.mbt`, `filter_morphology.mbt`, `filter_turbulence.mbt`.
 Upstream's `ImageRef`/`ImageRefMut` RGBA8 slices are the pixmaps' packed
-pixels. Adjacent `sin`/`cos` calls on one angle use the `sincosf` stubs of
-`usvg` (LLVM merges them into `__sincosf_stret` on Apple). Filter results
+pixels. Adjacent `sin`/`cos` calls on one angle use `@libm.f32_sincos_sin`
+and `f32_sincos_cos` (LLVM merges them into `__sincosf_stret` on Apple). Filter results
 are always copied where upstream unwraps an `Rc` (same output).
 `render/image.mbt` calls `@resvg.render` for SVG images like typst-render's
 `build_texture` (the `svg_image_renderer` hook is gone).

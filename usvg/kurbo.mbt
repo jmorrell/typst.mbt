@@ -80,8 +80,8 @@ fn KArc::from_svg_arc(arc : KSvgArc) -> KArc? {
   let mut rx = arc.radii.x.abs()
   let mut ry = arc.radii.y.abs()
   let xr = arc.x_rotation % (2.0 * k_pi)
-  let sin_phi = sincos_sin(xr)
-  let cos_phi = sincos_cos(xr)
+  let sin_phi = @libm.f64_sincos_sin(xr)
+  let cos_phi = @libm.f64_sincos_cos(xr)
   let hd_x = (arc.from.x - arc.to.x) * 0.5
   let hd_y = (arc.from.y - arc.to.y) * 0.5
   let hs_x = (arc.from.x + arc.to.x) * 0.5
@@ -129,8 +129,8 @@ fn KArc::from_svg_arc(arc : KSvgArc) -> KArc? {
     x: (-p.x - transformed_cx) / rx,
     y: (-p.y - transformed_cy) / ry,
   }
-  let start_angle = libm_atan2(start_v.y, start_v.x)
-  let mut sweep_angle = (libm_atan2(end_v.y, end_v.x) - start_angle) %
+  let start_angle = @libm.f64_atan2(start_v.y, start_v.x)
+  let mut sweep_angle = (@libm.f64_atan2(end_v.y, end_v.x) - start_angle) %
     (2.0 * k_pi)
   if arc.sweep && sweep_angle < 0.0 {
     sweep_angle += 2.0 * k_pi
@@ -172,11 +172,11 @@ fn KArc::to_cubic_beziers(
   let scaled_err = self.radii.x.max(self.radii.y) / tolerance
   // Number of subdivisions per ellipse based on error tolerance.
   // Note: this may slightly underestimate the error for quadrants.
-  let n_err = libm_pow(1.1163 * scaled_err, 1.0 / 6.0).max(3.999_999)
+  let n_err = @libm.f64_powf(1.1163 * scaled_err, 1.0 / 6.0).max(3.999_999)
   let n = (n_err * self.sweep_angle.abs() * (1.0 / (2.0 * k_pi))).ceil()
   let angle_step = self.sweep_angle / n
   let n = f64_as_usize(n)
-  let arm_len = 4.0 / 3.0 * libm_tan((0.25 * angle_step).abs()) * sign
+  let arm_len = 4.0 / 3.0 * @libm.f64_tan((0.25 * angle_step).abs()) * sign
   let mut angle0 = self.start_angle
   let mut p0 = sample_ellipse(self.radii, self.x_rotation, angle0)
   for _ in 0..<n {
@@ -218,8 +218,8 @@ fn sample_ellipse(
   x_rotation : Double,
   angle : Double,
 ) -> KPoint {
-  let angle_sin = sincos_sin(angle)
-  let angle_cos = sincos_cos(angle)
+  let angle_sin = @libm.f64_sincos_sin(angle)
+  let angle_cos = @libm.f64_sincos_cos(angle)
   let u = radii.x * angle_cos
   let v = radii.y * angle_sin
   rotate_pt({ x: u, y: v, }, x_rotation)
@@ -228,8 +228,8 @@ fn sample_ellipse(
 ///|
 /// Rotate `pt` about the origin by `angle` radians.
 fn rotate_pt(pt : KPoint, angle : Double) -> KPoint {
-  let angle_sin = sincos_sin(angle)
-  let angle_cos = sincos_cos(angle)
+  let angle_sin = @libm.f64_sincos_sin(angle)
+  let angle_cos = @libm.f64_sincos_cos(angle)
   {
     x: pt.x * angle_cos - pt.y * angle_sin,
     y: pt.x * angle_sin + pt.y * angle_cos,

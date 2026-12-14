@@ -1,8 +1,9 @@
 import {
+  "moonbitlang/typst/libm",
+  "moonbitlang/typst/internal/rust_fmt",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/math",
   "moonbitlang/core/buffer",
-  "moonbitlang/core/bigint",
   "moonbitlang/core/string",
   "moonbitlang/x/codec/base64",
   "moonbitlang/typst/data/xml",
@@ -16,11 +17,3 @@ import {
   "moonbitlang/typst/bidi",
   "moonbitlang/typst/unicode",
 }
-
-options(
-  "native-stub": [ "sincos_stub.c" ],
-  targets: {
-    "libm_native.mbt": [ "native" ],
-    "libm_other.mbt": [ "not", "native" ],
-  },
-)

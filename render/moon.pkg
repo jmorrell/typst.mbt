@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/typst/libm",
   "moonbitlang/typst/library",
   "moonbitlang/typst/layout",
   "moonbitlang/typst/svg",

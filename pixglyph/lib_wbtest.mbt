@@ -285,8 +285,8 @@ test "float helpers match the core functions on special values" {
     (a != a && b != b) || a.reinterpret_as_uint() == b.reinterpret_as_uint()
   }
   for a in values {
-    assert_true(same(f32_floor(a), a.floor()))
-    assert_true(same(f32_ceil(a), a.ceil()))
+    assert_true(same(@libm.f32_floor(a), a.floor()))
+    assert_true(same(@libm.f32_ceil(a), a.ceil()))
     assert_eq(f32_to_i32(a), a.to_int())
     for b in values {
       assert_true(same(f32_min(a, b), a.min(b)))

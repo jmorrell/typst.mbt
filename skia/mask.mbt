@@ -68,7 +68,7 @@ pub fn Mask::from_pixmap(pixmap : Pixmap, mask_type : MaskType) -> Mask {
         } else {
           v
         }
-        data[i] = f32_to_u8(ceilf(v)).to_byte()
+        data[i] = f32_to_u8(@libm.f32_ceil(v)).to_byte()
       }
   }
   { data, size: pixmap.size, }

@@ -83,10 +83,10 @@ fn tiling_sampler(
       @path.Point::from_xy(Float::from_uint(x), Float::from_uint(y)),
     )
     let x = @skia.f32_to_u32(
-      @skia.floorf(@skia.rem_euclid(point.x * pixel_per_pt, size_x)),
+      @libm.f32_floor(@skia.rem_euclid(point.x * pixel_per_pt, size_x)),
     )
     let y = @skia.f32_to_u32(
-      @skia.floorf(@skia.rem_euclid(point.y * pixel_per_pt, size_y)),
+      @libm.f32_floor(@skia.rem_euclid(point.y * pixel_per_pt, size_y)),
     )
 
     // Sample the tilings
@@ -229,12 +229,16 @@ fn to_sk_paint(
         Parent => None
       }
       let width = @skia.f32_to_u32(
-        @skia.ceilf(@skia.fabs(to_f32(container_size.x)) * state.pixel_per_pt),
+        @libm.f32_ceil(
+          @skia.fabs(to_f32(container_size.x)) * state.pixel_per_pt,
+        ),
       )
       let height = @skia.f32_to_u32(
-        @skia.ceilf(@skia.fabs(to_f32(container_size.y)) * state.pixel_per_pt),
+        @libm.f32_ceil(
+          @skia.fabs(to_f32(container_size.y)) * state.pixel_per_pt,
+        ),
       )
-      let min = @skia.f32_to_u32(@skia.ceilf(state.pixel_per_pt))
+      let min = @skia.f32_to_u32(@libm.f32_ceil(state.pixel_per_pt))
       let pixmap = gradient_pixmap(
         gradient,
         if width > min {
@@ -338,8 +342,8 @@ fn render_tiling_frame(
   let size = tilings.size.add_size(tilings.spacing)
   let canvas = must(
     @skia.Pixmap::new(
-      @skia.f32_to_u32(@skia.roundf(to_f32(size.x) * state.pixel_per_pt)),
-      @skia.f32_to_u32(@skia.roundf(to_f32(size.y) * state.pixel_per_pt)),
+      @skia.f32_to_u32(@libm.f32_round(to_f32(size.x) * state.pixel_per_pt)),
+      @skia.f32_to_u32(@libm.f32_round(to_f32(size.y) * state.pixel_per_pt)),
     ),
   )
 

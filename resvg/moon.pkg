@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/typst/libm",
   "moonbitlang/typst/usvg",
   "moonbitlang/typst/skia",
   "moonbitlang/typst/tiny_skia_path" @path,
@@ -13,10 +14,3 @@ import {
   "moonbitlang/typst/tiny_skia_path",
   "moonbitlang/core/encoding/utf8",
 } for "test"
-
-options(
-  targets: {
-    "libm_native.mbt": [ "native" ],
-    "libm_other.mbt": [ "not", "native" ],
-  },
-)

@@ -40,8 +40,8 @@ fn color_matrix_apply(
     }
     HueRotate(angle) => {
       let angle = @skia.to_radians(angle)
-      let a1 = sincosf_cos(angle)
-      let a2 = sincosf_sin(angle)
+      let a1 = @libm.f32_sincos_cos(angle)
+      let a2 = @libm.f32_sincos_sin(angle)
       let m : FixedArray[Float] = [
         0.213 + 0.787 * a1 - 0.213 * a2,
         0.715 - 0.715 * a1 - 0.715 * a2,

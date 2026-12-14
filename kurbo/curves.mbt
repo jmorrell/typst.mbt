@@ -290,7 +290,7 @@ pub fn QuadBez::arclen(self : QuadBez, _accuracy : Double) -> Double {
   }
   let b = 2.0 * d2.dot(d1)
   let sabc = (a + b + c).sqrt()
-  let a2 = libm_pow(a, -0.5)
+  let a2 = @libm.f64_powf(a, -0.5)
   let a32 = powi(a2, 3)
   let c2 = 2.0 * c.sqrt()
   let ba_c2 = b * a2 + c2
@@ -309,7 +309,7 @@ pub fn QuadBez::arclen(self : QuadBez, _accuracy : Double) -> Double {
     0.25 *
     a32 *
     (4.0 * c * a - b * b) *
-    libm_ln(((2.0 * a + b) * a2 + 2.0 * sabc) / ba_c2)
+    @libm.f64_ln(((2.0 * a + b) * a2 + 2.0 * sabc) / ba_c2)
   }
 }
 
