@@ -3310,7 +3310,6 @@ test "marks that Typst gives items of their own are written once" {
       #|    " " Libertinus Serif 11 #000000 en
       #|    "delta" Libertinus Serif 11 #000000 en bold
       #|
-
     ),
   )
 }
