@@ -329,10 +329,13 @@ XML.
     the leading (`marked_leading`), and the empty lines are at the size
     of the first in the gap (one size a gap). A line between that draws
     no text (an image's) parts the paragraph. Elsewhere a paragraph of two
-    lines takes Typst's default leading. Before empty lines, the break
-    ending a line is at the size of its largest text and an empty line's
-    at the size it is set at (`set_lines`); elsewhere a break is at the
-    size of the text before it.
+    lines takes Typst's default leading. A paragraph of text whose lines
+    differ in size is spaced relatively, each line by its own text, where
+    that sets its lines nearer Typst's baselines than one exact pitch,
+    which a larger line would overlap (`mixed_sizes`). Before empty
+    lines, the break ending a line is at the size of its largest text and
+    an empty line's at the size it is set at (`set_lines`); elsewhere a
+    break is at the size of the text before it.
   - A one-line paragraph whose items are more than 1em apart (a footer's
     `h(1fr)`) is split into pieces with hugging boxes, so each part stays
     in place.
