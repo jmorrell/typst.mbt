@@ -630,23 +630,31 @@ fn commit(
   // With the level of an item that is not text, in a line with
   // bidirectional text (not upstream; see `@library.MarkKind::Bidi`).
   let frames : Array[(@library.Abs, @library.Frame, Int32, Int32?)] = []
+  // Whether an item that takes room was laid out (not upstream; see
+  // `space`).
+  let mut laid = false
   let push = (frame : @library.Frame, idx : Int32, level : Int32?) => {
+    laid = true
     let width = frame.width()
     top = top.max(frame.baseline())
     bottom = bottom.max(frame.size().y - frame.baseline())
     frames.push((offset, frame, idx, level))
     offset = offset + width
   }
-  // Spacing, which has no frame, is an empty one for exporters, from
-  // its left edge (negative spacing, a hanging indent, goes left). Kept
-  // apart from the frames, so that their order stays upstream's.
+  // Spacing, which has no frame, is an empty one for exporters, between
+  // what is laid out before it and after it: where laying it out starts,
+  // also where it goes left over what is before it (negative spacing, a
+  // hanging indent at the end of a right-to-left line), but at the line's
+  // start where nothing is (a hanging indent that a left-to-right line
+  // starts after). Kept apart from the frames, so that their order stays
+  // upstream's; none where its amount is not finite, which no frame can
+  // be.
   let spaces : Array[(@library.Abs, @library.Frame, Int32, Int32?)] = []
   let space = (amount : @library.Abs, idx : Int32, level : Int32?) => {
-    if level is Some(_) {
+    if level is Some(_) && amount.is_finite() {
       let size = @library.Axes::new(amount.abs(), @library.Abs::zero())
-      spaces.push(
-        (offset.min(offset + amount), @library.Frame::soft(size), idx, level),
-      )
+      let at = if laid { offset } else { offset.min(offset + amount) }
+      spaces.push((at, @library.Frame::soft(size), idx, level))
     }
   }
   for entry in line.items.0 {

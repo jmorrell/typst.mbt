@@ -149,6 +149,9 @@ priv struct MarkedLine {
   /// box's), is where that line's item has its baseline: the first line
   /// of the first paragraph of a box whose baseline is its content's.
   anchor : Bool
+  /// Whether the line is an equation's (math text), not a box's or a
+  /// paragraph's.
+  math : Bool
 }
 
 ///|
@@ -772,6 +775,15 @@ fn Walker::start_line(self : Walker, index : Int32, rtl : Bool) -> Unit {
     index,
     rtl,
     anchor: depth > 0 && self.anchoring,
+    // In a piece of an inline equation or a row of a display one: not
+    // only in its element, whose start tag may come before a box's line
+    // that it starts (a box of equations only).
+    math: self.stack
+    .iter()
+    .any(entry => {
+      entry.1.kind
+      is Marked(EquationPiece(_) | EquationRow(_) | EquationPart(..))
+    }),
   }
   self.line_count += 1
   self.open_lines.push(line)

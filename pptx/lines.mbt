@@ -1062,11 +1062,12 @@ fn container_levels(
   base : Int32,
 ) -> (Array[Int32], Array[(Int32, Int32)]) {
   let n = at.length()
-  // The paragraphs of boxes in the line: text of one that is not an
-  // equation's, which is in it if it is in a box.
+  // The paragraphs of boxes in the line: not an equation's lines of math
+  // text, which its text is on also in a box (that of a box of equations
+  // only is a box's).
   let boxes = at
     .iter()
-    .filter(k => items[k].ctx.equation == 0 && stacks[k].length() > depth)
+    .filter(k => stacks[k].length() > depth && !stacks[k][depth].math)
     .map(k => stacks[k][depth].par)
     .collect()
   // Text of another container: its key, its own direction, and the level
