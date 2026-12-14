@@ -5,7 +5,7 @@
 - Use `.repos/typst` at `UPSTREAM_REV` as the reference (`scripts/upstream.sh`
   fetches it). Keep upstream structure, names and useful comments. Match
   diagnostics, hints and reprs byte for byte; read the upstream code rather
-  than guessing. Use `library/rust_fmt.mbt` for Rust-style number formatting.
+  than guessing. Use `internal/rust_fmt` for Rust-style float formatting.
 - Syntax spans use UTF-8 byte offsets and lengths, even though MoonBit
   `String` is UTF-16. Use `utf8_len` and `utf8_slice`. Get Unicode properties
   from the generated tables in `unicode/`, not hand-written approximations.
