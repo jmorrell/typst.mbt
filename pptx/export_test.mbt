@@ -1554,3 +1554,140 @@ test "a display equation alone in its box is centred in it" {
     ),
   )
 }
+
+///|
+test "an empty line's breaks are at its line's largest text" {
+  // As the empty line is set (`set_lines`): the equation before the break
+  // is smaller than the line's text.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 20pt)
+      #|A #text(size: 10pt)[$x$]\ \ B
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
+    .collect()
+  inspect(sizes.join(" "), content="2000 2000 2000 2000")
+}
+
+///|
+test "breaks after an equation alone are at its text's size" {
+  // The fraction's parts are smaller; the empty line between is set at
+  // the equation's size, as the paragraph's spacing counts it.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 20pt)
+      #|$a/b$ \ \ $c/d$
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
+    .collect()
+  inspect(
+    sizes.join(" "),
+    content=(
+      #|2000 2000 2000 2000
+    ),
+  )
+}
+
+///|
+test "an empty line's breaks are at the size it was told by" {
+  // The line's break is at its text's size, the empty line's at the size
+  // of the line below, whose top edge told it (`line_spacing`).
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 16pt)
+      #|#text(size: 12pt)[Note:] \ \ First line $x$
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
+    .collect()
+  inspect(
+    sizes.join(" "),
+    content=(
+      #|1200 1600 1200 1600
+    ),
+  )
+}
+
+///|
+test "an empty line's break is at the size layout set it at" {
+  // The empty line is at the paragraph's 16pt, the lines beside it at 24pt:
+  // layout tells its size (`@library.MarkKind::Line`).
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 16pt)
+      #|Intro $x$ \ #text(size: 24pt)[Result] \ \ #text(size: 24pt)[Summary]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
+    .collect()
+  inspect(
+    sizes.join(" "),
+    content=(
+      #|1600 2400 1600 1600 2400 1600
+    ),
+  )
+}
+
+///|
+test "an empty line's break is at its size, turned or with other edges" {
+  // Layout tells an empty line's size (`@library.MarkKind::Line`): 16pt
+  // here, beside 24pt equations, in turned text, with its edges at its
+  // bounds.
+  let out = []
+  for
+    markup in [
+      "#set text(size: 16pt)\n#text(size: 24pt)[$x$] \\ \\ #text(size: 24pt)[$y$]",
+      "#rotate(90deg, reflow: true)[#set text(size: 16pt); Some rotated $x$ \\ \\ Next line]",
+      "#set text(size: 16pt, top-edge: \"bounds\")\nA $x$ \\ B \\ \\ C",
+    ] {
+    let (deck, _, _) = export_markup(markup)
+    guard deck is Some(deck) else { fail("no deck") }
+    let xml = slide_xml(deck, 0)
+    let sizes = xml
+      .split("<a:br>")
+      .drop(1)
+      .map(r => {
+        between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+      })
+      .collect()
+    out.push(sizes.join(" "))
+  }
+  inspect(
+    out.join("\n"),
+    content=(
+      #|2400 1600 2400 1600
+      #|1600 1600 1600 1600
+      #|1600 1600 1600 1600 1600 1600
+    ),
+  )
+}

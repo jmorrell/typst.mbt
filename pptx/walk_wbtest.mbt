@@ -104,6 +104,9 @@ fn kind_name(kind : BlockKind) -> String {
     Marked(EquationPart(first~, end~, rows~)) =>
       "equation-part \{first}..\{end} of \{rows}"
     Marked(EquationRow(row)) => "equation-row \{row}"
+    Marked(Line(index, _, _)) => "line \{index}"
+    Marked(Shift(shift)) => "shift \{shift.to_pt()}"
+    Marked(EquationPiece(piece)) => "equation-piece \{piece}"
     Table => "table"
     TableCell(false) => "cell"
     TableCell(true) => "cell(repeated)"
@@ -264,11 +267,13 @@ test "figures, images, equations and raw" {
       #|  par
       #|    "Inline "
       #|    equation
-      #|      <room 1>
-      #|      "𝑥2"
+      #|      equation-piece 0
+      #|        <room 1>
+      #|        "𝑥2"
       #|    " and display:"
       #|  equation
-      #|    "𝑎+𝑏"
+      #|    equation-row 0
+      #|      "𝑎+𝑏"
       #|  raw-block
       #|    raw-line
       #|      "fn main() {}"
@@ -292,9 +297,10 @@ test "an equation's number and hidden pieces are what layout marks" {
     content=(
       #|page 1
       #|  equation
-      #|    "𝑎+"
-      #|    artifact(other)
-      #|      <room 2>
+      #|    equation-row 0
+      #|      "𝑎+"
+      #|      artifact(other)
+      #|        <room 2>
       #|    equation-number
       #|      "(1"
       #|      artifact(other)
@@ -663,8 +669,9 @@ test "blocks inside underlined text keep their structure" {
       #|    underline
       #|      "a "
       #|      equation
-      #|        <room 1>
-      #|        "𝑥"
+      #|        equation-piece 0
+      #|          <room 1>
+      #|          "𝑥"
       #|      " b"
       #|
     ),
@@ -1004,7 +1011,8 @@ test "an equation in a number has a number of its own" {
       #|          "𝑐"
       #|      equation-number
       #|        equation
-      #|          "1"
+      #|          equation-row 0
+      #|            "1"
       #|          equation-number
       #|            "[2]"
       #|    equation-part 3..5 of 5
@@ -1015,10 +1023,27 @@ test "an equation in a number has a number of its own" {
       #|        "𝑒"
       #|      equation-number
       #|        equation
-      #|          "1"
+      #|          equation-row 0
+      #|            "1"
       #|          equation-number
       #|            "[2]"
       #|
     ),
   )
+}
+
+///|
+test "a shifted text's items are what its shift mark encloses" {
+  // `MarkKind::Shift`: only a text whose baseline shift is not zero has
+  // one; the text beside it, and text shifted by zero, have none. The mark
+  // changes no frame upstream makes: the `paged`, SVG and PDF stages
+  // compare upstream's shifted texts (`text/shift.typ`,
+  // `layout/inline/baseline.typ`) with the marks left out.
+  let report = @doc.Document([
+    @doc.Markup(
+      "A #text(baseline: -2pt)[up] #text(baseline: 0pt)[B] #text(baseline: 3pt)[down]",
+    ),
+  ]).compile_paged(@doc.DocWorld::in_memory())
+  let page = walk(report.unwrap())[0]
+  inspect(page.shifts.map(y => y.to_string()).join(" "), content="0 -2 0 0 0 3")
 }

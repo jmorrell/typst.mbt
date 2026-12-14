@@ -151,8 +151,9 @@ priv enum BlockKind {
   Image
   /// An equation; `true` if it is a block.
   Equation(Bool)
-  /// What layout marks (`@library.Mark::Start`): an equation's number, or
-  /// the part of a broken equation that a region holds.
+  /// What layout marks (`@library.Mark::Start`): an equation's number,
+  /// the part of a broken equation that a region holds, a row of an
+  /// equation or a piece of an inline one.
   Marked(@library.MarkKind)
   Table
   /// A table cell; `true` for a repeated header or footer cell, which a

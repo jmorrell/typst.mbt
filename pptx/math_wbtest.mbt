@@ -809,6 +809,128 @@ test "spaces in an equation stay beside text, as Typst keeps them" {
 }
 
 ///|
+test "PowerPoint leaves leading above stacked parts, not beside them" {
+  let stacks = (markup : String) => {
+    let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
+      @doc.DocWorld::in_memory(),
+    )
+    let document = report.unwrap()
+    let plan = plan_deck(
+      document.info(),
+      walk(document),
+      PptxOptions::default(),
+      Warnings::new(),
+    )
+    let out : Array[Bool] = []
+    for slide in plan.slides {
+      for shape in slide.shapes {
+        guard shape.text() is Some(text) else { continue }
+        for par in text.paragraphs {
+          for piece in par.pieces {
+            if piece is Math(equation, _) {
+              out.push(equation.formula.top_stacks(display=par.display_math()))
+            }
+          }
+        }
+      }
+    }
+    out
+  }
+  debug_inspect(
+    stacks(
+      (
+        #|$a/b$ $binom(n, k)$ $mat(1; 2)$ $sqrt(x)$ $overline(x)$ $x_i^2$
+        #|$(1 + a/b)$ $x^(a/b)$
+      ),
+    ),
+    content="[true, true, true, true, true, true, true, true]",
+  )
+  debug_inspect(
+    stacks("$x^2$ $x_i$ $a slash b$ $x y$ $sum_(i=1)^n x$ $f(x)$"),
+    content="[false, false, false, false, false, false]",
+  )
+  // A display operator's limits stack over and under it; beside it, or
+  // inline even when asked for, they do not.
+  debug_inspect(
+    stacks("$ sum_(i=1)^n x $ $ integral_0^1 x $ $limits(sum)_(i=1)^n x$"),
+    content="[true, false, false]",
+  )
+  // One row stacks nothing. A display equation's lines without alignment
+  // points are lines of their own: its first is at the top. Lines inside
+  // it are an equation array.
+  debug_inspect(
+    stacks(
+      (
+        #|$mat(1, 2)$ $ x \ a/b $ $ a/b \ x $ $ x &= 1 \ y &= 2 $
+        #|$ x_(a \ b) $
+      ),
+    ),
+    content="[false, false, true, true, true]",
+  )
+}
+
+///|
+test "how much smaller than its text an equation's largest glyphs are" {
+  let levels = (markup : String) => {
+    let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
+      @doc.DocWorld::in_memory(),
+    )
+    let document = report.unwrap()
+    let plan = plan_deck(
+      document.info(),
+      walk(document),
+      PptxOptions::default(),
+      Warnings::new(),
+    )
+    let out : Array[Int32?] = []
+    for slide in plan.slides {
+      for shape in slide.shapes {
+        guard shape.text() is Some(text) else { continue }
+        for par in text.paragraphs {
+          for piece in par.pieces {
+            if piece is Math(equation, _) {
+              out.push(
+                equation.formula.glyph_level(
+                  if equation.display {
+                    Display
+                  } else {
+                    Text
+                  },
+                ),
+              )
+            }
+          }
+        }
+      }
+    }
+    out
+  }
+  // At its text's size wherever a glyph is: a base, a root's sign, a
+  // fence, a display fraction's parts.
+  debug_inspect(
+    levels("$x_i$ $sqrt(a/b)$ $(a/b)$ $ a/b $"),
+    content="[Some(0), Some(0), Some(0), Some(0)]",
+  )
+  // An inline fraction alone, a script alone, scripts of a fraction's
+  // parts.
+  debug_inspect(
+    levels("$a/b$ $script(x)$ $sscript(x)$ $(a^2)/b$"),
+    content="[Some(1), Some(1), Some(2), Some(1)]",
+  )
+  // A skewed or linear fraction's slash is at its text's size; spacing
+  // draws no glyph.
+  debug_inspect(
+    levels(
+      (
+        #|$frac(a, b, style: "skewed")$ $frac(a, b, style: "horizontal")$
+        #|$a/b quad c/d$ $script(x) quad script(y)$
+      ),
+    ),
+    content="[Some(0), Some(0), Some(1), Some(1)]",
+  )
+}
+
+///|
 test "a size given to a part keeps its lines, operators and delimiters" {
   // Each piece is marked with its size (`MathReader::sized_atoms`): line
   // breaks and alignment points stay, a sum's operand stops at a binary
@@ -866,6 +988,60 @@ test "sizes reach a large operator's limits, nested parts and fallback text" {
     content=(
       #|𝑥¹⁺²
       #|𝑥 + 𝑦
+      #|
+    ),
+  )
+}
+
+///|
+test "a display style from outside sets an inline equation's parts" {
+  // Typst sets the fraction's parts at its text's size, as `display(..)`
+  // does: they are a level up from those of an inline fraction.
+  let page = "#set text(size: 20pt)\n"
+  let outside = equations(
+    page + "#show math.equation.where(block: false): math.display\n$(\"p\")/2$",
+  )
+  inspect(
+    outside,
+    content=(
+      #|oMath(f(num(argPr(argSz=1) [nor]"p") den(argPr(argSz=1) "2")))
+      #|
+    ),
+  )
+  inspect(outside == equations(page + "$display((\"p\")/2)$"), content="true")
+}
+
+///|
+test "a display style from outside shows in delimiters and radicals" {
+  // A matrix's, a binomial's and a vector's delimiters and a radical's
+  // sign are drawn at the size around them, their parts smaller.
+  let page = "#set text(size: 20pt)\n"
+  let body = "$mat(a; b)$ $binom(n, k)$ $vec(a, b)$ $root(3, x)$"
+  let outside = equations(
+    page + "#show math.equation.where(block: false): math.display\n" + body,
+  )
+  inspect(
+    outside,
+    content=(
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("a")) mr(e("b"))))))
+      #|oMath(d(e(f(fPr(type=noBar) num(argPr(argSz=1) "n") den(argPr(argSz=1) "k")))))
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("a")) mr(e("b"))))))
+      #|oMath(rad(deg("3") e("x")))
+      #|
+    ),
+  )
+  let inside = "$display(mat(a; b))$ $display(binom(n, k))$ $display(vec(a, b))$ $display(root(3, x))$"
+  inspect(outside == equations(page + inside), content="true")
+}
+
+///|
+test "an inline style from outside a display equation is read" {
+  // `math.inline` on a display equation sets its fraction's parts a level
+  // down, as an inline fraction's.
+  inspect(
+    equations("#show math.equation.where(block: true): math.inline\n$ a/b $"),
+    content=(
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(f(num(argPr(argSz=-1) "a") den(argPr(argSz=-1) "b"))))
       #|
     ),
   )
