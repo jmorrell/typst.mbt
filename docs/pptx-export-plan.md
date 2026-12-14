@@ -386,6 +386,20 @@ XML.
     break that PowerPoint could make itself (`settle`, `can_break`). Text whose frames all hug it is in the page's column. A
     turned frame is never left, as the frames outside are in another
     space.
+  - Layout lays each column of a page or a `columns` element out in a
+    soft frame of its width and pushes it into one frame around all the
+    columns, which inlines it (the first always, the others while small;
+    a soft frame left as a group is no frame to `Region::frame` either),
+    so the frames say nothing of each; a mark tells where it was
+    (`@library.MarkKind::Column`, `LaidColumn`). For text all of which is
+    in one column (`laid_column`), the frame the column was pushed into
+    is a frame as wide as the column (`settle`, `Column::InColumn`): text
+    in a frame inside it leaves that frame for the column only where the
+    column keeps its breaks, and a turned frame is never left. The text
+    in a column, as the page's, has the column inside an inset that its
+    lines show together (a `pad`), and placed text is not in its flow and
+    hugs its lines. Columns laid out in a cell of a grid are the cell's
+    (`LaidColumn::cell`).
   - Neither the page's margins nor a block's or cell's inset is in the
     frames, and `block` and `box` have no tags to read them from.
     `inner_column` finds them from the lines inside: an edge that two
@@ -735,7 +749,6 @@ XML.
   rounding to PowerPoint's 1/60000°. The box is built in the text's own
   space and its centre is rotated back into place.
 - **Known limits.**
-  - `columns`: page-level text in columns shares the page's column.
   - `text(dir:)` overriding the language's direction.
   - PowerPoint does not hyphenate by itself: an edited paragraph breaks
     only at the soft hyphens Typst used.
@@ -852,8 +865,6 @@ XML.
     own, as PowerPoint shows no marker on an empty paragraph.
   - Two numbered lists one after the other at one level go in separate
     boxes: in one box PowerPoint would count on.
-  - Known limit: a list in page-level `columns` shares the page's column
-    (§3.2), so its boxes are as wide as the page's text.
 - **Tables** (`table.mbt`). A `table` becomes PowerPoint's table (a
   graphic frame with `a:tbl`); a `grid` is layout, not a table to the
   reader, and stays as laid out.
