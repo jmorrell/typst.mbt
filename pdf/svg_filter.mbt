@@ -5,9 +5,6 @@
 /// the image.
 ///
 /// Returns `None` if converting the filter was unsuccessful.
-///
-/// TODO: there is no resvg port yet, so the rasterization step is a hook
-/// that draws nothing (see `svg_rasterize_filter`).
 fn svg_filter_render(
   group : @usvg.Group,
   surface : @export.Surface,
@@ -109,19 +106,33 @@ fn svg_filter_render(
 /// Rasterize a filtered group into an RGBA image of the given size (krilla:
 /// `resvg::render_node` into a `tiny_skia::Pixmap`, demultiplied and passed
 /// to `Image::from_rgba8`).
-///
-/// TODO: needs the resvg port; until then nothing is drawn.
 fn svg_rasterize_filter(
   group : @usvg.Group,
   initial_transform : @tiny_skia_path.Transform,
   width : Int32,
   height : Int32,
 ) -> @export.Image? {
-  ignore(group)
-  ignore(initial_transform)
-  ignore(width)
-  ignore(height)
-  None
+  guard @skia.Pixmap::new(
+      width.reinterpret_as_uint(),
+      height.reinterpret_as_uint(),
+    )
+    is Some(pixmap) else {
+    return None
+  }
+  @resvg.render_node(Group(group), initial_transform, pixmap) |> ignore
+  let demultiplied = pixmap.take_demultiplied()
+  // `Image::from_rgba8`: the color channels, and the alpha channel if some
+  // pixel is not opaque (`handle_u8_image`).
+  Some(
+    krilla_sampled(
+      bytes_key(demultiplied),
+      width,
+      height,
+      Rgba8,
+      demultiplied,
+      None,
+    ),
+  )
 }
 
 ///|
