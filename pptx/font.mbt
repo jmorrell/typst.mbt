@@ -57,7 +57,7 @@ fn face_of(font : @library.FontInstance) -> Face {
   if named_face(ttf, fvar, coords) is Some((family, bold, italic)) {
     return { ..face, family, bold, italic, }
   }
-  // Otherwise the nearest of regular and bold: the named instance there,
+  // Otherwise regular or bold (from a weight of 600): the named instance there,
   // else the default instance's legacy family, with the weight, italic and
   // slant axes giving the flags.
   let at = (tag : String) => {
@@ -98,8 +98,9 @@ fn name_of(ttf : @otf.Face, id : UInt16) -> String? {
 /// font at `coords`, as Windows lists it: the typographic family (name ID
 /// 16, else 1) with the names its style table (`STAT`) gives the
 /// instance's coordinates, in the table's order and less the elidable
-/// ones, a weight of 400 or 700 and italic, which are flags. Without a
-/// style table, the instance's own name stands for them.
+/// ones, a weight of 400 or 700 and italic, which are flags. `None` where
+/// the names cannot tell the instance: a weight they do not name, or no
+/// style table, where Windows lists only the default instance.
 fn named_face(
   ttf : @otf.Face,
   fvar : Fvar,
@@ -124,52 +125,47 @@ fn named_face(
     Some(weight) => weight == 700.0
     None => ttf.is_bold()
   }
+  let default = coords == fvar.defaults
   let names = match ttf.tables().stat {
-    Some(stat) => style_names(ttf, stat, instance)
-    None =>
-      name_of(ttf, instance.subfamily).map(subfamily => {
-        subfamily
-        .split(" ")
-        .filter(w => w != "")
-        .map(w => {
-          // Without a style table, the words name no axis.
-          let tag = match w {
-            "Italic" | "Oblique" => "ital"
-            "Regular" => "wght"
-            "Bold" => if bold { "wght" } else { "" }
-            _ => ""
-          }
-          (tag, w.to_owned())
-        })
-        .collect()
-      })
+    Some(stat) => style_names(ttf, stat, instance, italic)
+    None => if default { Some([]) } else { None }
   }
   guard names is Some(names) else { return None }
-  let kept = names
-    .filter(n => {
-      match n.0 {
-        "wght" => !(weight is (None | Some(400.0 | 700.0)))
-        "ital" | "slnt" => !italic
-        _ => true
-      }
-    })
-    .map(n => n.1)
+  // A weight that is no flag needs a name.
+  if weight is Some(w) &&
+    w != 400.0 &&
+    w != 700.0 &&
+    !names.iter().any(n => n.axes.contains("wght")) {
+    return None
+  }
+  let kept = names.filter_map(n => n.name)
   let family = if kept.is_empty() { base } else { base + " " + kept.join(" ") }
   Some((family, bold, italic))
 }
 
 ///|
-/// The names the style table gives an instance's coordinates, with their
-/// axes' tags, in the table's axis order, less the elidable ones; `None`
-/// where a name is missing. A value of several axes (format 4), the most
-/// specific first, names them together, has no tag and sorts by the first
-/// of its axes; another axis takes its own value, else the range that
-/// holds its coordinate, else none.
+/// A name the style table gives an instance: the tags of the axes it
+/// names, and the name, `None` if it is elidable or a flag tells it.
+priv struct StyleName {
+  axes : Array[String]
+  name : String?
+}
+
+///|
+/// The names the style table gives an instance's coordinates, in the
+/// table's axis order (then the table's order); `None` where a name is
+/// missing. A weight of 400 or 700 and italic (`italic`) are flags, and
+/// their names are left out. A value of several axes (format 4), the most
+/// specific first, names them together and sorts by the first of its
+/// axes, unless it names a flag; another axis takes its own value, else
+/// the range whose nominal value it is, else a range that holds it, else
+/// none.
 fn style_names(
   ttf : @otf.Face,
   stat : @otf.StatTable,
   instance : NamedInstance,
-) -> Array[(String, String)]? {
+  italic : Bool,
+) -> Array[StyleName]? {
   let axes = []
   for k in 0..<stat.axes.len().to_int() {
     guard stat.axes.get(k.to_uint16()) is Some(axis) else { return None }
@@ -189,7 +185,8 @@ fn style_names(
     let values = subtables.filter_map(subtable => {
       match subtable {
         Format1({ axis_index, value, .. })
-        | Format3({ axis_index, value, .. }) =>
+        | Format3({ axis_index, value, .. })
+        | Format2({ axis_index, nominal_value: value, .. }) =>
           if axis_index.to_int() == k {
             Some(at(value))
           } else {
@@ -204,41 +201,62 @@ fn style_names(
       None
     }
   })
-  let coord = (k : UInt16) => {
-    guard axes.get(k.to_int()) is Some(axis) else { return None }
+  let coord = (k : Int32) => {
+    guard axes.get(k) is Some(axis) else { return None }
     match instance.tags.search(axis.tag.to_string()) {
       Some(i) => Some(instance.coords[i])
-      None => fixed[k.to_int()]
+      None => fixed[k]
     }
   }
-  // The names chosen: the order they sort by, the tag, the name ID and
-  // whether it is elidable.
-  let chosen : Array[(Int32, String, UInt16, Bool)] = []
+  // Whether a flag tells axis `k`'s value.
+  let flagged = (k : Int32) => {
+    match (axes[k].tag.to_string(), coord(k)) {
+      ("wght", Some(400.0 | 700.0)) => true
+      ("ital" | "slnt", _) => italic
+      _ => false
+    }
+  }
+  // The names chosen: the order they sort by, then the table's, the axes,
+  // the name ID and whether it is left out.
+  let chosen : Array[(Int32, Int32, Array[Int32], UInt16, Bool)] = []
   let taken = Array::make(axes.length(), false)
-  let combined = subtables.filter_map(subtable => {
+  let combined = []
+  for index, subtable in subtables {
     guard subtable is Format4({ values, .. }) &&
       values.len() > 0 &&
-      values.iter().all(v => coord(v.axis_index) == Some(at(v.value))) else {
-      None
-    }
-    Some((subtable, values.iter().map(v => v.axis_index.to_int()).collect()))
-  })
-  combined.sort_by((a, b) => b.1.length().compare(a.1.length()))
-  for entry in combined {
-    let (subtable, indices) = entry
-    guard indices.iter().all(k => k < axes.length() && !taken[k]) else {
+      values
+      .iter()
+      .all(v => {
+        let k = v.axis_index.to_int()
+        k < axes.length() && !flagged(k) && coord(k) == Some(at(v.value))
+      }) else {
       continue
     }
+    combined.push(
+      (index, subtable, values.iter().map(v => v.axis_index.to_int()).collect()),
+    )
+  }
+  combined.sort_by((a, b) => {
+    match b.2.length().compare(a.2.length()) {
+      0 => a.0.compare(b.0)
+      c => c
+    }
+  })
+  for entry in combined {
+    let (index, subtable, indices) = entry
+    guard indices.iter().all(k => !taken[k]) else { continue }
     for k in indices {
       taken[k] = true
     }
     let order = indices.fold(init=0x7fffffff, (m, k) => {
       @cmp.minimum(m, axes[k].ordering.to_int())
     })
-    chosen.push((order, "", subtable.name_id(), subtable.is_elidable()))
+    chosen.push(
+      (order, index, indices, subtable.name_id(), subtable.is_elidable()),
+    )
   }
   for k in 0..<axes.length() {
-    guard !taken[k] && coord(k.to_uint16()) is Some(v) else { continue }
+    guard !taken[k] && coord(k) is Some(v) else { continue }
     let single = (subtable : @otf.StatAxisValueSubtable) => {
       match subtable {
         Format1({ axis_index, .. }) | Format3({ axis_index, .. }) =>
@@ -258,32 +276,50 @@ fn style_names(
       subtable is Format2({ nominal_value, .. }) &&
       at(nominal_value) == v
     }
-    let found = match subtables.iter().find_first(single) {
-      Some(subtable) => Some(subtable)
+    let find = (pred : (@otf.StatAxisValueSubtable) -> Bool) => {
+      for index, subtable in subtables {
+        if pred(subtable) {
+          return Some((index, subtable))
+        }
+      }
+      None
+    }
+    let found = match find(single) {
+      Some(found) => Some(found)
       None =>
-        match subtables.iter().find_first(nominal) {
-          Some(subtable) => Some(subtable)
-          None => subtables.iter().find_first(range)
+        match find(nominal) {
+          Some(found) => Some(found)
+          None => find(range)
         }
     }
-    if found is Some(subtable) {
+    if found is Some((index, subtable)) {
       chosen.push(
         (
           axes[k].ordering.to_int(),
-          axes[k].tag.to_string(),
+          index,
+          [k],
           subtable.name_id(),
-          subtable.is_elidable(),
+          subtable.is_elidable() || flagged(k),
         ),
       )
     }
   }
-  chosen.sort_by((a, b) => a.0.compare(b.0))
+  chosen.sort_by((a, b) => {
+    match a.0.compare(b.0) {
+      0 => a.1.compare(b.1)
+      c => c
+    }
+  })
   let out = []
   for entry in chosen {
-    let (_, tag, id, elidable) = entry
-    guard !elidable else { continue }
-    guard name_of(ttf, id) is Some(name) else { return None }
-    out.push((tag, name))
+    let (_, _, indices, id, left_out) = entry
+    let name = if left_out {
+      None
+    } else {
+      guard name_of(ttf, id) is Some(name) else { return None }
+      Some(name)
+    }
+    out.push({ axes: indices.map(k => axes[k].tag.to_string()), name, })
   }
   Some(out)
 }
@@ -296,8 +332,8 @@ priv struct Fvar {
   mins : Array[Int32]
   defaults : Array[Int32]
   maxs : Array[Int32]
-  /// Each named instance's subfamily name ID and coordinates.
-  instances : Array[(UInt16, Array[Int32])]
+  /// Each named instance's coordinates.
+  instances : Array[Array[Int32]]
 }
 
 ///|
@@ -349,13 +385,12 @@ fn Fvar::parse(fvar : BytesView) -> Fvar? {
   let instances = []
   for i in 0..<instance_count {
     let at = instances_at + i * instance_size
-    guard u16(at) is Some(subfamily) else { return None }
     let coords = []
     for k in 0..<axis_count {
       guard fixed(at + 4 + 4 * k) is Some(c) else { return None }
       coords.push(c)
     }
-    instances.push((subfamily.to_uint16(), coords))
+    instances.push(coords)
   }
   Some({ tags, mins, defaults, maxs, instances, })
 }
@@ -375,10 +410,8 @@ fn Fvar::coords(self : Fvar, set : Array[(String, Double)]) -> Array[Int32] {
 }
 
 ///|
-/// A named instance of a variable font: its subfamily's name ID, and its
-/// axes' tags and coordinates.
+/// A named instance of a variable font: its axes' tags and coordinates.
 priv struct NamedInstance {
-  subfamily : UInt16
   tags : Array[String]
   coords : Array[Double]
 }
@@ -391,11 +424,10 @@ fn Fvar::instance(self : Fvar, coords : Array[Int32]) -> NamedInstance? {
   let find = (coords : Array[Int32]) => {
     self.instances
     .iter()
-    .find_first(instance => instance.1 == coords)
+    .find_first(instance => instance == coords)
     .map(instance => {
-      subfamily: instance.0,
       tags: self.tags,
-      coords: instance.1.map(c => c.to_double() / 65536.0),
+      coords: instance.map(c => c.to_double() / 65536.0),
     })
   }
   let defaults = coords.mapi((k, c) => {
@@ -407,6 +439,16 @@ fn Fvar::instance(self : Fvar, coords : Array[Int32]) -> NamedInstance? {
   })
   match find(defaults) {
     Some(instance) => Some(instance)
-    None => find(coords)
+    None =>
+      match find(coords) {
+        Some(instance) => Some(instance)
+        // The default instance is named even without a record of its own.
+        None if defaults == self.defaults || coords == self.defaults =>
+          Some({
+            tags: self.tags,
+            coords: self.defaults.map(c => c.to_double() / 65536.0),
+          })
+        None => None
+      }
   }
 }

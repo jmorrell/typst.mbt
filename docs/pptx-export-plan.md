@@ -494,16 +494,21 @@ XML.
     table (`STAT`) gives the instance's coordinates, in its axis order and
     less the elidable ones, a weight of 400 or 700 and italic, which are
     `b`/`i` ("Cantarell Light", "Bahnschrift SemiCondensed" bold, "Fraunces
-    9pt SemiBold"); without a style table, the instance's own name less
-    those words. A value of several axes (format 4) names them together,
-    the most specific first; another axis takes its own value, else the
-    range that holds it, else no name. Coordinates are those shaping uses:
-    on the font's axes, clamped to their ranges; the optical size counts
-    at its default where an instance has it, as PowerPoint does not set
-    it by size, else at Typst's. Names are in English where the font has
-    them. Other coordinates take the nearest of regular and bold (bold
-    from a `wght` of 600; italic from `ital` or `slnt`): the named
-    instance there, else the default instance's family, and warn at
+    9pt SemiBold"). A value of several axes (format 4) names them
+    together, the most specific first, unless it names a weight or italic
+    that is a flag; another axis takes its own value, else the range whose
+    nominal value it is, else a range that holds it, else no name; an axis
+    the font does not vary on is at the one value the table gives it. Ties
+    keep the table's order. The default instance is named without a
+    record of its own. Without a style table only the default instance
+    is, as Windows lists only it, and a weight other than 400 and 700
+    needs a name (Roboto Flex names no weight of 1000). Coordinates are
+    those shaping uses: on the font's axes, clamped to their ranges; the
+    optical size counts at its default where an instance has it, as
+    PowerPoint does not set it by size, else at Typst's. Names are in
+    English where the font has them. Other coordinates take regular or
+    bold (bold from a `wght` of 600; italic from `ital` or `slnt`): the
+    named instance there, else the default instance's family, and warn at
     weights other than 400 and 700. Known limits: GDI names stop
     at 31 characters ("Source Serif 4 Variable Semibold" is 32), and how
     PowerPoint resolves an instance's legacy family, on Windows and on

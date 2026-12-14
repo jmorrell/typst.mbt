@@ -453,7 +453,7 @@ test "a variable font's named instances keep their legacy families" {
       [
         "Cantarell-VF.otf", "SourceSerif4Variable-Roman.otf", "SourceSerif4Variable-Italic.otf",
         "MonaSansVF[wdth,wght,opsz,ital].ttf", "Fraunces[SOFT,WONK,opsz,wght].ttf",
-        "RobotoFlex-VariableFont_GRAD,XOPQ,XTRA,YOPQ,YTAS,YTDE,YTFI,YTLC,YTUC,opsz,slnt,wdth,wght.ttf",
+        "Fraunces-Italic[SOFT,WONK,opsz,wght].ttf", "RobotoFlex-VariableFont_GRAD,XOPQ,XTRA,YOPQ,YTAS,YTDE,YTFI,YTLC,YTUC,opsz,slnt,wdth,wght.ttf",
       ],
       (
         #|#set text(font: "Cantarell")
@@ -471,10 +471,14 @@ test "a variable font's named instances keep their legacy families" {
         #|#text(stretch: 75%)[Condensed] #text(size: 72pt, stretch: 75%)[Display]
         #|
         #|#set text(font: "Fraunces", size: 11pt)
-        #|#text(weight: 600)[SemiBold]
+        #|#text(weight: 600)[SemiBold] #text(weight: 600, style: "italic")[SemiBold Italic]
         #|
         #|#set text(font: "Roboto Flex")
         #|#text(weight: 600)[SemiBold] #text(weight: 450, variations: (slnt: 5))[Upright] #text(weight: 650)[Bold]
+        #|
+        #|#text(variations: (wght: 1000))[ExtraBlack]
+        #|
+        #|#text(font: "Mona Sans", weight: 200, size: 20pt, variations: (opsz: 0))[Default]
       ),
     )
     is Some(faces) else {
@@ -503,9 +507,13 @@ test "a variable font's named instances keep their legacy families" {
       #|Mona Sans VF Display
       #|Mona Sans VF Condensed Display
       #|Fraunces 9pt SemiBold
+      #|Fraunces 9pt
+      #|Fraunces 9pt SemiBold +i
       #|Roboto Flex SemiBold
       #|Roboto Flex
       #|Roboto Flex +b
+      #|Roboto Flex +b
+      #|Mona Sans VF Display ExtraLight
       #|warning: PowerPoint shows a variable font only at its named instances
     ),
   )

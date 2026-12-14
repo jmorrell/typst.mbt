@@ -56,7 +56,7 @@ test "a variable font's named instance is the one its variations select" {
     match Fvar::parse(fvar[:]).bind(fvar => fvar.instance(fvar.coords(set))) {
       Some(i) => {
         let coords = i.coords.map(c => c.to_string()).join("/")
-        "\{i.subfamily} at \{coords}"
+        "at \{coords}"
       }
       None => "none"
     }
@@ -74,7 +74,9 @@ test "a variable font's named instance is the one its variations select" {
       // Within the axis's range.
       pick(fvar, [("wght", 1200.0), ("opsz", 30.0)]),
     ].join(", "),
-    content="303 at 600/20, 302 at 400/20, none, 303 at 600/20, 304 at 1000/30",
+    content=(
+      #|at 600/20, at 400/20, none, at 600/20, at 1000/30
+    ),
   )
   // No instance at the default optical size: Typst's.
   let display = fvar_of([("wght", 400.0), ("opsz", 0.0)], [
@@ -83,7 +85,9 @@ test "a variable font's named instance is the one its variations select" {
   ])
   inspect(
     pick(display, [("wght", 600.0), ("opsz", 20.0)]),
-    content="301 at 600/20",
+    content=(
+      #|at 600/20
+    ),
   )
   // A table cut short, with no axes or of another version has none.
   inspect(
@@ -100,5 +104,17 @@ test "a variable font's named instance is the one its variations select" {
       ),
     ].join(", "),
     content="none, none, none, none",
+  )
+  // The default instance is named without a record of its own.
+  let light = fvar_of([("wght", 200.0)], [(300, [400.0])])
+  inspect(
+    [
+      pick(light, []),
+      pick(light, [("wght", 400.0)]),
+      pick(light, [("wght", 300.0)]),
+    ].join(", "),
+    content=(
+      #|at 200, at 400, none
+    ),
   )
 }

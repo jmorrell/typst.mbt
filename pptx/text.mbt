@@ -1434,7 +1434,7 @@ fn Collector::item(
     self.warnings.once(
       span,
       "PowerPoint shows a variable font only at its named instances",
-      hint="the text uses the nearest of regular and bold",
+      hint="the text is regular below a weight of 600, else bold",
     )
   }
   let lang = match text.region {
