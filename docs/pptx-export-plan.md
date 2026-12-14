@@ -452,13 +452,17 @@ XML.
     line's start, never past the box's edge.
   - RTL paragraphs set `rtl="1"` and swap left and right.
 - **Line breaks.**
-  - A break the text shows (after a space, soft hyphen, hyphen or
+  - A break that layout made mandatory (a `\`, a newline: the line's
+    `Mark::Line` says so) is forced, whatever the text shows: such a line
+    is often full (a box as wide as its widest line, a larger word
+    next), and PowerPoint, setting the text a little wider, would wrap it
+    elsewhere. Otherwise, a break the text shows (after a space, soft hyphen, hyphen or
     zero-width space) is soft. So is a break where the text has a line
     break opportunity (UAX #14, as between ideographs) or an equation goes
     on, and that either follows a full line in a justified paragraph or
     comes where the next line's first segment, up to its first break
     opportunity across items, would not have fitted. Any other break is
-    forced (`<a:br>`), with the spaces before it dropped: a `\` takes the
+    forced (`<a:br>`). A forced break drops the spaces before it: a `\` takes the
     space before it along, so letters meet where Typst was told to break.
   - Whether the next word would have fitted is measured as PowerPoint sets
     the line: spaces whole, no hanging punctuation, and the space before

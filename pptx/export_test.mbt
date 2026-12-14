@@ -1910,3 +1910,52 @@ test "a list item is on its label's side" {
     ),
   )
 }
+
+///|
+test "a forced break stays where the next word would not have fitted" {
+  // Layout marks the lines that a mandatory break ends: such a line is
+  // full (its box is as wide as its widest line, or the next word is
+  // larger) and its text could break there, yet PowerPoint, setting text
+  // a little wider, must not wrap it elsewhere. A line that wraps in
+  // Typst keeps wrapping.
+  let show = (markup : String) => {
+    let (deck, _, _) = export_markup(markup)
+    guard deck is Some(deck) else { return "no deck" }
+    let xml = slide_xml(deck, 0)
+    let pars = xml
+      .split("<a:p>")
+      .drop(1)
+      .map(p => {
+        let text = StringBuilder()
+        for piece in p.split("<a:t>").drop(1) {
+          let piece = piece.to_owned()
+          text.write_string(
+            between("<" + piece, "<", "</a:t>").replace_all(old="<", new=""),
+          )
+          if piece.contains("<a:br>") {
+            text.write_string("|")
+          }
+        }
+        text.to_string()
+      })
+      .filter(t => t != "")
+      .collect()
+    let wrap = between(xml, "wrap=\"", "\"")
+    "\{wrap}: \{pars.join(" / ")}"
+  }
+  inspect(
+    [
+      "#set text(lang: \"ja\", size: 20pt)\n#box[東京都 \\ 大阪府 \\ 京都府]",
+      "#box[Alpha \\ Gamma \\ Delta]", "#align(center, text(size: 40pt)[Thank you! \\ #text(size: 0.6em)[Questions?]])",
+      "#set page(width: 200pt)\nA paragraph that wraps over more than one line by itself.",
+    ]
+    .map(show)
+    .join("\n"),
+    content=(
+      #|none: 東京都|大阪府|京都府
+      #|square: Alpha|Gamma|Delta
+      #|square: Thank you!|Questions?
+      #|square: A paragraph that wraps over more than one line by itself.
+    ),
+  )
+}

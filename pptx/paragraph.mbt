@@ -758,7 +758,8 @@ fn analyse(
   let ends = extents.map(end_of)
   let shown = lines.mapi((i, line) => {
     line.shows_break() &&
-    !(i + 1 < lines.length() && rows_apart(line, next_start(lines, i + 1)))
+    !(i + 1 < lines.length() &&
+    (rows_apart(line, next_start(lines, i + 1)) || forced(lines, i)))
   })
   let stretched = lines[:n - 1].iter().any(Line::stretched)
   let centred = if lines[0].items[0].ctx.display {
@@ -1398,7 +1399,18 @@ fn next_start(lines : Array[Line], i : Int32) -> ArrayView[Item] {
 /// text shows the break, or has a break opportunity there.
 fn can_break(lines : Array[Line], i : Int32) -> Bool {
   let next = next_start(lines, i + 1)
-  !rows_apart(lines[i], next) && (lines[i].shows_break() || breakable(lines, i))
+  !rows_apart(lines[i], next) &&
+  !forced(lines, i) &&
+  (lines[i].shows_break() || breakable(lines, i))
+}
+
+///|
+/// Whether layout broke line `i` of a paragraph by a mandatory break (a
+/// forced break or a newline, `MarkedLine::mandatory`): PowerPoint must
+/// break there too, though the next word would not have fitted either, or
+/// the text shows a break opportunity, and never wrap elsewhere instead.
+fn forced(lines : Array[Line], i : Int32) -> Bool {
+  marked_lines(lines[i], lines[i + 1]) is Some((line, _)) && line.mandatory
 }
 
 ///|
@@ -1421,7 +1433,7 @@ fn breakable(lines : Array[Line], i : Int32) -> Bool {
   let line = lines[i]
   let next = next_start(lines, i + 1)
   guard next is [first, ..] else { return false }
-  if rows_apart(line, next) {
+  if rows_apart(line, next) || forced(lines, i) {
     return false
   }
   let end = line.logical[line.logical.length() - 1]
