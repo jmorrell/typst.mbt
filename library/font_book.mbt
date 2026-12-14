@@ -358,79 +358,11 @@ fn distance(info : FontInfo, variant : FontVariant) -> (Int32, Ratio, Int32) {
 ///|
 /// How many words the two strings share in their prefix.
 fn shared_prefix_words(left : String, right : String) -> Int32 {
-  let l = unicode_words(left)
-  let r = unicode_words(right)
+  let l = @unicode.unicode_words(left)
+  let r = @unicode.unicode_words(right)
   let mut n = 0
   while n < l.length() && n < r.length() && l[n] == r[n] {
     n += 1
   }
   n
-}
-
-///|
-/// The words of a string (`unicode-segmentation`'s `unicode_words`).
-///
-/// TODO: This implements the UAX #29 word rules for ASCII text (letters,
-/// digits, `_`, and the mid-word punctuation `.`, `'`, `:`, `,`, `;`); other
-/// alphanumeric characters are treated as letters. A full port needs the
-/// `Word_Break` property table in `unicode/`.
-fn unicode_words(s : String) -> Array[String] {
-  let chars = s.to_array()
-  let n = chars.length()
-  let kind = (c : Char) => {
-    if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
-      1 // ALetter
-    } else if c >= '0' && c <= '9' {
-      2 // Numeric
-    } else if c == '_' {
-      3 // ExtendNumLet
-    } else if c == ':' {
-      4 // MidLetter
-    } else if c == '.' || c == '\'' {
-      5 // MidNumLet / Single_Quote
-    } else if c == ',' || c == ';' {
-      6 // MidNum
-    } else if c.to_int() > 0x7f && @unicode.is_alphanumeric(c) {
-      1
-    } else {
-      0 // Other
-    }
-  }
-  let words = []
-  let mut i = 0
-  while i < n {
-    let start = i
-    let k = kind(chars[i])
-    if k == 1 || k == 2 || k == 3 {
-      i += 1
-      while i < n {
-        let prev = kind(chars[i - 1])
-        let cur = kind(chars[i])
-        if cur == 1 || cur == 2 || cur == 3 {
-          i += 1
-          continue
-        }
-        // WB6/7 and WB11/12: letters/numbers joined by mid punctuation.
-        if i + 1 < n {
-          let next = kind(chars[i + 1])
-          if prev == 1 && next == 1 && (cur == 4 || cur == 5) {
-            i += 2
-            continue
-          }
-          if prev == 2 && next == 2 && (cur == 5 || cur == 6) {
-            i += 2
-            continue
-          }
-        }
-        break
-      }
-      let word = String::from_array(chars[start:i].to_owned())
-      if word.any(c => @unicode.is_alphanumeric(c)) {
-        words.push(word)
-      }
-    } else {
-      i += 1
-    }
-  }
-  words
 }
