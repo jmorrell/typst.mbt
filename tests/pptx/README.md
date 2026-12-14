@@ -23,6 +23,7 @@ a difference points at it.
 | `outline.typ` | 1: Typst's outline, three levels, numbered; 2: entries made as touying makes them, a box of `repeat[.]` filling each line; 3: the headings |
 | `lines.typ` | 1–3: twelve-line paragraphs pitched 14.45, 15.71 and 16.55pt, which PowerPoint rounds to whole points; 4–8: `x`, `x^2`, `1/2`, `(x)` and a sum as display equations between two lines of text; 9: a table whose rows are too low for PowerPoint's lines; 10: text at the bottom and the middle of rows taller than it |
 | `raised.typ` | 1: subscripts, superscripts, a footnote marker and a synthesized superscript in one paragraph; 2: words raised and lowered by `text(baseline:)`, set on the line's baseline; 3: a line all raised, and a fraction in a raised box between two lines |
+| `sizes.typ` | 1: a 48pt line between two 14pt ones; 2: four lines at 14, 32, 14 and 20pt: relative spacing, each line spaced by its own text |
 
 The fixtures name Office fonts, which CI doesn't have, so they stay out of
 `pptx_validate.sh` (an unknown font is a warning there).

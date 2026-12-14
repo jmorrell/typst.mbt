@@ -6257,3 +6257,42 @@ test "shaping's offsets, shifts apart, a shifted piece set apart" {
     ),
   )
 }
+
+///|
+test "lines of mixed sizes are spaced by their own text" {
+  // Exact spacing gives every line one pitch, which a line of larger text
+  // would overlap: relative spacing, where it sets the lines nearer
+  // Typst's baselines (`mixed_sizes`, `lines_spread`).
+  let page = "#set page(width: 300pt, height: 300pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "Revenue \\\n#text(48pt)[TOTAL] \\\nForecast") +
+    boxes(page + "Revenue \\\n#text(48pt)[TOTAL] \\\nForecast \\\nNext") +
+    boxes(page + "Revenue \\\nForecast \\\n#text(48pt)[TOTAL]"),
+    content=(
+      #|box 10,-1.5 280x84
+      #|  par left spacing 14.39 as 100%
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|box 10,-1.5 280x97.2
+      #|  par left spacing 14.39 as 100%
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Next" Libertinus Serif 11 #000000 en
+      #|box 10,4.64 280x84
+      #|  par left spacing 14.39 as 100%
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|
+    ),
+  )
+}

@@ -1155,15 +1155,9 @@ fn analyse(
   } else {
     rows.length()
   }
-  let percent = if display {
-    Some(100.0)
-  } else if pieces.iter().any(p => p is Math(_, _)) {
-    // Text lines keep Typst's pitch; a line with a taller equation
-    // grows, never shrinks into the line above. PowerPoint grows a line
-    // to its equations before spacing it (`set_lines`), so Typst's pitch
-    // between lines one of which an equation made taller is too much: of
-    // the percentages up to it, the one that sets the lines nearest
-    // Typst's baselines.
+  // Of the percentages up to Typst's widest step, the one that sets the
+  // lines nearest Typst's baselines (`nearest_percent`).
+  let relative = () => {
     // PowerPoint spaces each line by its own text: the line of the
     // smallest text needs the most to keep Typst's pitch, an empty one too.
     let least = math.fold(init=size, (m, line) => {
@@ -1189,14 +1183,32 @@ fn analyse(
       })
     let most = @cmp.maximum(100.0, widest / (single_line_em * least) * 100.0)
     let typst = lines.map(line => line.y - lines[0].y)
-    Some(nearest_percent(typst, math, spans, empties, spacing, most))
+    nearest_percent(typst, math, spans, empties, spacing, most)
+  }
+  let percent = if display {
+    Some(100.0)
+  } else if pieces.iter().any(p => p is Math(_, _)) {
+    // Text lines keep Typst's pitch; a line with a taller equation
+    // grows, never shrinks into the line above. PowerPoint grows a line
+    // to its equations before spacing it (`set_lines`), so Typst's pitch
+    // between lines one of which an equation made taller is too much.
+    Some(relative())
+  } else if mixed_sizes(math) {
+    // Exact spacing gives every line one pitch, which a line of larger
+    // text overlaps: PowerPoint spaces a line by its own text where the
+    // spacing is relative. Whichever sets the lines nearer Typst's.
+    let percent = relative()
+    if lines_spread(lines, math, spans, empties, spacing, Some(percent)) <
+      lines_spread(lines, math, spans, empties, spacing, None) -
+      position_tolerance {
+      Some(percent)
+    } else {
+      None
+    }
   } else {
     None
   }
-  let pitch = match percent {
-    Some(_) => spacing
-    None => @cmp.maximum(1.0, whole_points(spacing))
-  }
+  let pitch = exact_pitch(spacing, percent)
   // PowerPoint spaces its lines alike, and Typst's are not quite (exact
   // spacing in whole points, lines grown by equations): the errors are
   // spread least, as much above as below (`nearest_percent`).
@@ -2147,6 +2159,52 @@ fn item_ink(item : Item) -> (Double, Double)? {
       item.y + @cmp.maximum(a, b) * item.scale,
     ),
   )
+}
+
+///|
+/// The pitch of a paragraph's lines in PowerPoint: Typst's, in whole
+/// points where it is exact (`whole_points`).
+fn exact_pitch(spacing : Double, percent : Double?) -> Double {
+  match percent {
+    Some(_) => spacing
+    None => @cmp.maximum(1.0, whole_points(spacing))
+  }
+}
+
+///|
+/// Whether a paragraph's lines are of text of different sizes (by more
+/// than 5%), empty lines left out.
+fn mixed_sizes(math : Array[LineMath]) -> Bool {
+  let sizes = math.filter(line => line.largest > 0.0).map(line => line.largest)
+  guard sizes is [first, ..] else { return false }
+  let least = sizes.fold(init=first, @cmp.minimum)
+  let most = sizes.fold(init=first, @cmp.maximum)
+  most > least * 1.05
+}
+
+///|
+/// How far apart, at most, the errors of a paragraph's baselines are when
+/// PowerPoint sets its lines spaced `spacing` apart or at `percent`
+/// (`set_lines`), against Typst's.
+fn lines_spread(
+  lines : Array[Line],
+  math : Array[LineMath],
+  spans : Array[Int32],
+  empties : Array[Double],
+  spacing : Double,
+  percent : Double?,
+) -> Double {
+  let set = set_lines(
+    math,
+    spans,
+    empties,
+    exact_pitch(spacing, percent),
+    percent,
+  )
+  let errors = lines.mapi((i, line) => line.y - lines[0].y - set.baselines[i])
+  let least = errors.fold(init=@double.infinity, @cmp.minimum)
+  let most = errors.fold(init=-@double.infinity, @cmp.maximum)
+  most - least
 }
 
 ///|
