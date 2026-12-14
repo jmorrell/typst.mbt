@@ -326,3 +326,41 @@ test "the spacing search finds what trying every percentage finds" {
     assert_eq((found * 1000.0).round().to_int(), best)
   }
 }
+
+///|
+test "empty lines between all the lines keep Typst's baselines" {
+  // Every gap holds an empty line (`marked_span`): the pitch is a gap's
+  // share of a line, and PowerPoint's lines, empty ones too, are a pitch
+  // apart.
+  let cases = [
+    "A \\ \\ B \\ \\ C", "#set par(leading: 1.5em)\nA \\ \\ B", "#set text(size: 16pt)\n#text(size: 32pt)[Result] \\ \\ Next",
+  ]
+  let out = StringBuilder()
+  for markup in cases {
+    let (document, plan) = planned(
+      "#set page(width: 300pt, height: 300pt, margin: 10pt)\n" + markup,
+    )
+    let typst = typst_baselines(document)
+    guard plan.slides[0].shapes is [shape] && shape.text() is Some(text) else {
+      fail("one text box")
+    }
+    guard text.paragraphs is [par] else { fail("one paragraph") }
+    let pitch = par.line_spacing
+    let top = text.y.to_double() / emu_per_pt
+    let most = typst
+      .mapi((k, y) => {
+        (top + exact_above(pitch) + (2 * k).to_double() * pitch - y).abs()
+      })
+      .fold(init=0.0, @cmp.maximum)
+    out.write_string("\{typst.length()} lines, \{most < 1.0}\n")
+  }
+  inspect(
+    out.to_string(),
+    content=(
+      #|3 lines, true
+      #|2 lines, true
+      #|2 lines, true
+      #|
+    ),
+  )
+}

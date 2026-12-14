@@ -4130,13 +4130,13 @@ test "a tall inline equation is no empty line" {
       #|    <br>
       #|    inline "𝑎; 𝑏; 𝑐; 𝑑; 𝑒" NewComputerModernMath 11 #000000 en
       #|box 10,7.21 180x71.87
-      #|  par left spacing 14.39 as 101.29%
+      #|  par left spacing 21.43 as 101.29%
       #|    "A" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    <br>
       #|    inline "𝑎; 𝑏; 𝑐; 𝑑; 𝑒" NewComputerModernMath 11 #000000 en
       #|box 70.87,64.6 12.68x79.79 nowrap
-      #|  par left spacing 26.66 as 107.71%
+      #|  par left spacing 26.41 as 107.71%
       #|    inline "𝑎/𝑏" NewComputerModernMath 20 #000000 en
       #|    <br>
       #|    <br>
@@ -4737,11 +4737,12 @@ test "lines in an inline box that are not where it is" {
 
 ///|
 test "a paragraph's line in the next column at the same height" {
-  // Each column holds one line (`split_at_leaps`).
+  // Each column holds one line (`split_at_leaps`), the second lower with
+  // larger text, but not below the first.
+  let page = "#set page(width: 300pt, height: 90pt, margin: (x: 10pt, y: 36pt), columns: 2)\n"
   inspect(
-    boxes(
-      "#set page(width: 300pt, height: 90pt, margin: (x: 10pt, y: 36pt), columns: 2)\nLeft $x$ \\ Right $y$",
-    ),
+    boxes(page + "Left $x$ \\ Right $y$") +
+    boxes(page + "Left $x$ \\ #text(size: 16pt)[Right $y$]"),
     content=(
       #|box 10,32.72 280x14.39
       #|  par left spacing 14.39 as 109%
@@ -4751,6 +4752,14 @@ test "a paragraph's line in the next column at the same height" {
       #|  par left spacing 14.39 as 109% indent 145.6
       #|    "Right " Libertinus Serif 11 #000000 en
       #|    inline "𝑦" NewComputerModernMath 11 #000000 en
+      #|box 10,32.72 280x14.39
+      #|  par left spacing 14.39 as 109%
+      #|    "Left " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|box 10,31.23 280x20.93
+      #|  par left spacing 20.93 as 109% indent 145.6
+      #|    "Right " Libertinus Serif 16 #000000 en
+      #|    inline "𝑦" NewComputerModernMath 16 #000000 en
       #|
     ),
   )
@@ -4770,13 +4779,13 @@ test "layout tells how many empty lines are between" {
     ),
     content=(
       #|box 10,1.78 200x76.8
-      #|  par left spacing 41.86 as 100%
+      #|  par left spacing 21.13 as 100%
       #|    "Result" Libertinus Serif 32 #000000 en
       #|    <br>
       #|    <br>
       #|    "Next " Libertinus Serif 16 #000000 en
       #|    inline "𝑥" NewComputerModernMath 16 #000000 en
-      #|box 10,1.18 200x105.6
+      #|box 10,5.98 200x96
       #|  par left spacing 26.19 as 100%
       #|    "Intro " Libertinus Serif 16 #000000 en
       #|    inline "𝑥" NewComputerModernMath 16 #000000 en

@@ -682,7 +682,7 @@ fn commit(
     let y = top - frame.baseline()
     output.push_frame(@library.Point::new(x, y), frame)
   }
-  output.push(@library.Point::with_x(width), Mark(End(Line(index))))
+  output.push(@library.Point::new(width, top + bottom), Mark(End(Line(index))))
   output
 }
 

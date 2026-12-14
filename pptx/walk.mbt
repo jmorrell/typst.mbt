@@ -44,6 +44,10 @@ priv struct PageModel {
   /// drawing order, outermost first, as a paragraph in an inline box has
   /// lines in its line. Empty for an item on none (a display equation's).
   lines : Array[Array[MarkedLine]]
+  /// How tall each paragraph line on the page is, by its paragraph and its
+  /// index (`MarkedLine`), from the corners its marks are at: an empty
+  /// line's extent is its text's top and bottom edges.
+  heights : Map[(Int32, Int32), Double]
 }
 
 ///|
@@ -92,8 +96,10 @@ priv struct Walker {
   /// number open (a numbering may hold a numbered equation): they are not
   /// the number's, and go on after it.
   beside_number : Array[Array[(@library.Location?, Block)]]
-  /// The paragraph lines open, outermost first.
+  /// The paragraph lines open, outermost first, with where their tops are
+  /// on the page.
   open_lines : Array[MarkedLine]
+  line_tops : Array[Double]
   /// The paragraphs that a next line may go on, at each depth of lines:
   /// their ids, and their last lines' indices.
   pars : Array[Array[(Int32, Int32)]]
@@ -111,6 +117,8 @@ priv struct Walker {
   /// The paragraph lines of each item drawn on the current page
   /// (`PageModel::lines`).
   lines : Array[Array[MarkedLine]]
+  /// `PageModel::heights` of the current page.
+  heights : Map[(Int32, Int32), Double]
 }
 
 ///|
@@ -127,6 +135,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     between: Map([]),
     beside_number: [],
     open_lines: [],
+    line_tops: [],
     pars: [],
     anchoring: false,
     groups_in_line: 0,
@@ -134,6 +143,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     line_count: 0,
     par_count: 0,
     lines: [],
+    heights: Map([]),
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -161,6 +171,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         links: links.on(index),
         pdfpc: walker.pdfpc.copy(),
         lines: walker.lines.copy(),
+        heights: walker.heights.copy(),
       }
     })
     .collect()
@@ -179,6 +190,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.drawn = 0
   self.pdfpc.clear()
   self.open_lines.clear()
+  self.line_tops.clear()
   self.pars.clear()
   self.anchoring = false
   self.groups_in_line = 0
@@ -186,6 +198,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.line_count = 0
   self.par_count = 0
   self.lines.clear()
+  self.heights.clear()
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -298,9 +311,16 @@ fn Walker::visit_frame(
       Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
       // A paragraph's lines tell which items share one; they are no block,
       // as tags may span them.
-      Mark(Start(Line(index))) => self.start_line(index)
+      Mark(Start(Line(index))) => {
+        self.line_tops.push(page_y(region, pos))
+        self.start_line(index)
+      }
       Mark(End(Line(_))) => {
-        self.open_lines.pop() |> ignore
+        // The mark is at the line's bottom, the start at its top.
+        if (self.open_lines.pop(), self.line_tops.pop())
+          is (Some(line), Some(top)) {
+          self.heights[(line.par, line.index)] = (page_y(region, pos) - top).abs()
+        }
         self.groups_in_line = self.groups_outside.pop().unwrap_or(0)
         // A paragraph laid out in the line's own frame (a math text) is an
         // item of it; in an item, its other lines are not where it is.
@@ -440,11 +460,19 @@ fn Walker::visit_detached(
 }
 
 ///|
+/// Where a point of a frame in a region is on the page, from the top.
+fn page_y(region : Region, pos : @library.Point) -> Double {
+  let ts = region.ts
+  ts.ky.get() * pos.x.to_pt() + ts.sy.get() * pos.y.to_pt() + ts.ty.to_pt()
+}
+
+///|
 /// Start a line of a paragraph. A paragraph's first line starts it; a next
 /// line goes on with the latest paragraph at its depth whose last line is
-/// the one before it, as lines of other paragraphs may come between (a
-/// paragraph flowing into the next column past a footnote's). A box's
-/// paragraphs are in one line.
+/// the one before it, as lines of other paragraphs may come between (line
+/// numbers that layout adds after a column's lines). A float's or a
+/// footnote's paragraphs are their own (`visit_detached`); a box's are in
+/// one line.
 fn Walker::start_line(self : Walker, index : Int32) -> Unit {
   let depth = self.open_lines.length()
   while self.pars.length() <= depth {

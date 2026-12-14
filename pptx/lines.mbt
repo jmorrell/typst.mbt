@@ -94,6 +94,9 @@ priv struct Line {
   /// first (`PageModel::lines`): its first item's that is on one, not a
   /// list item's label.
   mut marked : Array[MarkedLine]
+  /// How tall the empty lines after the line are, where layout tells
+  /// (`PageModel::heights`): their text's top and bottom edges.
+  mut empty_heights : Array[Double]
 }
 
 ///|
@@ -129,18 +132,25 @@ fn anchored(lines : Array[MarkedLine], k : Int32) -> Bool {
 }
 
 ///|
-/// How many lines of their paragraph layout set from one line to the next
-/// (`Line::marked`): one, or more with empty lines between. `None` where
-/// layout does not tell: the lines are of paragraphs apart.
-fn marked_span(a : Line, b : Line) -> Int32? {
+/// The lines of one paragraph that layout set two lines on (`Line::marked`),
+/// one after the other or with empty lines between; `None` where layout
+/// does not tell: the lines are of paragraphs apart.
+fn marked_lines(a : Line, b : Line) -> (MarkedLine, MarkedLine)? {
   for k in 0..<@cmp.minimum(a.marked.length(), b.marked.length()) {
     let (la, lb) = (a.marked[k], b.marked[k])
     guard la.par == lb.par else { return None }
     if la.id != lb.id {
-      return if lb.index > la.index { Some(lb.index - la.index) } else { None }
+      return if lb.index > la.index { Some((la, lb)) } else { None }
     }
   }
   None
+}
+
+///|
+/// How many lines of their paragraph layout set from one line to the next:
+/// one, or more with empty lines between (`marked_lines`).
+fn marked_span(a : Line, b : Line) -> Int32? {
+  marked_lines(a, b).map(pair => pair.1.index - pair.0.index)
 }
 
 ///|
@@ -161,6 +171,7 @@ fn split_lines(
   rooms : Array[Room],
   rules : Array[Rule],
   par_lines : Array[Array[MarkedLine]],
+  heights : (Int32, Int32) -> Double?,
 ) -> Array[Line] {
   let lines : Array[Line] = []
   // The pieces the last line has, and where each piece starts.
@@ -199,6 +210,7 @@ fn split_lines(
           spacing: [],
           bare: [],
           marked: [],
+          empty_heights: [],
         })
       }
     }
@@ -216,6 +228,16 @@ fn split_lines(
       .map(lines_of)
       .find_first(marked => !marked.is_empty())
       .unwrap_or([])
+  }
+  for i in 1..<lines.length() {
+    if marked_lines(lines[i - 1], lines[i]) is Some((a, b)) {
+      let empty = Array::makei(b.index - a.index - 1, k => {
+        heights(a.par, a.index + 1 + k)
+      })
+      if empty.iter().all(h => h is Some(_)) {
+        lines[i - 1].empty_heights = empty.map(h => h.unwrap_or(0.0))
+      }
+    }
   }
   // A room is on the line that holds the items of its piece. A hidden
   // piece of a display equation is on its row's line; a row that is all
@@ -953,24 +975,28 @@ fn char_at(text : String, offset : Int32) -> Char? {
 
 ///|
 /// The distance between the baselines of a paragraph's lines, how many
-/// lines each gap between them spans, and which line's text size its empty
-/// lines are at: 0 for the line above, 1 for the one below.
+/// lines each gap between them spans, which line's text size its empty
+/// lines are at (0 for the line above, 1 for the one below), and the size
+/// they are at where layout tells.
 ///
 /// Typst puts the leading between the lines' extents: a gap is the
 /// extent of the line above below its baseline, the leading, and the
 /// extent of the line below above its baseline, its text's top edge
 /// (`top_edge`) or its equations' rooms beyond it (`equation_growth`). A
 /// forced break onto an empty line adds a leading and the empty line's top
-/// edge, at the size of the text at the break: the line's above or below.
-/// The leading is the least of the gaps less the next line's extent; a
-/// paragraph of two lines takes Typst's default instead, 0.65em of its
-/// largest text, as there is nothing else to tell a wide leading from an
-/// empty line.
+/// edge, at the size of the text at the break. Where the lines are of one
+/// paragraph, layout tells how many lines a gap spans and how tall its
+/// empty lines are (`marked_span`, `Line::empty_heights`), and so the
+/// leading and their size. Else the empty lines are at the size of the
+/// line above or below, the leading is the least of the gaps less the next
+/// line's extent, and a paragraph of two lines takes Typst's default, 0.65em
+/// of its largest text, as there is nothing else to tell a wide leading
+/// from an empty line.
 fn line_spacing(
   lines : Array[Line],
   single : Double,
   sizes : Map[Int32, Double],
-) -> (Double, Array[Int32], Array[Int32]) {
+) -> (Double, Array[Int32], Array[Int32], Array[Double?]) {
   let growth = lines.map(line => equation_growth(line, sizes))
   let edges = lines.map(line => top_edge(line, sizes))
   // Each gap without the extents of the lines beside it: its leading, and
@@ -989,8 +1015,21 @@ fn line_spacing(
     .filter(entry => entry.1 >= 0.0 && pick(entry.0))
     .fold(init=@double.infinity, (m, entry) => @cmp.minimum(m, entry.1))
   }
-  // The leading: the least gap of lines one after the other, else of any.
-  let leading = least(i => known[i] is Some(1))
+  // The leading: the least gap of lines one after the other, or of lines
+  // with empty lines of known heights between, less them; else of any.
+  let leading = rests
+    .iter()
+    .mapi((i, rest) => {
+      match known[i] {
+        Some(1) => rest
+        Some(span) if lines[i].empty_heights.length() == span - 1 =>
+          (rest - lines[i].empty_heights.fold(init=0.0, (s, h) => s + h)) /
+          span.to_double()
+        _ => -1.0
+      }
+    })
+    .filter(leading => leading >= 0.0)
+    .fold(init=@double.infinity, @cmp.minimum)
   let leading = if !leading.is_inf() {
     leading
   } else if rests.length() >= 2 {
@@ -1053,21 +1092,52 @@ fn line_spacing(
       _ => best = Some((key, count))
     }
   }
-  // Else the smallest gap, or Typst's default for a paragraph of two lines.
-  let smallest = if lines.length() > 2 {
-    Array::makei(rests.length(), i => lines[i + 1].y - lines[i].y)
+  // Else the smallest gap a line, where layout tells or there are more
+  // than two lines, or Typst's default for a paragraph of two lines.
+  let smallest = Array::makei(rests.length(), i => {
+      if known[i] is Some(_) || lines.length() > 2 {
+        (lines[i + 1].y - lines[i].y) / spans[i].to_double()
+      } else {
+        -1.0
+      }
+    })
     .iter()
     .filter(g => g > 0.0)
     .fold(init=@double.infinity, @cmp.minimum)
-  } else {
-    @double.infinity
-  }
   let spacing = match best {
     Some((key, _)) => key.to_double() / 100.0
     None if !smallest.is_inf() => smallest
     None => single
   }
-  (spacing, spans, sides)
+  // An empty line's top edge is its text's cap height, as the line's.
+  let told = lines.mapi((i, line) => {
+    guard i < spans.length() &&
+      line.empty_heights.length() > 0 &&
+      text_face(line, sizes) is Some(cap) &&
+      cap > 0.0 else {
+      return None
+    }
+    Some(line.empty_heights[0] / cap)
+  })
+  told.truncate(spans.length())
+  (spacing, spans, sides, told)
+}
+
+///|
+/// The cap height of a line's largest text, in ems, where it has text
+/// outside equations.
+fn text_face(line : Line, sizes : Map[Int32, Double]) -> Double? {
+  let mut best : Item? = None
+  for item in line.items {
+    if item.ctx.equation == 0 && item.script == 0 {
+      match best {
+        Some(b) if text_size(sizes, b).abs() >= text_size(sizes, item).abs() =>
+          ()
+        _ => best = Some(item)
+      }
+    }
+  }
+  best.map(item => item.face.cap_height)
 }
 
 ///|
@@ -1137,13 +1207,18 @@ fn split_at_leaps(
     let equation = lines[i].items[0].ctx.equation
     let same = equation != 0 &&
       lines[i - 1].items.iter().any(item => item.ctx.equation == equation)
-    let gap = lines[i].y -
-      lines[i - 1].y -
-      equation_growth(lines[i - 1], sizes).1 -
-      equation_growth(lines[i], sizes).0
-    // A paragraph's lines go down: a line not below the one before is in
-    // the next column.
-    let up = lines[i].y <= lines[i - 1].y + position_tolerance
+    // A line's share of it, where layout tells how many lines it spans.
+    let gap = (
+        lines[i].y -
+        lines[i - 1].y -
+        equation_growth(lines[i - 1], sizes).1 -
+        equation_growth(lines[i], sizes).0
+      ) /
+      marked_span(lines[i - 1], lines[i]).unwrap_or(1).to_double()
+    // A paragraph's lines go down, their extents apart: a line whose top
+    // edge is above the one before's baseline is in the next column.
+    let up = lines[i].y - top_edge(lines[i], sizes) <
+      lines[i - 1].y - position_tolerance
     if !same && (gap > leap_lines * single || up) {
       pieces.push([lines[i]])
     } else {
@@ -1211,6 +1286,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       spacing: line.spacing.filter(mark => own(mark.0)),
       bare: line.bare.filter(room => own(room.equation)),
       marked: line.marked,
+      empty_heights: line.empty_heights,
       y: 0.0,
       equations: line.equations.filter(ink => own(ink.0)),
     }

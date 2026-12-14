@@ -851,10 +851,12 @@ fn analyse(
   } else {
     single_spacing(unit.items, sizes)
   }
-  let (spacing, spans, sides) = line_spacing(lines, single, sizes)
-  // The size of each gap's empty lines: the text of the line by which they
-  // were told (`line_spacing`).
-  let empties = sides.mapi((i, side) => math[i + side].largest)
+  let (spacing, spans, sides, told) = line_spacing(lines, single, sizes)
+  // The size of each gap's empty lines: layout's, else the text of the
+  // line by which they were told (`line_spacing`).
+  let empties = sides.mapi((i, side) => {
+    told[i].unwrap_or(math[i + side].largest)
+  })
   let spacing = if rows.length() > 1 {
     (rows[rows.length() - 1] - rows[0]) / (rows.length() - 1).to_double()
   } else {

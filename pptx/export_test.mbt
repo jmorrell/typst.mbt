@@ -1604,3 +1604,30 @@ test "an empty line's breaks are at the size it was told by" {
     ),
   )
 }
+
+///|
+test "an empty line's break is at the size layout set it at" {
+  // The empty line is at the paragraph's 16pt, the lines beside it at 24pt:
+  // its height tells (`Line::empty_heights`).
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 16pt)
+      #|Intro $x$ \ #text(size: 24pt)[Result] \ \ #text(size: 24pt)[Summary]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
+    .collect()
+  inspect(
+    sizes.join(" "),
+    content=(
+      #|1600 2400 1600 1600 2400 1600
+    ),
+  )
+}

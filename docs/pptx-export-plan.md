@@ -418,8 +418,8 @@ XML.
   - Whether the next word would have fitted is measured as PowerPoint sets
     the line: spaces whole, no hanging punctuation, and the space before
     the word.
-  - A gap of two or more line spacings is an empty line: one extra forced
-    break per line.
+  - An empty line is one extra forced break: as many as layout's line
+    indices tell, else as the gaps tell (above).
   - Layout draws a hyphenated line's hyphen as a soft hyphen (U+00AD). It
     stays in the run, and so do soft hyphens in the text, so a viewer that
     honours them breaks where Typst did. The hyphen some languages repeat

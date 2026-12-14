@@ -630,6 +630,9 @@ fn plan_text(
           unit.rooms,
           unit.rules,
           page.lines,
+          (par, index) => {
+            page.heights.get((par, index)).map(h => h * collector.fit.scale)
+          },
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
