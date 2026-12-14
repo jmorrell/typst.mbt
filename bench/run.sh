@@ -27,15 +27,24 @@ while [ $# -gt 0 ]; do
 done
 [ ${#workloads[@]} -eq 0 ] && workloads=(startup compile pdf svg png showcase showcase-png)
 
-# The build path depends on whether a `moon.work` is present; the newest
-# binary is the one just built, never a stale one from the other layout.
 if [ -z "${TYPST_MBT:-}" ]; then
   if [ "$build" = 1 ]; then
     (cd "$root" && moon build cmd --target native --release)
   fi
-  mbt="$(ls -t "$root"/_build/native/release/build/cmd/cmd.exe \
-    "$root"/_build/native/release/build/moonbitlang/typst/cmd/cmd.exe \
-    2>/dev/null | head -n 1)"
+  # The build path depends on whether a `moon.work` is present: take the
+  # newer of the two (after a build, the one just built; with `--no-build`,
+  # whatever was built last).
+  mbt=""
+  for c in "$root"/_build/native/release/build/cmd/cmd.exe \
+    "$root"/_build/native/release/build/moonbitlang/typst/cmd/cmd.exe; do
+    if [ -x "$c" ] && { [ -z "$mbt" ] || [ "$c" -nt "$mbt" ]; }; then
+      mbt="$c"
+    fi
+  done
+  if [ -z "$mbt" ]; then
+    echo "no cmd.exe: run \`moon build cmd --target native --release\` or set TYPST_MBT" >&2
+    exit 1
+  fi
 else
   mbt="$TYPST_MBT"
 fi
