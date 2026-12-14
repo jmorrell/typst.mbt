@@ -23,12 +23,12 @@ priv struct TextBoxPlan {
   x : Int64
   /// The top edge of the box, before rotation.
   y : Int64
-  /// Where its text starts and its first baseline, as Typst sets them,
-  /// for a box that is not turned (`Paragraph::text_top`), a display
-  /// equation's ink too. PowerPoint's line spacing may set the box's top
-  /// well above its text. A turned box's are its top and middle.
+  /// Where its text starts and its last baseline, as Typst sets them, for
+  /// a box that is not turned (`Paragraph::text_top`). PowerPoint's line
+  /// spacing may set the box's top well above its text. A turned box's are
+  /// its top and bottom.
   text_top : Int64
-  baseline : Int64
+  text_bottom : Int64
   w : Int64
   h : Int64
   /// The clockwise rotation about the box's centre, in degrees, in
@@ -67,6 +67,9 @@ priv struct TextBoxPlan {
   /// The table cell its text is in, if the cell is PowerPoint's (an index
   /// into the page's `CellSlot`s).
   cell : Int32?
+  /// Whether its text is a display equation's number, which is beside its
+  /// equation: the equation's box is where its text is.
+  number : Bool
   paragraphs : Array[ParPlan]
 }
 

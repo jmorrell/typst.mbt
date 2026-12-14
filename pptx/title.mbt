@@ -116,7 +116,8 @@ fn top_heading(boxes : Array[TextBoxPlan]) -> Int32? {
     }
   }
   guard top is Some(t) else { return None }
-  // Text above the title or beside it starts above its first baseline.
+  // Text above the title or beside it starts above where the title's
+  // text ends, its last baseline (a heading's lines beside the title's).
   // Where text is, not its box: PowerPoint's line spacing may set a box's
   // top well above its text (`set_lines`, a large pitch).
   let title = boxes[t]
@@ -125,7 +126,8 @@ fn top_heading(boxes : Array[TextBoxPlan]) -> Int32? {
     .any(box => {
       !physical_equal(box, title) &&
       !box.artifact &&
-      box.text_top < title.baseline
+      !box.number &&
+      box.text_top < title.text_bottom
     })
   if above {
     None

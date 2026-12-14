@@ -249,11 +249,14 @@ priv struct Paragraph {
   /// How much wider than the column the box may be before PowerPoint fits
   /// a word on a line that Typst moved to the next.
   slack : Double
-  /// Its first baseline and where its text starts above it, as Typst sets
-  /// them: the top edge (`top_edge`) or its equations' reach. PowerPoint
-  /// sets lines nearly there (`first`), its box maybe well above.
-  text_baseline : Double
+  /// Where its text starts and its last baseline, as Typst sets them:
+  /// the first line's top edge (`top_edge`) or its equations' reach, a
+  /// display equation's ink. PowerPoint sets lines nearly there (`first`,
+  /// `last`), its box maybe well above and below.
   text_top : Double
+  text_bottom : Double
+  /// Whether it is a display equation's number (`number_unit`).
+  number : Bool
   /// Whether PowerPoint ends each line but the last with a line break,
   /// rather than wrapping it, and with no empty line after it.
   forced : Array[Bool]
@@ -954,6 +957,20 @@ fn analyse(
   // PowerPoint keeps room for (`m:phant`): their baselines, as layout
   // marks them, top to bottom.
   let rows = if display { display_rows(unit) } else { [] }
+  // The ink of a display equation's glyphs, top and bottom.
+  let ink : (Double, Double)? = if display {
+    lines.fold(init=None, (ink, line) => {
+      line.equations.fold(init=ink, (ink, glyphs) => {
+        match ink {
+          Some((top, bottom)) =>
+            Some((@cmp.minimum(top, glyphs.1), @cmp.maximum(bottom, glyphs.2)))
+          None => Some((glyphs.1, glyphs.2))
+        }
+      })
+    })
+  } else {
+    None
+  }
   let extent = if alone is Some(plan) {
     let union = (ink : (Double, Double)?, glyphs : (Double, Double)?) => {
       match (ink, glyphs) {
@@ -964,11 +981,6 @@ fn analyse(
       }
     }
     let equation = unit.items[0].ctx.equation
-    let ink = lines.fold(init=None, (ink, line) => {
-      line.equations.fold(init=ink, (ink, glyphs) => {
-        union(ink, Some((glyphs.1, glyphs.2)))
-      })
-    })
     let (top, bottom) = unit.rooms
       .fold(init=ink, (ink, room) => {
         if room.hidden && room.equation == equation {
@@ -1408,10 +1420,15 @@ fn analyse(
     wraps,
     filled: filled_par,
     forced,
-    text_baseline: lines[0].y,
-    text_top: lines[0].y -
-    top_edge(lines[0], sizes) -
-    equation_growth(lines[0], sizes).0,
+    number: unit.items[0].ctx.number,
+    text_top: match ink {
+      Some((top, _)) if display => top
+      _ =>
+        lines[0].y -
+        top_edge(lines[0], sizes) -
+        equation_growth(lines[0], sizes).0
+    },
+    text_bottom: lines[lines.length() - 1].y,
     // On the side the lines grow to.
     keeps: match (align, rtl) {
       (Center, _) => Middle
@@ -2013,17 +2030,15 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
   {
     x: emu(px - width / 2.0),
     y: emu(py - height / 2.0),
-    text_top: if first.angle != 0.0 {
-      emu(py - height / 2.0)
-    } else if first.extent is Some(_) {
-      emu(@cmp.minimum(first.top(), first.text_top))
-    } else {
+    text_top: if first.angle == 0.0 {
       emu(first.text_top)
-    },
-    baseline: if first.angle == 0.0 {
-      emu(first.text_baseline)
     } else {
-      emu(py)
+      emu(py - height / 2.0)
+    },
+    text_bottom: if first.angle == 0.0 {
+      emu(paragraphs[paragraphs.length() - 1].text_bottom)
+    } else {
+      emu(py + height / 2.0)
     },
     w: emu(width),
     h: emu(height),
@@ -2040,6 +2055,7 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
     surface: first.surface,
     link: None,
     cell: first.slot,
+    number: paragraphs.iter().all(p => p.number),
     paragraphs: plans,
   }
 }

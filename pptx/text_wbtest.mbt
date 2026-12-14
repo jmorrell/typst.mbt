@@ -668,6 +668,12 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
         #|#pagebreak()
         #|#grid(columns: (1fr, 1fr))[= Pros][#pad(top: 6pt)[= Cons]]
         #|#pagebreak()
+        #|#grid(columns: (1fr, 1fr), align: horizon)[= Total \ cost of \ ownership][= Revenue]
+        #|#pagebreak()
+        #|#show math.equation: set text(size: 20pt)
+        #|= Identity
+        #|$ x = y $
+        #|#pagebreak()
         #|#place(hide(heading[ANNUAL REPORT 2026]))
         #|#text(40pt)[ANNUAL \ REPORT] \ 2026
       ),
@@ -702,6 +708,24 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
       #|  par left spacing 20
       #|    "Cons" Libertinus Serif 15.4 #000000 en bold
       #|slide 5
+      #|box 20,14.88 73.97x60 nowrap heading
+      #|  par left spacing 20
+      #|    "Total" Libertinus Serif 15.4 #000000 en bold
+      #|    <br>
+      #|    "cost of" Libertinus Serif 15.4 #000000 en bold
+      #|    <br>
+      #|    "ownership" Libertinus Serif 15.4 #000000 en bold
+      #|box 150,34.88 60.23x20 nowrap heading
+      #|  par left spacing 20
+      #|    "Revenue" Libertinus Serif 15.4 #000000 en bold
+      #|slide 6
+      #|box 20,14.93 260x20 heading [title]
+      #|  par left spacing 20
+      #|    "Identity" Libertinus Serif 15.4 #000000 en bold
+      #|box 20,28.02 260x24.33
+      #|  par center spacing 26.66 as 100%
+      #|    display "𝑥 = 𝑦" NewComputerModernMath 20 #000000 en
+      #|slide 7
       #|box 20,21.32 260x76 [title]
       #|  par left spacing 33
       #|    "ANNUAL" Libertinus Serif 40 #000000 en
