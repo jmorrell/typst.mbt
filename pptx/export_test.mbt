@@ -1754,9 +1754,7 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
   // English word is right to left. A list label, paragraphs side by side,
   // boxes in a line and an equation with a boxed word in it do not decide
   // it. Paragraphs that
-  // share a PowerPoint paragraph each read in their own direction. A list
-  // item is on its label's side, as Typst places it by its list's
-  // direction, though its body of code is left to right.
+  // share a PowerPoint paragraph each read in their own direction.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -1778,8 +1776,6 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|$ #box(stroke: 0.5pt, inset: 2pt)[#text(lang: "ar")[سعر]] = x + y + 100 $
       #|
       #|#stack(spacing: 0.5em, [Many English words come first here], [#text(lang: "ar")[مرحبا بكم في Typst اليوم]])
-      #|
-      #|#[#set text(lang: "ar"); #set align(right); - `git status`]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -1812,6 +1808,86 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|ltr: سعر| |=| |𝑥| |+| |𝑦| |+| |100
       #|ltr: Many English words come first here|مرحبا| |بكم| |في| Typst |اليوم
       #|rtl: - |git status
+    ),
+  )
+}
+
+///|
+test "a list item is on its label's side" {
+  // Typst places a list's labels by the list's direction, whatever the
+  // direction of an item's body (code in an Arabic list) or of a marker's
+  // own text (code). An item whose text reads in one direction is on its
+  // label's side, and the label reads in its own paragraph's direction (an
+  // automatic number); one with text in both directions reads in its own
+  // paragraph's.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: auto)
+      #|#block[
+      #|  #set text(lang: "ar")
+      #|  #set align(right)
+      #|  - `git status`
+      #|  + `git status`
+      #|  + `git log`
+      #|  + التالي
+      #|]
+      #|#block[
+      #|  #set text(lang: "ar")
+      #|  #set align(right)
+      #|  #set list(marker: [`>`])
+      #|  - مرحبا
+      #|]
+      #|#box(width: 100%)[
+      #|  #set text(lang: "ar")
+      #|  #set align(right)
+      #|  - مرحبا بكم
+      #|  - عالم
+      #|]
+      #|- `git status`
+      #|- #text(lang: "ar")[مرحبا Typst]
+      #|- #text(lang: "ar")[Typst مرحبا]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let attr = (p : String, name : String) => {
+    p
+    .split(" \{name}=\"")
+    .drop(1)
+    .next()
+    .map(v => v.split("\"").next().unwrap_or("").to_string())
+    .unwrap_or("-")
+  }
+  inspect(
+    slide_xml(deck, 0)
+    .split("<a:p>")
+    .drop(1)
+    .map(p => {
+      let p = p.to_owned()
+      let bullet = if p.contains("<a:buAutoNum") {
+        "auto \{attr(p, "type")}"
+      } else if p.contains("<a:buChar") {
+        "char \{attr(p, "char")}"
+      } else {
+        "none"
+      }
+      let texts = p
+        .split("<a:t>")
+        .drop(1)
+        .map(t => t.split("</a:t>").next().unwrap_or("").to_owned())
+        .collect()
+      "rtl \{attr(p, "rtl")} marL \{attr(p, "marL")} \{bullet}: \{texts.join("")}"
+    })
+    .join("\n"),
+    content=(
+      #|rtl 1 marL 2183345 char •: git status
+      #|rtl 1 marL 0 auto arabicPeriod: git status
+      #|rtl 1 marL 2230005 auto arabicPeriod: git log
+      #|rtl 1 marL 2230005 auto arabicPeriod: التالي
+      #|rtl 1 marL 0 char &gt;: مرحبا
+      #|rtl 1 marL 0 none: •	مرحبا بكمعالم
+      #|rtl - marL 118885 char •: git status
+      #|rtl 1 marL 0 char •: مرحبا Typst
+      #|rtl 1 marL 0 char •: Typst مرحبا
     ),
   )
 }

@@ -390,11 +390,46 @@ fn split_lines(
   // A line is read in its paragraph's direction, which a PowerPoint
   // paragraph of several may not have.
   for line in lines {
-    let base = text_rtl(line.items, par_lines).unwrap_or(base_rtl)
-    line.rtl = directions(line.items, base)
-    line.logical = reading_order(line.items, line.rtl, base)
+    read_line(line, par_lines, base_rtl)
   }
   lines
+}
+
+///|
+/// Read a line in its paragraph's direction (`text_rtl`, else `base_rtl`),
+/// a list label first and in its own paragraph's (`1.` in a list set right
+/// to left whose item is code).
+fn read_line(
+  line : Line,
+  par_lines : Array[Array[MarkedLine]],
+  base_rtl : Bool,
+) -> Unit {
+  let base = text_rtl(line.items, par_lines).unwrap_or(base_rtl)
+  let labels = line.items.filter(item => item.ctx.label)
+  if labels.is_empty() || labels.length() == line.items.length() {
+    line.rtl = directions(line.items, base)
+    line.logical = reading_order(line.items, line.rtl, base)
+    return
+  }
+  let body = line.items.filter(item => !item.ctx.label)
+  let label_base = par_rtl(labels, par_lines).unwrap_or(base)
+  let label_rtl = directions(labels, label_base)
+  let body_rtl = directions(body, base)
+  let mut l = 0
+  let mut b = 0
+  line.rtl = line.items.map(item => {
+    if item.ctx.label {
+      l += 1
+      label_rtl[l - 1]
+    } else {
+      b += 1
+      body_rtl[b - 1]
+    }
+  })
+  line.logical = [
+    ..reading_order(labels, label_rtl, label_base),
+    ..reading_order(body, body_rtl, base),
+  ]
 }
 
 ///|
@@ -491,9 +526,7 @@ fn read_lines(unit : TextUnit, par_lines : Array[Array[MarkedLine]]) -> Unit {
     linear_stacks(line, unit.rules)
     equation_scripts(line)
     restore_script_sizes(line)
-    let base = text_rtl(line.items, par_lines).unwrap_or(unit.rtl)
-    line.rtl = directions(line.items, base)
-    line.logical = reading_order(line.items, line.rtl, base)
+    read_line(line, par_lines, unit.rtl)
   }
 }
 

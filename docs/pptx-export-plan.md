@@ -319,9 +319,12 @@ XML.
     ending in Arabic keeps its bullet on the left), of the deepest
     paragraph whose lines hold all its text but a list label's (boxes in a
     line are paragraphs of their own); each paragraph split off has its
-    own. A list item whose text reads in one direction takes its label's,
-    as Typst places a label by its list's direction (an item of inline
-    code in an Arabic list has its bullet on the right). Where there is none (text on no line, a display equation's, or
+    own. A list item whose text reads in one direction is on its label's
+    side, as Typst places labels by their list's direction (an item of
+    inline code in an Arabic list, or a marker of code, has its bullet on
+    the right): right to left where the labels are right of the rest. A
+    label reads in its own paragraph's direction (an automatic number in
+    an Arabic list of code). Where there is none (text on no line, a display equation's, or
     paragraphs that share a PowerPoint paragraph), it is the direction of
     the language of most of the text outside code; each line still reads
     in its own paragraph's direction. Known limit: a neutral item
