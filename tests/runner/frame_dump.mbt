@@ -471,6 +471,20 @@ fn FrameEncoder::font(
 ///|
 /// The id of an image, emitting its record if it is new.
 fn FrameEncoder::image(self : FrameEncoder, image : @library.Image) -> Int32 {
+  let key = image_resource_key(image)
+  if self.images.get(key) is Some(id) {
+    return id
+  }
+  let id = self.images.length()
+  self.images[key] = id
+  self.image_kinds[key] = image.kind()
+  self.out.write_string("[\{json_str("image-resource")},\{id},\{key}]\n")
+  id
+}
+
+///|
+/// The fields of the `image-resource` record of an image, joined by commas.
+fn image_resource_key(image : @library.Image) -> String {
   let (kind, sha, page_index, exif, icc) = match image.kind() {
     Raster(raster) => {
       let kind = match raster.format() {
@@ -520,15 +534,7 @@ fn FrameEncoder::image(self : FrameEncoder, image : @library.Image) -> Int32 {
     icc,
     "null",
   ]
-  let key = fields.join(",")
-  if self.images.get(key) is Some(id) {
-    return id
-  }
-  let id = self.images.length()
-  self.images[key] = id
-  self.image_kinds[key] = image.kind()
-  self.out.write_string("[\{json_str("image-resource")},\{id},\{key}]\n")
-  id
+  fields.join(",")
 }
 
 ///|

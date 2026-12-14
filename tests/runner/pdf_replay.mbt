@@ -28,7 +28,7 @@ fn pdf_replay_report(rel : String, tc : TestCase) -> String {
     }
     records.push(fields)
   }
-  let decoder = FrameDecoder::new(rel, tc)
+  let decoder = FrameDecoder::new(rel, tc, svg_fonts=true)
   for rec in records {
     if rec[0] is String("diagnostics") && rec[1] is String("err") {
       return "<error>\n"
@@ -53,7 +53,7 @@ fn pdf_replay_report(rel : String, tc : TestCase) -> String {
     Unsupported(msg) => return "<unsupported: \{msg}>\n"
   }
   // The decoded frames have no introspection tags, so the logical tree
-  // can't be built; export untagged unless PDF/UA requires tags.
+  // can't be built; export untagged.
   let warned = make_live(doc, untagged=true, pages~)
   match warned.output {
     Err(_) => "export-error\n"
@@ -150,23 +150,25 @@ fn parse_page_ranges(repr : String) -> @library.PageRanges? raise Unsupported {
   if s == "none" {
     return None
   }
+  // `Array::repr` elides the items after the 40th.
+  guard s.has_prefix("(") && s.has_suffix(")") && !s.contains("..") else {
+    raise Unsupported("page range \{repr}")
+  }
   let bound = (v : StringView) => {
     if v == "none" {
       return None
     }
-    let mut n = 0
-    for c in v {
-      guard c >= '0' && c <= '9' && n < 100000 else {
-        raise Unsupported("page range \{repr}")
-      }
-      n = n * 10 + (c.to_int() - '0'.to_int())
+    let n = @string.parse_int(v) catch {
+      _ => raise Unsupported("page range \{repr}")
     }
-    guard !v.is_empty() else { raise Unsupported("page range \{repr}") }
     Some(n)
   }
   let ranges = []
-  let mut rest = s[:]
+  let mut rest = s[1:s.length() - 1]
   while rest.find("(from:") is Some(i) {
+    guard rest[:i] is ("" | ",") else {
+      raise Unsupported("page range \{repr}")
+    }
     let tail = rest[i + 6:]
     guard tail.find(")") is Some(j) else {
       raise Unsupported("page range \{repr}")
@@ -178,7 +180,7 @@ fn parse_page_ranges(repr : String) -> @library.PageRanges? raise Unsupported {
     ranges.push(range)
     rest = tail[j + 1:]
   }
-  if ranges.is_empty() {
+  guard rest.iter().all(c => c == ',') else {
     raise Unsupported("page range \{repr}")
   }
   Some(@library.PageRanges(ranges))
