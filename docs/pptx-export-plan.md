@@ -476,7 +476,9 @@ XML.
     for it.
   - A box of wrapping text gets up to 0.25em more room on its ragged side
     (`spare_em`), within the room that brings no word up: a viewer that
-    measures text a little wider than Typst still fits each line.
+    measures text a little wider than Typst still fits each line. A
+    shape's side or a cell's holds that room where its inset is narrower
+    (a card's): the room is not text, so it overlaps no other shape.
   - A box that hugs its lines gets `wrap="none"` unless Typst wrapped
     them.
 - **Box settings.** Insets are 0, autofit is `none`, anchor is `top`, and the
@@ -841,7 +843,9 @@ XML.
     counted).
   - The comparison ignores case and curly quotes (a heading's plain text
     has straight ones), and the shown text may start with the heading's
-    number ("2.1 Title"). Of several hidden headings, the last is the
+    number ("2.1 Title"). A line break in the box reads as a space (a
+    given `\`) or as nothing (between a stack's paragraphs, which a
+    heading's plain text joins). Of several hidden headings, the last is the
     slide's; those before it are its sections'.
   - Touying's `title-slide()` has no heading and no `title()`: it stays text
     boxes until its structure is recognised.

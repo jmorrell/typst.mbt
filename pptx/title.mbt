@@ -147,7 +147,8 @@ fn shown_heading(
 ) -> (Int32, String)? {
   for heading in headings.rev_iter() {
     let found = boxes.search_by(box => {
-      box.one_paragraph() && shows(box.text(), heading)
+      box.one_paragraph() &&
+      (shows(box.text(), heading) || shows(box.text(breaks=""), heading))
     })
     if found is Some(k) {
       return Some((k, heading))
@@ -189,14 +190,17 @@ fn hidden_headings(block : Block, out : Array[String]) -> Unit {
 }
 
 ///|
-/// The text of a box, as `plain` has it.
-fn TextBoxPlan::text(self : TextBoxPlan) -> String {
+/// The text of a box, as `plain` has it, with `breaks` for each line
+/// break: a heading's plain text has a space for a given one (`\`) and
+/// none between the paragraphs of a stack in it, which are also lines of
+/// one paragraph in the box.
+fn TextBoxPlan::text(self : TextBoxPlan, breaks~ : String = " ") -> String {
   let out = StringBuilder()
   for par in self.paragraphs {
     for piece in par.pieces {
       match piece {
         Run(text, _) => out.write_string(text)
-        LineBreak(_) => out.write_char(' ')
+        LineBreak(_) => out.write_string(breaks)
         Math(equation, _) => out.write_string(linear(equation.formula))
       }
     }

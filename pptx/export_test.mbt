@@ -2329,7 +2329,9 @@ test "a forced break stays where the next word would not have fitted" {
   // Hebrew is its left, but a paragraph that goes on from a line to the
   // next tells first (a box that wraps beside a number). A soft hyphen
   // shows at no such break. A line that wraps in Typst keeps wrapping. A
-  // box with mandatory breaks stays as narrow as its text.
+  // box with mandatory breaks stays as narrow as its text, and a card's
+  // text in its card. A stack of a title's lines in the header, hidden as
+  // the heading, is the title.
   let show = (markup : String) => {
     let (deck, _, _) = export_markup(markup)
     guard deck is Some(deck) else { return "no deck" }
@@ -2353,7 +2355,9 @@ test "a forced break stays where the next word would not have fitted" {
       .filter(t => t != "")
       .collect()
     let wrap = between(xml, "wrap=\"", "\"")
-    "\{wrap}: \{pars.join(" / ")}"
+    let shapes = xml.split("<p:sp>").count() - 1
+    let title = if xml.contains("type=\"title\"") { " [title]" } else { "" }
+    "\{wrap}: \{pars.join(" / ")} (\{shapes})\{title}"
   }
   inspect(
     [
@@ -2364,22 +2368,26 @@ test "a forced break stays where the next word would not have fitted" {
       "#box[co\u{ad}#linebreak()operate]", "#set text(lang: \"he\")\n#box[מקום:] #box(width: 35pt)[תל אביב יפו חיפה]",
       "#set text(lang: \"he\")\nמקום: #box[תל- \\ אביב]", "#box[#stack(spacing: 4pt, [?], [$ 1 + 2 = 3 $], [答])]",
       "#set text(lang: \"he\")\n#box[2026] #box(width: 35pt)[London—Paris]", "#set text(lang: \"he\")\n2026 #box[London \\ —Paris]",
+      "#set text(24pt)\n#let card = rect(width: 160pt, fill: red, inset: (x: 4pt, y: 12pt))[Phase 1 - \\ A survey of the proposal]\n#stack(dir: ltr, card, card)",
+      "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 5pt, [研究背景], [調査結果]))\n#set page(margin: (top: 60pt), header: t)\n#place(hide(heading(t)))\nBody",
     ]
     .map(show)
     .join("\n"),
     content=(
-      #|none: 東京都|大阪府|京都府
-      #|square: Alpha|Gamma|Delta
-      #|square: Thank you!|Questions?
-      #|square: A paragraph that wraps over more than one line by itself.
-      #|none: 会場：東京|大阪
-      #|none: 東京都|大阪府
-      #|none: co|operate
-      #|square: מקום: תל אביב יפו חיפה
-      #|square: מקום: תל-|אביב
-      #|none: ?|​|答 / ?|1 + 2 = 3​|答
-      #|square: London 2026—Paris
-      #|square: London 2026|—Paris
+      #|none: 東京都|大阪府|京都府 (1)
+      #|square: Alpha|Gamma|Delta (1)
+      #|square: Thank you!|Questions? (1)
+      #|square: A paragraph that wraps over more than one line by itself. (1)
+      #|none: 会場：東京|大阪 (1)
+      #|none: 東京都|大阪府 (1)
+      #|none: co|operate (1)
+      #|square: מקום: תל אביב יפו חיפה (1)
+      #|square: מקום: תל-|אביב (1)
+      #|none: ?|​|答 / ?|1 + 2 = 3​|答 (2)
+      #|square: London 2026—Paris (1)
+      #|square: London 2026|—Paris (1)
+      #|square: Phase 1 -|A survey of the proposal / Phase 1 -|A survey of the proposal (2)
+      #|none: 研究背景|調査結果 / Body (2) [title]
     ),
   )
 }
