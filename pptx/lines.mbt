@@ -412,14 +412,15 @@ fn read_line(
   line.reads_rtl = base
   let labels = line.items.filter(item => item.ctx.label)
   if labels.is_empty() || labels.length() == line.items.length() {
-    line.rtl = directions(line.items, base, par_lines)
-    line.logical = reading_order(line.items, base, par_lines)
+    let (rtl, logical) = read(line.items, base, par_lines)
+    line.rtl = rtl
+    line.logical = logical
     return
   }
   let body = line.items.filter(item => !item.ctx.label)
   let label_base = par_rtl(labels, par_lines).unwrap_or(base)
-  let label_rtl = directions(labels, label_base, par_lines)
-  let body_rtl = directions(body, base, par_lines)
+  let (label_rtl, label_logical) = read(labels, label_base, par_lines)
+  let (body_rtl, body_logical) = read(body, base, par_lines)
   let mut l = 0
   let mut b = 0
   line.rtl = line.items.map(item => {
@@ -431,10 +432,7 @@ fn read_line(
       body_rtl[b - 1]
     }
   })
-  line.logical = [
-    ..reading_order(labels, label_base, par_lines),
-    ..reading_order(body, base, par_lines),
-  ]
+  line.logical = [..label_logical, ..body_logical]
 }
 
 ///|
@@ -1011,43 +1009,82 @@ fn levels(
   base_rtl : Bool,
   par_lines : Array[Array[MarkedLine]],
 ) -> (Array[Int32], Array[(Int32, Int32)]) {
-  let base = if base_rtl { 1 } else { 0 }
-  let n = items.length()
   let stacks = items.map(item => par_lines.get(item.order).unwrap_or([]))
-  // The line's own paragraph: as deep as all its text but labels and
-  // equations shares.
-  let own = items
+  // The line's own paragraph: as deep as all its text but labels shares,
+  // an equation's no deeper than the text around it (its own text has a
+  // paragraph of its own).
+  let shared = (
+    depth : Int32,
+    stack : Array[MarkedLine],
+    first : Array[MarkedLine],
+  ) => {
+    let mut d = 0
+    while d < depth && d < stack.length() && stack[d].par == first[d].par {
+      d += 1
+    }
+    d
+  }
+  let text = items
     .iter()
     .filter(item => !item.ctx.label && item.ctx.equation == 0)
     .map(item => par_lines.get(item.order).unwrap_or([]))
     .collect()
-  let depth = match own {
+  let depth = match text {
     [] => 0
-    [first, .. rest] =>
-      rest.fold(init=first.length(), (depth, stack) => {
-        let mut d = 0
-        while d < depth && d < stack.length() && stack[d].par == first[d].par {
-          d += 1
-        }
-        d
+    [first, .. rest] => {
+      let depth = rest.fold(init=first.length(), (d, stack) => {
+        shared(d, stack, first)
       })
-  }
-  // Text of another container: its key, its own direction, and the level
-  // of its object where layout gives it. An equation's, its text with a
-  // paragraph of its own too, is left to right (layout isolates it so).
-  let container = items.mapi((i, item) => {
-    let stack = stacks[i]
-    let own = if item.ctx.equation == 0 &&
-      stack.length() > depth &&
-      stack[depth].rtl {
-      1
-    } else {
-      0
+      items.foldi(init=depth, (k, d, item) => {
+        if item.ctx.label || item.ctx.equation == 0 {
+          d
+        } else {
+          shared(d, stacks[k], first)
+        }
+      })
     }
+  }
+  let all = Array::makei(items.length(), k => k)
+  container_levels(items, stacks, all, depth, if base_rtl { 1 } else { 0 })
+}
+
+///|
+/// The levels of the items `at` (`levels`), on lines of one paragraph at
+/// `depth` of their stacks (`Line::marked`), whose own text is at `base`
+/// and up: its items at the levels layout set, a box's paragraph or an
+/// equation's text in one object at its level, and the box's own objects
+/// and spacing in it. The neutrals are at positions among `at`.
+fn container_levels(
+  items : Array[Item],
+  stacks : Array[Array[MarkedLine]],
+  at : Array[Int32],
+  depth : Int32,
+  base : Int32,
+) -> (Array[Int32], Array[(Int32, Int32)]) {
+  let n = at.length()
+  // The paragraphs of boxes in the line: text of one that is not an
+  // equation's, which is in it if it is in a box.
+  let boxes = at
+    .iter()
+    .filter(k => items[k].ctx.equation == 0 && stacks[k].length() > depth)
+    .map(k => stacks[k][depth].par)
+    .collect()
+  // Text of another container: its key, its own direction, and the level
+  // of its object where layout gives it. An equation's text is left to
+  // right (layout isolates it so).
+  let boxed = at.map(k => {
+    stacks[k].length() > depth && boxes.contains(stacks[k][depth].par)
+  })
+  let container = at.mapi((i, k) => {
+    let item = items[k]
+    let stack = stacks[k]
+    let own = if boxed[i] && stack[depth].rtl { 1 } else { 0 }
     match item.objects.iter().find_first(object => object.depth == depth) {
       Some(object) => Some((object.id, own, Some(object.level)))
       None =>
-        if item.ctx.equation != 0 {
+        if boxed[i] {
+          Some((stack[depth].par, own, None))
+        } else if item.ctx.equation != 0 {
           Some((-1 - item.ctx.equation, 0, None))
         } else if stack.length() > depth {
           Some((stack[depth].par, own, None))
@@ -1056,26 +1093,20 @@ fn levels(
         }
     }
   })
-  let lifted = (level : Int32, at_least : Int32) => {
-    if level >= at_least {
-      level
-    } else if (at_least - level) % 2 == 0 {
-      at_least
-    } else {
-      at_least + 1
-    }
-  }
-  let levels = items.mapi((i, item) => {
+  let levels = Array::makei(n, i => {
     if container[i] is Some(_) {
       -1
     } else {
-      lifted(item.level, base)
+      lifted(items[at[i]].level, base)
     }
   })
   let neutrals : Array[(Int32, Int32)] = []
+  // The level of the line's text before a container, as it goes.
+  let mut before = base
   let mut i = 0
   while i < n {
     guard container[i] is Some((key, own, level)) else {
+      before = levels[i]
       i += 1
       continue
     }
@@ -1086,16 +1117,9 @@ fn levels(
     let object = match level {
       Some(level) => level
       None => {
-        let mut before = base
-        for k = i - 1; k >= 0; k = k - 1 {
-          if levels[k] >= 0 {
-            before = levels[k]
-            break
-          }
-        }
         let mut after = base
-        for k = j; k < n; k = k + 1 {
-          if levels[k] >= 0 {
+        for k in j..<n {
+          if container[k] is None {
             after = levels[k]
             break
           }
@@ -1103,24 +1127,61 @@ fn levels(
         @cmp.minimum(before, after)
       }
     }
-    let at = lifted(own, object)
+    let lift = lifted(own, object) - own
+    // A box's paragraph, with its own objects and spacing; an equation's
+    // text at the levels layout set.
+    let (inner, inner_neutrals) = if boxed[i:j].iter().any(b => b) {
+      container_levels(items, stacks, at[i:j].to_owned(), depth + 1, own)
+    } else {
+      (at[i:j].map(k => lifted(items[k].level, own)), [])
+    }
     for k in i..<j {
-      levels[k] = lifted(items[k].level, own) - own + at
+      levels[k] = lifted(inner[k - i], own) + lift
     }
     neutrals.push((i, object))
+    for neutral in inner_neutrals {
+      neutrals.push((i + neutral.0, lifted(neutral.1, own) + lift))
+    }
     neutrals.push((j, object))
     i = j
   }
   // Spacing goes before the items whose middles are past where it starts.
-  for item in items {
-    for space in item.spaces {
+  let middles = at.map(k => items[k].x + items[k].width / 2.0)
+  for k in at {
+    for space in items[k].spaces {
       let (x, level, line) = space
       guard line == depth else { continue }
-      let at = items.iter().filter(i => i.x + i.width / 2.0 < x).count()
-      neutrals.push((at, level))
+      neutrals.push((middles.iter().filter(m => m < x).count(), level))
     }
   }
   (levels, neutrals)
+}
+
+///|
+/// `level`, or the lowest level from `at_least` up of its direction.
+fn lifted(level : Int32, at_least : Int32) -> Int32 {
+  if level >= at_least {
+    level
+  } else if (at_least - level) % 2 == 0 {
+    at_least
+  } else {
+    at_least + 1
+  }
+}
+
+///|
+/// Whether each item of a line is written right to left, and the items in
+/// reading order (`levels`, `reading_order`).
+fn read(
+  items : Array[Item],
+  base_rtl : Bool,
+  par_lines : Array[Array[MarkedLine]],
+) -> (Array[Bool], Array[Item]) {
+  let (levels, neutrals) = levels(items, base_rtl, par_lines)
+  (
+    levels.map(level => level % 2 == 1),
+    in_reading_order(items, levels, neutrals),
+  )
 }
 
 ///|
@@ -1147,15 +1208,32 @@ fn reading_order(
   par_lines : Array[Array[MarkedLine]],
 ) -> Array[Item] {
   let (levels, neutrals) = levels(items, base_rtl, par_lines)
+  in_reading_order(items, levels, neutrals)
+}
+
+///|
+/// The items of a line at `levels` in reading order, with `neutrals`
+/// between them (`reading_order`).
+fn in_reading_order(
+  items : Array[Item],
+  levels : Array[Int32],
+  neutrals : Array[(Int32, Int32)],
+) -> Array[Item] {
   // Items, and the neutrals between them (-1).
+  let before = Array::make(levels.length() + 1, [])
+  for neutral in neutrals {
+    if before[neutral.0].is_empty() {
+      before[neutral.0] = [neutral.1]
+    } else {
+      before[neutral.0].push(neutral.1)
+    }
+  }
   let order : Array[Int32] = []
   let at : Array[Int32] = []
   for i in 0..<=levels.length() {
-    for neutral in neutrals {
-      if neutral.0 == i {
-        order.push(-1)
-        at.push(neutral.1)
-      }
+    for level in before[i] {
+      order.push(-1)
+      at.push(level)
     }
     if i < levels.length() {
       order.push(i)

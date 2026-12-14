@@ -637,11 +637,16 @@ fn commit(
     frames.push((offset, frame, idx, level))
     offset = offset + width
   }
-  // Spacing, which has no frame, is an empty one for exporters.
+  // Spacing, which has no frame, is an empty one for exporters, from
+  // its left edge (negative spacing, a hanging indent, goes left). Kept
+  // apart from the frames, so that their order stays upstream's.
+  let spaces : Array[(@library.Abs, @library.Frame, Int32, Int32?)] = []
   let space = (amount : @library.Abs, idx : Int32, level : Int32?) => {
     if level is Some(_) {
-      let size = @library.Axes::new(amount, @library.Abs::zero())
-      frames.push((offset, @library.Frame::soft(size), idx, level))
+      let size = @library.Axes::new(amount.abs(), @library.Abs::zero())
+      spaces.push(
+        (offset.min(offset + amount), @library.Frame::soft(size), idx, level),
+      )
     }
   }
   for entry in line.items.0 {
@@ -700,6 +705,24 @@ fn commit(
   // visual order. This is important because it affects the order of
   // elements during introspection and thus things like counters.
   frames.sort_by_key(entry => entry.2)
+  // Each spacing after the frames before it in logical order (not
+  // upstream; see `@library.MarkKind::Bidi`).
+  let frames = if spaces.is_empty() {
+    frames
+  } else {
+    spaces.sort_by_key(entry => entry.2)
+    let merged = []
+    let mut k = 0
+    for entry in frames {
+      while k < spaces.length() && spaces[k].2 < entry.2 {
+        merged.push(spaces[k])
+        k += 1
+      }
+      merged.push(entry)
+    }
+    merged.append(spaces[k:])
+    merged
+  }
 
   // Construct the line's frame.
   // The line's items, for exporters (not upstream; see `@library.Mark`),

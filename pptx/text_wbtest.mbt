@@ -6969,3 +6969,41 @@ test "a paragraph is parted where its lines change size" {
     ),
   )
 }
+
+///|
+/// The x of each text item of a page's frames in their order, marks left
+/// out: what layout gives upstream's exporters.
+fn frame_order(markup : String) -> String raise {
+  let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
+    @doc.DocWorld::in_memory(),
+  )
+  let xs : Array[String] = []
+  fn visit(frame : @library.Frame, dx : Double) {
+    for entry in frame.items() {
+      match entry.1 {
+        Group(group) => visit(group.frame, dx + entry.0.x.to_pt())
+        Text(_) => xs.push(pt(((dx + entry.0.x.to_pt()) * 12700.0).to_int64()))
+        _ => ()
+      }
+    }
+  }
+  for page in report.unwrap().pages() {
+    visit(page.frame, 0.0)
+  }
+  xs.join(" ")
+}
+
+///|
+test "spacing marks leave the order of a line's frames as it was" {
+  // Layout sorts a line's frames into logical order; the frames it adds
+  // for spacing (`MarkKind::Bidi`) are merged in after, so ties among the
+  // others (text that rule L1 split) resolve as without them.
+  inspect(
+    frame_order(
+      "#set page(width: 160pt, height: auto, margin: 0pt)\nTest #for i in range(19) [א#h(0.1em)]ב אבגדהוזחטיכלמ",
+    ),
+    content=(
+      #|0 142.59 136.2 129.81 123.42 117.03 110.64 104.25 97.86 91.46 85.07 78.68 72.29 65.9 59.51 53.12 46.73 40.34 33.95 27.55 21.31 147.88 0
+    ),
+  )
+}

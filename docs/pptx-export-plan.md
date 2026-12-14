@@ -321,11 +321,16 @@ XML.
     in the line is one neutral object, at the level layout reordered it at
     (`MarkKind::Bidi`; where the line has no bidirectional text, the
     lowest of the text around it): it ends the runs around it, and its
-    text is on top, at the lowest level of its own direction from there.
-    Spacing (`#h`) and the ends of the isolate an equation is in are
-    neutrals at the levels layout reordered them at (`MarkKind::Bidi`):
-    `3#h(0.3em)km` in Arabic reads `3 km`, `Windows#h(0.3em)11` reads
-    `Windows 11`, and `2$pi$` reads `2π`. The paragraph's direction is the one
+    text is on top, at the lowest level of its own direction from there; a
+    box's paragraph is read so in turn, with its own objects and spacing
+    (`3#box[km]` in a box in Arabic). An image or a shape alone in a box
+    is such an object too.
+    Spacing (`#h`, from its left edge where it is negative, as a hanging
+    indent), the ends of the isolate an equation is in and hidden text
+    (`1#hide[+]2`) are neutrals at the levels layout reordered them at
+    (`MarkKind::Bidi`): `3#h(0.3em)km` in Arabic reads `3 km`, also
+    before a highlight, `Windows#h(0.3em)11` reads `Windows 11`, and
+    `2$pi$` reads `2π`. The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item
     ending in Arabic keeps its bullet on the left), of the deepest

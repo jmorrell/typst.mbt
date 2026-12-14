@@ -81,8 +81,9 @@ priv struct BidiObject {
   level : Int32
   /// How many paragraph lines its line is in, itself too.
   depth : Int32
-  /// How many items were drawn on the page before it, and where it starts.
-  drawn : Int32
+  /// How many texts were drawn on the page before it (a shape, a
+  /// highlight's or a box's, is no item of a line), and where it starts.
+  texts : Int32
   region : Region
   pos : @library.Point
 }
@@ -221,6 +222,8 @@ priv struct Walker {
   open_objects : Array[BidiObject]
   pending_spaces : Array[BidiSpace]
   mut object_count : Int32
+  /// How many texts were drawn on the current page (`BidiObject::texts`).
+  mut texts : Int32
 }
 
 ///|
@@ -256,6 +259,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     open_objects: [],
     pending_spaces: [],
     object_count: 0,
+    texts: 0,
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -327,6 +331,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.open_objects.clear()
   self.pending_spaces.clear()
   self.object_count = 0
+  self.texts = 0
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -491,14 +496,15 @@ fn Walker::visit_frame(
           id: self.object_count,
           level,
           depth: self.open_lines.length(),
-          drawn: self.drawn,
+          texts: self.texts,
           region,
           pos,
         })
       }
       Mark(End(Bidi(_))) =>
-        if self.open_objects.pop() is Some(object) && object.drawn == self.drawn {
-          // It draws nothing: spacing, a neutral where it starts.
+        if self.open_objects.pop() is Some(object) && object.texts == self.texts {
+          // It holds no text, which is what lines are read of: spacing, a
+          // neutral where it starts, as is a shape or an image.
           self.pending_spaces.push({
             level: object.level,
             depth: object.depth,
@@ -593,8 +599,10 @@ fn Walker::visit_frame(
             self.open_objects.copy()
           },
         )
+        // Spacing goes to the next text, not a shape before it (a
+        // highlight's, a box's background).
         self.spaces.push(
-          if self.pending_spaces.is_empty() {
+          if self.pending_spaces.is_empty() || !(item is Text(_)) {
             []
           } else {
             let spaces = self.pending_spaces.copy()
@@ -604,6 +612,9 @@ fn Walker::visit_frame(
         )
         underline = None
         level = 0
+        if item is Text(_) {
+          self.texts += 1
+        }
         self.drawn += 1
       }
     }

@@ -1971,7 +1971,9 @@ test "text reads in the order of the levels layout set it at" {
   // has no direction of its own. An equation or a box in a span is one
   // object in it, spacing a neutral between what it separates. Numbers
   // read left to right where the
-  // text around them reads right to left, in either paragraph.
+  // text around them reads right to left, in either paragraph. Spacing
+  // before a highlight or a shape, a box's own objects and spacing, hidden
+  // text and a hanging indent keep their places.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2022,6 +2024,22 @@ test "text reads in the order of the levels layout set it at" {
       #|#text(lang: "ar")[الطول 3#h(0.3em)$"km"$ الجديد و 3#box[km] و 2$pi$]
       #|
       #|#block(width: 90pt)[Translation: #text(lang: "he")[לפני $3$ ימים] in English.]
+      #|
+      #|#text(lang: "ar")[المسافة 3#h(0.3em)#highlight[km] و 1#h(0.5em)#underline(background: true)[2]]
+      #|
+      #|#text(lang: "ar")[الرمز 1#box(width: 4pt, height: 4pt, fill: red)2]
+      #|
+      #|#text(lang: "ar")[مثال #box[3#box[km]] و #box[3#h(0.3em)km] و #box[2$pi$] اليوم]
+      #|
+      #|Distance: #box[#set text(lang: "ar"); المسافة 3#box[km] هنا].
+      #|
+      #|See #box[#set text(lang: "ar"); قبل $3$ أيام] here.
+      #|
+      #|#text(lang: "ar")[#box[#set text(lang: "en"); Foo #text(lang: "ar")[سلام] Bar]$pi$]
+      #|
+      #|#text(lang: "ar")[الأرقام 1#hide[+]2#hide[=]3]
+      #|
+      #|#par(hanging-indent: 2em)[#text(lang: "ar")[سلام *عليكم*]]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2075,12 +2093,20 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: Example: قيمة 1 هنا.
       #|ltr: See قبل نص+x بعد.
       #|rtl: النص Foo سلام Bar هنا
-      #|rtl: المسافة 3 km
+      #|ltr: ‏المسافة 3 km‏
       #|ltr: Example: قيمة 1 هنا.
       #|rtl: النسخة Windows 11 الجديدة
       #|ltr: Price: السعر 3 USD اليوم.
       #|rtl: الطول 3 km الجديد و 3km و 2π
       #|ltr: Translation: לפני 3 ימים in English.
+      #|rtl: المسافة 3 km و 1 2
+      #|rtl: الرمز 1 2
+      #|rtl: مثال 3km و 3 km و 2π اليوم
+      #|ltr: Distance: المسافة 3km هنا.
+      #|ltr: See قبل 3 أيام here.
+      #|rtl: Foo سلام Barπ
+      #|rtl: الأرقام 1 2 3
+      #|ltr: سلام عليكم
     ),
   )
 }

@@ -489,18 +489,30 @@ pub fn Frame::translate_visual(self : Frame, offset : Point) -> Unit {
 /// Marks are kept but those of hidden content: what is hidden now takes the
 /// room of the whole frame (`Mark::Hidden`, pushed by `modify_frame`).
 pub fn Frame::hide(self : Frame) -> Unit {
-  self.retain(item => {
-    match item {
+  let items = self.make_mut()
+  let kept = []
+  for entry in items {
+    match entry.1 {
       Group(group) => {
         group.frame.hide()
-        !group.frame.is_empty()
+        if !group.frame.is_empty() {
+          kept.push(entry)
+        }
       }
-      // The order of hidden content is no exporter's concern.
-      Mark(Start(Bidi(_)) | End(Bidi(_))) => false
-      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _, _)) => true
-      _ => false
+      // Hidden text still separates the text around it where layout
+      // reordered it (not upstream; see `Mark`): its level stays, as an
+      // object that draws nothing.
+      Mark(BidiLevel(level)) => {
+        kept.push((entry.0, Mark(Start(Bidi(level)))))
+        kept.push((entry.0, Mark(End(Bidi(level)))))
+      }
+      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _, _)) =>
+        kept.push(entry)
+      _ => ()
     }
-  })
+  }
+  items.clear()
+  items.append(kept)
 }
 
 ///|
@@ -851,7 +863,8 @@ pub(all) enum Mark {
   /// trailing whitespace is at the paragraph's (rule L1), the level of the
   /// line's run it is in (`collect_range`). It comes after the item's
   /// `Underline` mark and before its `OwnText` mark, if any. `Frame::hide`
-  /// drops it with its text.
+  /// turns it into a pair of `Bidi` marks with nothing between: hidden
+  /// text keeps its place in the line's order.
   BidiLevel(Int32)
 }
 
@@ -894,7 +907,8 @@ pub(all) enum MarkKind {
   /// neutral object (`commit`): a box or an equation is an object
   /// replacement character, an `#h` a space. The items between are what it
   /// draws, none for spacing or an isolate's end; the marks are at its left
-  /// and right edges, on the line's baseline. `Frame::hide` drops them.
+  /// and right edges, on the line's baseline. `Frame::hide` keeps them,
+  /// and a hidden text's `BidiLevel` becomes a pair at its start.
   Bidi(Int32)
 }
 
