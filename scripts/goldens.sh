@@ -37,7 +37,7 @@
 # from oracle/src/bin/resvg_corpus.txt.
 # `raster` regenerates codecs/{webp,gif}_oracle_test.mbt: the WebP and GIF
 # corpora (oracle/src/bin/{webp,gif}_corpus.txt, made by
-# scripts/gen_{webp,gif}_corpus.py) decoded with image-webp and gif
+# scripts/gen_{webp,gif}_corpus.mbtx) decoded with image-webp and gif
 # (oracle/src/bin/gen_raster_golden.rs), codecs/image_oracle_test.mbt:
 # those corpora and oracle/src/bin/image_corpus.txt (made by
 # scripts/gen_image_corpus.mbtx) decoded with the `image` crate like upstream

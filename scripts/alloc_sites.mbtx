@@ -29,7 +29,7 @@ import {
 //         _build/native/release/build/cmd/cmd.c _build/cli-alloc.c \
 //         [--calls <regex>] [--in-function <regex>]
 //     # Compile _build/cli-alloc.c with the command that `moon build cmd
-//     # --target native --release --dry-run` prints for cli.c, adding
+//     # --target native --release --dry-run` prints for cmd.c, adding
 //     # `-include _build/cli-alloc.c.h -w` and another output name.
 //     ALLOC_COUNTS=counts.txt _build/cli-alloc.exe compile doc.typ out.svg
 //     moonx scripts/alloc_sites.mbtx report counts.txt [other.txt] [-n 40] [-k kinds]
