@@ -729,8 +729,14 @@ fn analyse(
     let extent = line.extent()
     guard line.items is [first, ..] && first.ctx.display else { return extent }
     unit.rules.fold(init=extent, (e, rule) => {
-      if rule.equation == first.ctx.equation &&
-        (rule.y - line.y).abs() <= first.size * 2.0 {
+      // Its piece's, near the line: an equation array's rows share their
+      // first row's piece.
+      let on_line = (rule.y - line.y).abs() <= first.size * 2.0 &&
+        (
+          rule.piece < 0 ||
+          line.items.iter().any(i => i.ctx.piece == rule.piece)
+        )
+      if rule.equation == first.ctx.equation && on_line {
         {
           left: @cmp.minimum(e.left, rule.x0),
           right: @cmp.maximum(e.right, rule.x1),
@@ -1320,9 +1326,10 @@ fn next_segment(unit : TextUnit, i : Int32) -> Double {
 }
 
 ///|
-/// Whether the inline equation that ends line `i` goes on at the start of
-/// the next line: with its items, or with a piece that draws no glyph
-/// there (a hidden term, `Line::bare`).
+/// Whether the equation that ends line `i` goes on at the start of the
+/// next line: with its items (a display equation's next row too), or, for
+/// an inline equation, with a piece that draws no glyph there (a hidden
+/// term, `Line::bare`).
 fn equation_goes_on(lines : Array[Line], i : Int32) -> Bool {
   guard i + 1 < lines.length() else { return false }
   let line = lines[i]

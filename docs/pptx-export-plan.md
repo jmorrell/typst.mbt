@@ -1184,8 +1184,8 @@ XML.
     pieces is as wide as its widest piece. Its line is as tall as the
     equation above its baseline, so that the box holds it.
   - Runs and structures carry DrawingML run properties as PowerPoint
-    writes them: Cambria Math, the size of the equation's largest text,
-    its colour. The `mc:Fallback` run, for viewers without OMML
+    writes them: Cambria Math, the size of the equation's text
+    (`equation_sizes`), its colour. The `mc:Fallback` run, for viewers without OMML
     (LibreOffice and Keynote read only it), is the equation as Typst draws
     its characters, with Unicode superscripts and subscripts where they
     have the script's characters, else close to UnicodeMath.

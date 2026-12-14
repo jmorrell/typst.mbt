@@ -67,9 +67,11 @@ priv struct Line {
   mut x1 : Double
   /// The baseline: that of the line's text, not of raised or lowered parts.
   mut y : Double
-  /// The top and the bottom of each equation's glyphs in the line, by its
+  /// The top and the bottom of each equation's ink in the line, by its
   /// equation (`Context::equation`), inline or display, as Typst drew
-  /// them: the items of a stacked part move to its line (`linear_stacks`).
+  /// it: its glyphs, its bars, and its hidden parts, whose room PowerPoint
+  /// keeps (`Line::add_ink`). The items of a stacked part move to its line
+  /// (`linear_stacks`).
   mut equations : Array[(Int32, Double, Double)]
   /// The room that the line's equations take, by equation (`Room`): their
   /// hidden pieces, and the pieces of inline equations with the spacing at
@@ -109,20 +111,29 @@ fn split_lines(
   rules : Array[Rule],
 ) -> Array[Line] {
   let lines : Array[Line] = []
-  // The pieces the last line has, and where each piece starts.
+  // The pieces the last line has, where each piece starts, and how far up
+  // and down its room is.
   let held : Set[Int32] = Set([])
   let starts : Map[Int32, Double] = Map([])
+  let bands : Map[Int32, (Double, Double)] = Map([])
   for room in rooms {
     if !room.hidden && room.piece >= 0 {
       starts[room.piece] = @cmp.minimum(
         starts.get(room.piece).unwrap_or(room.x0),
         room.x0,
       )
+      let (top, bottom) = bands
+        .get(room.piece)
+        .unwrap_or((room.top, room.bottom))
+      bands[room.piece] = (
+        @cmp.minimum(top, room.top),
+        @cmp.maximum(bottom, room.bottom),
+      )
     }
   }
   for i, item in items {
     match lines.last() {
-      Some(line) if continues_line(line, items, i, held, pieces, starts) => {
+      Some(line) if continues_line(line, items, i, held, pieces, starts, bands) => {
         line.items.push(item)
         line.x0 = @cmp.minimum(line.x0, item.x)
         line.x1 = @cmp.maximum(line.x1, item.x + item.width)
@@ -350,6 +361,7 @@ fn continues_line(
   held : Set[Int32],
   pieces : Array[Double],
   starts : Map[Int32, Double],
+  bands : Map[Int32, (Double, Double)],
 ) -> Bool {
   let item = items[i]
   // Where the item starts on its line: a piece of an inline equation where
@@ -384,12 +396,31 @@ fn continues_line(
       return false
     }
   }
-  // Where the line's items and this one are pieces whose baselines layout
-  // marks, the paragraph aligns them on one: an equation, however large,
-  // a line down starts the next line.
-  if piece_baseline(pieces, item) is Some(y) &&
-    line.items.iter().all(i => piece_baseline(pieces, i) is Some(_)) {
-    return (y - line.y).abs() <= position_tolerance
+  // Where the line's items and this one are pieces of inline equations,
+  // their rooms tell: layout stacks a paragraph's lines with the leading
+  // between their extents, which take in their pieces' rooms
+  // (`layout_equation_inline` trims each room to what the line takes), so
+  // rooms of different lines do not overlap. Rooms of one line do: each
+  // takes the text's edges, raised in a box or not.
+  let band = (i : Item) => {
+    if i.ctx.piece >= 0 {
+      bands.get(i.ctx.piece)
+    } else {
+      None
+    }
+  }
+  if band(item) is Some((top, bottom)) &&
+    line.items.iter().all(i => band(i) is Some(_)) {
+    // The line's extent so far.
+    let (above, below) = line.items.fold(
+      init=(@double.infinity, -@double.infinity),
+      (m, i) => {
+        guard band(i) is Some((a, b)) else { m }
+        (@cmp.minimum(m.0, a), @cmp.maximum(m.1, b))
+      },
+    )
+    return @cmp.minimum(bottom, below) - @cmp.maximum(top, above) >
+      position_tolerance
   }
   let y = piece_baseline(pieces, item).unwrap_or(item.y)
   if equation != 0 && before.ctx.equation == equation {
@@ -888,15 +919,22 @@ fn char_at(text : String, offset : Int32) -> Char? {
 /// as there is nothing else to tell a wide leading from an empty line. A
 /// line's equations may reach beyond its text's edges, and Typst sets the
 /// leading between the lines' extents: what they add (`equation_growth`)
-/// is no empty line.
+/// is no empty line, nor is the top edge of a line's larger text beyond
+/// the least of the lines' (`top_edge`).
 fn line_spacing(
   lines : Array[Line],
   single : Double,
   sizes : Map[Int32, Double],
 ) -> (Double, Array[Int32]) {
   let growth = lines.map(line => equation_growth(line, sizes))
+  let edges = lines.map(line => top_edge(line, sizes))
+  let least = edges.fold(init=@double.infinity, @cmp.minimum)
   let gaps = Array::makei(lines.length() - 1, i => {
-    lines[i + 1].y - lines[i].y - growth[i].1 - growth[i + 1].0
+    lines[i + 1].y -
+    lines[i].y -
+    growth[i].1 -
+    growth[i + 1].0 -
+    (edges[i + 1] - least)
   })
   let positive = gaps.filter(g => g > 0.0)
   let step = positive.fold(
@@ -942,10 +980,16 @@ fn line_spacing(
 /// edge at the baseline. Typst puts the leading between the lines'
 /// extents, so this is what the line adds to the gaps above and below it.
 fn equation_growth(line : Line, sizes : Map[Int32, Double]) -> (Double, Double) {
-  let top_edge = line.items.fold(init=0.0, (m, item) => {
+  (@cmp.maximum(0.0, line.reach.0 - top_edge(line, sizes)), line.reach.1)
+}
+
+///|
+/// The top edge of a line's text as Typst sets it: the cap height of its
+/// largest text, an equation's at the size of its text.
+fn top_edge(line : Line, sizes : Map[Int32, Double]) -> Double {
+  line.items.fold(init=0.0, (m, item) => {
     @cmp.maximum(m, item.face.cap_height * text_size(sizes, item).abs())
   })
-  (@cmp.maximum(0.0, line.reach.0 - top_edge), line.reach.1)
 }
 
 ///|

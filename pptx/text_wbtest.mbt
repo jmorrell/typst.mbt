@@ -4464,3 +4464,36 @@ test "an overline is ink of its line" {
     ),
   )
 }
+
+///|
+test "lines of different sizes are no empty lines" {
+  // The gap to a line of larger text takes its larger top edge; an
+  // equation in a raised box is on its line, as its room overlaps it.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "A \\\n$x$ \\\n#text(size: 32pt)[$mat(a; b; c; d; e)$]") +
+    boxes(page + "A \\\n$x$ \\\n#text(size: 32pt)[$x$]") +
+    boxes(page + "$x$#box(baseline: -2pt)[$y$]"),
+    content=(
+      #|box 10,1.1 180x181.95
+      #|  par left spacing 14.66 as 100%
+      #|    "A" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    inline "(𝑎; 𝑏; 𝑐; 𝑑; 𝑒)" NewComputerModernMath 32 #000000 en
+      #|box 10,7.25 180x64.8
+      #|  par left spacing 14.66 as 100%
+      #|    "A" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    inline "𝑥" NewComputerModernMath 32 #000000 en
+      #|box 10,8.52 11.99x14.66 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|    inline "𝑦" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}

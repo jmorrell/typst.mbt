@@ -113,9 +113,9 @@ rest differ in these ways:
   line PowerPoint starts 1.1pt higher than the model; p12's bands are
   within 1.8pt. What is left is Typst's: Typst lets a fraction reach into the
   leading where PowerPoint grows the line, so the lines can't all keep
-  their places, and the export puts the error as much at a paragraph's
-  first line as at its last; the spacing is the percentage that sets
-  PowerPoint's lines nearest Typst's (`nearest_percent`). On p11 the
+  their places; the spacing is the percentage that spreads the lines'
+  errors least, the largest less the least, whichever lines they are at
+  (`nearest_percent`). On p11 the
   lines are within 1.8pt, where they were 4.5pt and 6.9pt low. On
   `equations` p1 their baselines are within 2.2pt, where they were 8pt
   off and their bands unmatched; PowerPoint's lowest ink is split off as
