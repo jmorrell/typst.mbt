@@ -15,6 +15,183 @@ priv struct Face {
   /// The instance's weight from its variations, for a variable font not at
   /// one of the weights its flags can show.
   odd_weight : Bool
+  /// What PowerPoint picks a substitute by where the family is not
+  /// installed.
+  hints : FontHints?
+}
+
+///|
+/// What PowerPoint matches a substitute by when a run's typeface is not
+/// installed: the `panose`, `pitchFamily` and `charset` of a `CT_TextFont`,
+/// from the font's OS/2 table.
+#derive(Eq)
+priv struct FontHints {
+  /// The PANOSE classification, as 20 hexadecimal digits; `None` where the
+  /// font leaves it unset (all zero).
+  panose : String?
+  /// The pitch (fixed or variable) and family (roman, swiss, modern,
+  /// script, decorative), as GDI's `LOGFONT` has them.
+  pitch_family : Int32
+  /// The Windows code pages the font covers (`ulCodePageRange1`); `None`
+  /// before OS/2 version 1, which has none.
+  code_pages : UInt32?
+}
+
+///|
+/// A font's substitution hints, from its OS/2 table: the PANOSE digits,
+/// the family from them (else from the IBM family class), fixed pitch from
+/// the `post` table or PANOSE, and the code pages.
+fn hints_of(ttf : @otf.Face) -> FontHints? {
+  guard ttf.raw_face().table(@otf.Tag::from_str("OS/2")) is Some(os2) &&
+    os2.length() >= 42 else {
+    return None
+  }
+  let byte = (at : Int32) => os2[at].to_int()
+  let digits = (32).until(42).map(byte).collect()
+  let panose = if digits.iter().all(d => d == 0) {
+    None
+  } else {
+    Some(
+      digits
+      .map(d => {
+        let hex = "0123456789ABCDEF"
+        "\{hex[d >> 4].to_int().unsafe_to_char()}\{hex[d & 15].to_int().unsafe_to_char()}"
+      })
+      .join(""),
+    )
+  }
+  let (kind, serif, proportion) = (digits[0], digits[1], digits[3])
+  // The high byte of `sFamilyClass`.
+  let class = byte(30)
+  let by_class = match class {
+    1..<=5 | 7 => FF_ROMAN
+    8 => FF_SWISS
+    9 | 12 => FF_DECORATIVE
+    10 => FF_SCRIPT
+    _ => 0
+  }
+  let fixed = ttf.is_monospaced() || (kind == 2 && proportion == 9)
+  let family = if fixed {
+    FF_MODERN
+  } else {
+    match kind {
+      // Latin text: sans from its serif style (normal, obtuse and
+      // perpendicular sans, flared, rounded), else serif.
+      2 =>
+        match serif {
+          11..<=15 => FF_SWISS
+          2..<=10 => FF_ROMAN
+          _ => by_class
+        }
+      3 => FF_SCRIPT
+      4 | 5 => FF_DECORATIVE
+      _ => by_class
+    }
+  }
+  let version = (byte(0) << 8) | byte(1)
+  let code_pages = if version >= 1 && os2.length() >= 82 {
+    Some(
+      ((byte(78) << 24) | (byte(79) << 16) | (byte(80) << 8) | byte(81)).reinterpret_as_uint(),
+    )
+  } else {
+    None
+  }
+  Some({
+    panose,
+    pitch_family: family | (if fixed { 1 } else { 2 }),
+    code_pages,
+  })
+}
+
+///|
+/// GDI's font families (`FF_*`).
+const FF_ROMAN = 0x10
+
+///|
+const FF_SWISS = 0x20
+
+///|
+const FF_MODERN = 0x30
+
+///|
+const FF_SCRIPT = 0x40
+
+///|
+const FF_DECORATIVE = 0x50
+
+///|
+/// The Windows character set of a code page bit of `ulCodePageRange1`, as
+/// `CT_TextFont` writes it: a signed byte.
+let charsets : ReadOnlyArray[(Int32, Int32)] = [
+  (0, 0), // Latin 1
+  (1, 238), // Latin 2
+  (2, 204), // Cyrillic
+  (3, 161), // Greek
+  (4, 162), // Turkish
+  (5, 177), // Hebrew
+  (6, 178), // Arabic
+  (7, 186), // Baltic
+  (8, 163), // Vietnamese
+  (16, 222), // Thai
+  (17, 128), // Japanese
+  (18, 134), // Simplified Chinese
+  (19, 129), // Korean
+  (20, 136), // Traditional Chinese
+  (21, 130), // Korean Johab
+  (31, 2), // Symbol
+]
+
+///|
+/// The character set a slot's font is for, among the code pages it covers:
+/// the one of the run's language where the font covers it, else the
+/// slot's first (Latin 1 for Latin, the Chinese, Japanese and Korean ones
+/// for East Asian, Arabic, Hebrew and Thai for complex scripts), else
+/// Latin's; `None` where the font names no code page.
+fn charset_of(hints : FontHints, slot : Slot, lang : String) -> Int32? {
+  guard hints.code_pages is Some(pages) else { return None }
+  let covers = (bit : Int32) => ((pages >> bit) & 1U) != 0U
+  let primary = match lang.split("-").next() {
+    Some(primary) => primary.to_lower()
+    None => ""
+  }
+  let own = match (slot, primary) {
+    (EastAsian, "ja") => [17]
+    (EastAsian, "ko") => [19, 21]
+    (EastAsian, "zh") =>
+      if lang.contains("Hant") ||
+        lang.contains("TW") ||
+        lang.contains("HK") ||
+        lang.contains("MO") {
+        [20]
+      } else {
+        [18]
+      }
+    (Complex, "he" | "yi") => [5]
+    (Complex, "ar" | "fa" | "ur" | "ps" | "sd" | "ug") => [6]
+    (Complex, "th") => [16]
+    _ => []
+  }
+  let latin = [0, 1, 2, 3, 4, 7, 8, 31]
+  let order = match slot {
+    Latin => latin
+    EastAsian => [..own, 17, 18, 20, 19, 21, ..latin]
+    Complex => [..own, 6, 5, 16, ..latin]
+  }
+  for bit in order {
+    if covers(bit) &&
+      charsets.iter().find_first(c => c.0 == bit) is Some((_, set)) {
+      return Some(if set > 127 { set - 256 } else { set })
+    }
+  }
+  None
+}
+
+///|
+/// A run's three typeface slots.
+priv enum Slot {
+  Latin
+  EastAsian
+  Complex
 }
 
 ///|
@@ -48,5 +225,13 @@ fn face_of(font : @library.FontInstance) -> Face {
       odd_weight = weight != 400.0 && weight != 700.0
     }
   }
-  { family, bold, italic, cap_height: metrics.cap_height.get(), odd_weight, }
+  let hints = font.ttf().bind(hints_of)
+  {
+    family,
+    bold,
+    italic,
+    cap_height: metrics.cap_height.get(),
+    odd_weight,
+    hints,
+  }
 }

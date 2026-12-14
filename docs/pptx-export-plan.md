@@ -156,7 +156,8 @@ Not done, and not needed for the MVP:
   `noGrp="1"`. Follow-up: a placeholder builder with locks.
 - **Right margin.** Paragraph properties have no `marR`.
 - **Fonts.** Font embedding is unsupported, so decks rely on fonts installed
-  where they are opened.
+  where they are opened. Each named typeface carries substitution hints
+  (see run properties), so a missing one is replaced by a similar font.
 
 ## 3. Architecture
 
@@ -490,6 +491,17 @@ XML.
     weights other than regular and bold have their own legacy family (e.g.
     "Inter SemiBold"), so they keep their weight. A variable font's `wght`
     of 600 or more counts as bold; other weights warn.
+  - A run that names its typeface (not a theme font) gives each slot's
+    font the hints PowerPoint picks a substitute by where it is not
+    installed, from the font's OS/2 table: `panose` (its PANOSE digits,
+    left out where all zero), `pitchFamily` (fixed pitch from the `post`
+    table or PANOSE, else variable; the family from PANOSE, else the IBM
+    family class: roman for serifs, swiss for sans, modern for fixed
+    pitch, script, decorative) and `charset`, from its code pages: the
+    run's language's where the font covers it (Japanese, Korean or
+    Chinese for East Asian; Hebrew, Arabic or Thai for complex scripts),
+    else the slot's first (Latin 1 for Latin), else Latin's. A bullet's
+    font gets them too. Theme fonts get none: the theme names them.
   - Size, colour with alpha, and BCP-47 `lang` (`lang-REGION`) are written
     on every run. Adjacent pieces with equal style merge into one run.
   - Every run sets `kern="100"`: Typst kerns text of every size, PowerPoint's
@@ -1071,8 +1083,8 @@ XML.
     all code lines (`Code(true)`) does not wrap, even where it is wider than
     its widest line. A line Typst wrapped still wraps.
   - Known limits: the code font is a name; a viewer without it substitutes
-    a font that may not be monospace (office.mbt cannot write a run's
-    `pitchFamily` or embed fonts yet: follow-up there). Wrapped code in an
+    the font its hints describe (fixed pitch, modern), and fonts are not
+    embedded. Wrapped code in an
     auto-width block with a fill is not seated in its shape: the column is
     moved to the page by `settle`, and the shape is drawn behind it.
 - **Links** (`link.mbt`):

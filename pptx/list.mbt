@@ -27,6 +27,8 @@ priv enum Marker {
 #derive(Eq)
 priv struct MarkerStyle {
   font : String?
+  /// What PowerPoint picks a substitute for `font` by.
+  hints : FontHints?
   /// The size, in percent of the text's.
   size : Double?
   color : Rgba?
@@ -448,12 +450,22 @@ fn align_terms(paragraphs : Array[Paragraph]) -> Array[Paragraph] {
 fn marker_style(label : Item, pieces : Array[Piece]) -> MarkerStyle {
   let mark = run_style(label)
   guard pieces.iter().find_first(p => p is Run(_, _)) is Some(Run(_, text)) else {
-    return { font: Some(mark.font), size: None, color: Some(mark.color), }
+    return {
+      font: Some(mark.font),
+      hints: mark.hints,
+      size: None,
+      color: Some(mark.color),
+    }
   }
   let percent = (mark.size / text.size * 100.0 * 10.0).round() / 10.0
   {
     font: if mark.font != text.font {
       Some(mark.font)
+    } else {
+      None
+    },
+    hints: if mark.font != text.font {
+      mark.hints
     } else {
       None
     },

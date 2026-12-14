@@ -1186,6 +1186,7 @@ fn width_before(item : Item, end : Int32) -> Double {
 fn run_style(item : Item) -> RunStyle {
   {
     font: item.face.family,
+    hints: item.face.hints,
     size: item.size,
     bold: item.face.bold,
     italic: item.face.italic,
