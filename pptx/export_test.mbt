@@ -2042,8 +2042,10 @@ test "a list item is on its label's side" {
   // automatic number); its text reads in its own paragraph's, which may be
   // another (`text(lang:)` around all of it), marked with its own at its
   // ends, where PowerPoint would set punctuation by the paragraph's. An
-  // item with words in both directions is in its own paragraph's
-  // direction, which PowerPoint can only read it in.
+  // item with letters read against its own paragraph's direction (words
+  // in both, a number before a word read the other way) is in that
+  // direction, which PowerPoint can only read it in: its own paragraph's,
+  // not one around its list or a box in it.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2076,6 +2078,20 @@ test "a list item is on its label's side" {
       #|  #set align(right)
       #|  - `--help`
       #|  - `main()`
+      #|]
+      #|#box(width: 100%)[
+      #|  #set text(lang: "ar")
+      #|  #set align(right)
+      #|  - مرحبا Typst اليوم
+      #|  - `--help`
+      #|]
+      #|#block[
+      #|  #set text(lang: "ar")
+      #|  #set align(right)
+      #|  #show raw: box.with(inset: (x: 3pt))
+      #|  - الأمر `git status`
+      #|  - `one` `مرحبا` `two`
+      #|  - #text(lang: "en")[2026: مرحبا]
       #|]
     ),
   )
@@ -2126,6 +2142,10 @@ test "a list item is on its label's side" {
       #|rtl - marL 2164346 char •: <rlm>مرحبا بكم.<rlm>
       #|rtl 1 marL 0 char •: <lrm>--help<lrm>
       #|rtl 1 marL 0 char •: <lrm>main()<lrm>
+      #|rtl 1 marL 0 none: •	مرحبا Typst اليوم<lrm>--help<lrm>
+      #|rtl 1 marL 118885 char •: الأمر git status
+      #|rtl 1 marL 156985 char •: one مرحبا two
+      #|rtl - marL 0 char •: 2026: مرحبا
     ),
   )
 }

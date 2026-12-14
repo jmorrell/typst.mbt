@@ -1944,6 +1944,7 @@ test "a box whose text is all one link is clicked as a whole, and links to its o
       (
         #|#set page(width: 300pt, height: 200pt, margin: 20pt)
         #|#place(bottom + right, link("https://typst.app")[The Typst site])
+        #|#place(top + right, [#link("https://typst.app")[See] #link("https://example.com")[$x$]])
         #|Text with a footnote.#footnote[A note.] See @fig.
         #|#figure(rect(width: 10pt, height: 10pt), caption: [A square]) <fig>
       ),
@@ -1952,6 +1953,11 @@ test "a box whose text is all one link is clicked as a whole, and links to its o
       #|box 216.27,146.35 63.73x14 nowrap link https://typst.app
       #|  par left spacing 14
       #|    "The Typst site" Libertinus Serif 11 #000000 en
+      #|box 255.71,16.72 24.29x14.39 nowrap
+      #|  par left spacing 14.39 as 109%
+      #|    "See" Libertinus Serif 11 #000000 en link https://typst.app
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en link https://example.com
       #|box 20,16.24 260x14
       #|  par left spacing 14
       #|    "Text with a footnote." Libertinus Serif 11 #000000 en

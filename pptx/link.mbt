@@ -123,7 +123,11 @@ fn TextBoxPlan::lift_link(self : TextBoxPlan) -> (TextBoxPlan, LinkPlan)? {
   let mut link = None
   for par in self.paragraphs {
     for piece in par.pieces {
-      guard piece is Run(text, style) && !is_blank(text) else { continue }
+      let style = match piece {
+        Run(text, style) if !is_blank(text) => style
+        Math(_, style) => style
+        _ => continue
+      }
       match (style.link, link) {
         (None, _) => return None
         (Some(l), None) => link = Some(l)
