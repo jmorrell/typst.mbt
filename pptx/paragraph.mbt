@@ -1437,6 +1437,15 @@ fn spare(paragraphs : Array[Paragraph], used : Double) -> Sides {
 }
 
 ///|
+/// Whether a paragraph can go in the box of `group` and wrap as they do.
+fn wraps_alike(group : Array[Paragraph], next : Paragraph) -> Bool {
+  // A box wraps all its lines or none: a filled line must not wrap
+  // (`TextBoxPlan::filled`), a line Typst wrapped must.
+  let all = [..group, next]
+  !(all.iter().any(p => p.filled) && all.iter().any(p => p.wraps))
+}
+
+///|
 /// Whether a paragraph can go in the box of `group` without the box's
 /// widening moving any of them: a paragraph widened more than it needs on
 /// a side it keeps would move.

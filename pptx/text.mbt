@@ -566,7 +566,9 @@ fn plan_text(
         let par = paragraphs[next]
         next += 1
         if group.last() is Some(prev) &&
-          !(joins(prev, par) && widens_alike(group, par)) {
+          !(joins(prev, par) &&
+          widens_alike(group, par) &&
+          wraps_alike(group, par)) {
           flush()
         }
         group.push(par)

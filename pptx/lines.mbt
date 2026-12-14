@@ -794,15 +794,15 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   for i in 1..<line.items.length() {
     let (a, b) = (line.items[i - 1], line.items[i])
     // A list item's label stays with its text, whatever the indent, and
-    // the copies of a `repeat` stay together, whatever their gap.
+    // a `repeat` with its copies and what it fills between, whatever their
+    // gap (a copy that does not fit, an inset).
     // An image between them is in the text (see `image_gap`).
     let apart = line.gap(a, a.x + a.width, b, b.x) >
       gap_apart * @cmp.maximum(a.size, b.size) &&
       image_gap(unit.holes, line, a, b) is None &&
       (b.ctx.equation == 0 || b.ctx.equation != a.ctx.equation) &&
-      !(a.ctx.repeat is Some(r) &&
-      b.ctx.repeat is Some(s) &&
-      physical_equal(r, s)) &&
+      a.ctx.repeat is None &&
+      b.ctx.repeat is None &&
       !(a.ctx.label || b.ctx.label)
     if apart {
       pieces.push([b])
@@ -1042,15 +1042,10 @@ fn Line::fills(self : Line) -> Array[Fill?] {
       .unwrap_or(count)
     let rtl = self.rtl[start]
     for k in start..<end {
-      // An item ends a copy where the next copy starts after it in
-      // reading order: the last item of a copy, the first right to left.
-      let ends = if rtl {
-        (k - start) % period == 0
-      } else {
-        (k - start + 1) % period == 0
-      }
       let copy_ends = (k - start + 1) % period == 0 && k + 1 < end
-      let extra = if ends { round(extra(k)) } else { 0.0 }
+      // Inside a copy, what Typst added to its items' last character
+      // (tracking, where fallback split a run into items).
+      let extra = round(extra(k))
       fills[k] = Some({
         repeat: Some(repeat),
         room: extra,

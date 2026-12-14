@@ -3636,6 +3636,15 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
         #|#text(lang: "he")[שלום #box(width: 1fr, inset: (x: 4pt), repeat(gap: 2pt)[.]) פרק]
         #|#table(columns: (1fr,), inset: 0pt, [Report #box(width: 1fr, repeat[.]) 7])
         #|Inset#box(width: 1fr, inset: (x: 4pt), repeat(". "))4
+        #|
+        #|Report #box(width: 1fr, repeat(gap: 2pt)[.]) 7
+        #|
+        #|A longer section title that needs a second line and some more text to wrap in here.
+        #|
+        #|#text(tracking: 1pt)[Two #box(width: 1fr, repeat(gap: 3pt)[-☃]) 1]
+        #|
+        #|#[#set outline.entry(fill: repeat(justify: false, gap: 1.2em)[.])
+        #|#outline(title: none)]
         #|#align(center)[#outline(title: none, target: heading.where(level: 3))]
         #|#pagebreak()
         #|= Test
@@ -3645,7 +3654,7 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
     ),
     content=(
       #|slide 1
-      #|box 10,6.24 200x28 nowrap link page 2
+      #|box 10,6.24 200x28 nowrap link page 3
       #|  par left spacing 14
       #|    "Test -" Libertinus Serif 11 #000000 en tracking 1
       #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
@@ -3679,7 +3688,7 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    "·" Libertinus Serif 11 #000000 en tracking 3.09
       #|    "-" Libertinus Serif 11 #000000 en tracking 1
       #|    "·" Libertinus Serif 11 #000000 en
-      #|    " ⁠2" Libertinus Serif 11 #000000 en tracking 1
+      #|    " ⁠3" Libertinus Serif 11 #000000 en tracking 1
       #|  par left spacing 14 indent 13.2
       #|    "Methods -" Libertinus Serif 11 #000000 en tracking 1
       #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
@@ -3705,8 +3714,8 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    "·" Libertinus Serif 11 #000000 en tracking 3.6
       #|    "-" Libertinus Serif 11 #000000 en tracking 1
       #|    "·" Libertinus Serif 11 #000000 en
-      #|    " ⁠2" Libertinus Serif 11 #000000 en tracking 1
-      #|box 36.4,35.4 173.6x42 nowrap link page 2
+      #|    " ⁠3" Libertinus Serif 11 #000000 en tracking 1
+      #|box 36.4,35.4 173.6x42 nowrap link page 3
       #|  par left spacing 14
       #|    "An indented entry long enough" Libertinus Serif 11 #000000 en tracking 1
       #|    <br>
@@ -3738,8 +3747,8 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    "·" Libertinus Serif 11 #000000 en tracking 3.43
       #|    "-" Libertinus Serif 11 #000000 en tracking 1
       #|    "·" Libertinus Serif 11 #000000 en
-      #|    " ⁠2" Libertinus Serif 11 #000000 en tracking 1
-      #|box 10,78.18 200x28 nowrap link page 2
+      #|    " ⁠3" Libertinus Serif 11 #000000 en tracking 1
+      #|box 10,78.18 200x28 nowrap link page 3
       #|  par left spacing 14
       #|    "Test ." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking -1.75
@@ -3794,7 +3803,7 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    "·" Libertinus Serif 11 #000000 en tracking 3.52
       #|    "." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking -1.75
-      #|    "· ⁠2" Libertinus Serif 11 #000000 en
+      #|    "· ⁠3" Libertinus Serif 11 #000000 en
       #|  par left spacing 14 indent 13.2
       #|    "Methods ." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking -1.75
@@ -3840,8 +3849,8 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    "·" Libertinus Serif 11 #000000 en tracking 3.19
       #|    "." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking -1.75
-      #|    "· ⁠2" Libertinus Serif 11 #000000 en
-      #|box 36.4,107.15 173.6x28 nowrap link page 2
+      #|    "· ⁠3" Libertinus Serif 11 #000000 en
+      #|box 36.4,107.15 173.6x28 nowrap link page 3
       #|  par left spacing 14
       #|    "An indented entry long enough to" Libertinus Serif 11 #000000 en
       #|    <br>
@@ -3853,8 +3862,8 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    "·" Libertinus Serif 11 #000000 en tracking 7.27
       #|    "." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking -1.75
-      #|    "· ⁠2" Libertinus Serif 11 #000000 en
-      #|box 10,135.73 200x28 nowrap link page 2
+      #|    "· ⁠3" Libertinus Serif 11 #000000 en
+      #|box 10,135.73 200x28 nowrap link page 3
       #|  par left spacing 14
       #|    "Test " Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 3.25
@@ -3886,7 +3895,7 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    " " Libertinus Serif 11 #000000 en tracking 6.43
       #|    "." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 6.43
-      #|    ". ⁠2" Libertinus Serif 11 #000000 en
+      #|    ". ⁠3" Libertinus Serif 11 #000000 en
       #|  par left spacing 14 indent 13.2
       #|    "Methods " Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 3.25
@@ -3912,8 +3921,8 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    " " Libertinus Serif 11 #000000 en tracking 6.53
       #|    "." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 6.53
-      #|    ". ⁠2" Libertinus Serif 11 #000000 en
-      #|box 36.4,164.7 173.6x28 nowrap link page 2
+      #|    ". ⁠3" Libertinus Serif 11 #000000 en
+      #|box 36.4,164.7 173.6x28 nowrap link page 3
       #|  par left spacing 14
       #|    "An indented entry long enough to" Libertinus Serif 11 #000000 en
       #|    <br>
@@ -3923,7 +3932,7 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    " " Libertinus Serif 11 #000000 en tracking 7.15
       #|    "." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 7.15
-      #|    ". ⁠2" Libertinus Serif 11 #000000 en
+      #|    ". ⁠3" Libertinus Serif 11 #000000 en
       #|box 10,199.33 200x14 nowrap
       #|  par right spacing 14 rtl
       #|    "שלום" Libertinus Serif 11 #000000 he
@@ -3936,7 +3945,7 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    "Report " Libertinus Serif 11 #000000 en
       #|    "................................................................" Libertinus Serif 11 #000000 en tracking 0.03
       #|    ". 7" Libertinus Serif 11 #000000 en
-      #|box 10,240.21 200x14 nowrap
+      #|box 10,240.21 200x34 nowrap
       #|  par left spacing 14
       #|    "Inset" Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 1.25
@@ -4003,14 +4012,67 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
       #|    "." Libertinus Serif 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en tracking 4
       #|    "4" Libertinus Serif 11 #000000 en
-      #|box 10,254.79 200x28 nowrap link page 2
+      #|  par left spacing 14 before 6
+      #|    "Report " Libertinus Serif 11 #000000 en
+      #|    "..................................." Libertinus Serif 11 #000000 en tracking 2.06
+      #|    ". 7" Libertinus Serif 11 #000000 en
+      #|box 10,281.28 202.75x28
+      #|  par left spacing 14
+      #|    "A longer section title that needs a second line and some more text to wrap in here." Libertinus Serif 11 #000000 en
+      #|box 10,317.03 200x14 nowrap
+      #|  par left spacing 14
+      #|    "Two " Libertinus Serif 11 #000000 en
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en tracking 4.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en tracking 4.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en tracking 4.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en tracking 4.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en tracking 4.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en tracking 4.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en tracking 4.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en tracking 4.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en tracking 4.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en tracking 4.09
+      #|    "-" Libertinus Serif 11 #000000 en tracking 1
+      #|    "☃" DejaVu Sans Mono 11 #000000 en
+      #|    " 1" Libertinus Serif 11 #000000 en
+      #|box 10,331.42 200x28 nowrap link page 3
+      #|  par left spacing 14
+      #|    "Test " Libertinus Serif 11 #000000 en
+      #|    ".........." Libertinus Serif 11 #000000 en tracking 13.2
+      #|    "." Libertinus Serif 11 #000000 en tracking 12.21
+      #|    " ⁠3" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 indent 13.2
+      #|    "Methods " Libertinus Serif 11 #000000 en
+      #|    "........" Libertinus Serif 11 #000000 en tracking 13.2
+      #|    "." Libertinus Serif 11 #000000 en tracking 9.79
+      #|    " ⁠3" Libertinus Serif 11 #000000 en
+      #|box 36.4,360.39 173.6x28 nowrap link page 3
+      #|  par left spacing 14
+      #|    "An indented entry long enough to" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "wrap onto a second line here " Libertinus Serif 11 #000000 en
+      #|    "." Libertinus Serif 11 #000000 en tracking 13.2
+      #|    "." Libertinus Serif 11 #000000 en tracking 15.01
+      #|    " ⁠3" Libertinus Serif 11 #000000 en
+      #|slide 2
+      #|box 10,6.43 200x28 nowrap link page 3
       #|  par left spacing 14 margin 26.4 indent 9.97
       #|    "An indented entry long enough to" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    "wrap onto a second line here " Libertinus Serif 11 #000000 en
       #|    "......." Libertinus Serif 11 #000000 en tracking 1.96
-      #|    ". ⁠2" Libertinus Serif 11 #000000 en
-      #|slide 2
+      #|    ". ⁠3" Libertinus Serif 11 #000000 en
+      #|slide 3
       #|box 10,4.93 200x20 heading [title]
       #|  par left spacing 20
       #|    "Test" Libertinus Serif 15.4 #000000 en bold

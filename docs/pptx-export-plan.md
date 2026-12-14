@@ -430,8 +430,10 @@ XML.
     them (their box's inset). PowerPoint sets text a little wider or
     narrower than Typst, and only Typst's `repeat` takes up the
     difference, so a paragraph with such a line breaks where Typst does
-    and its box does not wrap; in a table cell it stays a text box over
-    the cell, as PowerPoint wraps a cell's text. Tracking inside a copy
+    and its box does not wrap, nor shares one with a paragraph Typst
+    wrapped; in a table cell it stays a text box over the cell, as
+    PowerPoint wraps a cell's text. A `repeat` is never a gap that splits
+    its line into boxes. Tracking inside a copy
     and room between its items are kept however small. Copies that are
     equations keep no pitch: PowerPoint places each. DrawingML's tab
     stops have no leaders, so the dots stay text.
