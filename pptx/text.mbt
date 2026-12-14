@@ -403,6 +403,10 @@ priv struct TextUnit {
   /// Whether the unit is a piece of a line set apart from the rest (see
   /// `split_at_gaps`) or an equation's number, whose box hugs it.
   hug : Bool
+  /// The leading of the paragraph it is a part of, where it is split off
+  /// at a change of size (`resized`) and layout tells: its own lines may
+  /// not.
+  leading : Double?
   /// The places of the images in its lines.
   holes : Array[Hole]
 }
@@ -1410,6 +1414,7 @@ fn TextUnit::new(
     list: ctx.list,
     par,
     hug: ctx.number,
+    leading: None,
     holes: [],
   }
 }

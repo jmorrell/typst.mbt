@@ -4623,13 +4623,15 @@ test "items are on the lines layout set them on" {
 
 ///|
 test "empty lines are at the size of the text they were told by" {
-  // The empty line is at 16pt, not at the 32pt of the line above it.
+  // The empty line is at 16pt, not at the 32pt of the line above it. A
+  // line of text after a line of another size parts the paragraph, and
+  // the gap is space before (`resized`).
+  let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n#set text(size: 16pt)\n"
   inspect(
-    boxes(
-      "#set page(width: 220pt, height: 200pt, margin: 10pt)\n#set text(size: 16pt)\nIntro $x$ \\ #text(size: 32pt)[Result] \\ \\ Next",
-    ),
+    boxes(page + "Intro $x$ \\ #text(size: 32pt)[Result] \\ \\ Next $y$") +
+    boxes(page + "Intro $x$ \\ #text(size: 32pt)[Result] \\ \\ Next"),
     content=(
-      #|box 10,4.78 200x96
+      #|box 10,4.98 200x96
       #|  par left spacing 31.46 as 100%
       #|    "Intro " Libertinus Serif 16 #000000 en
       #|    inline "𝑥" NewComputerModernMath 16 #000000 en
@@ -4637,6 +4639,15 @@ test "empty lines are at the size of the text they were told by" {
       #|    "Result" Libertinus Serif 32 #000000 en
       #|    <br>
       #|    <br>
+      #|    "Next " Libertinus Serif 16 #000000 en
+      #|    inline "𝑦" NewComputerModernMath 16 #000000 en
+      #|box 10,5.46 200x93.6
+      #|  par left spacing 31.46 as 100%
+      #|    "Intro " Libertinus Serif 16 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 16 #000000 en
+      #|    <br>
+      #|    "Result" Libertinus Serif 32 #000000 en
+      #|  par left spacing 21 before 15
       #|    "Next" Libertinus Serif 16 #000000 en
       #|
     ),
@@ -6259,39 +6270,80 @@ test "shaping's offsets, shifts apart, a shifted piece set apart" {
 }
 
 ///|
-test "lines of mixed sizes are spaced by their own text" {
+test "a paragraph is parted where its lines change size" {
   // Exact spacing gives every line one pitch, which a line of larger text
-  // would overlap: relative spacing, where it sets the lines nearer
-  // Typst's baselines (`mixed_sizes`, `lines_spread`).
+  // would overlap: the paragraph is parted where a line's top edge changes,
+  // each part at its own pitch and the gap between them space before, a
+  // line of larger text first in its part (`resized`). In a list item or
+  // a cell too.
   let page = "#set page(width: 300pt, height: 300pt, margin: 10pt)\n"
   inspect(
     boxes(page + "Revenue \\\n#text(48pt)[TOTAL] \\\nForecast") +
     boxes(page + "Revenue \\\n#text(48pt)[TOTAL] \\\nForecast \\\nNext") +
-    boxes(page + "Revenue \\\nForecast \\\n#text(48pt)[TOTAL]"),
+    boxes(page + "Revenue \\\nForecast \\\n#text(48pt)[TOTAL]") +
+    boxes(page + "#text(48pt)[ANNUAL \\ REPORT] \\ 2026") +
+    boxes(
+      page +
+      "- Revenue \\ #text(48pt)[TOTAL] \\ Forecast\n- Revenue \\ #text(48pt)[TOTAL] \\ Forecast",
+    ) +
+    boxes(
+      page +
+      "#table(columns: (160pt,), inset: 2pt, [Revenue \\ #text(24pt)[TOTAL] \\ Forecast], [Next row])",
+    ),
     content=(
-      #|box 10,-1.5 280x84
-      #|  par left spacing 14.39 as 100%
+      #|box 10,6.24 280x67
+      #|  par left spacing 14
       #|    "Revenue" Libertinus Serif 11 #000000 en
-      #|    <br>
+      #|  par left spacing 14 before 25
       #|    "TOTAL" Libertinus Serif 48 #000000 en
       #|    <br>
       #|    "Forecast" Libertinus Serif 11 #000000 en
-      #|box 10,-1.5 280x97.2
-      #|  par left spacing 14.39 as 100%
+      #|box 10,6.24 280x81
+      #|  par left spacing 14
       #|    "Revenue" Libertinus Serif 11 #000000 en
-      #|    <br>
+      #|  par left spacing 14 before 25
       #|    "TOTAL" Libertinus Serif 48 #000000 en
       #|    <br>
       #|    "Forecast" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    "Next" Libertinus Serif 11 #000000 en
-      #|box 10,4.64 280x84
-      #|  par left spacing 14.39 as 100%
+      #|box 10,6.43 280x74
+      #|  par left spacing 14
       #|    "Revenue" Libertinus Serif 11 #000000 en
       #|    <br>
       #|    "Forecast" Libertinus Serif 11 #000000 en
-      #|    <br>
+      #|  par left spacing 39 before 7
       #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|box 10,12.58 280x85
+      #|  par left spacing 39
+      #|    "ANNUAL" Libertinus Serif 48 #000000 en
+      #|  par left spacing 14 before 18
+      #|    "REPORT" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "2026" Libertinus Serif 11 #000000 en
+      #|box 10,6.24 280x134
+      #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 25 margin 9.36 no-marker
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 1 margin 9.36 indent -9.36 bullet "•"
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 24 margin 9.36 no-marker
+      #|    "TOTAL" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|cell 0,0: box 12,8.24 156x51
+      #|  par left spacing 14
+      #|    "Revenue" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14 before 9
+      #|    "TOTAL" Libertinus Serif 24 #000000 en
+      #|    <br>
+      #|    "Forecast" Libertinus Serif 11 #000000 en
+      #|cell 1,0: box 12,56.81 156x10
+      #|  par left spacing 10
+      #|    "Next row" Libertinus Serif 11 #000000 en
       #|
     ),
   )

@@ -329,13 +329,10 @@ XML.
     the leading (`marked_leading`), and the empty lines are at the size
     of the first in the gap (one size a gap). A line between that draws
     no text (an image's) parts the paragraph. Elsewhere a paragraph of two
-    lines takes Typst's default leading. A paragraph of text whose lines
-    differ in size is spaced relatively, each line by its own text, where
-    that sets its lines nearer Typst's baselines than one exact pitch,
-    which a larger line would overlap (`mixed_sizes`). Before empty
-    lines, the break ending a line is at the size of its largest text and
-    an empty line's at the size it is set at (`set_lines`); elsewhere a
-    break is at the size of the text before it.
+    lines takes Typst's default leading. Before empty lines, the break
+    ending a line is at the size of its largest text and an empty line's
+    at the size it is set at (`set_lines`); elsewhere a break is at the
+    size of the text before it.
   - A one-line paragraph whose items are more than 1em apart (a footer's
     `h(1fr)`) is split into pieces with hugging boxes, so each part stays
     in place.
@@ -344,6 +341,17 @@ XML.
     around `v(1fr)`. Double spacing is about two. One paragraph would need
     a line spacing as tall as the gap, putting its box's top far above
     it; `spcPts` is also clamped at DrawingML's 1584pt.
+  - A paragraph of text is parted where its lines change size
+    (`resized`). PowerPoint sets a paragraph's lines one pitch apart; Typst
+    sets each line its top edge (the cap height of its largest text) and
+    the leading below the one before, so one pitch overlaps a line of
+    larger text or misplaces the lines after it. Each part is set at its
+    own exact pitch, the gap between parts is space before, and a part of
+    one line is spaced by the paragraph's leading and its top edge
+    (`TextUnit::leading`). A part's first line is in no gap of it, so a
+    larger line goes first in its part where the next line is smaller,
+    and a smaller or larger first line parts nothing. Lines with equations
+    are spaced relatively instead (`nearest_percent`).
 - **Columns.**
   - Layout sizes a block without a set width (a heading, a stroked block,
     an inline box) to its content. So a paragraph's column is the smallest
