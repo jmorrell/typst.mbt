@@ -23,6 +23,10 @@ priv struct Line {
   /// Whether the line ends with a hyphen or dash, either naturally or
   /// through hyphenation.
   dash : Dash?
+  /// Whether a mandatory break ends the line (not upstream): a forced
+  /// break, a newline or the paragraph's end, for exporters
+  /// (`@library.Mark`).
+  mandatory : Bool
 }
 
 ///|
@@ -33,6 +37,7 @@ fn Line::empty() -> Line {
     width: @library.Abs::zero(),
     justify: false,
     dash: None,
+    mandatory: false,
   }
 }
 
@@ -191,7 +196,7 @@ fn line(
   for entry in items.0 {
     width = width + entry.1.item.natural_width()
   }
-  { items, width, justify, dash, }
+  { items, width, justify, dash, mandatory: breakpoint == Mandatory, }
 }
 
 ///|
@@ -687,8 +692,8 @@ fn commit(
 
   // Construct the line's frame.
   // The line's items, for exporters (not upstream; see `@library.Mark`),
-  // its baseline, the size of its text if it draws nothing, and the
-  // paragraph's direction.
+  // its baseline, the size of its text if it draws nothing, the
+  // paragraph's direction, and whether a mandatory break ends it.
   let mut empty = None
   let mut drawn = false
   for entry in line.items.0 {
@@ -708,7 +713,7 @@ fn commit(
   let empty = if drawn { None } else { empty }
   output.push(
     @library.Point::zero(),
-    Mark(Start(Line(index, top, empty, p.config.dir))),
+    Mark(Start(Line(index, top, empty, p.config.dir, line.mandatory))),
   )
   for entry in frames {
     let (offset, frame, _) = entry
@@ -718,7 +723,7 @@ fn commit(
   }
   output.push(
     @library.Point::new(width, top + bottom),
-    Mark(End(Line(index, top, empty, p.config.dir))),
+    Mark(End(Line(index, top, empty, p.config.dir, line.mandatory))),
   )
   output
 }

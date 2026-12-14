@@ -686,7 +686,7 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
             state.write_discriminant(5)
             state.write_abs(shift)
           }
-          Line(index, baseline, empty, dir) => {
+          Line(index, baseline, empty, dir, mandatory) => {
             state.write_discriminant(4)
             state.write_usize(index)
             state.write_abs(baseline)
@@ -705,6 +705,7 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
                 BTT => 3
               },
             )
+            state.write_bool(mandatory)
           }
         }
       }

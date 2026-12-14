@@ -102,6 +102,10 @@ priv struct Line {
   /// first (`PageModel::lines`): its first item's that is on one, not a
   /// list item's label.
   mut marked : Array[MarkedLine]
+  /// The paragraph lines of the items the line reads, in their order
+  /// (`Line::logical`), that are on one, not a label's: an inline box's
+  /// line where the line ends in a box that breaks (`mandatory_break`).
+  mut read_marked : Array[Array[MarkedLine]]
   /// Where the line and the next are, and the lines of their paragraph
   /// between them, where layout tells (`PageModel::extents`): the lines
   /// are of one paragraph.
@@ -261,6 +265,7 @@ fn split_lines(
           spacing: [],
           bare: [],
           marked: [],
+          read_marked: [],
           gap: None,
           laid: false,
         })
@@ -422,7 +427,13 @@ fn read_line(
   for k, item in body {
     line.stacks[item.order] = stacks[k]
   }
-  defer place_outer_spaces(line, par_lines, base_rtl)
+  defer {
+    place_outer_spaces(line, par_lines, base_rtl)
+    line.read_marked = line.logical
+      .filter(item => !item.ctx.label)
+      .map(item => par_lines.get(item.order).unwrap_or([]))
+      .filter(marked => !marked.is_empty())
+  }
   let labels = line.items.filter(item => item.ctx.label)
   if labels.is_empty() || labels.length() == line.items.length() {
     line.label_rtl = base
@@ -1772,7 +1783,7 @@ fn line_gaps(lines : Array[Line]) -> Array[Double] {
 /// text is larger than its part's first (`top_edge`) starts a part, so
 /// that the larger pitch does not set the smaller line's box far above it.
 ///
-/// Only a forced break between lines of text (`forced`) parts a paragraph:
+/// Only a forced break between lines of text (`mandatory_break`) parts a paragraph:
 /// across a soft one PowerPoint would no longer reflow the paragraph as
 /// one, nor justify the line before.
 fn part_starts(
@@ -1859,6 +1870,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       spacing: line.spacing.filter(mark => own(mark.0)),
       bare: line.bare.filter(room => own(room.equation)),
       marked: line.marked,
+      read_marked: line.read_marked,
       gap: None,
       laid: line.laid,
       y: 0.0,

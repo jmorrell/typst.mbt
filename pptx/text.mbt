@@ -39,6 +39,10 @@ priv struct TextBoxPlan {
   wrap : Bool
   /// Whether Typst wrapped any of its lines.
   typst_wrapped : Bool
+  /// The room on its left and on its right beyond its lines, in EMU
+  /// (`spare`): no text is there, so a shape's side may hold it and it
+  /// covers nothing (`seat_text`, `Placement::overlaps`).
+  spare : (Int64, Int64)
   /// Whether a `repeat` fills one of its lines: PowerPoint sets text a
   /// little wider or narrower than Typst, and only Typst's `repeat` takes
   /// up the difference, so the box does not wrap, nor is it a table
@@ -972,7 +976,8 @@ fn Collector::walk(
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // No block (`Walker::visit_frame`).
-          Marked(Line(_, _, _, _) | Shift(_)) => self.walk(sub, container, ctx)
+          Marked(Line(_, _, _, _, _) | Shift(_)) =>
+            self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))

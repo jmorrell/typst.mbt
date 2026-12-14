@@ -8327,7 +8327,7 @@ pub(all) enum MarkKind {
   EquationPart(first~ : Int32, end~ : Int32, rows~ : Int32)
   EquationRow(Int32)
   EquationPiece(Int32)
-  Line(Int32, Abs, Abs?, Dir)
+  Line(Int32, Abs, Abs?, Dir, Bool)
   Shift(Abs)
 }
 

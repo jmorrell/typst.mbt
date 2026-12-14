@@ -147,7 +147,11 @@ fn shown_heading(
 ) -> (Int32, String)? {
   for heading in headings.rev_iter() {
     let found = boxes.search_by(box => {
-      box.one_paragraph() && shows(box.text(), heading)
+      box.one_paragraph() &&
+      shows(
+        squeezed(resolve_breaks(box.text(breaks="\u{1}"), heading)),
+        heading,
+      )
     })
     if found is Some(k) {
       return Some((k, heading))
@@ -171,6 +175,62 @@ fn shows(text : String, heading : String) -> Bool {
 }
 
 ///|
+/// A box's text with breaks (`\u{1}`) as the heading has them, each a
+/// space or nothing: a line break in a heading's text is a space in its
+/// plain text, but a stack's children run on (a title over a subtitle with
+/// a break of its own). Read from the end, before the heading's number,
+/// spaces as `squeezed` has them: breaks and spaces together (a no-break
+/// space before a break) are one space, and those that end the text none.
+fn resolve_breaks(text : String, heading : String) -> String {
+  let chars : Array[Char] = text.iter().collect()
+  let goal : Array[Char] = squeezed(heading).iter().collect()
+  let blank = (c : Char) => {
+    c is (' ' | '\t' | '\n' | '\u{A0}' | '\u{2028}' | '\u{1}')
+  }
+  let out = []
+  let mut j = goal.length() - 1
+  let mut i = chars.length() - 1
+  while i >= 0 {
+    let c = chars[i]
+    if c is ('\u{AD}' | '\u{200B}') {
+      out.push(c)
+      i -= 1
+    } else if blank(c) {
+      // The run of spaces and breaks, with what squeezes away in it.
+      let mut start = i
+      while start > 0 &&
+            (
+              blank(chars[start - 1]) ||
+              chars[start - 1] is ('\u{AD}' | '\u{200B}')
+            ) {
+        start -= 1
+      }
+      let given = chars[start:i + 1].iter().any(c => blank(c) && c != '\u{1}')
+      let space = given || j < 0 || goal[j] == ' '
+      if space {
+        out.push(' ')
+        if j >= 0 && goal[j] == ' ' {
+          j -= 1
+        } else if given && i < chars.length() - 1 {
+          j = -1
+        }
+      }
+      i = start - 1
+    } else {
+      out.push(c)
+      if j >= 0 && goal[j] == c {
+        j -= 1
+      } else {
+        j = -1
+      }
+      i -= 1
+    }
+  }
+  out.rev_in_place()
+  String::from_array(out)
+}
+
+///|
 /// The texts of the headings in a block that draw nothing.
 fn hidden_headings(block : Block, out : Array[String]) -> Unit {
   for child in block.children {
@@ -189,18 +249,24 @@ fn hidden_headings(block : Block, out : Array[String]) -> Unit {
 }
 
 ///|
-/// The text of a box, as `plain` has it.
-fn TextBoxPlan::text(self : TextBoxPlan) -> String {
+/// The text of a box, as `plain` has it, with `breaks` for each line
+/// break: a heading's plain text has a space for a given one (`\`) and
+/// none between the paragraphs of a stack in it, which are also lines of
+/// one paragraph in the box.
+fn TextBoxPlan::text(self : TextBoxPlan, breaks~ : String = " ") -> String {
   let out = StringBuilder()
-  for par in self.paragraphs {
+  for k, par in self.paragraphs {
+    // Paragraphs a size parts are lines of one (`ParPlan::continues`).
+    if k > 0 {
+      out.write_string(if par.continues { breaks } else { " " })
+    }
     for piece in par.pieces {
       match piece {
         Run(text, _) => out.write_string(text)
-        LineBreak(_) => out.write_char(' ')
+        LineBreak(_) => out.write_string(breaks)
         Math(equation, _) => out.write_string(linear(equation.formula))
       }
     }
-    out.write_char(' ')
   }
   plain(out.to_string())
 }

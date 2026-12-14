@@ -884,8 +884,10 @@ pub(all) enum MarkKind {
   /// below its top, the size of its text where it draws nothing (an
   /// empty line, which is as tall as its text's edges), and the
   /// paragraph's direction (`ltr` or `rtl`), from its language or `dir`,
-  /// whatever text in other directions it holds.
-  Line(Int32, Abs, Abs?, Dir)
+  /// whatever text in other directions it holds, and whether a mandatory
+  /// break ends the line: a forced break (`linebreak`), a newline, or the
+  /// paragraph's end, not where the next word did not fit.
+  Line(Int32, Abs, Abs?, Dir, Bool)
   /// The items of a text that its baseline shift (`text(baseline:)`) moves
   /// down by this much (`ShapedText::build`, where it is not zero): what
   /// shaping moves (a mark over a letter) is in their positions too.

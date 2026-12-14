@@ -493,7 +493,8 @@ XML.
     hard frame holding all its text (its first word can be an inline box),
     or a frame further out while the frames inside are just as wide as their
     text (a line spans their column) and the wider column keeps every
-    break that PowerPoint could make itself (`settle`, `can_break`). Text whose frames all hug it is in the page's column. A
+    break that PowerPoint could make itself (`settle`, `opportunity`),
+    also where a mandatory break forces it. Text whose frames all hug it is in the page's column. A
     turned frame is never left, as the frames outside are in another
     space.
   - Neither the page's margins nor a block's or cell's inset is in the
@@ -543,7 +544,10 @@ XML.
     for it.
   - A box of wrapping text gets up to 0.25em more room on its ragged side
     (`spare_em`), within the room that brings no word up: a viewer that
-    measures text a little wider than Typst still fits each line.
+    measures text a little wider than Typst still fits each line. A
+    shape's side or a cell's holds that room where its inset is narrower
+    (a card's): the room is not text, so it overlaps no other shape.
+    Centred text loses as much room on both sides, or it would move.
   - A box that hugs its lines gets `wrap="none"` unless Typst wrapped
     them.
 - **Box settings.** Insets are 0, autofit is `none`, anchor is `top`, and the
@@ -574,13 +578,24 @@ XML.
     line's start, never past the box's edge.
   - RTL paragraphs set `rtl="1"` and swap left and right.
 - **Line breaks.**
-  - A break the text shows (after a space, soft hyphen, hyphen or
+  - A break that layout made mandatory (a `\`, a newline: the line's
+    `Mark::Line` says so) is forced, whatever the text shows: such a line
+    is often full (a box as wide as its widest line, a larger word
+    next), and PowerPoint, setting the text a little wider, would wrap it
+    elsewhere. So is a break from a paragraph's end to the next paragraph
+    of its box (a stack's next child) or to the start of a paragraph
+    after a display equation, and one in an inline box after text on its
+    line (each line is read from the paragraph line of the last item it
+    reads, its left in right-to-left text, to the next line's first). A
+    soft hyphen shows at none of these, as in Typst. A justified
+    forced break (`linebreak(justify: true)`) stays ragged: DrawingML has
+    no justified line break. Otherwise, a break the text shows (after a space, soft hyphen, hyphen or
     zero-width space) is soft. So is a break where the text has a line
     break opportunity (UAX #14, as between ideographs) or an equation goes
     on, and that either follows a full line in a justified paragraph or
     comes where the next line's first segment, up to its first break
     opportunity across items, would not have fitted. Any other break is
-    forced (`<a:br>`), with the spaces before it dropped: a `\` takes the
+    forced (`<a:br>`). A forced break drops the spaces before it: a `\` takes the
     space before it along, so letters meet where Typst was told to break.
   - Whether the next word would have fitted is measured as PowerPoint sets
     the line: spaces whole, no hanging punctuation, and the space before
@@ -897,7 +912,9 @@ XML.
     counted).
   - The comparison ignores case and curly quotes (a heading's plain text
     has straight ones), and the shown text may start with the heading's
-    number ("2.1 Title"). Of several hidden headings, the last is the
+    number ("2.1 Title"). A line break in the box reads as a space (a
+    given `\`) or as nothing (between a stack's paragraphs, which a
+    heading's plain text joins), each as the heading has it. Of several hidden headings, the last is the
     slide's; those before it are its sections'.
   - Touying's `title-slide()` has no heading and no `title()`: it stays text
     boxes until its structure is recognised.
