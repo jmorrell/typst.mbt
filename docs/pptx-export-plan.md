@@ -1415,13 +1415,15 @@ repository.
   Cambria, Arial and Verdana, display equations sat 3 to 9pt low, and
   table rows grew. Measured there, whole-point layout (§3.2), the
   equation line (§3.4) and the row rule (tables) bring it to 15 of the
-  24, and the `lines` fixture records them: 20 of 34 pages pass. The
+  24, and the `lines` fixture records them: 20 of 34 pages pass, 21 since
+  links keep Typst's look (§3.4). The
   rest are PowerPoint's own math layout and the limits of whole points;
   `tests/pptx/README.md` lists them.
   The touying decks of the corpus run through it too, in fonts PowerPoint
   has: 186 of 354 pages passed at first. They found numbered and paused
-  equations in touying falling back to text (fixed); what remains is
-  mostly the hyperlink colour of outlines and navigation (§3.4).
+  equations in touying falling back to text (fixed), and outlines and
+  navigation drawn in PowerPoint's hyperlink colour, underlined (fixed,
+  §3.4).
 - **Merged subslides:** the merged slide must match the last page of its run,
   and the plan's builds are snapshot-tested (`present_wbtest.mbt`). That
   each click shows what the matching page shows is checked by hand in a

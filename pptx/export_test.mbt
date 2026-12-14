@@ -1007,6 +1007,26 @@ test "a link keeps its colour and has no underline Typst didn't draw" {
 }
 
 ///|
+test "a paragraph that ends in a link ends without its link properties" {
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: 200pt, margin: 20pt)
+      #|See #link("https://typst.app")[the site]
+    ),
+  )
+  debug_inspect(warnings, content="[]")
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let end = between(xml, "<a:endParaRPr", "</a:p>")
+  inspect(end.contains("uFill"), content="false")
+  inspect(end.contains("hlinkClick"), content="false")
+  // The link itself keeps both.
+  let link = between(xml, "<a:t>See </a:t>", "<a:t>the site</a:t>")
+  inspect(link.contains("<a:uFill><a:noFill/></a:uFill>"), content="true")
+  inspect(link.contains("val=\"tx\""), content="true")
+}
+
+///|
 test "an equation is PowerPoint's, with its text for other viewers" {
   let (deck, warnings, _) = export_markup(
     (

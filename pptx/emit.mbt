@@ -819,8 +819,12 @@ fn paragraph(
       }
     }
   })
+  // The paragraph's end takes the last piece's look, but not its link:
+  // PowerPoint keeps no hyperlink there, and text typed after the link
+  // would take the link's colour extension and hidden underline.
   let last = match plan.pieces.last() {
-    Some(Run(_, style) | LineBreak(style) | Math(_, style)) => Some(run(style))
+    Some(Run(_, style) | LineBreak(style) | Math(_, style)) =>
+      Some(run({ ..style, link: None, }))
     None => None
   }
   // A list's levels have margins of their own in the master's styles.

@@ -156,12 +156,14 @@ and exit status 1. The first run (12 decks, 354 pages) passed 186 pages.
 Two causes seen on the failing pages were fixed since (the pages weren't
 counted by cause): a numbered equation in touying, which rebuilds
 equations at one call site, fell back to text, and so did every equation
-with `#pause` on its earlier subslides (`hide`, now a phantom). What
-remains:
+with `#pause` on its earlier subslides (`hide`, now a phantom). The
+largest cause left was the link colour: touying's outlines, navigation
+bars and sidebars are internal links, which PowerPoint drew blue and
+underlined. Links now keep Typst's look (§3.4): `long-generated` went
+from 2 to 57 of its 87 pages, `theme-aqua` from 14 to 15 of 21, and
+`theme-dewdrop`'s links match, though its pages still differ in the
+navigation bar's extent. What remains:
 
-- **Link colour**, the largest by far: touying's outlines, navigation bars
-  and sidebars (`long-generated`, `theme-dewdrop`, `theme-aqua`) are
-  internal links, which PowerPoint draws blue and underlined (§3.4).
 - **Outline entries:** fewer leader dots, and PowerPoint wraps the entries
   elsewhere (`long-generated` p3).
 - **Aligned equations:** rows 1–2pt closer each, as in `equations` p6.
