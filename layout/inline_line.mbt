@@ -630,12 +630,12 @@ fn commit(
   // With the level of an item that is not text, in a line with
   // bidirectional text (not upstream; see `@library.MarkKind::Bidi`).
   let frames : Array[(@library.Abs, @library.Frame, Int32, Int32?)] = []
-  // Whether an item that takes room was laid out (not upstream; see
-  // `space`).
-  let mut laid = false
+  // How far right the items laid out so far reach, where any is (not
+  // upstream; see `space`).
+  let mut laid : @library.Abs? = None
   let push = (frame : @library.Frame, idx : Int32, level : Int32?) => {
-    laid = true
     let width = frame.width()
+    laid = Some(laid.unwrap_or(offset).max(offset + width))
     top = top.max(frame.baseline())
     bottom = bottom.max(frame.size().y - frame.baseline())
     frames.push((offset, frame, idx, level))
@@ -644,16 +644,20 @@ fn commit(
   // Spacing, which has no frame, is an empty one for exporters, between
   // what is laid out before it and after it: where laying it out starts,
   // also where it goes left over what is before it (negative spacing, a
-  // hanging indent at the end of a right-to-left line), but at the line's
-  // start where nothing is (a hanging indent that a left-to-right line
-  // starts after). Kept apart from the frames, so that their order stays
+  // hanging indent at the end of a right-to-left line), but not left of
+  // what is laid out (a first-line indent after a hanging indent there),
+  // and at the line's start where nothing is (a hanging indent that a
+  // left-to-right line starts after). Kept apart from the frames, so that their order stays
   // upstream's; none where its amount is not finite, which no frame can
   // be.
   let spaces : Array[(@library.Abs, @library.Frame, Int32, Int32?)] = []
   let space = (amount : @library.Abs, idx : Int32, level : Int32?) => {
     if level is Some(_) && amount.is_finite() {
       let size = @library.Axes::new(amount.abs(), @library.Abs::zero())
-      let at = if laid { offset } else { offset.min(offset + amount) }
+      let at = match laid {
+        Some(end) => offset.max(end)
+        None => offset.min(offset + amount)
+      }
       spaces.push((at, @library.Frame::soft(size), idx, level))
     }
   }
@@ -763,12 +767,10 @@ fn commit(
     let y = top - frame.baseline()
     match level {
       Some(level) => {
+        let width = frame.width()
         output.push(@library.Point::new(x, top), Mark(Start(Bidi(level))))
         output.push_frame(@library.Point::new(x, y), frame)
-        output.push(
-          @library.Point::new(x + frame.width(), top),
-          Mark(End(Bidi(level))),
-        )
+        output.push(@library.Point::new(x + width, top), Mark(End(Bidi(level))))
       }
       None => output.push_frame(@library.Point::new(x, y), frame)
     }

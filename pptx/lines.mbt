@@ -1146,13 +1146,17 @@ fn container_levels(
     neutrals.push((j, object))
     i = j
   }
-  // Spacing goes before the items whose middles are past where it starts.
-  let middles = at.map(k => items[k].x + items[k].width / 2.0)
+  // Spacing goes after the items that end where it starts, or before:
+  // what follows negative spacing starts left of it, over what is before
+  // it, but ends past it.
+  let ends = at.map(k => items[k].x + items[k].width)
   for k in at {
     for space in items[k].spaces {
       let (x, level, line) = space
       guard line == depth else { continue }
-      neutrals.push((middles.iter().filter(m => m < x).count(), level))
+      neutrals.push(
+        (ends.iter().filter(e => e <= x + position_tolerance).count(), level),
+      )
     }
   }
   (levels, neutrals)

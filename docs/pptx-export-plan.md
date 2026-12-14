@@ -325,10 +325,12 @@ XML.
     box's paragraph is read so in turn, with its own objects and spacing
     (`3#box[km]` in a box in Arabic). An image or a shape alone in a box
     is such an object too.
-    Spacing (`#h`, from its left edge where it is negative, as a hanging
-    indent), the ends of the isolate an equation is in and hidden text
-    (`1#hide[+]2`) are neutrals at the levels layout reordered them at
-    (`MarkKind::Bidi`): `3#h(0.3em)km` in Arabic reads `3 km`, also
+    Spacing (`#h`, from where layout starts laying it out, not left of
+    what is laid out before it, also negative spacing and a hanging
+    indent; it goes after the items that end there), the ends of the
+    isolate an equation is in and hidden text (`1#hide[+]2`, not a hidden
+    equation's glyphs, which are no paragraph's) are neutrals at the
+    levels layout reordered them at (`MarkKind::Bidi`): `3#h(0.3em)km` in Arabic reads `3 km`, also
     before a highlight, `Windows#h(0.3em)11` reads `Windows 11`, and
     `2$pi$` reads `2π`. The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,

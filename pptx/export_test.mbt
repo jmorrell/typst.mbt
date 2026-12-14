@@ -1974,8 +1974,10 @@ test "text reads in the order of the levels layout set it at" {
   // text around them reads right to left, in either paragraph. Spacing
   // before a highlight or a shape, a box's own objects and spacing (of a
   // box of equations only too), hidden text (at level 0 too), negative
-  // spacing and a hanging indent (at a right-to-left line's end) keep
-  // their places; spacing that is not finite is no neutral.
+  // spacing and a hanging indent (at a right-to-left line's end, also
+  // with a first-line indent) keep their places, before what follows
+  // negative spacing however narrow; spacing that is not finite is no
+  // neutral, nor are a hidden equation's glyphs.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2010,6 +2012,12 @@ test "text reads in the order of the levels layout set it at" {
       #|#block(width: 90pt)[#set text(lang: "ar"); نص #text(lang: "en")[#strong[Hello] #emph[world] today]]
       #|
       #|Example: قيمة $1$ هنا.
+      #|
+      #|#text(lang: "ar")[قبل #hide[$x/y$] بعد]
+      #|
+      #|#text(lang: "ar")[النسخة i#strong[OS]#h(-0.15em) الجديدة]
+      #|
+      #|#[#set text(lang: "ar"); #par(first-line-indent: (amount: 1em, all: true), hanging-indent: 2em)[Knuth, *Donald* — كتاب]]
       #|
       #|See #text(lang: "ar")[قبل $"نص" + x$ بعد].
       #|
@@ -2105,6 +2113,9 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: سلام is Arabic for peace.
       #|rtl: نص Hello world today
       #|ltr: Example: قيمة 1 هنا.
+      #|rtl: قبل  بعد
+      #|rtl: النسخة iOS الجديدة
+      #|rtl: Knuth, Donald — كتاب
       #|ltr: See قبل نص+x بعد.
       #|rtl: النص Foo سلام Bar هنا
       #|rtl: المسافة 3 km
@@ -2127,6 +2138,8 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: See 1 2 here.
       #|rtl: مثال 1: 1 2
       #|ltr: ab אבef
+
+
     ),
   )
 }

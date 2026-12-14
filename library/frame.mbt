@@ -491,9 +491,6 @@ pub fn Frame::translate_visual(self : Frame, offset : Point) -> Unit {
 pub fn Frame::hide(self : Frame) -> Unit {
   let items = self.make_mut()
   let kept = []
-  // Whether the next text's level is marked (`BidiLevel`); text at level 0
-  // is not.
-  let mut leveled = false
   for entry in items {
     match entry.1 {
       Group(group) => {
@@ -508,14 +505,6 @@ pub fn Frame::hide(self : Frame) -> Unit {
       Mark(BidiLevel(level)) => {
         kept.push((entry.0, Mark(Start(Bidi(level)))))
         kept.push((entry.0, Mark(End(Bidi(level)))))
-        leveled = true
-      }
-      Text(_) => {
-        if !leveled {
-          kept.push((entry.0, Mark(Start(Bidi(0)))))
-          kept.push((entry.0, Mark(End(Bidi(0)))))
-        }
-        leveled = false
       }
       Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _, _)) =>
         kept.push(entry)
