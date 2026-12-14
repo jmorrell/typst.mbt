@@ -1,5 +1,5 @@
 // Tests of what only the native backend has: directories that tell the
-// kinds of their entries.
+// kinds of their entries, and the system's errors for directories.
 
 ///|
 test "read_dir_entries: kinds and errors" {
@@ -29,4 +29,16 @@ test "read_dir_entries: kinds and errors" {
     _ => "ok"
   }
   inspect(file, content="Not a directory (os error 20)")
+}
+
+///|
+test "read_file: a directory is refused" {
+  // The directory of the tests is the module's or the package's.
+  let dir = if @platform.exists("kit/platform") { "kit/platform" } else { "." }
+  let err = try @platform.read_file(dir) catch {
+    e => "\{@debug.to_string(e.kind())}: \{e}"
+  } noraise {
+    _ => "ok"
+  }
+  inspect(err, content="IsADirectory: Is a directory (os error 21)")
 }
