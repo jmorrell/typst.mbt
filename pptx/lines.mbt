@@ -396,32 +396,35 @@ fn continues_line(
       return false
     }
   }
-  // Where the line's items and this one are pieces of inline equations,
-  // their rooms tell: layout stacks a paragraph's lines with the leading
-  // between their extents, which take in their pieces' rooms
-  // (`layout_equation_inline` trims each room to what the line takes), so
-  // rooms of different lines do not overlap. Rooms of one line do: each
-  // takes the text's edges, raised in a box or not.
+  // Where the line's items and this one are pieces of inline equations
+  // and text, at least one a piece, their extents tell: layout stacks a
+  // paragraph's lines with the leading between their extents, which take
+  // in their pieces' rooms (`layout_equation_inline` trims each room to
+  // what the line takes) and their text from its top edge to its baseline,
+  // so a line's extent is all below the line's before. A part of a line
+  // raised in a box can be all above the rest; none of it is all below,
+  // but for a box lowered by more than its height.
   let band = (i : Item) => {
     if i.ctx.piece >= 0 {
       bands.get(i.ctx.piece)
+    } else if i.ctx.equation == 0 {
+      Some((i.y - i.face.cap_height * i.size.abs(), i.y))
     } else {
       None
     }
   }
-  if band(item) is Some((top, bottom)) &&
-    line.items.iter().all(i => band(i) is Some(_)) {
-    // The line's extent so far.
-    let (above, below) = line.items.fold(
-      init=(@double.infinity, -@double.infinity),
-      (m, i) => {
-        guard band(i) is Some((a, b)) else { m }
-        (@cmp.minimum(m.0, a), @cmp.maximum(m.1, b))
-      },
-    )
-    return @cmp.minimum(bottom, below) - @cmp.maximum(top, above) >
-      position_tolerance
+  let marked = (i : Item) => i.ctx.piece >= 0 && bands.contains(i.ctx.piece)
+  if band(item) is Some((top, _)) &&
+    line.items.iter().all(i => band(i) is Some(_)) &&
+    (marked(item) || line.items.iter().any(marked)) {
+    // The bottom of the line's extent so far.
+    let below = line.items.fold(init=-@double.infinity, (m, i) => {
+      guard band(i) is Some((_, b)) else { m }
+      @cmp.maximum(m, b)
+    })
+    return top < below - position_tolerance
   }
+
   let y = piece_baseline(pieces, item).unwrap_or(item.y)
   if equation != 0 && before.ctx.equation == equation {
     // The paragraph aligns the pieces of a line on its baseline; a broken
@@ -913,14 +916,16 @@ fn char_at(text : String, offset : Int32) -> Char? {
 /// The distance between the baselines of a paragraph's lines, and how many
 /// lines each gap between them spans.
 ///
-/// A forced break onto an empty line leaves no text there, so the next line
-/// is two lines down. The step between lines is the smallest gap; a single
-/// gap is compared with `single`, the spacing of a paragraph of one line,
-/// as there is nothing else to tell a wide leading from an empty line. A
-/// line's equations may reach beyond its text's edges, and Typst sets the
-/// leading between the lines' extents: what they add (`equation_growth`)
-/// is no empty line, nor is the top edge of a line's larger text beyond
-/// the least of the lines' (`top_edge`).
+/// Typst puts the leading between the lines' extents: a gap is the
+/// extent of the line above below its baseline, the leading, and the
+/// extent of the line below above its baseline, its text's top edge
+/// (`top_edge`) or its equations' rooms beyond it (`equation_growth`). A
+/// forced break onto an empty line adds a leading and the empty line's top
+/// edge, at the size of the text at the break: the line's above or below.
+/// The leading is the least of the gaps less the next line's extent; a
+/// paragraph of two lines takes Typst's default instead (`single`, the
+/// spacing of a paragraph of one line of the largest text), as there is
+/// nothing else to tell a wide leading from an empty line.
 fn line_spacing(
   lines : Array[Line],
   single : Double,
@@ -928,31 +933,39 @@ fn line_spacing(
 ) -> (Double, Array[Int32]) {
   let growth = lines.map(line => equation_growth(line, sizes))
   let edges = lines.map(line => top_edge(line, sizes))
-  let least = edges.fold(init=@double.infinity, @cmp.minimum)
-  let gaps = Array::makei(lines.length() - 1, i => {
-    lines[i + 1].y -
-    lines[i].y -
-    growth[i].1 -
-    growth[i + 1].0 -
-    (edges[i + 1] - least)
+  // Each gap without the extents of the lines beside it: its leading, and
+  // that of the empty lines in it with their top edges.
+  let rests = Array::makei(lines.length() - 1, i => {
+    lines[i + 1].y - lines[i].y - growth[i].1 - growth[i + 1].0 - edges[i + 1]
   })
-  let positive = gaps.filter(g => g > 0.0)
-  let step = positive.fold(
-    init=if positive.length() >= 2 { @double.infinity } else { single },
-    @cmp.minimum,
-  )
-  let spans = gaps.map(g => {
-    let k = (g / step).round()
-    if k >= 2.0 && (g - k * step).abs() <= 0.05 * step {
-      k.to_int()
-    } else {
-      1
+  let leading = if rests.length() >= 2 {
+    rests.iter().filter(r => r >= 0.0).fold(init=@double.infinity, @cmp.minimum)
+  } else {
+    @double.infinity
+  }
+  let leading = if leading.is_inf() {
+    single - edges.fold(init=0.0, @cmp.maximum)
+  } else {
+    leading
+  }
+  let spans = rests.mapi((i, rest) => {
+    let extra = rest - leading
+    let mut span = 1
+    for edge in [edges[i], edges[i + 1]] {
+      let pitch = leading + edge
+      guard pitch > 0.0 else { continue }
+      let m = (extra / pitch).round()
+      if m >= 1.0 && (extra - m * pitch).abs() <= 0.05 * pitch {
+        span = m.to_int() + 1
+        break
+      }
     }
+    span
   })
   // The most common gap between adjacent lines: a line made taller by
   // large inline content doesn't change it.
   let counts : Map[Int64, Int32] = Map([])
-  for i in 0..<gaps.length() {
+  for i in 0..<rests.length() {
     let g = lines[i + 1].y - lines[i].y
     if spans[i] == 1 && g > 0.0 {
       let key = (g * 100.0).round().to_int64()
@@ -966,9 +979,19 @@ fn line_spacing(
       _ => best = Some((key, count))
     }
   }
+  // Else the smallest gap, or Typst's default for a paragraph of two lines.
+  let smallest = if lines.length() > 2 {
+    Array::makei(rests.length(), i => lines[i + 1].y - lines[i].y)
+    .iter()
+    .filter(g => g > 0.0)
+    .fold(init=@double.infinity, @cmp.minimum)
+  } else {
+    @double.infinity
+  }
   let spacing = match best {
     Some((key, _)) => key.to_double() / 100.0
-    None => step
+    None if !smallest.is_inf() => smallest
+    None => single
   }
   (spacing, spans)
 }

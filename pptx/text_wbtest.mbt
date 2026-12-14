@@ -4394,12 +4394,14 @@ test "an inline equation's next line is told by its pieces" {
 
 ///|
 test "a forced break between equations of different sizes stays" {
-  // Marked pieces share a line only on one baseline, however large the
-  // next equation's text.
+  // A line's extent is all below the line's before, however large its
+  // text: an equation's room, or text after a fraction.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
   inspect(
     boxes(page + "$1/2$ \\ #text(size: 36pt)[$x$]") +
-    boxes(page + "#text(size: 36pt)[$x$] \\ $1/2$"),
+    boxes(page + "#text(size: 36pt)[$x$] \\ $1/2$") +
+    boxes(page + "$1/2$ \\ #text(size: 36pt)[Result]") +
+    boxes(page + "#text(size: 36pt)[Result] \\ $1/2$"),
     content=(
       #|box 10,4.23 20.59x58.05 nowrap
       #|  par left spacing 31.74 as 100%
@@ -4409,6 +4411,16 @@ test "a forced break between equations of different sizes stays" {
       #|box 10,-1.41 20.59x58.05 nowrap
       #|  par left spacing 14.66 as 100%
       #|    inline "𝑥" NewComputerModernMath 36 #000000 en
+      #|    <br>
+      #|    inline "1/2" NewComputerModernMath 11 #000000 en
+      #|box 10,3.78 180x58.05
+      #|  par left spacing 30.84 as 100%
+      #|    inline "1/2" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    "Result" Libertinus Serif 36 #000000 en
+      #|box 10,-2.31 180x58.05
+      #|  par left spacing 14.66 as 100%
+      #|    "Result" Libertinus Serif 36 #000000 en
       #|    <br>
       #|    inline "1/2" NewComputerModernMath 11 #000000 en
       #|
@@ -4493,6 +4505,51 @@ test "lines of different sizes are no empty lines" {
       #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
       #|    inline "𝑦" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "empty lines between lines of different sizes" {
+  // An empty line is a leading and a top edge at the size of the text at
+  // the break: a smaller first line changes neither.
+  let page = "#set page(width: 200pt, height: 300pt, margin: 10pt)\n"
+  inspect(
+    boxes(
+      page +
+      "#set text(size: 20pt)\n#text(size: 12pt)[Intro] \\ Alpha \\ \\ Beta",
+    ) +
+    boxes(
+      page +
+      "#set text(size: 16pt)\n#text(size: 12pt)[Note:] \\ First line \\ \\ Second line",
+    ) +
+    boxes(
+      page + "#set text(size: 16pt)\n#text(size: 12pt)[Note:] \\ \\ First line",
+    ),
+    content=(
+      #|box 10,-1.86 180x104
+      #|  par left spacing 26
+      #|    "Intro" Libertinus Serif 12 #000000 en
+      #|    <br>
+      #|    "Alpha" Libertinus Serif 20 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    "Beta" Libertinus Serif 20 #000000 en
+      #|box 10,1.79 180x84
+      #|  par left spacing 21
+      #|    "Note:" Libertinus Serif 12 #000000 en
+      #|    <br>
+      #|    "First line" Libertinus Serif 16 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    "Second line" Libertinus Serif 16 #000000 en
+      #|box 10,1.82 180x63
+      #|  par left spacing 21
+      #|    "Note:" Libertinus Serif 12 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    "First line" Libertinus Serif 16 #000000 en
       #|
     ),
   )

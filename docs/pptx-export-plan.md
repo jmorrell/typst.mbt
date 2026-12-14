@@ -294,15 +294,17 @@ XML.
     paragraph's direction is that of the language of most of its text
     outside code (inline `raw` is always English); `text(dir:)` is not
     visible in frames.
-  - Line spacing is the smallest gap between baselines; a gap that is a
-    multiple of it (within 5%) holds empty lines. A paragraph of two lines
-    compares its gap with Typst's default spacing instead, so a wide
-    leading there reads as an empty line, which looks the same. Typst
-    puts the leading between the lines' extents: what an inline
-    equation's room reaches beyond its line's text edges (the cap height
-    above, the baseline below), which layout has already trimmed by the
-    0.7 of the leading it lets the equation reach into, is taken off a
-    gap first (`equation_growth`), so a tall matrix is no empty line. An
+  - Line spacing is the most common gap between adjacent baselines.
+    Typst puts the leading between the lines' extents: the next line's
+    top edge (the cap height of its largest text, `top_edge`) and what an
+    inline equation's room reaches beyond its line's text edges, which
+    layout has already trimmed by the 0.7 of the leading it lets the
+    equation reach into (`equation_growth`). The leading is the least
+    gap less those; what a gap has beyond it holds empty lines, each a
+    leading and a top edge at the size of the line above or below (within
+    5%), so a tall matrix or larger text is no empty line. A paragraph of
+    two lines takes Typst's default leading instead, so a wide leading
+    there reads as an empty line, which looks the same. An
     empty line's forced breaks are at the size of the line's largest
     text, as the empty line is set (`set_lines`).
   - A one-line paragraph whose items are more than 1em apart (a footer's

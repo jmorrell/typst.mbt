@@ -219,7 +219,7 @@ priv struct Paragraph {
   column : Extent
   angle : Double
   /// The first baseline and the last, as PowerPoint puts them
-  /// (`set_lines`): where the error at either end is least.
+  /// (`set_lines`), with the lines' errors spread least.
   first : Double
   last : Double
   /// The number of lines PowerPoint shows, empty ones included.
@@ -729,13 +729,13 @@ fn analyse(
     let extent = line.extent()
     guard line.items is [first, ..] && first.ctx.display else { return extent }
     unit.rules.fold(init=extent, (e, rule) => {
-      // Its piece's, near the line: an equation array's rows share their
-      // first row's piece.
-      let on_line = (rule.y - line.y).abs() <= first.size * 2.0 &&
-        (
-          rule.piece < 0 ||
-          line.items.iter().any(i => i.ctx.piece == rule.piece)
-        )
+      // Its piece's (an equation array's rows are one line, of its first
+      // row's piece), or, unmarked, near the line.
+      let on_line = if rule.piece >= 0 {
+        line.items.iter().any(i => i.ctx.piece == rule.piece)
+      } else {
+        (rule.y - line.y).abs() <= first.size * 2.0
+      }
       if rule.equation == first.ctx.equation && on_line {
         {
           left: @cmp.minimum(e.left, rule.x0),
@@ -1064,8 +1064,8 @@ fn analyse(
     None => @cmp.maximum(1.0, whole_points(spacing))
   }
   // PowerPoint spaces its lines alike, and Typst's are not quite (exact
-  // spacing in whole points, lines grown by equations): the error adds up
-  // down the paragraph, so it is as large at either end.
+  // spacing in whole points, lines grown by equations): the errors are
+  // spread least, as much above as below (`nearest_percent`).
   let set = set_lines(math, spans, pitch, percent)
   let (first, last) = if rows is [first, .., last] {
     (first, last)
