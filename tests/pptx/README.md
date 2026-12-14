@@ -22,6 +22,7 @@ a difference points at it.
 | `terms.typ` | a term list; `h()` gaps (absolute, `em`, `fr`); links to URLs and to a label; the label's page |
 | `outline.typ` | 1: Typst's outline, three levels, numbered; 2: entries made as touying makes them, a box of `repeat[.]` filling each line; 3: the headings |
 | `lines.typ` | 1–3: twelve-line paragraphs pitched 14.45, 15.71 and 16.55pt, which PowerPoint rounds to whole points; 4–8: `x`, `x^2`, `1/2`, `(x)` and a sum as display equations between two lines of text; 9: a table whose rows are too low for PowerPoint's lines; 10: text at the bottom and the middle of rows taller than it |
+| `raised.typ` | 1: subscripts, superscripts, a footnote marker and a synthesized superscript in one paragraph; 2: words raised and lowered by `text(baseline:)`, set on the line's baseline; 3: a line all raised, and a fraction in a raised box between two lines |
 
 The fixtures name Office fonts, which CI doesn't have, so they stay out of
 `pptx_validate.sh` (an unknown font is a warning there).
@@ -90,7 +91,7 @@ The harness is not in CI: it needs PowerPoint and a logged-in user.
 
 ### Results (PowerPoint 16.115, macOS)
 
-22 of 37 pages pass (the first run passed 9 of the 24 pages it had). The
+24 of 42 pages pass (the first run passed 9 of the 24 pages it had). The
 rest differ in these ways:
 
 - **Whole points** (`lines` 1–3). PowerPoint rounds exact line spacing
@@ -145,6 +146,13 @@ rest differ in these ways:
   (§3.2), but PowerPoint sets each Aptos dot about 0.055pt wider than
   Typst does, whatever its letter spacing, so a line of 30 to 66 dots
   ends 1.5 to 3.8pt right of Typst's.
+- **Raised text** (`raised`): scripts and a footnote marker sit as
+  Typst sets them (p1, within 1.5pt). DrawingML can't raise a run
+  without making it a smaller superscript, so words that `text(baseline:)`
+  raises or lowers sit on their line, with a warning (p2, 6.6pt). A
+  raised box with a fraction (p3) is set on its line too: PowerPoint
+  gives the paragraph one pitch where Typst makes the gap above the box
+  taller, so the lines are about 4pt off, half above and half below.
 
 PowerPoint doesn't hyphenate, a known limit (§3.2). The fixtures leave
 hyphenation off (no justified text), so it doesn't show here.
