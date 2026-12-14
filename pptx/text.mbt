@@ -333,6 +333,15 @@ priv struct Context {
   link : LinkPlan?
   /// The `repeat` the item is a copy of its body in.
   repeat : Block?
+  /// The outermost content placed with `place` on a canvas in a paragraph
+  /// the item is in (`on_canvas`), positioned on its own (a diagram's
+  /// label, which is an inline box in the paragraph, with a badge in it;
+  /// not the paragraph of content placed as a whole): on a line with text
+  /// placed apart from it only on a
+  /// baseline of the line, and in no paragraph with a line it is not on
+  /// of the same line of the paragraph (`continues_line`,
+  /// `split_at_leaps`).
+  placed : Block?
 }
 
 ///|
@@ -376,6 +385,9 @@ priv struct Item {
   /// The left end of the baseline.
   x : Double
   y : Double
+  /// The left end of the baseline on the page, as layout placed it (before
+  /// the page is fitted to the slide).
+  at : (Double, Double)
   width : Double
   /// The laid-out item, whose glyphs give its direction and widths.
   source : @library.TextItem
@@ -589,6 +601,7 @@ fn plan_text(
     label: false,
     link: None,
     repeat: None,
+    placed: None,
   }
   collector.walk(page.root, page.root, ctx)
   // The text of a cell of PowerPoint's table is on what the table draws
@@ -1476,9 +1489,84 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
         } else {
           self.gather(sub, Collector::number_ctx(ctx))
         }
+      Sub({ kind: Placed, .. } as sub) => {
+        // A heading's canvas is its title's (a badge in it): its labels
+        // are text of the heading.
+        let heading = self.open is Some({ role: Heading | DocTitle, .. })
+        let placed = match ctx.placed {
+          Some(_) => ctx.placed
+          None =>
+            if !heading && on_canvas(block, sub, ctx.deco) {
+              Some(sub)
+            } else {
+              None
+            }
+        }
+        self.gather(sub, { ..self.within(sub, ctx), placed, })
+      }
       Sub(sub) => self.gather(sub, self.within(sub, ctx))
     }
   }
+}
+
+///|
+/// Whether a shape is a highlight's fill (`deco`), also past its text
+/// (`extent`) and rounded (`radius`): it draws no canvas and encloses no
+/// label.
+fn highlight_fill(shape : @library.Shape, deco : Decorations) -> Bool {
+  deco.highlight &&
+  shape.geometry is (Rect(_) | Curve(_)) &&
+  shape.fill is Some(_) &&
+  shape.stroke is None
+}
+
+///|
+/// Whether content placed in a paragraph (`block`) is on a canvas: a frame
+/// that draws shapes other than its own fill and stroke and its text's
+/// decorations (`deco`), as a diagram draws its nodes and edges
+/// (`Context::placed`). Badges and labels in a box that draws nothing else
+/// are text of the line.
+fn on_canvas(block : Block, placed : Block, deco : Decorations) -> Bool {
+  guard placed.start is Some(start) else { return false }
+  let canvas = start.frame()
+  let tol = position_tolerance
+  // A box draws its fill and stroke as one rectangle or one outline (with
+  // rounded corners) over all of it, from its corner or, with an
+  // `outset`, before it.
+  let own = (shape : @library.Shape, pos : @library.Point, region : Region) => {
+    let (x, y) = (pos.x.to_pt(), pos.y.to_pt())
+    physical_equal(region, canvas) &&
+    x < tol &&
+    y < tol &&
+    (match shape.geometry {
+      Rect(size) =>
+        x + size.x.to_pt() > region.size.x.to_pt() - tol &&
+        y + size.y.to_pt() > region.size.y.to_pt() - tol
+      Curve(_) => true
+      Line(_) => false
+    })
+  }
+  fn draws(block : Block, deco : Decorations) -> Bool {
+    let deco = deco.within(block.kind)
+    for i, child in block.children {
+      let drawn = match child {
+        Leaf({ item: Shape(shape, _), pos, region, .. }) =>
+          region.within(canvas) &&
+          !own(shape, pos, region) &&
+          !deco.draws_at(block.children, i) &&
+          !highlight_fill(shape, deco)
+        Leaf(_) => false
+        // A shape in a line of text (a status dot before a label) is text.
+        Sub({ kind: Par, .. }) => false
+        Sub(sub) => draws(sub, deco)
+      }
+      if drawn {
+        return true
+      }
+    }
+    false
+  }
+  draws(block, deco)
 }
 
 ///|
@@ -1842,6 +1930,7 @@ fn Collector::item(
   let angle = @math.atan2(ky, sx)
   let scale = det.abs().sqrt() * self.fit.scale
   let (x, y) = to_box(region, pos, self.fit, angle)
+  let page = pos.transform(region.ts)
   if text.stroke is Some(_) {
     self.warnings.once(
       span,
@@ -1891,6 +1980,7 @@ fn Collector::item(
     angle,
     scale,
     x,
+    at: (page.x.to_pt(), page.y.to_pt()),
     y,
     width: item_width(text, ctx) * scale,
     frame_x: column_of(region.frame(), self.fit, angle),
