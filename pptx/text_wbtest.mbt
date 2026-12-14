@@ -1480,7 +1480,10 @@ test "content placed in an inline box off its line is apart from its paragraph" 
   // line at any size, also in a box of a heading's lines, and so do a
   // label's subscript and a badge in a label, also in a diagram's node.
   // Labels in a box that draws nothing else (a badge of two sizes, a
-  // section label over a title) are on no canvas: text of the line.
+  // section label over a title) are on no canvas: text of the line, also
+  // with its text's decorations, its own fill set out of it, or an accent
+  // (a dot, a bar) beside labels centred on one row or text of the box's
+  // own. A diagram's labels in a heading are no title.
   let page = "#set page(width: 400pt, height: 150pt, margin: 20pt)\n#set text(size: 20pt)\n"
   inspect(
     boxes(
@@ -1566,6 +1569,37 @@ test "content placed in an inline box off its line is apart from its paragraph" 
         #|  place(dx: 110pt, dy: 14pt)[#badge[1] Node B]
         #|  place(dx: 70pt, dy: 20pt, line(length: 35pt))
         #|})
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|= Sales #box(width: 2.6em, height: 1em)[#place(left + horizon)[#underline[42]]#place(right + horizon)[#text(.75em)[+5%]]]
+        #|
+        #|= Sales #box(width: 2.6em, height: 1em, fill: yellow, outset: 2pt)[#place(left + horizon)[42]#place(right + horizon)[#text(.75em)[+5%]]]
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|= Status #box(width: 4em, height: 1em, fill: luma(240), radius: 4pt)[#place(left + horizon, dx: 4pt)[#circle(radius: 3pt, fill: green)]#place(left + horizon, dx: 14pt)[OK]#place(right + horizon, dx: -4pt)[#text(.7em)[99%]]]
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|= #box(width: 100%, height: 2.2em)[#place(left, rect(width: 3pt, height: 2.2em, fill: blue))#place(top + left, dx: 8pt)[#text(.6em)[CHAPTER 1]]#align(bottom)[#h(8pt)Overview]]
+      ),
+    ) +
+    boxes(
+      page +
+      (
+        #|= #box(width: 120pt, height: 50pt, {
+        #|  place(dx: 0pt, dy: 30pt)[A]
+        #|  place(dx: 40pt, dy: 0pt)[f]
+        #|  place(dx: 15pt, dy: 38pt, line(length: 60pt))
+        #|  place(dx: 100pt, dy: 30pt)[B]
+        #|}) Linear maps
       ),
     ),
     content=(
@@ -1696,6 +1730,39 @@ test "content placed in an inline box off its line is apart from its paragraph" 
       #|  par left spacing 26 indent 116.28
       #|    "1" Libertinus Serif 16 #000000 en
       #|    " Node B" Libertinus Serif 20 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,21 360x36 heading [title]
+      #|  par left spacing 36
+      #|    "Sales " Libertinus Serif 28 #000000 en bold
+      #|    "42" Libertinus Serif 28 #000000 en bold underline
+      #|    " " Libertinus Serif 21 #000000 en bold tracking 3.32
+      #|    "+5%" Libertinus Serif 21 #000000 en bold
+      #|box 20,85 360x36 heading
+      #|  par left spacing 36
+      #|    "Sales 42" Libertinus Serif 28 #000000 en bold
+      #|    " " Libertinus Serif 21 #000000 en bold tracking 3.32
+      #|    "+5%" Libertinus Serif 21 #000000 en bold
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 20,21 196.03x36 heading [title]
+      #|  par left spacing 36
+      #|    "Status OK" Libertinus Serif 28 #000000 en bold
+      #|    " " Libertinus Serif 19.6 #000000 en bold tracking 15.42
+      #|    "99%" Libertinus Serif 19.6 #000000 en bold
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 28,-7.28 344x102 heading [title]
+      #|  par left spacing 51
+      #|    "CHAPTER 1" Libertinus Serif 16.8 #000000 en bold
+      #|    <br>
+      #|    "Overview" Libertinus Serif 28 #000000 en bold
+      #|box 20,41.06 120x36
+      #|  par left spacing 36
+      #|    "A" Libertinus Serif 28 #000000 en bold
+      #|box 20,11.06 120x36
+      #|  par left spacing 36 indent 40
+      #|    "f" Libertinus Serif 28 #000000 en bold
+      #|box 20,43 284x36 heading
+      #|  par right spacing 36
+      #|    "B Linear maps" Libertinus Serif 28 #000000 en bold
       #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
     ),

@@ -1451,7 +1451,7 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
       Sub({ kind: Placed, .. } as sub) => {
         let placed = match ctx.placed {
           Some(_) => ctx.placed
-          None => if on_canvas(block, sub) { Some(sub) } else { None }
+          None => if on_canvas(block, sub, ctx.deco) { Some(sub) } else { None }
         }
         self.gather(sub, { ..self.within(sub, ctx), placed, })
       }
@@ -1462,39 +1462,48 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
 
 ///|
 /// Whether content placed in a paragraph (`block`) is on a canvas: a frame
-/// that draws shapes other than its own fill and stroke, as a diagram
-/// draws its nodes and edges (`Context::placed`). Badges and labels in a
-/// box that draws nothing else are text of the line.
-fn on_canvas(block : Block, placed : Block) -> Bool {
+/// that draws shapes other than its own fill and stroke and its text's
+/// decorations (`deco`), as a diagram draws its nodes and edges
+/// (`Context::placed`). Badges and labels in a box that draws nothing else
+/// are text of the line.
+fn on_canvas(block : Block, placed : Block, deco : Decorations) -> Bool {
   guard placed.start is Some(start) else { return false }
   let canvas = start.frame()
-  // A box draws its fill and stroke from its corner, as one rectangle or
-  // one outline (with rounded corners).
+  let tol = position_tolerance
+  // A box draws its fill and stroke as one rectangle or one outline (with
+  // rounded corners) over all of it, from its corner or, with an
+  // `outset`, before it.
   let own = (shape : @library.Shape, pos : @library.Point, region : Region) => {
+    let (x, y) = (pos.x.to_pt(), pos.y.to_pt())
     physical_equal(region, canvas) &&
-    pos.x.to_pt().abs() < position_tolerance &&
-    pos.y.to_pt().abs() < position_tolerance &&
+    x < tol &&
+    y < tol &&
     (match shape.geometry {
       Rect(size) =>
-        (size.x.to_pt() - region.size.x.to_pt()).abs() < position_tolerance &&
-        (size.y.to_pt() - region.size.y.to_pt()).abs() < position_tolerance
+        x + size.x.to_pt() > region.size.x.to_pt() - tol &&
+        y + size.y.to_pt() > region.size.y.to_pt() - tol
       Curve(_) => true
       Line(_) => false
     })
   }
-  fn draws(block : Block) -> Bool {
-    block.children
-    .iter()
-    .any(child => {
-      match child {
+  fn draws(block : Block, deco : Decorations) -> Bool {
+    let deco = deco.within(block.kind)
+    for i, child in block.children {
+      let drawn = match child {
         Leaf({ item: Shape(shape, _), pos, region, .. }) =>
-          region.within(canvas) && !own(shape, pos, region)
+          region.within(canvas) &&
+          !own(shape, pos, region) &&
+          !deco.draws_at(block.children, i)
         Leaf(_) => false
-        Sub(sub) => draws(sub)
+        Sub(sub) => draws(sub, deco)
       }
-    })
+      if drawn {
+        return true
+      }
+    }
+    false
   }
-  draws(block)
+  draws(block, deco)
 }
 
 ///|

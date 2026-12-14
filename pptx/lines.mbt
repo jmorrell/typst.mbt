@@ -589,11 +589,13 @@ fn continues_line(
   }
   // Text placed on its own (`Context::placed`) is on a line with text
   // placed apart from it in the same frame only on a baseline of the line:
-  // a diagram's labels at other heights on its canvas are not, however
-  // near. With the text of the line it is placed in (a badge in a
-  // heading), it is as text raised or lowered is, and so is it beside
-  // text placed in another frame (badges of other sizes), beside text of
-  // its own placement (a subscript) and beside a label on the same
+  // a diagram's labels at other heights on its canvas are not, and one in
+  // a box of its placement's (a circuit's gate) is not however near; two
+  // labels of no box a little off each other's baseline (sizes centred in
+  // a badge) are on one row. With the text of the line it is placed in (a
+  // badge in a heading), it is as text raised or lowered is, and so is it
+  // beside text placed in another frame (badges of other sizes), beside
+  // text of its own placement (a subscript) and beside a label on the same
   // baseline. A list's label is its item's.
   let placed = (other : Item) => other.ctx.placed is Some(_) && !other.ctx.label
   let baseline_of = (other : Item) => {
@@ -608,7 +610,15 @@ fn continues_line(
     }) {
     let y = baseline_of(item)
     let on = (z : Double) => (y - z).abs() <= position_tolerance
-    if !on(line.y) && !line.items.iter().any(other => on(baseline_of(other))) {
+    let row = (other : Item) => {
+      placed(other) &&
+      !boxed(item) &&
+      !boxed(other) &&
+      (y - baseline_of(other)).abs() <=
+      row_shift * @cmp.maximum(item.size, other.size)
+    }
+    if !on(line.y) &&
+      !line.items.iter().any(other => on(baseline_of(other)) || row(other)) {
       return false
     }
   }
@@ -664,6 +674,31 @@ fn continues_line(
 }
 
 ///|
+/// How far apart, in em of the larger, the baselines of two labels placed
+/// on a canvas may be on one row (`continues_line`).
+let row_shift = 0.25
+
+///|
+/// Whether text placed on its own is in a box its placement draws
+/// (`Context::placed`): a rectangle or an outline, as a circuit's gate or a
+/// diagram's node.
+fn boxed(item : Item) -> Bool {
+  fn draws(block : Block) -> Bool {
+    block.children
+    .iter()
+    .any(child => {
+      match child {
+        Leaf({ item: Shape({ geometry: Rect(_) | Curve(_), .. }, _), .. }) =>
+          true
+        Leaf(_) => false
+        Sub(sub) => draws(sub)
+      }
+    })
+  }
+  item.ctx.placed is Some(block) && draws(block)
+}
+
+///|
 /// Whether two items are in the same content placed on its own, or both in
 /// none (`Context::placed`).
 fn same_placed(a : Item, b : Item) -> Bool {
@@ -694,6 +729,19 @@ fn same_frame(a : Item, b : Item) -> Bool {
 /// other (a badge above a heading's next line, also in a box) are not.
 fn placed_apart(a : Line, b : Line) -> Bool {
   let placed = (item : Item) => item.ctx.placed is Some(_) && !item.ctx.label
+  // Text in the canvas itself, not placed (a title under its section
+  // label), is of what the canvas shows.
+  let in_canvas = (line : Line, other : Line) => {
+    other.items
+    .iter()
+    .any(p => {
+      p.ctx.placed is Some({ start: Some(start), .. }) &&
+      line.items
+      .iter()
+      .all(item => !placed(item) && item.region.within(start.frame()))
+    })
+  }
+  guard !in_canvas(a, b) && !in_canvas(b, a) else { return false }
   let mut shared = -1
   while shared + 1 < a.marked.length() &&
         shared + 1 < b.marked.length() &&
@@ -1476,6 +1524,18 @@ fn split_at_leaps(
     }
   }
   guard pieces.length() > 1 else { return [unit] }
+  // Text placed on its own apart from the unit's own (a diagram's labels in
+  // a heading) is not what the unit is: no title.
+  let placed = (lines : Array[Line]) => {
+    lines
+    .iter()
+    .all(line => {
+      line.logical
+      .iter()
+      .all(item => item.ctx.placed is Some(_) || item.ctx.label)
+    })
+  }
+  let own = pieces.iter().any(lines => !placed(lines))
   pieces.map(lines => {
     let items = []
     for line in lines {
@@ -1483,7 +1543,8 @@ fn split_at_leaps(
     }
     // A piece's last line has no next line in it.
     lines[lines.length() - 1].gap = None
-    { ..unit, items, lines, }
+    let role = if own && placed(lines) { Body } else { unit.role }
+    { ..unit, items, lines, role, }
   })
 }
 
