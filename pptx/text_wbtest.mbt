@@ -3222,24 +3222,64 @@ test "what a wrapped piece cannot show is in its row" {
 
 ///|
 test "marks that Typst gives items of their own are written once" {
-  // Shaping raises a combining circumflex and Arabic vowel marks into
-  // items of their own, each with the text of its cluster: the cluster's
-  // text is written once, with the letter it is on.
+  // Shaping raises a combining circumflex, Arabic and Hebrew points into
+  // items of their own, each with the text of its cluster: layout marks
+  // the text that is an item's own (`Mark::OwnText`), and the cluster's
+  // text is written once, with the letter it is on. So with tracking,
+  // which gives the mark an advance, and in an equation's text. Text
+  // that only shares a source position is no cluster: a point coloured
+  // apart, letters from one expression, spaces a line's end trims.
   inspect(
     boxes(
       (
-        #|#set page(width: 200pt, height: 80pt, margin: 10pt)
+        #|#set page(width: 200pt, height: 220pt, margin: 10pt)
         #|x̂ q̇ in Libertinus
         #|
         #|#text(font: "DejaVu Sans Mono", lang: "ar")[مَرْحَبًا]
+        #|
+        #|#text(lang: "he")[לָֽנוּ]
+        #|
+        #|#text(tracking: 1pt)[x̂y] and $"x̂"$
+        #|
+        #|#let show-char(c) = [*#c*]
+        #|Letter #show-char("a") and accent #show-char("\u{0302}").
+        #|
+        #|#text(lang: "he")[#for c in "ב\u{05B8}".codepoints() {
+        #|  text(fill: if c == "ב" { black } else { red })[#c]
+        #|}]
+        #|
+        #|#block(width: 60pt)[#for w in ("alpha", "beta", "gamma", "delta") [*#w* ]]
       ),
     ),
     content=(
-      #|box 10,6.24 180x37
+      #|box 10,6.24 180x117.39
       #|  par left spacing 14
       #|    "x̂ q̇ in Libertinus" Libertinus Serif 11 #000000 en
       #|  par right spacing 16 before 7 rtl
       #|    "مَرْحَبًا" DejaVu Sans Mono 11 #000000 ar
+      #|  par right spacing 14 before 5 rtl
+      #|    "לָֽנוּ" Libertinus Serif 11 #000000 he
+      #|  par left spacing 14.39 as 109% before 7
+      #|    "x̂y and " Libertinus Serif 11 #000000 en
+      #|    inline "x̂" NewComputerModernMath 11 #000000 en
+      #|  par left spacing 14 before 6
+      #|    "Letter " Libertinus Serif 11 #000000 en
+      #|    "a" Libertinus Serif 11 #000000 en bold
+      #|    " and accent " Libertinus Serif 11 #000000 en
+      #|    "̂" Libertinus Serif 11 #000000 en bold
+      #|    "." Libertinus Serif 11 #000000 en
+      #|  par right spacing 14 before 6 rtl
+      #|    "ָ" Libertinus Serif 11 #ff4136 he
+      #|    "ב" Libertinus Serif 11 #000000 he
+      #|box 10,130.51 62.75x42
+      #|  par left spacing 14
+      #|    "alpha" Libertinus Serif 11 #000000 en bold
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "beta" Libertinus Serif 11 #000000 en bold
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "gamma" Libertinus Serif 11 #000000 en bold
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "delta" Libertinus Serif 11 #000000 en bold
       #|
     ),
   )

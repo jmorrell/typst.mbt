@@ -188,8 +188,12 @@ fn Walker::visit_frame(
   frame : @library.Frame,
   region : Region,
 ) -> Unit {
+  // The text of the next item that is its own (`Mark::OwnText`).
+  let mut own = None
   for entry in frame.items() {
     let (pos, item) = entry
+    let own_text = own
+    own = None
     match item {
       Group(group) => {
         let inner = {
@@ -276,13 +280,46 @@ fn Walker::visit_frame(
       // Room has no place in the drawing order.
       Mark(Hidden(_, _) | InlineEquation(_, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
+      Mark(OwnText(start, end)) => own = Some((start, end))
+      // An item with no text of its own repeats that of the items it
+      // shares clusters with, which PowerPoint shapes again: it shows
+      // nothing more.
+      Text(_) if own_text is Some((start, end)) && start == end => ()
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
+        let item = match (item, own_text) {
+          (Text(text), Some((start, end))) =>
+            @library.FrameItem::Text(own_text_of(text, start, end))
+          _ => item
+        }
         self.current().children.push(
           Leaf({ item, pos, region, order: self.drawn, }),
         )
         self.drawn += 1
       }
     }
+  }
+}
+
+///|
+/// The text item with only its text from UTF-8 offset `start` to before
+/// `end`, its own (`Mark::OwnText`). Its glyphs keep their places; the
+/// ranges of those outside it are clamped to its ends.
+fn own_text_of(
+  text : @library.TextItem,
+  start : Int32,
+  end : Int32,
+) -> @library.TextItem {
+  let clamp = (offset : UInt16) => {
+    (@cmp.maximum(start, @cmp.minimum(end, offset.to_int())) - start).to_uint16()
+  }
+  {
+    ..text,
+    text: @syntax.utf8_slice(text.text, start, end),
+    glyphs: text.glyphs.map(glyph => {
+      ..glyph,
+      range_start: clamp(glyph.range_start),
+      range_end: clamp(glyph.range_end),
+    }),
   }
 }
 

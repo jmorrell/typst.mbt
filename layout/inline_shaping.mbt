@@ -581,6 +581,10 @@ fn ShapedText::build(
   let span_offset = @library.TextElem::span_offset_in(self.styles).0
   let mut i = 0
   let all = self.glyphs.all()
+  // The text of each item that is its own, where items share clusters
+  // (not upstream; see `Mark::OwnText`).
+  let owns = own_texts(all)
+  let mut group_index = 0
   let mut gstart = 0
   while gstart < all.length() {
     // Group by font, y offset and size.
@@ -679,6 +683,13 @@ fn ShapedText::build(
       glyphs,
     }
     let width = item.width()
+    if owns.get(group_index) is Some(Some((own_start, own_end))) {
+      frame.push(
+        pos,
+        Mark(OwnText(own_start - range_start, own_end - range_start)),
+      )
+    }
+    group_index += 1
     if decos.is_empty() {
       frame.push(pos, Text(item))
     } else {
@@ -693,6 +704,71 @@ fn ShapedText::build(
   }
   modify_text(frame, self.styles)
   frame
+}
+
+///|
+/// The text that each item `ShapedText::build` makes of these glyphs has
+/// of its own, where items share clusters: `None` for an item whose text
+/// is all its own, and empty if none is (not upstream; see
+/// `Mark::OwnText`). The build groups the glyphs into items by font,
+/// vertical offset and size, and an item has the text of all its glyphs'
+/// clusters, so a cluster whose glyphs differ (a letter and its raised
+/// accent) is the text of several items. It is the own text of the first
+/// item with a glyph of it that advances, or of the first item with a
+/// glyph of it if none advances: the one whose room it takes. Empty if
+/// no item shares a cluster.
+fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?] {
+  let same = (a : ShapedGlyph, b : ShapedGlyph) => {
+    a.font == b.font && a.y_offset == b.y_offset && a.size == b.size
+  }
+  // Items share a cluster only where one ends inside a cluster.
+  guard (1)
+    .until(all.length())
+    .any(k => {
+      !same(all[k - 1], all[k]) && all[k - 1].range_start == all[k].range_start
+    }) else {
+    return []
+  }
+  // The item of each glyph, and the owner of each cluster, by its start:
+  // the item, and whether its glyph advances.
+  let items : Array[Int32] = Array::make(all.length(), 0)
+  let owners : Map[Int32, (Int32, Bool)] = Map([])
+  for k, glyph in all {
+    if k > 0 {
+      items[k] = items[k - 1] + (if same(all[k - 1], glyph) { 0 } else { 1 })
+    }
+    let advances = glyph.x_advance != @library.Em::zero()
+    match owners.get(glyph.range_start) {
+      Some((_, true)) => ()
+      Some((_, false)) if !advances => ()
+      _ => owners[glyph.range_start] = (items[k], advances)
+    }
+  }
+  let count = items[all.length() - 1] + 1
+  let ranges : Array[(Int32, Int32)?] = Array::make(count, None)
+  let whole : Array[(Int32, Int32)?] = Array::make(count, None)
+  for k, glyph in all {
+    let item = items[k]
+    let (start, end) = (glyph.range_start, glyph.range_end)
+    whole[item] = match whole[item] {
+      Some((s, e)) => Some((@cmp.minimum(s, start), @cmp.maximum(e, end)))
+      None => Some((start, end))
+    }
+    if owners.get(start) is Some((owner, _)) && owner == item {
+      ranges[item] = match ranges[item] {
+        Some((s, e)) => Some((@cmp.minimum(s, start), @cmp.maximum(e, end)))
+        None => Some((start, end))
+      }
+    }
+  }
+  Array::makei(count, i => {
+    match (ranges[i], whole[i]) {
+      (Some(own), Some(all)) if own == all => None
+      (Some(own), _) => Some(own)
+      (None, Some((start, _))) => Some((start, start))
+      (None, None) => None
+    }
+  })
 }
 
 ///|

@@ -582,7 +582,6 @@ fn Collector::walk(
   for i, child in block.children {
     self.note_drawn(child, ctx)
     match child {
-      Leaf({ item: Text(_), .. }) if repeats_clusters(block, i, ctx) => ()
       Leaf({ item: Text(text), pos, region, order, }) => {
         let item = self.item(text, pos, region, order, ctx)
         self.draw(item)
@@ -960,48 +959,6 @@ fn tracking_of(text : @library.TextItem) -> Double? {
 }
 
 ///|
-/// Whether the text item `block.children[i]` only repeats the clusters of
-/// another text item of the block. Typst gives the glyphs that it raises
-/// or lowers (an Arabic hamza or a letter's dots, as shaping places them)
-/// items of their own, and each item has the text of its glyphs' clusters
-/// (upstream's `ShapedText::build` groups a run's glyphs by font, vertical
-/// offset and size). Such an item has no advance, and its clusters are
-/// those of glyphs that advance: their text is written once, with those,
-/// and PowerPoint places the marks itself. A glyph's cluster is its
-/// source position, so text without one (generated) and equations, whose
-/// glyphs Typst places one by one, are left alone.
-fn repeats_clusters(block : Block, i : Int32, ctx : Context) -> Bool {
-  guard ctx.equation == 0 &&
-    block.children[i] is Leaf({ item: Text(marks), .. }) &&
-    !marks.glyphs.is_empty() &&
-    marks.glyphs
-    .iter()
-    .all(g => g.x_advance.get() == 0.0 && !g.span.is_detached()) else {
-    return false
-  }
-  block.children
-  .iter()
-  .any(child => {
-    guard child is Leaf({ item: Text(other), .. }) &&
-      !physical_equal(other, marks) &&
-      other.font == marks.font else {
-      return false
-    }
-    marks.glyphs
-    .iter()
-    .all(m => {
-      other.glyphs
-      .iter()
-      .any(g => {
-        g.x_advance.get() != 0.0 &&
-        g.span == m.span &&
-        g.span_offset == m.span_offset
-      })
-    })
-  })
-}
-
-///|
 /// Whether loose text goes on the text before it: it is in the frame of
 /// that text, or that text is in its frame and ends on the same line.
 fn goes_on(items : Array[Item], item : Item) -> Bool {
@@ -1035,10 +992,9 @@ fn frame_of(items : ArrayView[Item]) -> Region? {
 /// Collect all the text in a paragraph block.
 fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
   self.marked_room(block, ctx)
-  for i, child in block.children {
+  for child in block.children {
     self.note_drawn(child, ctx)
     match child {
-      Leaf({ item: Text(_), .. }) if repeats_clusters(block, i, ctx) => ()
       Leaf({ item: Text(text), pos, region, order, }) => {
         let item = self.item(text, pos, region, order, ctx)
         self.draw(item)

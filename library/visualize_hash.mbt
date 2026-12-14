@@ -700,6 +700,11 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
           state.write_abs(baseline)
           state.write_abs(after)
         }
+        OwnText(start, end) => {
+          state.write_discriminant(4)
+          state.write_usize(start)
+          state.write_usize(end)
+        }
       }
     }
   }

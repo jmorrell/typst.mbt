@@ -805,6 +805,13 @@ pub(all) enum Mark {
   /// after it that layout gives the paragraph as an item of its own (after
   /// an operator, where a line may break), which a line's end trims.
   InlineEquation(Axes[Abs], Abs, Abs)
+  /// The next item of the frame is text that repeats text an item before
+  /// it in the frame gives: shaping put the glyphs of a cluster (a letter
+  /// and its raised accent, a base and a mark from another font) in items
+  /// of their own, and each item has the text of all its glyphs' clusters
+  /// (`ShapedText::build`). Of its text, only that from the first to the
+  /// second UTF-8 offset is its own; none if they are equal.
+  OwnText(Int32, Int32)
 }
 
 ///|
