@@ -57,9 +57,10 @@ priv struct PageModel {
   /// The stroke layout underlines each drawn item with
   /// (`@library.Mark::Underline`), by its place in the drawing order.
   underlines : Array[@library.FixedStroke?]
-  /// Whether shaping set each drawn item right to left
-  /// (`@library.Mark::RightToLeft`), by its place in the drawing order.
-  rtl : Array[Bool]
+  /// The bidi level shaping set each drawn item at
+  /// (`@library.Mark::BidiLevel`, else 0), by its place in the drawing
+  /// order.
+  levels : Array[Int32]
 }
 
 ///|
@@ -170,8 +171,8 @@ priv struct Walker {
   open_shifts : Array[Double]
   /// `PageModel::underlines` of the current page.
   underlines : Array[@library.FixedStroke?]
-  /// `PageModel::rtl` of the current page.
-  rtl : Array[Bool]
+  /// `PageModel::levels` of the current page.
+  levels : Array[Int32]
 }
 
 ///|
@@ -201,7 +202,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     shifts: [],
     open_shifts: [],
     underlines: [],
-    rtl: [],
+    levels: [],
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -233,7 +234,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         downs: walker.downs.copy(),
         shifts: walker.shifts.copy(),
         underlines: walker.underlines.copy(),
-        rtl: walker.rtl.copy(),
+        levels: walker.levels.copy(),
       }
     })
     .collect()
@@ -265,7 +266,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.shifts.clear()
   self.open_shifts.clear()
   self.underlines.clear()
-  self.rtl.clear()
+  self.levels.clear()
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -327,8 +328,8 @@ fn Walker::visit_frame(
   let mut own = None
   // The stroke the next item is underlined with (`Mark::Underline`).
   let mut underline = None
-  // Whether shaping set the next item right to left (`Mark::RightToLeft`).
-  let mut rtl = false
+  // The bidi level shaping set the next item at (`Mark::BidiLevel`).
+  let mut level = 0
   for entry in frame.items() {
     let (pos, item) = entry
     let own_text = own
@@ -467,7 +468,7 @@ fn Walker::visit_frame(
           }
         }
       Mark(Underline(stroke)) => underline = Some(stroke)
-      Mark(RightToLeft) => rtl = true
+      Mark(BidiLevel(n)) => level = n
       // Room has no place in the drawing order.
       Mark(Hidden(_, _) | InlineEquation(_, _, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
@@ -480,7 +481,7 @@ fn Walker::visit_frame(
         text.width().to_pt() < 0.0 &&
         self.equation() is None => {
         underline = None
-        rtl = false
+        level = 0
       }
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         let (item, pos) = match (item, own_text) {
@@ -499,9 +500,9 @@ fn Walker::visit_frame(
         self.downs.push(down(region, pos))
         self.shifts.push(self.open_shifts.fold(init=0.0, (a, b) => a + b))
         self.underlines.push(if item is Text(_) { underline } else { None })
-        self.rtl.push(rtl && item is Text(_))
+        self.levels.push(if item is Text(_) { level } else { 0 })
         underline = None
-        rtl = false
+        level = 0
         self.drawn += 1
       }
     }

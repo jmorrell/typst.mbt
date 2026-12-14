@@ -8321,7 +8321,7 @@ pub(all) enum Mark {
   InlineEquation(Axes[Abs], Abs, Abs, Abs)
   OwnText(Int32, Int32, Abs)
   Underline(FixedStroke)
-  RightToLeft
+  BidiLevel(Int32)
 }
 
 #derive(Eq)

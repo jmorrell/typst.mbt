@@ -194,6 +194,9 @@ priv struct ShapedText {
   text : Utf8Slice
   /// The text direction.
   dir : @library.Dir
+  /// The bidi embedding level it was shaped at, whose parity is `dir`'s,
+  /// for exporters (not upstream; see `@library.Mark::BidiLevel`).
+  level : Int32
   /// The text language.
   lang : @library.Lang
   /// The text region.
@@ -694,10 +697,10 @@ fn ShapedText::build(
     if underline_stroke(decos, item) is Some(stroke) {
       frame.push(pos, Mark(Underline(stroke)))
     }
-    // The direction shaping set it in, for exporters (not upstream; see
+    // The bidi level shaping set it at, for exporters (not upstream; see
     // `@library.Mark`).
-    if !self.dir.is_positive() {
-      frame.push(pos, Mark(RightToLeft))
+    if self.level != 0 {
+      frame.push(pos, Mark(BidiLevel(self.level)))
     }
     // How far the font raised the item off its run's baseline (a mark
     // over a letter, a glyph of a cascading word): not a script's shift,
@@ -962,6 +965,7 @@ fn ShapedText::reshape(
         base: start,
         text,
         dir: self.dir,
+        level: self.level,
         lang: self.lang,
         region: self.region,
         styles: self.styles,
@@ -969,7 +973,18 @@ fn ShapedText::reshape(
         glyphs: Glyphs::from_slice(glyphs),
       }
     None =>
-      shape(engine, start, text, self.styles, self.dir, self.lang, self.region)
+      {
+        ..shape(
+          engine,
+          start,
+          text,
+          self.styles,
+          self.dir,
+          self.lang,
+          self.region,
+        ),
+        level: self.level,
+      }
   }
 }
 
@@ -1043,6 +1058,7 @@ fn ShapedText::hyphen(
       base: pos,
       text,
       dir: base.dir,
+      level: base.level,
       lang: base.lang,
       region: base.region,
       styles: base.styles,
@@ -1194,7 +1210,10 @@ fn shape_range(
   let region = @library.TextElem::region_in(styles)
   let process = (a : Int32, b : Int32, level : @bidi.Level) => {
     let dir : @library.Dir = if level.is_ltr() { LTR } else { RTL }
-    let shaped = shape(engine, a, text.slice(a, b), styles, dir, lang, region)
+    let shaped = {
+      ..shape(engine, a, text.slice(a, b), styles, dir, lang, region),
+      level: level.number(),
+    }
     items.push((a, b, Text(shaped)))
   }
   let mut prev_level = @bidi.Level::ltr()
@@ -1275,6 +1294,11 @@ fn shape(
     base,
     text,
     dir,
+    level: if dir.is_positive() {
+      0
+    } else {
+      1
+    },
     lang,
     region,
     styles,

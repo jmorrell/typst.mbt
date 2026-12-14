@@ -310,12 +310,14 @@ XML.
     when it is a line down (0.9em), or left of the line's end and lower by
     0.3em; an equation's pieces stay together unless layout broke the
     equation there.
-  - Reading order undoes Unicode's rule L2. Each item's direction is the
-    one shaping set it in (`Mark::RightToLeft`), so a bracket at the edge
-    of a span in another direction (`#text(lang: "ar")[(سلام)]` in
-    English) reads with the span. Whitespace alone takes its neighbours'
-    direction when those agree (N1), otherwise the paragraph's: at a
-    line's end, layout reorders it at the paragraph's level (L1). The
+  - Reading order undoes Unicode's rule L2 exactly, from each item's bidi
+    level as shaping set it (`Mark::BidiLevel`): the same reversals, from
+    the lowest odd level up. So a bracket at the edge of a span in another
+    direction (`#text(lang: "ar")[(سلام)]` in English) reads with the span,
+    and a number in Arabic text in English (level 2) reads left to right in
+    it. Whitespace alone at a line's ends is at the paragraph's level, as
+    layout reorders it (L1); text below the paragraph's level (an
+    equation's glyphs) is at its lowest one of the same direction. The
     paragraph's direction is that of the language of most of its text
     outside code (inline `raw` is always English); `text(dir:)` is not
     visible in frames.

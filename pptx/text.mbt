@@ -376,8 +376,9 @@ priv struct Item {
   underline : Bool
   underline_color : Rgba?
   underline_width : Double?
-  /// Whether shaping set it right to left (`@library.Mark::RightToLeft`).
-  shaped_rtl : Bool
+  /// The bidi level shaping set it at (`@library.Mark::BidiLevel`): 0 for
+  /// text not shaped as a paragraph's (an equation's glyphs).
+  level : Int32
 }
 
 ///|
@@ -454,8 +455,8 @@ priv struct Collector {
   links : Links
   /// `PageModel::underlines`.
   underlines : Array[@library.FixedStroke?]
-  /// `PageModel::rtl`.
-  rtl : Array[Bool]
+  /// `PageModel::levels`.
+  levels : Array[Int32]
   entries : Array[Entry]
   /// The unit that receives text: the paragraph being gathered, or the
   /// text found directly in a block.
@@ -512,7 +513,7 @@ fn plan_text(
     faces: Map([]),
     links: page.links,
     underlines: page.underlines,
-    rtl: page.rtl,
+    levels: page.levels,
     entries: [],
     open: None,
     side: None,
@@ -1806,7 +1807,7 @@ fn Collector::item(
     region,
     order,
     underline,
-    shaped_rtl: self.rtl.get(order).unwrap_or(false),
+    level: self.levels.get(order).unwrap_or(0),
     underline_color,
     underline_width,
   }

@@ -731,7 +731,10 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
           state.write_discriminant(5)
           state.write(stroke)
         }
-        RightToLeft => state.write_discriminant(6)
+        BidiLevel(level) => {
+          state.write_discriminant(6)
+          state.write_usize(level)
+        }
       }
     }
   }

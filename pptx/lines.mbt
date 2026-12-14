@@ -389,7 +389,7 @@ fn split_lines(
   }
   for line in lines {
     line.rtl = directions(line.items, base_rtl)
-    line.logical = reading_order(line.items, line.rtl, base_rtl)
+    line.logical = reading_order(line.items, base_rtl)
   }
   lines
 }
@@ -489,7 +489,7 @@ fn read_lines(unit : TextUnit) -> Unit {
     equation_scripts(line)
     restore_script_sizes(line)
     line.rtl = directions(line.items, unit.rtl)
-    line.logical = reading_order(line.items, line.rtl, unit.rtl)
+    line.logical = reading_order(line.items, unit.rtl)
   }
 }
 
@@ -939,74 +939,67 @@ fn restore_script_sizes(line : Line) -> Unit {
 }
 
 ///|
-/// Whether each item is written right to left: as shaping set it
-/// (`@library.Mark::RightToLeft`), at the bidi level layout resolved for
-/// it, which a neutral character alone (a bracket at the edge of a span in
-/// another direction) or an item of one glyph cannot tell. Text that is
-/// not shaped as a paragraph's (an equation's glyphs) is left to right.
-/// Whitespace alone takes the direction of the items around it if they
-/// agree, else the paragraph's: at a line's end, layout reorders it at
-/// the paragraph's level, not the one it was shaped at (Unicode's rule
-/// L1).
-fn directions(items : Array[Item], base_rtl : Bool) -> Array[Bool] {
-  let own = items.map(item => {
-    if item.text.length() > 0 && item.text.iter().all(c => c.is_whitespace()) {
-      None
+/// The bidi level of each item of a line, in a paragraph written right
+/// to left or not: the one shaping set it at (`@library.Mark::BidiLevel`),
+/// which a neutral character alone (a bracket at the edge of a span in
+/// another direction) or an item of one glyph cannot tell. Whitespace
+/// alone at the line's ends is at the paragraph's level, as layout
+/// reorders it (Unicode's rule L1). Text below the paragraph's level (an
+/// equation's glyphs, a box's paragraph) is at its lowest one of the same
+/// direction.
+fn levels(items : Array[Item], base_rtl : Bool) -> Array[Int32] {
+  let base = if base_rtl { 1 } else { 0 }
+  let n = items.length()
+  items.mapi((i, item) => {
+    if (i == 0 || i == n - 1) &&
+      item.text.length() > 0 &&
+      item.text.iter().all(c => c.is_whitespace()) {
+      base
+    } else if item.level >= base {
+      item.level
+    } else if (base - item.level) % 2 == 0 {
+      base
     } else {
-      Some(item.shaped_rtl)
-    }
-  })
-  own.mapi((i, dir) => {
-    match dir {
-      Some(rtl) => rtl
-      None => {
-        let mut before = None
-        for j = i - 1; j >= 0 && before is None; j = j - 1 {
-          before = own[j]
-        }
-        let mut after = None
-        for j = i + 1; j < own.length() && after is None; j = j + 1 {
-          after = own[j]
-        }
-        match (before, after) {
-          (Some(a), Some(b)) if a == b => a
-          _ => base_rtl
-        }
-      }
+      base + 1
     }
   })
 }
 
 ///|
+/// Whether each item of a line is written right to left (`levels`).
+fn directions(items : Array[Item], base_rtl : Bool) -> Array[Bool] {
+  levels(items, base_rtl).map(level => level % 2 == 1)
+}
+
+///|
 /// The items of a line in reading order.
 ///
-/// Undoes Unicode's reordering (rule L2) for a paragraph with runs of text
-/// against its direction: a left-to-right paragraph reverses its
-/// right-to-left runs, and a right-to-left one reverses the whole line and
-/// then its left-to-right runs.
-fn reading_order(
-  items : Array[Item],
-  rtl : Array[Bool],
-  base_rtl : Bool,
-) -> Array[Item] {
+/// Undoes Unicode's reordering (rule L2), which reverses each run of items
+/// at a level or higher, from the highest level to the lowest odd one: the
+/// same reversals, from the lowest odd level up (a number in Arabic text
+/// in English reads left to right in the Arabic, which reads right to
+/// left).
+fn reading_order(items : Array[Item], base_rtl : Bool) -> Array[Item] {
+  let levels = levels(items, base_rtl)
   let order = Array::makei(items.length(), i => i)
-  if base_rtl {
-    order.rev_in_place()
-  }
-  let mut i = 0
-  while i < order.length() {
-    guard rtl[order[i]] != base_rtl else {
-      i += 1
-      continue
+  let highest = levels.fold(init=0, @cmp.maximum)
+  let lowest = levels.fold(init=highest, @cmp.minimum)
+  for k = lowest | 1; k <= highest; k = k + 1 {
+    let mut i = 0
+    while i < order.length() {
+      guard levels[order[i]] >= k else {
+        i += 1
+        continue
+      }
+      let mut j = i
+      while j < order.length() && levels[order[j]] >= k {
+        j += 1
+      }
+      for a = i, b = j - 1; a < b; a = a + 1, b = b - 1 {
+        order.swap(a, b)
+      }
+      i = j
     }
-    let mut j = i
-    while j < order.length() && rtl[order[j]] != base_rtl {
-      j += 1
-    }
-    for a = i, b = j - 1; a < b; a = a + 1, b = b - 1 {
-      order.swap(a, b)
-    }
-    i = j
   }
   order.map(k => items[k])
 }
@@ -1463,7 +1456,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       .iter()
       .any(item => item.lift is Some(lift) && lift.abs() <= position_tolerance)
     piece.y = if piece.laid { line.y } else { baseline(piece, unit.pieces) }
-    piece.logical = reading_order(items, piece.rtl, unit.rtl)
+    piece.logical = reading_order(items, unit.rtl)
     {
       ..unit,
       items,

@@ -1965,10 +1965,11 @@ test "an inline equation alone on its line stays inline" {
 }
 
 ///|
-test "a bracket at the edge of a span in another direction keeps its side" {
+test "text reads in the order of the levels layout set it at" {
   // Typst sets a span in another direction (`text(lang:)`) as an embedding,
   // its brackets with it: they read in its order, though a bracket alone
-  // has no direction of its own.
+  // has no direction of its own. Numbers read left to right where the
+  // text around them reads right to left, in either paragraph.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -1977,6 +1978,14 @@ test "a bracket at the edge of a span in another direction keeps its side" {
       #|Peace #text(lang: "ar")[(سلام)] and book #text(lang: "ar")[«كتاب»].
       #|
       #|#text(lang: "ar")[كلمة #text(lang: "en")[(Typst)] هنا]
+      #|
+      #|- Translation: #text(lang: "ar")[بعد 3 أيام]
+      #|
+      #|#text(lang: "ar")[السعر 5 USD]
+      #|
+      #|#text(lang: "ar")[الصفحات 3، 6، 9]
+      #|
+      #|#text(lang: "ar")[العام 202#strong[6]]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2000,6 +2009,10 @@ test "a bracket at the edge of a span in another direction keeps its side" {
       #|rtl: .(سَلَامٌ)Word:
       #|ltr: Peace (سلام) and book «كتاب».
       #|rtl: كلمة (Typst) هنا
+      #|ltr: Translation: بعد 3 أيام
+      #|rtl: السعر 5 USD
+      #|rtl: الصفحات 3، 6، 9
+      #|rtl: العام 2026
     ),
   )
 }

@@ -907,7 +907,7 @@ test "right to left on a continued page, and thin columns" {
       #|slide 2
       #|table 30,10 cols 100 60 rows 31.63 17.24
       #|  cell 0,0 lines #000000 1
-      #|    text " adipiscing elit, sed.do eiusmod tempor" inset 0 1.43 5 2.44
+      #|    text " adipiscing elit, seddo eiusmod tempor." inset 0 1.43 5 2.44
       #|  cell 1,0 lines #000000 1
       #|    text "p2" inset 5 1.24 5 2.25
       #|slide 3

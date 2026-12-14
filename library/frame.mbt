@@ -840,14 +840,17 @@ pub(all) enum Mark {
   /// rule replaced it). It comes before the item's `OwnText` mark, if any.
   /// `Frame::hide` drops it with its text.
   Underline(FixedStroke)
-  /// The next item of the frame is text that shaping set right to left
-  /// (`ShapedText::build`): its run is at an odd bidi level, as the
-  /// paragraph's direction, a span in another (`text(lang:)`, `dir`) or
-  /// the Unicode bidi algorithm put it, which a neutral character alone
-  /// (a bracket at the edge of such a span) does not tell. It comes after
-  /// the item's `Underline` mark and before its `OwnText` mark, if any.
-  /// `Frame::hide` drops it with its text.
-  RightToLeft
+  /// The next item of the frame is text that shaping set at this bidi
+  /// embedding level, which is not 0 (`ShapedText::build`): right to left
+  /// where it is odd, as the paragraph's direction, a span in another
+  /// (`text(lang:)`, `dir`) or the Unicode bidi algorithm resolved it (a
+  /// number in Arabic text in English is at 2), which a neutral character
+  /// alone (a bracket at the edge of such a span) does not tell. A line's
+  /// trailing whitespace keeps the level it was shaped at, though layout
+  /// reorders it at the paragraph's (rule L1). It comes after the item's
+  /// `Underline` mark and before its `OwnText` mark, if any. `Frame::hide`
+  /// drops it with its text.
+  BidiLevel(Int32)
 }
 
 ///|
