@@ -226,6 +226,11 @@ priv struct RunStyle {
   /// percent of the size.
   baseline : Int32
   underline : Bool
+  /// The colour and width, in points, of an underline whose stroke sets
+  /// them; else the text's colour and the font's thickness, as
+  /// PowerPoint draws its own.
+  underline_color : Rgba?
+  underline_width : Double?
   strike : Bool
   highlight : Rgba?
   /// Where the text links to.
@@ -246,6 +251,9 @@ priv struct PageFit {
 priv struct Context {
   deco : Decorations
   underline : Bool
+  /// What the innermost underline's stroke sets: its paint and thickness.
+  underline_color : Rgba?
+  underline_thickness : @library.Length?
   strike : Bool
   highlight : Rgba?
   /// -1 in a subscript, 1 in a superscript.
@@ -455,6 +463,8 @@ fn plan_text(
   let ctx = {
     deco: Decorations::none(),
     underline: false,
+    underline_color: None,
+    underline_thickness: None,
     strike: false,
     highlight: None,
     script: 0,
@@ -1335,7 +1345,30 @@ fn same_transform(a : Item, b : Item) -> Bool {
 fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context {
   let ctx = { ..ctx, deco: ctx.deco.within(block.kind), }
   match block.kind {
-    Inline(Underline) => { ..ctx, underline: true, }
+    Inline(Underline) => {
+      // Its paint and thickness, where its stroke sets them.
+      let stroke = match block.elem.bind(@library.UnderlineElem::of) {
+        Some(elem) =>
+          match elem.stroke_local() {
+            Some(Custom(stroke)) => Some(stroke)
+            _ => None
+          }
+        None => None
+      }
+      {
+        ..ctx,
+        underline: true,
+        underline_color: match stroke {
+          Some({ paint: Custom(paint), .. }) =>
+            Some(self.paint(paint, block.span(), "underlines"))
+          _ => None
+        },
+        underline_thickness: match stroke {
+          Some({ thickness: Custom(thickness), .. }) => Some(thickness)
+          _ => None
+        },
+      }
+    }
     Inline(Strike) => { ..ctx, strike: true, }
     Inline(Overline) => {
       if block.has_leaves() {

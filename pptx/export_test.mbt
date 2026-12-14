@@ -389,6 +389,54 @@ test "text becomes text boxes that PowerPoint can edit" {
 }
 
 ///|
+test "an underline keeps its stroke's colour and thickness" {
+  // Set on the element or by a set rule; a thickness in em is the text's.
+  // Where the stroke leaves them, PowerPoint draws its own: the text's
+  // colour and the font's thickness.
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 400pt, height: 300pt, margin: 20pt)
+      #|#underline(stroke: 1.5pt + red)[red] #underline(stroke: blue)[blue]
+      #|#underline(stroke: 2pt)[thick] #underline[plain]
+      #|#set underline(stroke: green)
+      #|#underline[set] #text(size: 20pt)[#underline(stroke: 0.1em)[em]]
+    ),
+  )
+  debug_inspect(warnings, content="[]")
+  let xml = slide_xml(deck.unwrap(), 0)
+  inspect(
+    xml
+    .split("<a:r>")
+    .drop(1)
+    .filter(r => r.contains(" u=\"sng\""))
+    .map(r => {
+      let r = r.to_owned()
+      let text = between(r, "<a:t>", "</a:t>")
+      let line = if r.contains("<a:uLn") {
+        "<a:uLn" + between(r, "<a:uLn", "/>") + "/>"
+      } else {
+        ""
+      }
+      let fill = if r.contains("<a:uFill>") {
+        "<a:uFill>" + between(r, "<a:uFill>", "</a:uFill>") + "</a:uFill>"
+      } else {
+        ""
+      }
+      "\{text}: \{line}\{fill}"
+    })
+    .join("\n"),
+    content=(
+      #|red: <a:uLn w="19050"/><a:uFill><a:solidFill><a:srgbClr val="FF4136"/></a:solidFill></a:uFill>
+      #|blue: <a:uFill><a:solidFill><a:srgbClr val="0074D9"/></a:solidFill></a:uFill>
+      #|thick: <a:uLn w="25400"/>
+      #|plain: 
+      #|set: <a:uFill><a:solidFill><a:srgbClr val="2ECC40"/></a:solidFill></a:uFill>
+      #|em: <a:uLn w="25400"/>
+    ),
+  )
+}
+
+///|
 test "text properties stay within DrawingML's ranges" {
   let (deck, _, _) = export_markup(
     (

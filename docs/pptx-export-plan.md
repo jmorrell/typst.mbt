@@ -535,8 +535,13 @@ XML.
     recognised by adjacency: a horizontal line (or, in a highlight, a filled
     unstroked rect) next to a text item in the same region that spans the
     shape's x range. They are then skipped, so they aren't drawn twice.
-    PowerPoint has no overline: it warns and is dropped. Underline colour
-    and thickness are not kept.
+    PowerPoint has no overline: it warns and is dropped. An underline
+    whose stroke sets a paint or a thickness (on the element or by a set
+    rule) keeps them as the run's underline fill (`uFill`) and line width
+    (`uLn`), the thickness at the text's size; otherwise PowerPoint draws
+    its own, in the text's colour and the font's thickness. Its offset,
+    extent, dash and evasion of descenders are not kept, nor a strike's
+    stroke (DrawingML has none).
   - A highlight takes the fill of the first filled shape inside it, and its
     alpha is flattened over white, since PowerPoint draws highlights opaque.
   - Synthesised `sub`/`super` shrink the text, so the run is written at the
