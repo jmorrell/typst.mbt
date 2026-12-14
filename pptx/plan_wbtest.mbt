@@ -13,6 +13,7 @@ fn page(width : Double, height : Double, fill? : @library.Paint) -> PageModel {
     lines: [],
     extents: Map([]),
     downs: [],
+    shifts: [],
   }
 }
 

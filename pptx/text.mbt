@@ -332,6 +332,11 @@ priv struct Item {
   /// -1 for a subscript, 1 for a superscript: in a subscript or
   /// superscript, or a lowered or raised piece of an inline equation.
   mut script : Int32
+  /// How far below its line's baseline (`Line::y`, where layout sets it)
+  /// its text is unless a script, from layout's lines and shifts, not from
+  /// where shaping puts its glyphs (`split_lines`); None where layout does
+  /// not tell, and for a list item's label.
+  mut lift : Double?
   /// The rotation of the text, in radians, and its scale.
   angle : Double
   scale : Double
@@ -644,6 +649,7 @@ fn plan_text(
             .map(extent => extent.scaled(collector.fit.scale))
           },
           order => page.downs.get(order).map(y => y * collector.fit.scale),
+          order => page.shifts.get(order).map(y => y * collector.fit.scale),
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
@@ -853,7 +859,7 @@ fn Collector::walk(
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // No block (`Walker::visit_frame`).
-          Marked(Line(_, _, _)) => self.walk(sub, container, ctx)
+          Marked(Line(_, _, _) | Shift(_)) => self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))
@@ -1751,6 +1757,7 @@ fn Collector::item(
     lang_rtl: text.lang.dir() is RTL,
     ctx,
     script: ctx.script,
+    lift: None,
     angle,
     scale,
     x,

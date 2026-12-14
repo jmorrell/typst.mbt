@@ -846,6 +846,10 @@ pub(all) enum MarkKind {
   /// below its top, and the size of its text where it draws nothing (an
   /// empty line, which is as tall as its text's edges).
   Line(Int32, Abs, Abs?)
+  /// The items of a text that its baseline shift (`text(baseline:)`) moves
+  /// down by this much (`ShapedText::build`, where it is not zero): what
+  /// shaping moves (a mark over a letter) is in their positions too.
+  Shift(Abs)
 }
 
 ///|

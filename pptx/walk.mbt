@@ -50,6 +50,10 @@ priv struct PageModel {
   /// How far down each drawn item is, by its place in the drawing order,
   /// along its frame's vertical, as `LineExtent` has it.
   downs : Array[Double]
+  /// How far down a baseline shift (`@library.MarkKind::Shift`) moves each
+  /// drawn item, by its place in the drawing order, along its frame's
+  /// vertical.
+  shifts : Array[Double]
 }
 
 ///|
@@ -155,6 +159,9 @@ priv struct Walker {
   extents : Map[(Int32, Int32), LineExtent]
   /// `PageModel::downs` of the current page.
   downs : Array[Double]
+  /// `PageModel::shifts` of the current page, and the shifts open.
+  shifts : Array[Double]
+  open_shifts : Array[Double]
 }
 
 ///|
@@ -181,6 +188,8 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     lines: [],
     extents: Map([]),
     downs: [],
+    shifts: [],
+    open_shifts: [],
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -210,6 +219,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         lines: walker.lines.copy(),
         extents: walker.extents.copy(),
         downs: walker.downs.copy(),
+        shifts: walker.shifts.copy(),
       }
     })
     .collect()
@@ -238,6 +248,8 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.lines.clear()
   self.extents.clear()
   self.downs.clear()
+  self.shifts.clear()
+  self.open_shifts.clear()
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -377,6 +389,13 @@ fn Walker::visit_frame(
         // item of it; in an item, its other lines are not where it is.
         self.anchoring = self.groups_in_line == 0
       }
+      // A baseline shift is no block either.
+      Mark(Start(Shift(shift))) => {
+        let ts = region.ts
+        let vertical = (ts.kx.get() * ts.kx.get() + ts.sy.get() * ts.sy.get()).sqrt()
+        self.open_shifts.push(shift.to_pt() * vertical)
+      }
+      Mark(End(Shift(_))) => self.open_shifts.pop() |> ignore
       Mark(Start(kind)) => {
         if kind is EquationNumber {
           self.beside_number.push(self.set_aside())
@@ -415,7 +434,7 @@ fn Walker::visit_frame(
                 // what is open in it.
                 EquationPiece(_) => open.each(entry => self.reopen(entry))
                 // No block (above).
-                Line(_, _, _) => ()
+                Line(_, _, _) | Shift(_) => ()
               }
               break
             }
@@ -432,6 +451,7 @@ fn Walker::visit_frame(
         )
         self.lines.push(self.open_lines.copy())
         self.downs.push(down(region, pos))
+        self.shifts.push(self.open_shifts.fold(init=0.0, (a, b) => a + b))
         self.drawn += 1
       }
     }

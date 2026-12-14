@@ -462,7 +462,7 @@ fn MathReader::own_sizes(self : MathReader) -> Array[Bool] {
   let base = if sets.iter().any(s => s is None) {
     None
   } else {
-    // By thousandths of a point; of as many, the first.
+    // By thousandths of a point; of as many, the one that got there first.
     let counts : Map[Int64, Int32] = Map([])
     let mut best : (Double?, Int32) = (None, 0)
     for set in sets {

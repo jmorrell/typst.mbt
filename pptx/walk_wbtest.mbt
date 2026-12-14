@@ -105,6 +105,7 @@ fn kind_name(kind : BlockKind) -> String {
       "equation-part \{first}..\{end} of \{rows}"
     Marked(EquationRow(row)) => "equation-row \{row}"
     Marked(Line(index, _, _)) => "line \{index}"
+    Marked(Shift(shift)) => "shift \{shift.to_pt()}"
     Marked(EquationPiece(piece)) => "equation-piece \{piece}"
     Table => "table"
     TableCell(false) => "cell"

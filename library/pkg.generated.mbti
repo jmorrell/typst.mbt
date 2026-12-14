@@ -8328,6 +8328,7 @@ pub(all) enum MarkKind {
   EquationRow(Int32)
   EquationPiece(Int32)
   Line(Int32, Abs, Abs?)
+  Shift(Abs)
 }
 
 pub struct MatElem(Content)

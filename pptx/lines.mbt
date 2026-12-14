@@ -211,6 +211,7 @@ fn split_lines(
   par_lines : Array[Array[MarkedLine]],
   extents : (Int32, Int32) -> LineExtent?,
   downs : (Int32) -> Double?,
+  shifts : (Int32) -> Double?,
 ) -> Array[Line] {
   let lines : Array[Line] = []
   // The pieces the last line has, and where each piece starts.
@@ -266,15 +267,38 @@ fn split_lines(
     // Where some of its text is on it: text all raised or lowered (a
     // badge's) is on its own baseline.
     match laid_baseline(line, lines_of, extents, downs) {
-      Some(y) if line.items
-        .iter()
-        .any(item => {
-          rest(pieces, item) is Some(at) && (at - y).abs() <= position_tolerance
-        }) => {
-        line.y = y
-        line.laid = true
+      Some((y, at)) => {
+        // How far below it each item's text is, as layout set it: its own
+        // paragraph line's baseline (an inline box's), shifted by its text's
+        // baseline (`shifts`); an equation's piece's baseline.
+        for item in line.items {
+          item.lift = if item.ctx.label || item.script != 0 {
+            None
+          } else if item.ctx.equation != 0 {
+            piece_baseline(pieces, item).map(b => b - y)
+          } else if lines_of(item).last() is Some(own) &&
+            extents(own.par, own.index) is Some(inner) &&
+            same_angle(inner.angle, at.angle) &&
+            same_angle(item.angle, at.angle) {
+            Some(
+              inner.baseline + shifts(item.order).unwrap_or(0.0) - at.baseline,
+            )
+          } else {
+            None
+          }
+        }
+        if line.items
+          .iter()
+          .any(item => {
+            item.lift is Some(lift) && lift.abs() <= position_tolerance
+          }) {
+          line.y = y
+          line.laid = true
+        } else {
+          line.y = baseline(line, pieces)
+        }
       }
-      _ => line.y = baseline(line, pieces)
+      None => line.y = baseline(line, pieces)
     }
     line.marked = line.items
       .iter()
@@ -366,20 +390,6 @@ fn split_lines(
   for line in lines {
     line.rtl = directions(line.items, base_rtl)
     line.logical = reading_order(line.items, line.rtl, base_rtl)
-    // An equation raised or lowered on a line layout set is on its
-    // baseline in PowerPoint (`shifted`): its ink is where it is drawn.
-    guard line.laid else { continue }
-    line.equations = line.equations.map(ink => {
-      let (equation, top, bottom) = ink
-      let off = line.items
-        .iter()
-        .filter(item => item.ctx.equation == equation)
-        .filter_map(item => piece_baseline(pieces, item))
-        .head()
-        .map(y => y - line.y)
-        .unwrap_or(0.0)
-      (equation, top - off, bottom - off)
-    })
   }
   lines
 }
@@ -461,6 +471,20 @@ fn piece_baseline(pieces : Array[Double], item : Item) -> Double? {
 /// lines are as Typst drew them (`split_lines`).
 fn read_lines(unit : TextUnit) -> Unit {
   for line in unit.lines {
+    // An equation raised or lowered on a line on layout's baseline is on
+    // it in PowerPoint (`shifted`): its ink is where it is drawn.
+    if line.laid {
+      line.equations = line.equations.map(ink => {
+        let (equation, top, bottom) = ink
+        let off = line.items
+          .iter()
+          .filter(item => item.ctx.equation == equation)
+          .filter_map(item => item.lift)
+          .head()
+          .unwrap_or(0.0)
+        (equation, top - off, bottom - off)
+      })
+    }
     linear_stacks(line, unit.rules)
     equation_scripts(line)
     restore_script_sizes(line)
@@ -470,16 +494,20 @@ fn read_lines(unit : TextUnit) -> Unit {
 }
 
 ///|
-/// The first item that layout raised or lowered on its line (`rest`), which
-/// the line sets on its baseline (`Line::laid`): text, or an inline
-/// equation's piece (in a raised box, or with its text's baseline shift).
+/// The first item that the line does not set where layout raised or
+/// lowered it (`Item::lift`): on a line on layout's baseline, text or an
+/// inline equation's piece off it (in a raised box, or shifted by its
+/// text's baseline); on another, text at baselines apart, as the line is
+/// at one.
 fn shifted(unit : TextUnit) -> Item? {
   for line in unit.lines {
-    guard line.laid else { continue }
-    for item in line.items {
-      if rest(unit.pieces, item) is Some(y) &&
-        (y - line.y).abs() > position_tolerance {
-        return Some(item)
+    let lifted = line.items.filter(item => item.lift is Some(_))
+    let lifts = lifted.map(item => item.lift.unwrap())
+    guard lifts is [first, ..] else { continue }
+    for k, lift in lifts {
+      let off = if line.laid { lift } else { lift - first }
+      if off.abs() > position_tolerance {
+        return Some(lifted[k])
       }
     }
   }
@@ -487,22 +515,9 @@ fn shifted(unit : TextUnit) -> Item? {
 }
 
 ///|
-/// Where an item's text would be unless raised or lowered: text's baseline
-/// less what shaping moves its glyphs by (a mark over a letter, cursive
-/// joins: `Glyph::y_offset`, the same for an item's glyphs), and the
-/// baseline of an equation's piece (`piece_baseline`). None for a list
-/// item's label and for subscripts and superscripts, which PowerPoint
-/// raises and lowers itself.
-fn rest(pieces : Array[Double], item : Item) -> Double? {
-  guard !item.ctx.label && item.script == 0 else { return None }
-  if item.ctx.equation != 0 {
-    return piece_baseline(pieces, item)
-  }
-  let offset = match item.source.glyphs.get(0) {
-    Some(glyph) => glyph.y_offset.at(item.source.size).to_pt() * item.scale
-    None => 0.0
-  }
-  Some(item.y + offset)
+/// Whether two rotations, in radians, are one.
+fn same_angle(a : Double, b : Double) -> Bool {
+  @math.cos(a - b) >= 1.0 - 1.0e-9
 }
 
 ///|
@@ -643,14 +658,14 @@ fn overlap(a : Item, b : Item) -> Bool {
 /// The baseline of a line as layout set it (`LineExtent::baseline`), where
 /// all its items are on paragraph lines: of the innermost one they are on
 /// (an inline box's, if the line is all in it), carried to the items' frame
-/// by one of them turned as it is (`downs`): text that layout raised or
-/// lowered is off it.
+/// by one of them turned as it is (`downs`), with the line's extent: text
+/// that layout raised or lowered is off it.
 fn laid_baseline(
   line : Line,
   lines_of : (Item) -> Array[MarkedLine],
   extents : (Int32, Int32) -> LineExtent?,
   downs : (Int32) -> Double?,
-) -> Double? {
+) -> (Double, LineExtent)? {
   // Every item is on one, or layout does not tell (a display equation's
   // rows, with math texts on lines of their own).
   let marked = line.items
@@ -676,7 +691,7 @@ fn laid_baseline(
   // the line is: not a list item's label, which may be turned.
   let mut best : (Double, Double)? = None
   for item in line.items {
-    guard !item.ctx.label && (item.angle - extent.angle).abs() <= 1.0e-6 else {
+    guard !item.ctx.label && same_angle(item.angle, extent.angle) else {
       continue
     }
     if downs(item.order) is Some(down) {
@@ -687,7 +702,7 @@ fn laid_baseline(
       }
     }
   }
-  best.map(pair => pair.1)
+  best.map(pair => (pair.1, extent))
 }
 
 ///|
@@ -1436,17 +1451,11 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
     }
     // A piece of a line is on its baseline where layout tells and some of
     // it is on it; a piece set apart raised or lowered is where it is.
-    piece.y = if line.laid &&
+    piece.laid = line.laid &&
       items
       .iter()
-      .any(item => {
-        rest(unit.pieces, item) is Some(y) &&
-        (y - line.y).abs() <= position_tolerance
-      }) {
-      line.y
-    } else {
-      baseline(piece, unit.pieces)
-    }
+      .any(item => item.lift is Some(lift) && lift.abs() <= position_tolerance)
+    piece.y = if piece.laid { line.y } else { baseline(piece, unit.pieces) }
     piece.logical = reading_order(items, piece.rtl, unit.rtl)
     {
       ..unit,

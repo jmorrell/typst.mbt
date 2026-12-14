@@ -6193,3 +6193,67 @@ test "a leader beside an image, in a card or with an equation that breaks" {
     ),
   )
 }
+
+///|
+/// How many heights layout set text at on a page, from its frames: more
+/// than one on a line where shaping moves a mark.
+fn text_heights(markup : String) -> Int32 raise {
+  let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
+    @doc.DocWorld::in_memory(),
+  )
+  let ys : Array[Double] = []
+  fn visit(frame : @library.Frame, dy : Double) {
+    for entry in frame.items() {
+      match entry.1 {
+        Group(group) => visit(group.frame, dy + entry.0.y.to_pt())
+        Text(_) => {
+          let y = dy + entry.0.y.to_pt()
+          if !ys.iter().any(o => (o - y).abs() < 0.01) {
+            ys.push(y)
+          }
+        }
+        _ => ()
+      }
+    }
+  }
+  for page in report.unwrap().pages() {
+    visit(page.frame, 0.0)
+  }
+  ys.length()
+}
+
+///|
+test "shaping's offsets, shifts apart, a shifted piece set apart" {
+  // A mark that shaping moves off the line is no shift (`Item::lift`):
+  // layout sets these marks apart, and no warning comes. Text shifted
+  // apart on a line no item rests on warns; a raised fraction set apart by
+  // a gap keeps its height (its ink is measured on its own baseline).
+  let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
+  let marks = page + "q\u{0302}\u{0301} x\u{0301}\u{0300} b\u{0323}\u{0302}"
+  inspect(text_heights(marks) > 1, content="true")
+  inspect(boxes(marks).contains("warning"), content="false")
+  inspect(
+    boxes(page + "#text(baseline: -2pt)[x]#text(baseline: -8pt)[2]") +
+    boxes(page + "Left#h(1fr)#box(baseline: 0.6em)[$a/b$]") +
+    boxes(page + "Left#h(1fr)$a/b$"),
+    content=(
+      #|box 10,4.24 200x14
+      #|  par left spacing 14
+      #|    "x2" Libertinus Serif 11 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 10,6.24 17.28x14 nowrap
+      #|  par left spacing 14
+      #|    "Left" Libertinus Serif 11 #000000 en
+      #|box 203.03,12.41 6.97x15.3 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|box 10,6.51 17.28x14 nowrap
+      #|  par left spacing 14
+      #|    "Left" Libertinus Serif 11 #000000 en
+      #|box 203.03,6.09 6.97x15.3 nowrap
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
