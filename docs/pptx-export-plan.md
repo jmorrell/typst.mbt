@@ -319,19 +319,34 @@ XML.
     ending in Arabic keeps its bullet on the left), of the deepest
     paragraph whose lines hold all its text but a list label's (boxes in a
     line are paragraphs of their own); each paragraph split off has its
-    own. A list item whose text reads in one direction is on its label's
-    side, as Typst places labels by their list's direction (an item of
-    inline code in an Arabic list, or a marker of code, has its bullet on
-    the right): right to left where the labels are right of the rest. A
-    label reads in its own paragraph's direction (an automatic number in
-    an Arabic list of code). PowerPoint sets what is at the ends of text
-    read in another direction than its paragraph's (punctuation, brackets)
-    by the paragraph's, so such a line's text is marked with its own at
-    its ends (U+200E or U+200F): `` `--help` `` in an Arabic list, an
-    Arabic sentence ending in a full stop in an English one. The items of
-    a list level share one indent only where their text starts at one
-    margin from one side: an item whose text Typst right-aligns keeps its
-    own. Where there is none (text on no line, a display equation's, or
+    own. A list item is on its label's side, as Typst places labels by
+    their list's direction (an item of inline code in an Arabic list, or a
+    marker of code, has its bullet on the right; an item that is all
+    `text(lang: "ar")` in an English list has its bullet on the left and
+    its text right-aligned): right to left where the labels are right of
+    the rest. A label reads in its own paragraph's direction (an automatic
+    number in an Arabic list of code). PowerPoint sets what is at the ends
+    of text read in another direction than its paragraph's (punctuation,
+    brackets) by the paragraph's, so each span of lines read in another
+    direction is marked with its own at its ends (U+200E or U+200F, runs
+    of their own with no link, tracking or decoration, the closing one in
+    the style of the text it closes): `` `--help` `` in an Arabic list, an
+    Arabic sentence ending in a full stop in an English one. A span goes
+    across the lines PowerPoint wraps itself and ends before a forced
+    break, after the hyphen that the break shows; a display equation is
+    not marked, and a box whose text is all one link stays a link. Marks
+    fix only the ends: PowerPoint 16.115 has no embeddings (it shows LRE,
+    RLE and PDF as glyphs), so a list item with letters read against its
+    own paragraph's direction (`Hello مرحبا everyone!` or `2026: مرحبا`
+    in English in an Arabic list) is in that direction, its label on the
+    other side then. Its own paragraph is not one around its list (a box
+    of a list in a line) nor a box in it (a code pill); where items need
+    both directions, the list stays on its labels' side. A box whose
+    text is all one link is linked as a whole only if its equations are
+    in that link too. The
+    items of a list level share one indent only where their text starts
+    at one margin (within 0.5pt) from one side: an item whose text Typst
+    right-aligns keeps its own. Where there is none (text on no line, a display equation's, or
     paragraphs that share a PowerPoint paragraph), it is the direction of
     the language of most of the text outside code; each line still reads
     in its own paragraph's direction. Known limit: a neutral item
@@ -365,6 +380,39 @@ XML.
     around `v(1fr)`. Double spacing is about two. One paragraph would need
     a line spacing as tall as the gap, putting its box's top far above
     it; `spcPts` is also clamped at DrawingML's 1584pt.
+  - A paragraph of text is parted where its lines change size
+    (`parted`, `part_starts`). PowerPoint sets a paragraph's lines one
+    pitch apart; Typst sets each line its top edge (the cap height of its
+    largest text, or an inline box that is taller) and the leading below
+    the one before, so one pitch overlaps a line of larger text or
+    misplaces the lines after it. The parts follow the baselines' gaps
+    (`line_gaps`). Each
+    part is set at its own exact pitch, the gap between parts is space
+    before, and a part of one line is spaced by the paragraph's leading
+    and its top edge (`Whole::leading`). A part's first line is in no
+    gap of it, so a larger line is best first in its part: where the gap
+    above a line is smaller than the one above the line before (a smaller
+    line after a larger), the line before goes first in the new part, and
+    a line larger than its part's first starts a part, so that a large
+    pitch does not set a small first line's box far above it. A part's
+    last line keeps a hyphen Typst broke a word at (`end_line`). The parts
+    are made after the paragraph is planned whole and
+    keep its role, column, alignment, margin, tracking, surface and list
+    item (`Whole`, `ParPlan::continues`
+    joins them whatever the space between, and a box of them is one
+    paragraph for a slide's title), and only where each part's lines after
+    its first are one pitch apart (within `position_tolerance`; PowerPoint
+    then rounds spacing to whole points), where they stack in one box, the
+    box before them taking all of them or none, and where the first
+    part's pitch is no more than its first line's own (its box would reach
+    far above its text, into what is above); else the paragraph stays
+    whole, at one pitch. Only a forced
+    break between lines of text parts a paragraph: across a soft one
+    PowerPoint would no longer reflow it as one, nor justify the line
+    before. Headings and titles (which stay one paragraph of their own),
+    text in a cell of PowerPoint's table (whose rows
+    fit one paragraph's pitch) and lines with equations (spaced
+    relatively, `nearest_percent`) are not parted.
 - **Columns.**
   - Layout sizes a block without a set width (a heading, a stroked block,
     an inline box) to its content. So a paragraph's column is the smallest
@@ -684,8 +732,20 @@ XML.
     recognised by adjacency: a horizontal line (or, in a highlight, a filled
     unstroked rect) next to a text item in the same region that spans the
     shape's x range. They are then skipped, so they aren't drawn twice.
-    PowerPoint has no overline: it warns and is dropped. Underline colour
-    and thickness are not kept.
+    PowerPoint has no overline: it warns and is dropped. Text is
+    underlined where layout says it is (`Mark::Underline`, before each
+    text item it underlines), so a show rule that replaces an underline
+    leaves none, nor one of no thickness (the one around it stays), and
+    in an equation only text is underlined, not glyphs, as Typst draws it.
+    The mark gives the stroke layout draws with (folded with its set rules,
+    an em thickness at the underline's size, on each line and under a
+    descender the line evades), kept as the run's underline fill
+    (`uFill`) and line width (`uLn`, scaled with the text, at most
+    DrawingML's 1584pt) where they are not what PowerPoint draws itself:
+    the text's colour and the font's thickness. Its offset,
+    extent, dash and evasion of descenders are not kept, nor a strike's
+    stroke (DrawingML has none), nor an underline of text in an equation
+    PowerPoint shows (`$"total" = x$`).
   - A highlight takes the fill of the first filled shape inside it, and its
     alpha is flattened over white, since PowerPoint draws highlights opaque.
   - Synthesised `sub`/`super` shrink the text, so the run is written at the
@@ -757,6 +817,14 @@ XML.
     header or not. It is then one shape, in the placeholder.
   - A title is one paragraph, not turned. A heading with text or another
     heading beside it (in a column) is not the slide's title.
+  - Text is above the heading or beside it where it starts above the
+    heading's last baseline, both as Typst sets them
+    (`TextBoxPlan::text_top`, `text_bottom`): a line's top edge, an inline
+    equation's reach, a display equation's ink. Not where its box starts:
+    PowerPoint's line spacing may set that well above its text. An
+    equation's number is beside its equation, whose box is there too
+    (unless the equation is hidden, when the number alone is not
+    counted).
   - The comparison ignores case and curly quotes (a heading's plain text
     has straight ones), and the shown text may start with the heading's
     number ("2.1 Title"). Of several hidden headings, the last is the
@@ -796,7 +864,18 @@ XML.
     interrupt, and any other paragraph at that level or above starts a
     new count at its own number.
   - The marker's font, size (25–400%) and colour are set where they differ
-    from the text after it.
+    from the text after it. PowerPoint (16.115) draws an automatic number
+    in the font of its paragraph's first run whatever `buFont` says
+    (measured: a number in Calibri before Consolas text came out in
+    Consolas, and before text in a font it lacks, larger), so a
+    zero-width space in the number's font leads such a paragraph, and
+    one that starts with no run (an equation, a break), as large as the
+    first text and with none of its spacing, decorations or link. Known
+    limit: one who deletes it in PowerPoint gets the number in the text's
+    font. It draws a bullet character in `buFont`, but none that may be
+    an emoji (Extended_Pictographic: `▪`, `▫`, `▶`, `✔`, `♦`, `◾`), in any
+    font, unless it asks to be text (U+FE0E, which such a bullet gets;
+    one with no text variation, `★`, is drawn the same with it).
   - Typst aligns numbers at their end by default and PowerPoint at their
     start, so the paragraphs of one level of a list share the widest
     label's indent.
@@ -1372,7 +1451,8 @@ XML.
     off: PowerPoint 16.115 ignores `u="none"` on hyperlinked text. It draws
     that underline with the run's underline fill, though, so a link Typst
     doesn't underline gets `<a:uFill><a:noFill/></a:uFill>`; an underlined
-    link keeps `u="sng"` and the text's colour. Measured in PowerPoint
+    link keeps `u="sng"` and the text's colour, or its stroke's paint
+    where that is another (above). Measured in PowerPoint
     through the clipboard (`terms` p3, §6.6). Someone who underlines such a
     link in PowerPoint sees no underline until they set its colour.
 

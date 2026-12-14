@@ -66,7 +66,8 @@ fn unexpected(d : @serde.Data) -> String {
     None => "unit value"
     Bool(b) => "boolean `\{b}`"
     Int(i) => "integer `\{i}`"
-    Float(f) => "floating point `\{@serde.format_display(f)}`"
+    // `Unexpected::Float`, displayed with `WithDecimalPoint`.
+    Float(f) => "floating point `\{@serde.with_decimal_point(f)}`"
     Str(s) => "string \{@unicode.rust_debug_str(s)}"
     Bytes(_) => "byte array"
     Seq(_) => "sequence"

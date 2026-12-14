@@ -157,6 +157,13 @@ test "package manifest" {
     "[package]\nname = 1\nversion = \"0.1.0\"\nentrypoint = \"a\"",
   )
   assert_true(wrong is Err("invalid type: integer `1`, expected a string"))
+  // serde's `Unexpected::Float` keeps the decimal point.
+  let float = @syntax.PackageManifest::from_toml(
+    "[package]\nname = 1.0\nversion = \"0.1.0\"\nentrypoint = \"a\"",
+  )
+  assert_true(
+    float is Err("invalid type: floating point `1.0`, expected a string"),
+  )
 }
 
 ///|

@@ -210,28 +210,3 @@ fn eval_root_impl(
   }
   output
 }
-
-///|
-/// The routines implemented by this package.
-pub fn routines_eval_closure() -> (
-  @library.Func,
-  @library.Closure,
-  @library.Engine,
-  @library.Context,
-  @library.Args,
-) -> @library.Value raise @library.SourceError {
-  eval_closure
-}
-
-///|
-/// The `eval_string` routine.
-pub fn routines_eval_string() -> (
-  @library.Engine,
-  @library.Context,
-  String,
-  @syntax.Span,
-  @syntax.SyntaxMode,
-  @library.Scope,
-) -> @library.Value raise @library.SourceError {
-  eval_string
-}

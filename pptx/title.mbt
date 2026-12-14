@@ -55,14 +55,17 @@ fn plan_title(
 ///|
 /// The box as a slide's title placeholder. LibreOffice wraps the text of a
 /// placeholder at its width even where the box says not to, so a box of
-/// one line that hugs its text gets 1em more on the side the line would
-/// grow to: a title box made by hand is wider than its text anyway.
+/// one paragraph of Typst (in parts or not) that hugs its text gets 1em
+/// more on the side its lines would grow to: a title box made by hand is
+/// wider than its text anyway.
 fn TextBoxPlan::as_title(
   self : TextBoxPlan,
   placeholder : Placeholder,
 ) -> TextBoxPlan {
   let box = { ..self, placeholder: Some(placeholder), }
-  guard !self.wrap && self.paragraphs is [par] else { return box }
+  guard !self.wrap && self.one_paragraph() && self.paragraphs is [par, ..] else {
+    return box
+  }
   let more = emu(self.em())
   match (par.align, par.rtl) {
     (Left, _) | (Justify, false) => { ..box, w: box.w + more, }
@@ -92,10 +95,13 @@ fn TextBoxPlan::titles(self : TextBoxPlan) -> Bool {
 }
 
 ///|
-/// One paragraph, not turned and not in a table's cell: a heading in a
-/// cell heads the cell, not the slide.
+/// One paragraph of Typst, not turned and not in a table's cell: a
+/// heading in a cell heads the cell, not the slide.
 fn TextBoxPlan::one_paragraph(self : TextBoxPlan) -> Bool {
-  self.paragraphs.length() == 1 && self.rotation == 0.0 && self.cell is None
+  // The parts of one paragraph of Typst are one (`parted`).
+  self.paragraphs.iter().filter(par => !par.continues).count() == 1 &&
+  self.rotation == 0.0 &&
+  self.cell is None
 }
 
 ///|
@@ -106,22 +112,23 @@ fn top_heading(boxes : Array[TextBoxPlan]) -> Int32? {
   for k, box in boxes {
     guard box.role == Heading && box.titles() else { continue }
     match top {
-      Some(t) if boxes[t].y <= box.y => ()
+      Some(t) if boxes[t].text_top <= box.text_top => ()
       _ => top = Some(k)
     }
   }
   guard top is Some(t) else { return None }
-  // Text above the title starts above its middle. Boxes are where
-  // PowerPoint sets their lines, which may reach past their text by a few
-  // points (`set_lines`): a box just under the title may start above its
-  // bottom.
+  // Text above the title or beside it starts above where the title's
+  // text ends, its last baseline (a heading's lines beside the title's).
+  // Where text is, not its box: PowerPoint's line spacing may set a box's
+  // top well above its text (`set_lines`, a large pitch).
   let title = boxes[t]
   let above = boxes
     .iter()
     .any(box => {
       !physical_equal(box, title) &&
       !box.artifact &&
-      box.y < title.y + title.h / 2
+      !box.number &&
+      box.text_top < title.text_bottom
     })
   if above {
     None

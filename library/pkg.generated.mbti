@@ -1375,9 +1375,6 @@ pub fn layout_memo_entries() -> Int32
 
 pub fn leq(Value, Value) -> Value raise HintedError
 
-#deprecated
-pub fn libm_erf(Double) -> Double
-
 pub fn limits_elem() -> Element
 
 pub let limits_elem_body : Int32
@@ -8320,6 +8317,7 @@ pub(all) enum Mark {
   Hidden(Axes[Abs], Abs)
   InlineEquation(Axes[Abs], Abs, Abs, Abs)
   OwnText(Int32, Int32, Abs)
+  Underline(FixedStroke)
 }
 
 #derive(Eq)
