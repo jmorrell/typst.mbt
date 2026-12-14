@@ -902,7 +902,7 @@ fn analyse(
   let shown = lines.mapi((i, line) => {
     line.shows_break() &&
     !(i + 1 < lines.length() &&
-    (rows_apart(line, next_start(lines, i + 1)) || forced(lines, i)))
+    (rows_apart(line, next_start(lines, i + 1)) || mandatory_break(lines, i)))
   })
   let stretched = lines[:n - 1].iter().any(Line::stretched)
   let centred = if lines[0].items[0].ctx.display {
@@ -1345,7 +1345,8 @@ fn analyse(
       slack = @cmp.minimum(slack, next - available)
     } else {
       forced[i] = true
-      push_break(pieces, last)
+      // Typst shows no soft hyphen at a mandatory break.
+      push_break(pieces, last, hyphen=!mandatory_break(lines, i))
     }
   }
   if open is Some(m) {
@@ -1597,17 +1598,32 @@ fn next_start(lines : Array[Line], i : Int32) -> ArrayView[Item] {
 fn can_break(lines : Array[Line], i : Int32) -> Bool {
   let next = next_start(lines, i + 1)
   !rows_apart(lines[i], next) &&
-  !forced(lines, i) &&
+  !mandatory_break(lines, i) &&
   (lines[i].shows_break() || breakable(lines, i))
 }
 
 ///|
 /// Whether layout broke line `i` of a paragraph by a mandatory break (a
-/// forced break or a newline, `MarkedLine::mandatory`): PowerPoint must
+/// forced break, a newline or its paragraph's end, `MarkedLine::mandatory`): PowerPoint must
 /// break there too, though the next word would not have fitted either, or
 /// the text shows a break opportunity, and never wrap elsewhere instead.
-fn forced(lines : Array[Line], i : Int32) -> Bool {
-  marked_lines(lines[i], lines[i + 1]) is Some((line, _)) && line.mandatory
+fn mandatory_break(lines : Array[Line], i : Int32) -> Bool {
+  // From the paragraph line its last item is on (an inline box's that
+  // breaks, after text before the box) to the next line's: a break inside
+  // the paragraph they share at the first level they differ, or the end of
+  // the line's paragraph where the next is another's (a stack's next
+  // child, a display equation, which is on none).
+  let (a, b) = (lines[i].last_marked, lines[i + 1].marked)
+  for k in 0..<a.length() {
+    match b.get(k) {
+      Some(lb) if lb.par == a[k].par =>
+        if lb.id != a[k].id {
+          return lb.index > a[k].index && a[k].mandatory
+        }
+      _ => return a[k].mandatory
+    }
+  }
+  false
 }
 
 ///|
@@ -1630,7 +1646,7 @@ fn breakable(lines : Array[Line], i : Int32) -> Bool {
   let line = lines[i]
   let next = next_start(lines, i + 1)
   guard next is [first, ..] else { return false }
-  if rows_apart(line, next) || forced(lines, i) {
+  if rows_apart(line, next) || mandatory_break(lines, i) {
     return false
   }
   let end = line.logical[line.logical.length() - 1]
@@ -1917,8 +1933,12 @@ fn close_mark(pieces : Array[Piece], mark : Char) -> Unit {
 
 ///|
 /// Append a line break, dropping the spaces before it.
-fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
-  end_line(pieces)
+fn push_break(
+  pieces : Array[Piece],
+  style : RunStyle,
+  hyphen~ : Bool = true,
+) -> Unit {
+  end_line(pieces, hyphen~)
   pieces.push(LineBreak(style))
 }
 
@@ -1927,16 +1947,18 @@ fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
 /// or the end of a part of a paragraph (`parted`): without its trailing
 /// spaces, a soft hyphen shown, inside the mark that closes text read in
 /// another direction (`close_mark`).
-fn end_line(pieces : Array[Piece]) -> Unit {
+fn end_line(pieces : Array[Piece], hyphen~ : Bool = true) -> Unit {
   let at = match pieces.last() {
     Some(Run(text, _)) if is_mark(text) => pieces.length() - 2
     _ => pieces.length() - 1
   }
   if pieces.get(at) is Some(Run(text, run_style)) {
     let text = text.trim_end(chars=" ").to_owned()
-    // PowerPoint shows a soft hyphen only where it breaks a line itself.
+    // PowerPoint shows a soft hyphen only where it breaks a line itself:
+    // Typst's shows where it broke there (`hyphen`), not at a mandatory
+    // break.
     let text = if text.has_suffix("\u{AD}") {
-      text.trim_end(chars="\u{AD}").to_owned() + "-"
+      text.trim_end(chars="\u{AD}").to_owned() + (if hyphen { "-" } else { "" })
     } else {
       text
     }

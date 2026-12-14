@@ -97,6 +97,9 @@ priv struct Line {
   /// first (`PageModel::lines`): its first item's that is on one, not a
   /// list item's label.
   mut marked : Array[MarkedLine]
+  /// The same, of its last item that is on one: an inline box's line where
+  /// the line ends in a box that breaks (`mandatory_break`).
+  mut last_marked : Array[MarkedLine]
   /// Where the line and the next are, and the lines of their paragraph
   /// between them, where layout tells (`PageModel::extents`): the lines
   /// are of one paragraph.
@@ -254,6 +257,7 @@ fn split_lines(
           spacing: [],
           bare: [],
           marked: [],
+          last_marked: [],
           gap: None,
           laid: false,
         })
@@ -306,6 +310,12 @@ fn split_lines(
     }
     line.marked = line.items
       .iter()
+      .filter(item => !item.ctx.label)
+      .map(lines_of)
+      .find_first(marked => !marked.is_empty())
+      .unwrap_or([])
+    line.last_marked = line.items
+      .rev_iter()
       .filter(item => !item.ctx.label)
       .map(lines_of)
       .find_first(marked => !marked.is_empty())
@@ -1483,7 +1493,7 @@ fn line_gaps(lines : Array[Line]) -> Array[Double] {
 /// text is larger than its part's first (`top_edge`) starts a part, so
 /// that the larger pitch does not set the smaller line's box far above it.
 ///
-/// Only a forced break between lines of text (`forced`) parts a paragraph:
+/// Only a forced break between lines of text (`mandatory_break`) parts a paragraph:
 /// across a soft one PowerPoint would no longer reflow the paragraph as
 /// one, nor justify the line before.
 fn part_starts(
@@ -1568,6 +1578,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       spacing: line.spacing.filter(mark => own(mark.0)),
       bare: line.bare.filter(room => own(room.equation)),
       marked: line.marked,
+      last_marked: line.last_marked,
       gap: None,
       laid: line.laid,
       y: 0.0,

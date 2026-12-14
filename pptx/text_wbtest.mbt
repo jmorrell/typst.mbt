@@ -6970,7 +6970,6 @@ test "a paragraph is parted where its lines change size" {
       #|    "Large" Libertinus Serif 24 #000000 en
       #|    " and more words to wrap onto the lines below it." Libertinus Serif 11 #000000 en
       #|
-
     ),
   )
 }

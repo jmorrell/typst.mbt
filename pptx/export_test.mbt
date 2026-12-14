@@ -2283,8 +2283,10 @@ test "a forced break stays where the next word would not have fitted" {
   // Layout marks the lines that a mandatory break ends: such a line is
   // full (its box is as wide as its widest line, or the next word is
   // larger) and its text could break there, yet PowerPoint, setting text
-  // a little wider, must not wrap it elsewhere. A line that wraps in
-  // Typst keeps wrapping.
+  // a little wider, must not wrap it elsewhere: also a break in a box
+  // after text on its line, and a paragraph's end before the next
+  // paragraph of its box (a stack's). A soft hyphen shows at no such
+  // break. A line that wraps in Typst keeps wrapping.
   let show = (markup : String) => {
     let (deck, _, _) = export_markup(markup)
     guard deck is Some(deck) else { return "no deck" }
@@ -2315,6 +2317,8 @@ test "a forced break stays where the next word would not have fitted" {
       "#set text(lang: \"ja\", size: 20pt)\n#box[東京都 \\ 大阪府 \\ 京都府]",
       "#box[Alpha \\ Gamma \\ Delta]", "#align(center, text(size: 40pt)[Thank you! \\ #text(size: 0.6em)[Questions?]])",
       "#set page(width: 200pt)\nA paragraph that wraps over more than one line by itself.",
+      "#set text(lang: \"ja\", size: 20pt)\n会場：#box[東京 \\ 大阪]", "#set text(lang: \"ja\", size: 20pt)\n#box[#stack(spacing: 4pt, [東京都], [大阪府])]",
+      "#box[co\u{ad}#linebreak()operate]",
     ]
     .map(show)
     .join("\n"),
@@ -2323,6 +2327,10 @@ test "a forced break stays where the next word would not have fitted" {
       #|square: Alpha|Gamma|Delta
       #|square: Thank you!|Questions?
       #|square: A paragraph that wraps over more than one line by itself.
+      #|none: 会場：東京|大阪
+      #|none: 東京都|大阪府
+      #|square: co|operate
+
     ),
   )
 }
