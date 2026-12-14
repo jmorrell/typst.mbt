@@ -342,10 +342,12 @@ XML.
     other side then. That is the deepest paragraph that holds all the
     text of a line of it, as the line reads in: its own or a box's that
     holds all of it, not one around its list (a box of a list in a line)
-    nor a box among its words (a code pill), and a space beside a box (an
-    image after it) has no direction; where lines need both directions,
-    the list stays on its labels' side. A text marker read against its
-    paragraph (`Tip:` in an Arabic list) is marked at its ends. A box whose
+    nor a box among its words (a code pill); a space beside a box (an
+    image after it) has no direction and keeps its place in its own
+    paragraph, and an equation's text needs none; where lines need both
+    directions, the list stays on its labels' side. A text marker set in
+    another direction than its paragraph (`text(lang: "en")[Tip:]` in an
+    Arabic list) is marked at its ends. A box whose
     text is all one link is linked as a whole only if its equations are
     in that link too. The
     items of a list level share one indent only where their text starts

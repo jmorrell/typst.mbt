@@ -2017,9 +2017,11 @@ fn body_rtl(lines : Array[Line], par_lines : Array[Array[MarkedLine]]) -> Bool? 
     guard !body.is_empty() && par_rtl(body, par_lines) is Some(rtl) else {
       continue
     }
+    // An equation is an object of its own, read in its own order.
     let against = body
       .iter()
       .any(item => {
+        item.ctx.equation == 0 &&
         item.text
         .iter()
         .any(c => {
@@ -2054,6 +2056,16 @@ fn text_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
 /// own; `None` where there is none (text on no line, paragraphs side by
 /// side). Spaces count only where there is nothing else.
 fn par_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
+  reading_par(items, lines).map(par => par.1.rtl)
+}
+
+///|
+/// The deepest paragraph line whose lines hold all of `items` (`par_rtl`),
+/// with its depth in their paragraph lines.
+fn reading_par(
+  items : Array[Item],
+  lines : Array[Array[MarkedLine]],
+) -> (Int32, MarkedLine)? {
   // A space between a box and what is beside it (an image) has no
   // direction: the box's text is all there is.
   let blank = (item : Item) => item.text.iter().all(c => c.is_whitespace())
@@ -2081,7 +2093,7 @@ fn par_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool? {
     )
   }
   match shared {
-    Some([.., line]) => Some(line.rtl)
+    Some([.., line] as shared) => Some((shared.length() - 1, line))
     _ => None
   }
 }
