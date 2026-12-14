@@ -1901,7 +1901,8 @@ fn run_lang(item : Item) -> String {
 /// (a space after an English word before Arabic on the word's other side).
 /// The spaces that end a line are at the paragraph's level (rule L1), but
 /// not where PowerPoint breaks the line otherwise: they are left to right
-/// between left-to-right text before them and on the next line.
+/// between left-to-right text before them and on the next line (its first
+/// letters or digits).
 fn mark_runs(line : Line, next : Line?) -> Unit {
   let blank = (item : Item) => {
     item.text.iter().all(c => @bidi.bidi_class(c) is (WS | BN | S))
@@ -1915,14 +1916,23 @@ fn mark_runs(line : Line, next : Line?) -> Unit {
       // Between the text before it and the next line's, as it is where
       // PowerPoint wraps elsewhere.
       let before = line.logical[k - 1]
-      let after = match next {
-        Some({ logical: [first, ..], .. }) =>
+      let after = match
+        next.bind(next => {
+          next.logical
+          .iter()
+          .find_first(first => {
+            first.text
+            .iter()
+            .any(c => @bidi.bidi_class(c) is (L | R | AL | EN | AN))
+          })
+        }) {
+        Some(first) =>
           !first.lang_rtl ||
           (
             first.text.iter().any(c => @bidi.bidi_class(c) is (L | EN)) &&
             !first.text.iter().any(c => @bidi.bidi_class(c) is (R | AL))
           )
-        _ => true
+        None => true
       }
       item.lang_rtl && (before.ltr_run || !before.lang_rtl) && after
     } else {
@@ -2282,6 +2292,21 @@ fn settle_order(
           (left[a] < left[b]) != (items[a].2 < items[b].2) {
           count += 1
         }
+      }
+    }
+    // An item's letters and digits read in its own direction too (a number
+    // before an English word in Arabic).
+    for k, item in items {
+      guard strong[k] else { continue }
+      let forward = item.3 % 2 == 0
+      let mut last : Int32? = None
+      for c in item.0..<item.1 {
+        guard is_strong(chars[c]) && place_of[c] >= 0 else { continue }
+        let x = place[place_of[c]] * 65536 + inner[c]
+        if last is Some(prev) && x != prev && (x > prev) != forward {
+          count += 1
+        }
+        last = Some(x)
       }
     }
     count

@@ -1983,8 +1983,8 @@ test "text reads in the order of the levels layout set it at" {
   // embeddings and reads a box as its text, would draw items in another
   // order than Typst (two boxes that Typst sets apart, as text read the
   // other way around them does not join them; numbers in boxes; an
-  // equation after a number in Arabic; words parted by hidden text), a
-  // mark keeps them apart. A box's words and a stack's child are one
+  // equation after a number in Arabic; words parted by hidden text; a
+  // number before an English word in Arabic), a mark keeps them apart. A box's words and a stack's child are one
   // object between gaps, also in a box; a box's fill makes no gap but
   // where it is between drawn neighbours, measured there.
   let (deck, _, _) = export_markup(
@@ -1999,6 +1999,8 @@ test "text reads in the order of the levels layout set it at" {
       #|- Translation: #text(lang: "ar")[بعد 3 أيام]
       #|
       #|#text(lang: "ar")[السعر 5 USD]
+      #|
+      #|#text(lang: "ar")[التقرير#h(0.5em)#text(lang: "en")[2026 Report]]
       #|
       #|#text(lang: "ar")[الصفحات 3، 6، 9]
       #|
@@ -2176,6 +2178,7 @@ test "text reads in the order of the levels layout set it at" {
       #|rtl: كلمة (Typst) هنا
       #|ltr: Translation: بعد 3 أيام
       #|rtl: السعر 5 USD
+      #|rtl: التقرير ‎2026 Report
       #|rtl: الصفحات 3، 6، 9
       #|rtl: العام 2026
       #|ltr: The Arabic phrase: قبل 3 أيام.
@@ -2246,7 +2249,6 @@ test "text reads in the order of the levels layout set it at" {
       #|rtl: الحالة Result 12 Done
       #|rtl: 𝑎 +أول ثاني+ x
       #|ltr: Press حفظ 2026 here
-
     ),
   )
 }
@@ -2640,8 +2642,10 @@ test "a run's language is the direction PowerPoint reads it in" {
   // unit: English words and numbers in Arabic take an English language,
   // or the runs of a styled number would read right to left one after the
   // other; spaces and gaps Typst reads right to left keep Arabic, or
-  // PowerPoint would set them with the English word before them. Checked
-  // in PowerPoint 16 (scripts/pptx_powerpoint.sh).
+  // PowerPoint would set them with the English word before them; a space
+  // ending a line is English only between English words before it and at
+  // the next line's start. Checked in PowerPoint 16
+  // (scripts/pptx_powerpoint.sh).
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 420pt, height: auto)
@@ -2650,6 +2654,10 @@ test "a run's language is the direction PowerPoint reads it in" {
       #|#text(lang: "ar")[السعر 5 USD و 3، 6]
       #|
       #|Translation: #text(lang: "ar")[بعد 3 أيام]
+      #|
+      #|#block(width: 76pt, text(lang: "ar")[Windows 11 (#text(fill: red)[Pro])])
+      #|
+      #|#block(width: 76pt, text(lang: "ar")[نظام Windows وهو جيد])
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2674,6 +2682,8 @@ test "a run's language is the direction PowerPoint reads it in" {
       #|ar:النسخة|ar: |en:Windows|en: |en:11|ar: |ar:الجديدة
       #|ar:السعر|ar: |en:5|ar: |en:USD|ar: |ar:و|ar: |en:3|ar:،|ar: |en:6
       #|en:Translation: |ar:بعد|ar: 3 |ar:أيام
+      #|en:Windows 11 (|en:Pro|en:)
+      #|ar:نظام|ar: |en:Windows|ar: |ar:وهو|ar: |ar:جيد
     ),
   )
 }
