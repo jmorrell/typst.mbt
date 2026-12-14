@@ -799,16 +799,53 @@ fn paragraph(
   // centred in the box (a table cell): a zero-width space after it keeps
   // it in the line, where Typst has it.
   let display = plan.display_math()
-  let pieces : Array[Piece] = []
+  let inline : Array[Piece] = []
   for k, piece in plan.pieces {
-    pieces.push(piece)
+    inline.push(piece)
     if !display &&
       piece is Math(_, style) &&
       (k == 0 || plan.pieces[k - 1] is LineBreak(_)) &&
       (k + 1 == plan.pieces.length() || plan.pieces[k + 1] is LineBreak(_)) {
       // Nothing to click.
-      pieces.push(Run("\u{200B}", { ..style, link: None, }))
+      inline.push(Run("\u{200B}", { ..style, link: None, }))
     }
+  }
+  // PowerPoint (16.115) draws a paragraph's number in the font of its first
+  // run, whatever `buFont` says (it draws a bullet character in it): where
+  // the number's font is another, or the paragraph starts with no run (an
+  // equation, a break), a zero-width space in the number's font leads, as
+  // large as the first text, the size the marker's is relative to. It has
+  // none of that text's spacing, decorations or link.
+  let pieces = match plan.marker {
+    Some(Number(_, _, marker)) => {
+      let leads = plan.pieces.get(0) is Some(Run(_, _))
+      let text = match plan.pieces.iter().find_first(p => p is Run(_, _)) {
+        Some(run) => Some(run)
+        None => plan.pieces.get(0)
+      }
+      match text.map(Piece::style) {
+        Some(style) if marker.font is Some(_) || !leads => {
+          let space = {
+            ..style,
+            font: marker.font.unwrap_or(style.font),
+            hints: if marker.font is Some(_) {
+              marker.hints
+            } else {
+              style.hints
+            },
+            tracking: 0.0,
+            baseline: 0,
+            underline: false,
+            strike: false,
+            highlight: None,
+            link: None,
+          }
+          [Run("\u{200B}", space), ..inline]
+        }
+        _ => inline
+      }
+    }
+    _ => inline
   }
   let content : Array[@slide.ParagraphContent] = pieces.map(piece => {
     match piece {
@@ -931,9 +968,21 @@ fn marker_properties(marker : Marker?) -> @slide.ParagraphProperties {
   match marker {
     None => none
     Some(NoMarker) => { ..none, bullet: Some(BulNone), }
-    Some(Bullet(mark, style)) => styled(Char(mark), style)
+    Some(Bullet(mark, style)) => styled(Char(text_presentation(mark)), style)
     Some(Number(scheme, start, style)) =>
       styled(AutoNum(auto_number(scheme), start), style)
+  }
+}
+
+///|
+/// A bullet character as PowerPoint draws it. PowerPoint (16.115) draws no
+/// bullet that may be an emoji (`▪`, `✔`, `♦`, `▶`), in any font, unless
+/// the character asks to be text (U+FE0E, the text presentation selector);
+/// it draws the other bullets as they are.
+fn text_presentation(mark : String) -> String {
+  match mark.iter().last() {
+    Some(c) if @unicode.is_extended_pictographic(c) => mark + "\u{FE0E}"
+    _ => mark
   }
 }
 
@@ -1028,10 +1077,22 @@ fn run_properties(
     complex_script: Some(cs),
     fill: Some(SolidFill(color_of(style.color))),
     highlight: style.highlight.map(c => color_of(over_white(c))),
-    underline_fill: if linked && !style.underline {
-      Some(UnderlineFillOf(NoFill))
-    } else {
-      None
+    underline_line: match style.underline_width {
+      Some(width) if style.underline =>
+        Some(
+          UnderlineLineOf({
+            ..line_of(None),
+            width: Some(Emu(emu(width))),
+            fill: None,
+          }),
+        )
+      _ => None
+    },
+    underline_fill: match style.underline_color {
+      Some(color) if style.underline =>
+        Some(UnderlineFillOf(SolidFill(color_of(color))))
+      _ if linked && !style.underline => Some(UnderlineFillOf(NoFill))
+      _ => None
     },
     hyperlink_color: if linked {
       Some(HlinkColorText)

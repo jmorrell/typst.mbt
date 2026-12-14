@@ -35,7 +35,8 @@ fn TomlValue::unexpected(self : TomlValue) -> String {
   match self {
     TString(s) => "string \{@unicode.rust_debug_str(s)}"
     TInteger(i) => "integer `\{i}`"
-    TFloat(f) => "floating point `\{f}`"
+    // `Unexpected::Float`, displayed with `WithDecimalPoint`.
+    TFloat(f) => "floating point `\{@serde.with_decimal_point(f)}`"
     TBoolean(b) => "boolean `\{b}`"
     TDatetime(_) => "datetime"
     TArray(_) => "sequence"

@@ -1212,6 +1212,8 @@ fn stack_boxes(boxes : Array[TextBoxPlan]) -> TextBoxPlan? {
     x: left,
     w: right - left,
     h: end - first.y,
+    text_bottom: boxes[boxes.length() - 1].text_bottom,
+    number: same(b => b.number),
     wrap: boxes.iter().any(b => b.wrap),
     typst_wrapped: boxes.iter().any(b => b.typst_wrapped),
     filled: boxes.iter().any(b => b.filled),

@@ -735,6 +735,10 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
           state.write_usize(end)
           state.write_abs(rise)
         }
+        Underline(stroke) => {
+          state.write_discriminant(5)
+          state.write(stroke)
+        }
       }
     }
   }

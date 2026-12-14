@@ -249,6 +249,20 @@ priv struct Paragraph {
   /// How much wider than the column the box may be before PowerPoint fits
   /// a word on a line that Typst moved to the next.
   slack : Double
+  /// Where its text starts and its last baseline, as Typst sets them:
+  /// the first line's top edge (`top_edge`) or its equations' reach, a
+  /// display equation's ink. PowerPoint sets lines nearly there (`first`,
+  /// `last`), its box maybe well above and below.
+  text_top : Double
+  text_bottom : Double
+  /// Whether it is a display equation's number (`number_unit`).
+  number : Bool
+  /// The tracking of its last text that shows it, which text too short
+  /// to show its own after it has.
+  tracked : Double?
+  /// Whether PowerPoint ends each line but the last with a line break,
+  /// rather than wrapping it, and with no empty line after it.
+  forced : Array[Bool]
 }
 
 ///|
@@ -486,6 +500,135 @@ fn assign_columns(
     unit.column = column
     unit.framed = framed
   }
+}
+
+///|
+/// A paragraph of text whose lines change pitch, in parts where they do
+/// (`part_starts`), each at its own exact pitch and the gap between them
+/// space before; a part of one line is spaced by the paragraph's leading.
+/// `par` is the paragraph `unit` makes whole, whose role, column, surface
+/// and cell the parts keep, and its alignment, margin, leading and
+/// tracking (`Whole`). Only where
+/// that sets every line where Typst does, each part's lines after its
+/// first one pitch apart (a soft break may keep lines of two sizes in a
+/// part), where the parts stack in one box, each joining the parts
+/// before, and where the first part's pitch is its first line's own;
+/// else the paragraph stays whole, at one pitch. Not headings and
+/// titles, which stay one paragraph of their own, nor text in a cell of
+/// PowerPoint's table, whose rows fit one paragraph's pitch, nor lines
+/// with equations, spaced relatively (`nearest_percent`).
+fn parted(
+  unit : TextUnit,
+  par : Paragraph,
+  equations : Array[EquationPlan?],
+  sizes : Map[Int32, Double],
+) -> Array[Paragraph] {
+  let lines = unit.lines
+  guard par.role == Body &&
+    par.slot is None &&
+    par.plan.percent is None &&
+    lines.length() >= 3 &&
+    unit.items.iter().all(item => item.ctx.equation == 0) else {
+    return [par]
+  }
+  let starts = part_starts(lines, par.forced, sizes)
+  guard starts.length() > 1 else { return [par] }
+  let gap = line_gaps(lines)
+  for k, start in starts {
+    let end = if k + 1 < starts.length() {
+      starts[k + 1]
+    } else {
+      lines.length()
+    }
+    for i in (start + 2)..<end {
+      guard (gap[i] - gap[start + 1]).abs() <= position_tolerance else {
+        return [par]
+      }
+    }
+  }
+  // The paragraph's alignment, as its widest line or its margins tell: a
+  // part of one line may tell nothing.
+  let align = if par.plan.rtl {
+    match par.plan.align {
+      Left => Right
+      Right => Left
+      other => other
+    }
+  } else {
+    par.plan.align
+  }
+  let leading = lines
+    .iter()
+    .filter_map(marked_leading)
+    .filter(leading => leading >= 0.0)
+    .fold(init=@double.infinity, @cmp.minimum)
+  // The first part's pitch sets how far its box reaches above its first
+  // line, and nothing checks what is above it (another box, a shape's
+  // edge): no further than the first line's own pitch, the leading and
+  // its top edge, would (a larger line wrapped onto it).
+  if starts[1] >= 2 &&
+    !leading.is_inf() &&
+    gap[1] > leading + top_edge(lines[0], sizes) + position_tolerance {
+    return [par]
+  }
+  // An item too short to show its tracking has that of the text before
+  // it, in a part before too.
+  let mut tracked : Double? = None
+  let parts = starts.mapi((k, start) => {
+    let end = if k + 1 < starts.length() {
+      starts[k + 1]
+    } else {
+      lines.length()
+    }
+    let lines = lines[start:end].to_owned()
+    // A part's last line has no next line in it.
+    lines[lines.length() - 1] = { ..lines[lines.length() - 1], gap: None, }
+    let items = []
+    for line in lines {
+      items.append(line.logical)
+    }
+    let whole = {
+      leading: if leading.is_inf() {
+        None
+      } else {
+        Some(leading)
+      },
+      align,
+      margin: par.plan.margin.to_double() / emu_per_pt,
+      tracked,
+    }
+    let paragraph = analyse(
+      { ..unit, items, lines, whole: Some(whole), },
+      equations,
+      sizes,
+    )
+    tracked = paragraph.tracked
+    // Typst broke the line ending a part but the last.
+    if k + 1 < starts.length() {
+      end_line(paragraph.plan.pieces)
+    }
+    {
+      ..paragraph,
+      plan: { ..paragraph.plan, continues: k > 0, },
+      surface: par.surface,
+      slot: par.slot,
+    }
+  })
+  for k in 1..<parts.length() {
+    guard fits(parts[:k].to_owned(), parts[k]) else { return [par] }
+  }
+  parts
+}
+
+///|
+/// Whether a box of the paragraphs `group` takes `par` too: the rule that
+/// stacks paragraphs into boxes (`plan_text`), and parts into one
+/// (`parted`).
+fn fits(group : Array[Paragraph], par : Paragraph) -> Bool {
+  group.last() is Some(prev) &&
+  joins(prev, par) &&
+  widens_alike(group, par) &&
+  wraps_alike(group, par)
 }
 
 ///|
@@ -778,6 +921,8 @@ fn analyse(
   }
   let align = if centred is Some(_) {
     Center
+  } else if unit.whole is Some(whole) {
+    whole.align
   } else {
     alignment(
       starts,
@@ -800,7 +945,9 @@ fn analyse(
   }
   let (margin, indent) = match align {
     Left | Justify => {
-      let margin = if text_starts is [first, .. rest] {
+      let margin = if unit.whole is Some(whole) {
+        whole.margin
+      } else if text_starts is [first, .. rest] {
         @cmp.maximum(0.0, rest.fold(init=first, @cmp.minimum))
       } else {
         0.0
@@ -818,6 +965,20 @@ fn analyse(
   // PowerPoint keeps room for (`m:phant`): their baselines, as layout
   // marks them, top to bottom.
   let rows = if display { display_rows(unit) } else { [] }
+  // The ink of a display equation's glyphs, top and bottom.
+  let ink : (Double, Double)? = if display {
+    lines.fold(init=None, (ink, line) => {
+      line.equations.fold(init=ink, (ink, glyphs) => {
+        match ink {
+          Some((top, bottom)) =>
+            Some((@cmp.minimum(top, glyphs.1), @cmp.maximum(bottom, glyphs.2)))
+          None => Some((glyphs.1, glyphs.2))
+        }
+      })
+    })
+  } else {
+    None
+  }
   let extent = if alone is Some(plan) {
     let union = (ink : (Double, Double)?, glyphs : (Double, Double)?) => {
       match (ink, glyphs) {
@@ -828,11 +989,6 @@ fn analyse(
       }
     }
     let equation = unit.items[0].ctx.equation
-    let ink = lines.fold(init=None, (ink, line) => {
-      line.equations.fold(init=ink, (ink, glyphs) => {
-        union(ink, Some((glyphs.1, glyphs.2)))
-      })
-    })
     let (top, bottom) = unit.rooms
       .fold(init=ink, (ink, room) => {
         if room.hidden && room.equation == equation {
@@ -860,7 +1016,12 @@ fn analyse(
   } else {
     single_spacing(unit.items, sizes)
   }
-  let (spacing, spans, sides, told) = line_spacing(lines, single, sizes)
+  let (spacing, spans, sides, told) = line_spacing(
+    lines,
+    single,
+    sizes,
+    unit.whole.bind(whole => whole.leading),
+  )
   // The size of each gap's empty lines: layout's, else the text of the
   // line by which they were told (`line_spacing`).
   let empties = sides.mapi((i, side) => {
@@ -892,7 +1053,7 @@ fn analyse(
   let pieces : Array[Piece] = []
   let mut wraps = false
   let mut slack = @double.infinity
-  let mut tracked : Double? = None
+  let mut tracked : Double? = unit.whole.bind(whole => whole.tracked)
   // A paragraph with a line a `repeat` fills keeps Typst's breaks, unless
   // an equation goes on across one: PowerPoint breaks it there itself.
   let has_fill = lines.iter().any(Line::filled)
@@ -903,6 +1064,8 @@ fn analyse(
       let end = lines[i].logical[lines[i].logical.length() - 1]
       end.ctx.equation != 0 && equation_goes_on(lines, i)
     })
+  // Whether a line break of one line ends each line (`Paragraph::forced`).
+  let forced = Array::make(@cmp.maximum(n - 1, 0), false)
   // Whether PowerPoint breaks the line before this one itself.
   let mut soft_before = false
   for i, line in lines {
@@ -939,6 +1102,8 @@ fn analyse(
         tracking: 0.0,
         baseline: 0,
         underline: false,
+        underline_color: None,
+        underline_width: None,
         strike: false,
         highlight: None,
         link: match before {
@@ -1162,6 +1327,7 @@ fn analyse(
       wraps = true
       slack = @cmp.minimum(slack, next - available)
     } else {
+      forced[i] = true
       push_break(pieces, last)
     }
   }
@@ -1256,6 +1422,7 @@ fn analyse(
       },
       marker: None,
       pieces,
+      continues: false,
     },
     container: unit.container,
     role: unit.role,
@@ -1277,6 +1444,17 @@ fn analyse(
     widest: lines.fold(init=0.0, (m, l) => @cmp.maximum(m, l.x1 - l.x0)),
     wraps,
     filled: filled_par,
+    forced,
+    number: unit.items[0].ctx.number,
+    tracked,
+    text_top: match ink {
+      Some((top, _)) => top
+      _ =>
+        lines[0].y -
+        top_edge(lines[0], sizes) -
+        equation_growth(lines[0], sizes).0
+    },
+    text_bottom: lines[lines.length() - 1].y,
     // On the side the lines grow to.
     keeps: match (align, rtl) {
       (Center, _) => Middle
@@ -1645,7 +1823,9 @@ fn run_style(item : Item) -> RunStyle {
       1 => 30
       _ => 0
     },
-    underline: item.ctx.underline,
+    underline: item.underline,
+    underline_color: item.underline_color,
+    underline_width: item.underline_width,
     strike: item.ctx.strike,
     highlight: item.ctx.highlight,
     link: item.ctx.link,
@@ -1698,6 +1878,15 @@ fn bracket(pieces : Array[Piece], start : Int32, mark : Char) -> Unit {
 ///|
 /// Append a line break, dropping the spaces before it.
 fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
+  end_line(pieces)
+  pieces.push(LineBreak(style))
+}
+
+///|
+/// End a line where PowerPoint does not break it itself, at a line break
+/// or the end of a part of a paragraph (`parted`): without its trailing
+/// spaces, a soft hyphen shown.
+fn end_line(pieces : Array[Piece]) -> Unit {
   if pieces.last() is Some(Run(text, run_style)) {
     let text = text.trim_end(chars=" ").to_owned()
     // PowerPoint shows a soft hyphen only where it breaks a line itself.
@@ -1711,7 +1900,6 @@ fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
       pieces.push(Run(text, run_style))
     }
   }
-  pieces.push(LineBreak(style))
 }
 
 ///|
@@ -1737,8 +1925,12 @@ fn joins(prev : Paragraph, next : Paragraph) -> Bool {
   (prev.column.right - next.column.right).abs() <= position_tolerance &&
   (prev.angle - next.angle).abs() <= 1.0e-6 &&
   space >= -position_tolerance &&
-  space <=
-  paragraph_gap * @cmp.maximum(prev.plan.line_spacing, next.plan.line_spacing) &&
+  // Parts of one paragraph are as far apart as its lines are.
+  (
+    next.plan.continues ||
+    space <=
+    paragraph_gap * @cmp.maximum(prev.plan.line_spacing, next.plan.line_spacing)
+  ) &&
   space <= max_space_before
 }
 
@@ -1903,6 +2095,16 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
   {
     x: emu(px - width / 2.0),
     y: emu(py - height / 2.0),
+    text_top: if first.angle == 0.0 {
+      emu(first.text_top)
+    } else {
+      emu(py - height / 2.0)
+    },
+    text_bottom: if first.angle == 0.0 {
+      emu(paragraphs[paragraphs.length() - 1].text_bottom)
+    } else {
+      emu(py + height / 2.0)
+    },
     w: emu(width),
     h: emu(height),
     rotation: normal_turn(first.angle * 180.0 / @math.PI),
@@ -1918,6 +2120,7 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
     surface: first.surface,
     link: None,
     cell: first.slot,
+    number: paragraphs.iter().all(p => p.number),
     paragraphs: plans,
   }
 }
@@ -2183,6 +2386,8 @@ fn math_style(unit : TextUnit, item : Item, size : Double) -> RunStyle {
     tracking: 0.0,
     baseline: 0,
     underline: false,
+    underline_color: None,
+    underline_width: None,
     strike: false,
   }
 }

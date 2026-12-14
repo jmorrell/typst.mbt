@@ -23,6 +23,12 @@ priv struct TextBoxPlan {
   x : Int64
   /// The top edge of the box, before rotation.
   y : Int64
+  /// Where its text starts and its last baseline, as Typst sets them, for
+  /// a box that is not turned (`Paragraph::text_top`). PowerPoint's line
+  /// spacing may set the box's top well above its text. A turned box's are
+  /// its top and bottom.
+  text_top : Int64
+  text_bottom : Int64
   w : Int64
   h : Int64
   /// The clockwise rotation about the box's centre, in degrees, in
@@ -61,6 +67,9 @@ priv struct TextBoxPlan {
   /// The table cell its text is in, if the cell is PowerPoint's (an index
   /// into the page's `CellSlot`s).
   cell : Int32?
+  /// Whether its text is a display equation's number, which is beside its
+  /// equation: the equation's box is where its text is.
+  number : Bool
   paragraphs : Array[ParPlan]
 }
 
@@ -141,6 +150,9 @@ priv struct ParPlan {
   /// The bullet or number of a paragraph in a list.
   marker : Marker?
   pieces : Array[Piece]
+  /// Whether it is a part of the paragraph before, one paragraph of Typst
+  /// (`parted`).
+  continues : Bool
 }
 
 ///|
@@ -167,6 +179,14 @@ priv enum Piece {
   LineBreak(RunStyle)
   /// An equation, in the style of its text.
   Math(EquationPlan, RunStyle)
+}
+
+///|
+/// The style of a piece's text.
+fn Piece::style(self : Piece) -> RunStyle {
+  match self {
+    Run(_, style) | LineBreak(style) | Math(_, style) => style
+  }
 }
 
 ///|
@@ -244,6 +264,11 @@ priv struct RunStyle {
   /// percent of the size.
   baseline : Int32
   underline : Bool
+  /// The colour and width, in points, of an underline whose stroke sets
+  /// them; else the text's colour and the font's thickness, as
+  /// PowerPoint draws its own.
+  underline_color : Rgba?
+  underline_width : Double?
   strike : Bool
   highlight : Rgba?
   /// Where the text links to.
@@ -263,7 +288,6 @@ priv struct PageFit {
 /// What the content around a text item adds to it.
 priv struct Context {
   deco : Decorations
-  underline : Bool
   strike : Bool
   highlight : Rgba?
   /// -1 in a subscript, 1 in a superscript.
@@ -358,6 +382,12 @@ priv struct Item {
   tracking : Double?
   /// Its place in the page's drawing order.
   order : Int32
+  /// Whether layout underlines it (`@library.Mark::Underline`), and the colour and width,
+  /// in points on the slide, of the line, where they are not PowerPoint's
+  /// own: the text's colour and the font's thickness.
+  underline : Bool
+  underline_color : Rgba?
+  underline_width : Double?
 }
 
 ///|
@@ -405,8 +435,27 @@ priv struct TextUnit {
   /// Whether the unit is a piece of a line set apart from the rest (see
   /// `split_at_gaps`) or an equation's number, whose box hugs it.
   hug : Bool
+  /// What it keeps of the paragraph it is a part of (`parted`).
+  whole : Whole?
   /// The places of the images in its lines.
   holes : Array[Hole]
+}
+
+///|
+/// What a part of a paragraph (`parted`) keeps of the whole paragraph,
+/// which its own lines may not tell: a part of one line tells no leading,
+/// nor whether it is centred, nor where the lines after a list item's
+/// first start.
+priv struct Whole {
+  /// The paragraph's leading, where layout tells.
+  leading : Double?
+  /// Its alignment, in its direction.
+  align : ParAlign
+  /// Its margin, in points.
+  margin : Double
+  /// The tracking of the text before the part, which text too short to
+  /// show its own has.
+  tracked : Double?
 }
 
 ///|
@@ -432,6 +481,8 @@ priv struct Collector {
   warnings : Warnings
   faces : Map[@library.FontInstance, Face]
   links : Links
+  /// `PageModel::underlines`.
+  underlines : Array[@library.FixedStroke?]
   entries : Array[Entry]
   /// The unit that receives text: the paragraph being gathered, or the
   /// text found directly in a block.
@@ -487,6 +538,7 @@ fn plan_text(
     warnings,
     faces: Map([]),
     links: page.links,
+    underlines: page.underlines,
     entries: [],
     open: None,
     side: None,
@@ -504,7 +556,6 @@ fn plan_text(
   }
   let ctx = {
     deco: Decorations::none(),
-    underline: false,
     strike: false,
     highlight: None,
     script: 0,
@@ -691,13 +742,24 @@ fn plan_text(
   // Paragraphs, stacked into boxes.
   let surfaces = units.map(unit => surface(unit, shapes, floor(unit)))
   fit_to_surfaces(units, surfaces, shapes)
-  let paragraphs = plan_markers(
-    units.mapi((i, unit) => {
-      ..analyse(unit, collector.equations, sizes),
-      surface: surfaces[i].map(k => shapes[k].order),
-      slot: units[i].slot,
-    }),
-  )
+  // Each unit's paragraph, in parts where its lines change size.
+  let parts = units.mapi((i, unit) => {
+    parted(
+      unit,
+      {
+        ..analyse(unit, collector.equations, sizes),
+        surface: surfaces[i].map(k => shapes[k].order),
+        slot: units[i].slot,
+      },
+      collector.equations,
+      sizes,
+    )
+  })
+  let paragraphs = []
+  for unit_parts in parts {
+    paragraphs.append(unit_parts)
+  }
+  let paragraphs = plan_markers(paragraphs)
   let boxes = []
   let group : Array[Paragraph] = []
   let flush = () => {
@@ -713,19 +775,34 @@ fn plan_text(
     }
   }
   let mut next = 0
+  let mut unit = 0
   for entry in entries {
     match entry {
       Barrier => flush()
       Unit(_) => {
-        let par = paragraphs[next]
-        next += 1
-        if group.last() is Some(prev) &&
-          !(joins(prev, par) &&
-          widens_alike(group, par) &&
-          wraps_alike(group, par)) {
-          flush()
+        let count = parts[unit].length()
+        let pars = paragraphs[next:next + count]
+        next += count
+        unit += 1
+        // The parts of one paragraph share a box (`parted`): where the
+        // box so far would take its first part but not a later one, they
+        // start a box of their own.
+        if count > 1 && fits(group, pars[0]) {
+          let joined = group.copy()
+          for par in pars {
+            guard fits(joined, par) else {
+              flush()
+              break
+            }
+            joined.push(par)
+          }
         }
-        group.push(par)
+        for par in pars {
+          if !group.is_empty() && !fits(group, par) {
+            flush()
+          }
+          group.push(par)
+        }
       }
     }
   }
@@ -1416,6 +1493,7 @@ fn TextUnit::new(
     list: ctx.list,
     par,
     hug: ctx.number,
+    whole: None,
     holes: [],
   }
 }
@@ -1567,7 +1645,6 @@ fn same_transform(a : Item, b : Item) -> Bool {
 fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context {
   let ctx = { ..ctx, deco: ctx.deco.within(block.kind), }
   match block.kind {
-    Inline(Underline) => { ..ctx, underline: true, }
     Inline(Strike) => { ..ctx, strike: true, }
     Inline(Overline) => {
       if block.has_leaves() {
@@ -1754,11 +1831,20 @@ fn Collector::item(
     Some(region) => "\{text.lang.as_str()}-\{region.as_str()}"
     None => text.lang.as_str()
   }
+  let color = self.paint(text.fill, span, "text")
+  // Text is underlined where layout says it is: in an equation, only text
+  // (`"total"`), not its glyphs.
+  let stroke = self.underlines.get(order).unwrap_or(None)
+  let underline = stroke is Some(_)
+  let (underline_color, underline_width) = match stroke {
+    Some(stroke) => self.underline_of(text, stroke, scale, span)
+    None => (None, None)
+  }
   {
     text: text.text,
     face,
     size: text.size.to_pt() * scale,
-    color: self.paint(text.fill, span, "text"),
+    color,
     lang,
     lang_rtl: text.lang.dir() is RTL,
     ctx,
@@ -1774,7 +1860,40 @@ fn Collector::item(
     source: text,
     region,
     order,
+    underline,
+    underline_color,
+    underline_width,
   }
+}
+
+///|
+/// The colour and width, in points on the slide, of the underline layout
+/// draws under a text item with this stroke, where they are not what
+/// PowerPoint draws: the text's colour, and the thickness the font gives at
+/// the text's size.
+fn Collector::underline_of(
+  self : Collector,
+  text : @library.TextItem,
+  stroke : @library.FixedStroke,
+  scale : Double,
+  span : @syntax.Span,
+) -> (Rgba?, Double?) {
+  // An underline's own paint is the text's, as a decoration.
+  let color = if stroke.paint != text.fill.as_decoration() {
+    Some(self.paint(stroke.paint, span, "underlines"))
+  } else {
+    None
+  }
+  let own = text.font.metrics().underline.thickness.at(text.size).to_pt()
+  let thickness = stroke.thickness.to_pt()
+  // As wide as layout draws it, scaled with the text; DrawingML's lines are
+  // at most 1584pt.
+  let width = if (thickness - own).abs() > 1.0e-3 && thickness > 0.0 {
+    Some(@cmp.minimum(1584.0, thickness * scale))
+  } else {
+    None
+  }
+  (color, width)
 }
 
 ///|
