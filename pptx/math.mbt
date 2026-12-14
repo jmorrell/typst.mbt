@@ -244,6 +244,19 @@ priv struct MathReader {
   layout : (@syntax.Span) -> DrawnExtent?
   /// A space in the source, in em: the math font's (`space_width`).
   space : Double
+  /// The size of a fraction's text, in points on the slide, by its source:
+  /// its bar is the math font's `FractionRuleThickness` of it.
+  fraction : (@syntax.Span) -> Double?
+  /// The text, symbols, delimiters and fractions read, by their source,
+  /// each with the size the formula sets it at, whether it is a
+  /// fraction's bar, and the text size set on it in the equation, in
+  /// points, if any (`text(size: ..)`): what `MathReader::drawn_size`
+  /// reads.
+  read : Array[(@syntax.Span, @library.MathSize, Bool, Double?)]
+  /// How many `hide`s the part being read is in: Typst draws none of it,
+  /// so it says nothing of the size the rest is drawn at, even where
+  /// content reused there is drawn elsewhere.
+  mut hidden : Int32
 }
 
 ///|
@@ -297,25 +310,92 @@ priv struct DrawnExtent {
   mut right : Double
   /// In how many text items.
   mut items : Int32
+  /// The smallest and largest size its glyphs are drawn at, in points on
+  /// the slide.
+  mut sizes : (Double, Double)
 }
 
 ///|
-/// The formula of an equation, or the name of an element that PowerPoint's
-/// equations have no structure for.
+/// An equation as read for PowerPoint (`read_equation`).
+priv struct EquationRead {
+  formula : Formula
+  /// The style Typst set it in (`EquationPlan::style`).
+  style : @library.MathSize
+  /// The size of its text, in points on the slide, as most of what it
+  /// draws says (`MathReader::drawn_size`).
+  size : Double?
+  /// What OMML cannot show and the equation leaves out, for a warning.
+  lost : Array[String]
+}
+
+///|
+/// The formula of an equation, the style it is set in, the size of its
+/// text and what it leaves out; or why it has none (`Unread`).
+///
+/// An equation is set in its own style, display or text, unless a style
+/// from outside it set the other (`#show math.equation: math.display`,
+/// or `math.inline` on a display one), which the equation does not hold:
+/// then what it draws is at the sizes that style sets, not its own's
+/// (`MathReader::drawn_size`). Where neither holds for all of it, a part
+/// has a text size of its own (`text(size: ..)`), which OMML has not: the
+/// equation takes the style more of it agrees with (its own, of as many),
+/// at the size most of it says, with a warning. `scales` are its math
+/// font's script scales (`EquationPlan::scales`).
+///
+/// `rows`: of an equation broken across regions, the rows `first..end` of
+/// all of them that this region holds (`@library.MarkKind::EquationPart`),
+/// and `drawn_rows` what each row draws (`equation_rows`).
 fn read_equation(
   equation : @library.EquationElem,
   display : Bool,
   layout : (@syntax.Span) -> DrawnExtent?,
   space~ : Double,
+  fraction~ : (@syntax.Span) -> Double?,
+  scales~ : (Double, Double),
   rows~ : (Int32, Int32, Int32)? = None,
   drawn_rows~ : Array[String]? = None,
-) -> Result[(Formula, Array[String]), Unread] {
-  let reader = { flags: [], top: None, layout, space, }
-  let size : @library.MathSize = if display { Display } else { Text }
-  let chain = @library.StyleChain::empty().chain_one(
-    @library.EquationElem::set_size(size),
-  )
-  let lines = reader.lines(equation.body(), chain, top=true)
+) -> Result[EquationRead, Unread] {
+  let read = (size : @library.MathSize) => {
+    let reader = {
+      flags: [],
+      top: None,
+      layout,
+      space,
+      fraction,
+      read: [],
+      hidden: 0,
+    }
+    let chain = @library.StyleChain::empty().chain_one(
+      @library.EquationElem::set_size(size),
+    )
+    let lines = reader.lines(equation.body(), chain, top=true)
+    (reader, lines, reader.drawn_size(scales))
+  }
+  let own : @library.MathSize = if display { Display } else { Text }
+  let (reader, lines, (size, agree, all)) = read(own)
+  let lost = []
+  let (reader, lines, size, style) = if agree == all {
+    (reader, lines, size, own)
+  } else {
+    // The style more of what it draws agrees with; a part with a size of
+    // its own agrees with neither.
+    let other : @library.MathSize = if display { Text } else { Display }
+    let (outside, other_lines, (other_size, other_agree, _)) = read(other)
+    if other_agree < all {
+      lost.push("text sizes of their own")
+    }
+    if other_agree > agree {
+      (outside, other_lines, other_size, other)
+    } else {
+      (reader, lines, size, own)
+    }
+  }
+  // A part with a text size of its own says nothing of the equation's
+  // (`MathReader::drawn_size`), and OMML has none.
+  if reader.own_sizes().iter().any(own => own) &&
+    !lost.contains("text sizes of their own") {
+    lost.push("text sizes of their own")
+  }
   // The rows that a region holds of an equation broken across regions, if
   // they are layout's: what is noted elsewhere is another part's.
   let (first, end) = match rows {
@@ -334,7 +414,6 @@ fn read_equation(
         },
       )
   }
-  let lost = []
   for entry in reader.flags {
     guard first <= entry.0 && entry.0 < end else { continue }
     match entry.1 {
@@ -346,7 +425,7 @@ fn read_equation(
     [line] => line
     lines => Aligned(lines.to_owned())
   }
-  Ok((formula, lost))
+  Ok({ formula, style, size, lost, })
 }
 
 ///|
@@ -364,6 +443,194 @@ fn rows_drawn(lines : Array[Formula], drawn : Array[String]?) -> Bool {
   .mapi((i, line) => match_drawn(line, drawn[i]) is Some(_))
   .iter()
   .all(ok => ok)
+}
+
+///|
+/// Which of what was read has a text size of its own: one set in the
+/// equation that the rest has not (`text(size: ..)` on a part). A size
+/// set on all of it (`#set text(size: ..)` at its start) is the
+/// equation's; of sizes set on parts of it all, the one most have is.
+fn MathReader::own_sizes(self : MathReader) -> Array[Bool] {
+  let same = (a : Double?, b : Double?) => {
+    match (a, b) {
+      (None, None) => true
+      (Some(a), Some(b)) => (a - b).abs() <= 1.0e-6 * a.abs()
+      _ => false
+    }
+  }
+  let sets = self.read.map(r => r.3)
+  let base = if sets.iter().any(s => s is None) {
+    None
+  } else {
+    // By thousandths of a point; of as many, the one that got there first.
+    let counts : Map[Int64, Int32] = Map([])
+    let mut best : (Double?, Int32) = (None, 0)
+    for set in sets {
+      let key = (set.unwrap_or(0.0) * 1000.0).round().to_int64()
+      let n = counts.get(key).unwrap_or(0) + 1
+      counts[key] = n
+      if n > best.1 {
+        best = (set, n)
+      }
+    }
+    best.0
+  }
+  sets.map(set => !same(set, base))
+}
+
+///|
+/// The size of the text that Typst drew the text, symbols, delimiters and
+/// fractions read at, as most of them say, how many say it and how many
+/// say anything: each is at
+/// the formula's size for it (`MathReader::read_at`), one size in display and
+/// text style, `scales` of it in scripts and scripts of scripts
+/// (upstream's `scaled_font_size`). A fraction is at the size of its bar
+/// (`MathReader::fraction`); what is drawn at more than one size, or not
+/// drawn, or has a text size of its own set in the equation, says
+/// nothing.
+fn MathReader::drawn_size(
+  self : MathReader,
+  scales : (Double, Double),
+) -> (Double?, Int32, Int32) {
+  let sizes : Array[Double] = []
+  let own = self.own_sizes()
+  for k, read in self.read {
+    let (span, size, bar, _) = read
+    guard !own[k] else { continue }
+    let drawn = if bar {
+      (self.fraction)(span)
+    } else {
+      match (self.layout)(span) {
+        Some({ sizes: (low, high), .. }) if high - low <= 1.0e-6 * high =>
+          Some(high)
+        _ => None
+      }
+    }
+    let factor = match size {
+      Display | Text => 1.0
+      Script => scales.0
+      ScriptScript => scales.1
+    }
+    if drawn is Some(drawn) && factor > 0.0 {
+      sizes.push(drawn / factor)
+    }
+  }
+  guard sizes is [first, ..] else { return (None, 0, 0) }
+  let same = (a : Double, b : Double) => (a - b).abs() <= 1.0e-3 * a
+  if sizes.iter().all(b => same(first, b)) {
+    return (Some(first), sizes.length(), sizes.length())
+  }
+  // The size most say; of as many, the one said first.
+  let order = Array::makei(sizes.length(), i => i)
+  order.sort_by((i, j) => sizes[i].compare(sizes[j]))
+  let mut best = (order[0], 0)
+  let mut start = 0
+  for k in 1..<=order.length() {
+    if k == order.length() || !same(sizes[order[start]], sizes[order[k]]) {
+      let group = order[start:k]
+      let earliest = group.fold(init=group[0], (m, i) => @cmp.minimum(m, i))
+      let count = k - start
+      if count > best.1 || (count == best.1 && earliest < best.0) {
+        best = (earliest, count)
+      }
+      start = k
+    }
+  }
+  (Some(sizes[best.0]), best.1, sizes.length())
+}
+
+///|
+/// Note text, a symbol, the delimiters or slash of an element or a
+/// fraction's bar read at `chain`'s size, which Typst drew with `span`
+/// (`MathReader::drawn_size`).
+fn MathReader::read_at(
+  self : MathReader,
+  span : @syntax.Span,
+  chain : @library.StyleChain,
+  bar~ : Bool = false,
+) -> Unit {
+  if !span.is_detached() && self.hidden == 0 {
+    // As set, before Typst scales it down for scripts
+    // (`TextSize::resolve`): parts of one size at different levels are
+    // alike.
+    let set = if chain.has(@library.text_elem(), @library.text_elem_size) {
+      Some(@library.TextElem::size_in(chain).0.resolve(chain).to_pt())
+    } else {
+      None
+    }
+    self.read.push((span, size_in(chain), bar, set))
+  }
+}
+
+///|
+/// An `lr`'s pieces as Typst resolves them (`resolve_lr`): its body, out
+/// of an equation or an inner `lr`, its pieces without spaces at the
+/// ends, and its delimiters, any at either end when there is more than
+/// one piece (`children[first:end]` is between them).
+priv struct LrParts {
+  body : @library.Content
+  children : Array[(@library.Content, @library.StyleChain)]
+  first : Int32
+  end : Int32
+  open : String
+  close : String
+}
+
+///|
+/// The pieces of an `lr` with `body` (`LrParts`).
+fn lr_parts(body : @library.Content, chain : @library.StyleChain) -> LrParts {
+  let mut body = body
+  while @library.EquationElem::of(body) is Some(equation) {
+    body = equation.body()
+  }
+  if @library.LrElem::of(body) is Some(inner) {
+    body = inner.body()
+  }
+  let children = []
+  flatten(body, chain, children)
+  // Spaces between the pieces are resolved with them (`resolve_spaces`);
+  // at the ends, they are not between pieces.
+  let space = (entry : (@library.Content, @library.StyleChain)) => {
+    entry.0.is_(@library.space_elem())
+  }
+  while children.last() is Some(last) && space(last) {
+    children.pop() |> ignore
+  }
+  while children.get(0) is Some(head) && space(head) {
+    children.remove(0) |> ignore
+  }
+  let symbol = (entry : (@library.Content, @library.StyleChain)) => {
+    match @library.SymbolElem::of(entry.0) {
+      Some(symbol) if symbol.text().char_length() == 1 => Some(symbol.text())
+      _ => None
+    }
+  }
+  let class = (text : String) => {
+    first_char(text).bind(@unicode.default_math_class)
+  }
+  let mut open = ""
+  let mut close = ""
+  let mut first = 0
+  let mut end = children.length()
+  // As Typst does: any delimiter at either end (`lr(]a, b[)`), when there
+  // is more than one piece.
+  let delimiter = (c : @library.Content) => {
+    match symbol((c, chain)) {
+      Some(s) if class(s) is Some(Opening | Closing | Fence) => Some(s)
+      _ => None
+    }
+  }
+  if children.length() >= 2 {
+    if delimiter(children[0].0) is Some(s) {
+      open = s
+      first = 1
+    }
+    if end > first && delimiter(children[end - 1].0) is Some(s) {
+      close = s
+      end -= 1
+    }
+  }
+  { body, children, first, end, open, close, }
 }
 
 ///|
@@ -858,7 +1125,9 @@ fn MathReader::atoms(
     // Typst lays the body out as ever, spaced by its classes, and draws
     // none of it (`HideElem`'s show rule styles it hidden).
     let start = out.length()
+    self.hidden += 1
     self.atoms(hide.body(), chain, out)
+    self.hidden -= 1
     // Its items stay in the row: an alignment point or a line break draws
     // nothing, and still aligns and breaks. What is hidden already stays
     // as it is.
@@ -870,8 +1139,10 @@ fn MathReader::atoms(
   } else if @library.EquationElem::of(content) is Some(equation) {
     self.atoms(equation.body(), chain, out)
   } else if @library.SymbolElem::of(content) is Some(symbol) {
+    self.read_at(content.span(), chain)
     self.symbol(symbol.text(), chain, out)
   } else if @library.TextElem::of(content) is Some(text) {
+    self.read_at(content.span(), chain)
     let lines = text_lines(text.text())
     let text = lines.join(" ")
     out.push({
@@ -929,8 +1200,13 @@ fn MathReader::atoms(
   } else if @library.PrimesElem::of(content) is Some(primes) {
     atom(primes_run(primes.count().0.to_int(), chain), Some(Normal))
   } else if @library.FracElem::of(content) is Some(frac) {
+    // A vertical fraction draws its bar with its source, the others
+    // their slash.
+    self.read_at(content.span(), chain, bar=frac.style(chain) is Vertical)
     atom(self.frac(frac, chain), Some(Normal))
   } else if @library.BinomElem::of(content) is Some(binom) {
+    // Its parentheses have its source.
+    self.read_at(content.span(), chain)
     let lower = binom.lower().map(c => self.formula(c, denominator(chain)))
     let lower = match lower {
       [one] => one
@@ -965,6 +1241,8 @@ fn MathReader::atoms(
     // A separator in `lr` (see `MathReader::lr`), elsewhere its body.
     self.atoms(mid.body(), chain, out)
   } else if @library.RootElem::of(content) is Some(root) {
+    // Its radical sign has its source.
+    self.read_at(content.span(), chain)
     let index = root
       .index(chain)
       .map(i => {
@@ -996,6 +1274,8 @@ fn MathReader::atoms(
   } else if @library.StretchElem::of(content) is Some(stretch) {
     self.wrapped(stretch.body(), chain, out)
   } else if @library.AccentElem::of(content) is Some(accent) {
+    // Its accent has its source.
+    self.read_at(content.span(), chain)
     let base = self.formula(accent.base(), chain)
     let c = accent.accent().0.to_string()
     atom(
@@ -1015,6 +1295,8 @@ fn MathReader::atoms(
   } else if @library.MathUnderlineElem::of(content) is Some(line) {
     atom(Bar(self.formula(line.body(), chain), top=false), Some(Normal))
   } else if self.brace(content, chain) is Some(node) {
+    // Its brace has its source.
+    self.read_at(content.span(), chain)
     atom(node, Some(Normal))
   } else if @library.CancelElem::of(content) is Some(cancel) {
     let body = self.formula(cancel.body(), chain)
@@ -1030,6 +1312,8 @@ fn MathReader::atoms(
     }
     atom(Cancel(body, up~, down~), Some(Normal))
   } else if @library.MatElem::of(content) is Some(mat) {
+    // Its delimiters have its source.
+    self.read_at(content.span(), chain)
     let cells = denominator(chain)
     let rows = mat
       .rows()
@@ -1047,6 +1331,8 @@ fn MathReader::atoms(
       Some(Normal),
     )
   } else if @library.VecElem::of(content) is Some(vec) {
+    // Its delimiters have its source.
+    self.read_at(content.span(), chain)
     let cells = denominator(chain)
     let rows = vec
       .children()
@@ -1061,6 +1347,8 @@ fn MathReader::atoms(
       Some(Normal),
     )
   } else if @library.CasesElem::of(content) is Some(cases) {
+    // Its brace has its source.
+    self.read_at(content.span(), chain)
     let cells = denominator(chain)
     let lines = cases.children().map(c => self.cell(c, cells))
     // Typst starts the rows at the left; OMML centres an equation array's
@@ -1382,59 +1670,16 @@ fn MathReader::lr(
   body : @library.Content,
   chain : @library.StyleChain,
 ) -> Formula {
-  let mut body = body
-  while @library.EquationElem::of(body) is Some(equation) {
-    body = equation.body()
-  }
-  if @library.LrElem::of(body) is Some(inner) {
-    body = inner.body()
-  }
-  let children = []
-  flatten(body, chain, children)
-  // Spaces between the pieces are resolved with them (`resolve_spaces`);
-  // at the ends, they are not between pieces.
-  let space = (entry : (@library.Content, @library.StyleChain)) => {
-    entry.0.is_(@library.space_elem())
-  }
-  while children.last() is Some(last) && space(last) {
-    children.pop() |> ignore
-  }
-  while children.get(0) is Some(head) && space(head) {
-    children.remove(0) |> ignore
-  }
-  let symbol = (entry : (@library.Content, @library.StyleChain)) => {
-    match @library.SymbolElem::of(entry.0) {
-      Some(symbol) if symbol.text().char_length() == 1 => Some(symbol.text())
-      _ => None
-    }
-  }
-  let class = (text : String) => {
-    first_char(text).bind(@unicode.default_math_class)
-  }
-  let mut open = ""
-  let mut close = ""
-  let mut first = 0
-  let mut end = children.length()
-  // As Typst does: any delimiter at either end (`lr(]a, b[)`), when there
-  // is more than one piece.
-  let delimiter = (c : @library.Content) => {
-    match symbol((c, chain)) {
-      Some(s) if class(s) is Some(Opening | Closing | Fence) => Some(s)
-      _ => None
-    }
-  }
-  if children.length() >= 2 {
-    if delimiter(children[0].0) is Some(s) {
-      open = s
-      first = 1
-    }
-    if end > first && delimiter(children[end - 1].0) is Some(s) {
-      close = s
-      end -= 1
-    }
-  }
+  let { body, children, first, end, open, close, } = lr_parts(body, chain)
   if open == "" && close == "" {
     return self.formula(body, chain)
+  }
+  // Typst draws them at the size around them.
+  if open != "" {
+    self.read_at(children[0].0.span(), children[0].1)
+  }
+  if close != "" {
+    self.read_at(children[end].0.span(), children[end].1)
   }
   // The separators, if they are all one character.
   let mids = children[first:end]
@@ -1447,6 +1692,19 @@ fn MathReader::lr(
     [] => ""
     [s, ..] as all if all.iter().all(m => m == s) && s.char_length() == 1 => s
     _ => ""
+  }
+  // A separator of one symbol or letter is drawn at the size around it;
+  // one with a style of its own (`mid(script(|))`) says nothing of it.
+  if sep != "" {
+    for entry in children[first:end] {
+      if @library.MidElem::of(entry.0) is Some(mid) &&
+        (
+          @library.SymbolElem::of(mid.body()) is Some(_) ||
+          @library.TextElem::of(mid.body()) is Some(_)
+        ) {
+        self.read_at(mid.body().span(), entry.1)
+      }
+    }
   }
   let parts = []
   let part = []
@@ -2071,62 +2329,163 @@ fn math_blank(c : Char) -> Bool {
 ///|
 /// The characters that Typst draws for a formula.
 fn formula_chars(formula : Formula, out : StringBuilder) -> Unit {
-  let opt = (f : Formula?) => if f is Some(f) { formula_chars(f, out) }
+  formula_glyphs(formula, Text, (chars, _) => out.write_string(chars))
+}
+
+///|
+/// The characters that Typst draws for a formula, run by run, each with
+/// the size it draws them at, from `size`, the size around the formula:
+/// a part marked with another (`Formula::Sized`) is drawn at that.
+fn formula_glyphs(
+  formula : Formula,
+  size : @library.MathSize,
+  out : (String, @library.MathSize) -> Unit,
+) -> Unit {
+  let go = (f : Formula) => formula_glyphs(f, size, out)
+  let opt = (f : Formula?) => if f is Some(f) { go(f) }
   match formula {
-    Row(nodes) => nodes.each(n => formula_chars(n, out))
-    Chars(run) => out.write_string(run.drawn)
-    Sized(_, formula) => formula_chars(formula, out)
+    Row(nodes) => nodes.each(go)
+    Chars(run) => out(run.drawn, size)
+    Sized(inner, formula) => formula_glyphs(formula, inner, out)
     Hidden(_) | AlignPoint => ()
     Frac(num, den, kind) => {
-      formula_chars(num, out)
-      formula_chars(den, out)
+      go(num)
+      go(den)
+      // The slash is drawn at the size around the parts.
       match kind {
-        Linear => out.write_char('/')
-        Skewed => out.write_char('\u{2044}')
+        Linear => out("/", size)
+        Skewed => out("\u{2044}", size)
         Bar | NoBar => ()
       }
     }
     Scripts(base, sub~, sup~) | PreScripts(base, sub~, sup~) => {
-      formula_chars(base, out)
+      go(base)
       opt(sub)
       opt(sup)
     }
     Limits(base, under~, over~) => {
-      formula_chars(base, out)
+      go(base)
       opt(under)
       opt(over)
     }
     Nary(op, sub~, sup~, body, ..) => {
-      out.write_string(op)
+      out(op, size)
       opt(sub)
       opt(sup)
-      formula_chars(body, out)
+      go(body)
     }
     Func(name, body) => {
-      formula_chars(name, out)
-      formula_chars(body, out)
+      go(name)
+      go(body)
     }
     Delim(open~, close~, sep~, parts, ..) => {
-      out.write_string(open)
-      out.write_string(close)
+      out(open, size)
+      out(close, size)
       for i, part in parts {
         if i > 0 {
-          out.write_string(sep)
+          out(sep, size)
         }
-        formula_chars(part, out)
+        go(part)
       }
     }
     Radical(index, body) => {
-      out.write_char('√')
+      out("√", size)
       opt(index)
-      formula_chars(body, out)
+      go(body)
     }
-    Matrix(rows, _) => rows.each(row => row.each(c => formula_chars(c, out)))
-    Aligned(lines) => lines.each(l => formula_chars(l, out))
+    Matrix(rows, _) => rows.each(row => row.each(go))
+    Aligned(lines) => lines.each(go)
     Accent(c, base) | Brace(c, base, ..) => {
-      out.write_string(c)
-      formula_chars(base, out)
+      out(c, size)
+      go(base)
     }
-    Bar(base, ..) | Cancel(base, ..) => formula_chars(base, out)
+    Bar(base, ..) | Cancel(base, ..) => go(base)
   }
+}
+
+///|
+/// Whether PowerPoint leaves `MathLeading` above an equation: whether its
+/// top line stacks. A display equation's lines of their own are lines of
+/// its paragraph (`display_lines`), so only its first counts.
+fn Formula::top_stacks(self : Formula, display~ : Bool) -> Bool {
+  if display {
+    display_lines(self)[0].stacks(display=true)
+  } else {
+    self.stacks(display=false)
+  }
+}
+
+///|
+/// Whether PowerPoint stacks parts of a formula one over another: a
+/// fraction's or a binomial's, the rows of a matrix or of an equation
+/// array (`m:eqArr`), a subscript and a superscript together, a limit or
+/// a brace (with its label or without) over or under its base, an accent
+/// or a bar over or under it, a root's sign over its radicand, and in a
+/// display equation a large operator's limits over and under it. Its math
+/// layout leaves `math_leading` above such a formula's ink, and the line
+/// grows to fit it. It leaves none above a lone script, a linear fraction
+/// or an operator's limits beside it, which inline it sets beside the
+/// operator even as `undOvr` (measured in PowerPoint 16.115 at 16 to
+/// 40pt). Over a limit, a brace's label or an accent it leaves about half
+/// (0.07em at 40pt), and over a subscript and a superscript together up
+/// to 1.7pt less at 16 and 32pt, which the whole leading overestimates. A
+/// skewed fraction and the forms under a base were not measured: they are
+/// taken as their measured kin.
+fn Formula::stacks(self : Formula, display~ : Bool) -> Bool {
+  let any = (formulas : Array[Formula]) => {
+    formulas.iter().any(f => f.stacks(display~))
+  }
+  let opt = (f : Formula?) => f is Some(f) && f.stacks(display~)
+  match self {
+    Chars(_) | AlignPoint => false
+    Frac(num, den, Linear) => num.stacks(display~) || den.stacks(display~)
+    // One row stacks nothing.
+    Matrix(rows, _) => rows.length() > 1 || rows.iter().any(any)
+    // An equation array's rows; a display equation's lines of their own
+    // are its paragraph's (`display_lines`).
+    Aligned(lines) => lines.length() > 1 || any(lines)
+    Frac(_, _, Bar | NoBar | Skewed)
+    | Limits(_, ..)
+    | Brace(_, _, ..)
+    | Accent(_, _)
+    | Bar(_, ..)
+    | Radical(_, _)
+    | Scripts(_, sub=Some(_), sup=Some(_))
+    | PreScripts(_, sub=Some(_), sup=Some(_)) => true
+    Nary(_, sub~, sup~, limits~, body) =>
+      (display && limits && (sub is Some(_) || sup is Some(_))) ||
+      opt(sub) ||
+      opt(sup) ||
+      body.stacks(display~)
+    Row(nodes) => any(nodes)
+    Delim(parts, ..) => any(parts)
+    Scripts(base, sub~, sup~) | PreScripts(base, sub~, sup~) =>
+      base.stacks(display~) || opt(sub) || opt(sup)
+    Func(name, body) => name.stacks(display~) || body.stacks(display~)
+    // A phantom takes the room of what it hides.
+    Cancel(base, ..) | Sized(_, base) | Hidden(base) => base.stacks(display~)
+  }
+}
+
+///|
+/// How many levels smaller than its text Typst draws a formula's largest
+/// glyphs: 0 at the size of its text (display and text style, which Typst
+/// sets alike), 1 in scripts, 2 in scripts of scripts; `None` if it draws
+/// none (spacing draws no glyph). `size` is the size around it. A
+/// fraction's parts, scripts and limits are marked with their size where
+/// it differs (`Formula::Sized`), so an inline fraction alone draws all its
+/// glyphs a level smaller; the slash of a skewed or linear one is at the
+/// size around it (`formula_glyphs`).
+fn Formula::glyph_level(self : Formula, size : @library.MathSize) -> Int32? {
+  let level : Ref[Int32?] = { val: None, }
+  formula_glyphs(self, size, (chars, at) => {
+    guard chars.iter().any(c => !math_blank(c)) else { return }
+    let here = match at {
+      Display | Text => 0
+      Script => 1
+      ScriptScript => 2
+    }
+    level.val = Some(@cmp.minimum(level.val.unwrap_or(here), here))
+  })
+  level.val
 }

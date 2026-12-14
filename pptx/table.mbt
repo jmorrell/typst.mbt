@@ -1212,8 +1212,11 @@ fn stack_boxes(boxes : Array[TextBoxPlan]) -> TextBoxPlan? {
     x: left,
     w: right - left,
     h: end - first.y,
+    text_bottom: boxes[boxes.length() - 1].text_bottom,
+    number: same(b => b.number),
     wrap: boxes.iter().any(b => b.wrap),
     typst_wrapped: boxes.iter().any(b => b.typst_wrapped),
+    filled: boxes.iter().any(b => b.filled),
     code: same(b => b.code),
     widest: boxes.fold(init=0.0, (m, b) => {
       @cmp.maximum(m, b.widest + pt_of(b.x - left))
@@ -1237,7 +1240,7 @@ fn stack_boxes(boxes : Array[TextBoxPlan]) -> TextBoxPlan? {
 /// Put a box's text in its cell; `false` when it does not fit there.
 fn seat_in_cell(box : TextBoxPlan, slot : CellSlot, tables : Tables) -> Bool {
   let cell = tables.plans[slot.table].cells[slot.cell]
-  guard cell.text is None else { return false }
+  guard cell.text is None && !box.filled else { return false }
   let (x0, y0, x1, y1) = cell.edges
   let insets = (
     box.x - x0,

@@ -63,6 +63,13 @@ fn is_emoji(c : Int32) -> Bool {
 }
 
 ///|
+/// Whether a character is Extended_Pictographic: one that may be shown as
+/// an emoji.
+pub fn is_extended_pictographic(c : Char) -> Bool {
+  is_emoji(c.to_int())
+}
+
+///|
 /// unicode-segmentation's `util::is_alphanumeric` (`Alphabetic` or `N`).
 fn seg_is_alphanumeric(c : Int32) -> Bool {
   if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {

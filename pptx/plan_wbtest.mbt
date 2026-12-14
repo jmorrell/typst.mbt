@@ -10,6 +10,11 @@ fn page(width : Double, height : Double, fill? : @library.Paint) -> PageModel {
     root: Block::new(Root, None),
     links: Links::none(),
     pdfpc: [],
+    lines: [],
+    extents: Map([]),
+    downs: [],
+    shifts: [],
+    underlines: [],
   }
 }
 

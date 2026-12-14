@@ -678,6 +678,26 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
             state.write_discriminant(2)
             state.write_usize(row)
           }
+          EquationPiece(piece) => {
+            state.write_discriminant(3)
+            state.write_usize(piece)
+          }
+          Shift(shift) => {
+            state.write_discriminant(5)
+            state.write_abs(shift)
+          }
+          Line(index, baseline, empty) => {
+            state.write_discriminant(4)
+            state.write_usize(index)
+            state.write_abs(baseline)
+            match empty {
+              Some(size) => {
+                state.write_discriminant(1)
+                state.write_abs(size)
+              }
+              None => state.write_discriminant(0)
+            }
+          }
         }
       }
       match mark {
@@ -694,11 +714,22 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
           state.write_size(size)
           state.write_abs(baseline)
         }
-        InlineEquation(size, baseline, after) => {
+        InlineEquation(size, baseline, after, shift) => {
           state.write_discriminant(3)
           state.write_size(size)
           state.write_abs(baseline)
           state.write_abs(after)
+          state.write_abs(shift)
+        }
+        OwnText(start, end, rise) => {
+          state.write_discriminant(4)
+          state.write_usize(start)
+          state.write_usize(end)
+          state.write_abs(rise)
+        }
+        Underline(stroke) => {
+          state.write_discriminant(5)
+          state.write(stroke)
         }
       }
     }

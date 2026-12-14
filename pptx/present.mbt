@@ -436,8 +436,10 @@ fn TextBoxPlan::shell(self : TextBoxPlan) -> TextBoxPlan {
     x: 0,
     w: 0,
     h: 0,
+    text_bottom: 0,
     widest: 0.0,
     typst_wrapped: false,
+    filled: false,
     // Whether the box or its runs hold a link depends on all its text
     // (`lift_link`); `linked` compares runs with the box's link.
     link: None,

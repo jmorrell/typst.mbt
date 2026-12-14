@@ -16,11 +16,14 @@ a difference points at it.
 
 | Fixture | Pages |
 | --- | --- |
-| `spacing.typ` | 1–7: Aptos, Calibri, Cambria, Times New Roman, Arial, Consolas and Verdana at 12, 24 and 48pt, two lines each (exact spacing); 8: leading 1em and 1.5em; 9: a paragraph PowerPoint wraps again; 10: paragraphs with inline scripts (relative spacing); 11: with inline fractions |
-| `equations.typ` | display and inline fractions; scripts and limits; matrices and vectors, inline too; cases; braces with labels; numbered and aligned equations |
+| `spacing.typ` | 1–7: Aptos, Calibri, Cambria, Times New Roman, Arial, Consolas and Verdana at 12, 24 and 48pt, two lines each (exact spacing); 8: leading 1em and 1.5em; 9: a paragraph PowerPoint wraps again; 10: paragraphs with inline scripts (relative spacing); 11: with inline fractions; 12: one line each with an inline fraction, binomial, matrix, a subscript and a superscript together, and a nested fraction |
+| `equations.typ` | display and inline fractions; scripts and limits; matrices and vectors, inline too; cases; braces with labels; numbered and aligned equations; an inline equation that Typst breaks across lines |
 | `tables.typ` | merged cells with all borders; partial borders (`stroke` by cell, `hline`) around a 2×2 merge; rows of 10 to 24pt text |
 | `terms.typ` | a term list; `h()` gaps (absolute, `em`, `fr`); links to URLs and to a label; the label's page |
+| `outline.typ` | 1: Typst's outline, three levels, numbered; 2: entries made as touying makes them, a box of `repeat[.]` filling each line; 3: the headings |
 | `lines.typ` | 1–3: twelve-line paragraphs pitched 14.45, 15.71 and 16.55pt, which PowerPoint rounds to whole points; 4–8: `x`, `x^2`, `1/2`, `(x)` and a sum as display equations between two lines of text; 9: a table whose rows are too low for PowerPoint's lines; 10: text at the bottom and the middle of rows taller than it |
+| `raised.typ` | 1: subscripts, superscripts, a footnote marker and a synthesized superscript in one paragraph; 2: words raised and lowered by `text(baseline:)`, set on the line's baseline; 3: a line all raised, and a fraction in a raised box between two lines |
+| `sizes.typ` | 1: a 48pt line between two 14pt ones; 2: four lines at 14, 32, 14 and 20pt; 3: a title of two 40pt lines over a 14pt one and a list item holding a 28pt line, 4: the next item: the paragraph parted where its lines change size, each part at its own pitch |
 
 The fixtures name Office fonts, which CI doesn't have, so they stay out of
 `pptx_validate.sh` (an unknown font is a warning there).
@@ -89,7 +92,7 @@ The harness is not in CI: it needs PowerPoint and a logged-in user.
 
 ### Results (PowerPoint 16.115, macOS)
 
-21 of 34 pages pass (the first run passed 9 of the 24 pages it had). The
+28 of 46 pages pass (the first run passed 9 of the 24 pages it had). The
 rest differ in these ways:
 
 - **Whole points** (`lines` 1–3). PowerPoint rounds exact line spacing
@@ -98,22 +101,33 @@ rest differ in these ways:
   large at its first line as at its last: ±2.5pt in twelve lines, ±1.8pt
   at 15.71pt, where it drifted to 5.8pt.
 - **Inline scripts** (`spacing` 10): relative spacing with inline
-  scripts is within 1.9pt. Its lines grow as PowerPoint grows them, and
+  scripts is within 2.1pt (1.9pt with the old line model, whose 0.15em
+  above scripts happened to fit PowerPoint's growth of these lines
+  better; the scripts leave no leading in PowerPoint's probes). Its lines grow as PowerPoint grows them, and
   the paragraph after it is placed from where PowerPoint ends it.
 - **A tight table** (`lines` 9): the rows' 2pt inset is less than the
   quarter em PowerPoint keeps below a row's last baseline, so each line
   is 2pt higher than Typst's, and the rows keep Typst's heights. They
   grew 1.7pt each before, moving every row below.
-- **Inline fractions** (`spacing` 11): PowerPoint draws an inline
-  fraction as Typst does (its ink is 23.3pt tall on both sides), but
-  grows the line further than the ink and the headroom the line model
-  gives it: the first line is 4.5pt low, the second 6.9pt. Its line box
-  follows Cambria Math's metrics rather than the ink: at 20pt the
-  fraction `1/2` reaches its numerator's baseline plus the font's ascent
-  (0.778em of the numerator) above the baseline, within 0.3pt.
+- **Inline fractions** (`spacing` 11, 12; `equations` 1): a line
+  holding a stacked formula grows as PowerPoint grows it (§3.2: the ink
+  and Cambria Math's `MathLeading` above it, then spaced), within 1pt of
+  PowerPoint's own lines, but for the nested fraction on p12, whose
+  line PowerPoint starts 1.1pt higher than the model; p12's bands are
+  within 1.8pt. What is left is Typst's: Typst lets a fraction reach into the
+  leading where PowerPoint grows the line, so the lines can't all keep
+  their places; the spacing is the percentage that spreads the lines'
+  errors least, the largest less the least, whichever lines they are at
+  (`nearest_percent`). On p11 the
+  lines are within 1.8pt, where they were 4.5pt and 6.9pt low. On
+  `equations` p1 their baselines are within 2.2pt, where they were 8pt
+  off and their bands unmatched; PowerPoint's lowest ink is split off as
+  a band of its own. The export
+  had read a fraction's parts from where they are written into the line
+  (at its bar) rather than from Typst's ink.
 - **Display equations** (`equations`, `lines` 4–8) land within 1pt where
   PowerPoint sets the equation as Typst does (`equations` p2–p4, `lines`
-  4, 6–8). The rest is PowerPoint's own math layout:
+  4–8). The rest is PowerPoint's own math layout:
   - Parts that Typst sets smaller than PowerPoint would (a display
     equation's nested fractions, inline matrices and cases) are written
     at Typst's size (`m:argSz`), so p1's equation is as tall as Typst's,
@@ -129,6 +143,17 @@ rest differ in these ways:
   - A superscript in a display equation (`lines` 5) is drawn a little
     lower than the 0.15em of headroom the line model gives it: 0.6pt,
     and the line below is 1.4pt high.
+- **Outline leaders** (`outline` p1, p2): the dots keep Typst's pitch
+  (§3.2), but PowerPoint sets each Aptos dot about 0.055pt wider than
+  Typst does, whatever its letter spacing, so a line of 30 to 66 dots
+  ends 1.5 to 3.8pt right of Typst's.
+- **Raised text** (`raised`): scripts and a footnote marker sit as
+  Typst sets them (p1, within 1.5pt). DrawingML can't raise a run
+  without making it a smaller superscript, so words that `text(baseline:)`
+  raises or lowers sit on their line, with a warning (p2, 6.6pt). A
+  raised box with a fraction (p3) is set on its line too: PowerPoint
+  gives the paragraph one pitch where Typst makes the gap above the box
+  taller, so the lines are about 4pt off, half above and half below.
 
 PowerPoint doesn't hyphenate, a known limit (§3.2). The fixtures leave
 hyphenation off (no justified text), so it doesn't show here.
