@@ -46,6 +46,45 @@ fn plan_pictures(
 }
 
 ///|
+/// The longer side of each image where the pages show it largest, in
+/// points of the slide: how sharp its stand-in PNG must be (`Media`). The
+/// walk is `collect_pictures`'.
+fn shown_sizes(
+  pages : Array[PageModel],
+  fits : Array[PageFit],
+) -> Map[@library.Image, Double] {
+  let shown = Map([])
+  fn visit(block : Block, fit : PageFit) {
+    for child in block.children {
+      match child {
+        Sub({ kind: Equation(_), .. } as equation) =>
+          for number in equation.numbers() {
+            visit(number, fit)
+          }
+        Sub(sub) => visit(sub, fit)
+        Leaf({ item: Image(image, size, _), pos, region, .. }) => {
+          let map = Affine::of_item(region, pos, fit)
+          let side = @cmp.maximum(
+            @math.hypot(map.a, map.b) * size.x.to_pt(),
+            @math.hypot(map.c, map.d) * size.y.to_pt(),
+          )
+          if shown.get(image) is Some(seen) && seen >= side {
+            continue
+          }
+          shown[image] = side
+        }
+        Leaf(_) => ()
+      }
+    }
+  }
+
+  for i, page in pages {
+    visit(page.root, fits[i])
+  }
+  shown
+}
+
+///|
 fn collect_pictures(
   block : Block,
   within : Within,
