@@ -94,6 +94,12 @@ fn split_lines(
   for i, item in items {
     match lines.last() {
       Some(line) if continues_line(line, items, i) => {
+        // Items whose text another item has (`Mark::OwnText`) keep only
+        // their room: until the line has text, they do not tell its
+        // baseline (a vowel point drawn before its letter).
+        if item.text != "" && line.items.iter().all(i => i.text == "") {
+          line.y = item.y
+        }
         line.items.push(item)
         line.x0 = @cmp.minimum(line.x0, item.x)
         line.x1 = @cmp.maximum(line.x1, item.x + item.width)
@@ -238,7 +244,11 @@ fn continues_line(line : Line, items : Array[Item], i : Int32) -> Bool {
   }
   dy < line_down * size &&
   dy > -line_up * size &&
-  !(item.x < line.x1 - line_back * size && dy > line_step * size)
+  (
+    item.text == "" ||
+    line.items.iter().all(i => i.text == "") ||
+    !(item.x < line.x1 - line_back * size && dy > line_step * size)
+  )
 }
 
 ///|

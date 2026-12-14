@@ -3384,4 +3384,41 @@ test "an item that keeps only its room does not set the baseline" {
   let mark = { ..mark, x: base.x - mark.width, }
   let lines = split_lines([mark, base, after], false, [], [])
   inspect((baseline(lines[0]) - base.y).abs() < 1.0e-6, content="true")
+  // Drawn first, right of the text after it and a third of an em above
+  // its baseline, it does not break the line.
+  let raised = {
+    ..mark,
+    x: after.x + after.width,
+    y: base.y - 0.33 * base.size,
+  }
+  let lines = split_lines([raised, base, after], false, [], [])
+  inspect(
+    "\{lines.length()} line, baseline \{(lines[0].y - base.y).abs() < 1.0e-6}",
+    content="1 line, baseline true",
+  )
+}
+
+///|
+test "an accent with no text of its own keeps its ink in an equation" {
+  // Its item keeps no text (`Mark::OwnText`), but the equation's box holds
+  // it.
+  let box_of = (body : String) => {
+    boxes(
+      "#set page(width: 200pt, height: 120pt, margin: 10pt)\n#set text(size: 28pt)\n$ #text(font: \"Libertinus Serif\")[" +
+      body +
+      "] / n $",
+    )
+    .split("\n")
+    .filter(l => l.has_prefix("box"))
+    .map(l => l.to_owned())
+    .collect()
+    .join(" | ")
+  }
+  inspect(
+    box_of("p\u{0302}") + "\n" + box_of("p"),
+    content=(
+      #|box 14.29,7.23 171.43x61.24
+      #|box 14.29,5.8 171.43x55.05
+    ),
+  )
 }

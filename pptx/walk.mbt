@@ -281,11 +281,12 @@ fn Walker::visit_frame(
       Mark(Hidden(_, _) | InlineEquation(_, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
       Mark(OwnText(start, end)) => own = Some((start, end))
-      // An item with no text of its own and no room (a raised accent; a
-      // mark that moves back) shows nothing PowerPoint does not.
+      // An item with no text of its own that moves back (a mark) shows
+      // nothing PowerPoint does not; one with no room still has ink (an
+      // accent over an equation's numerator).
       Text(text) if own_text is Some((start, end)) &&
         start == end &&
-        text.width().to_pt() <= 0.0 => ()
+        text.width().to_pt() < 0.0 => ()
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         let item = match (item, own_text) {
           (Text(text), Some((start, end))) =>
