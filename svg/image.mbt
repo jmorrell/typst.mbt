@@ -11,7 +11,7 @@ fn SVGRenderer::render_image(
   image : @library.Image,
   size : @library.Axes[@library.Abs],
 ) -> Unit {
-  let url = WebImage::new(image).to_base64_url() catch { _ => "data:," }
+  let url = WebImage::new(image).to_base64_url()
   let svg = svg.elem("image")
   if !state.transform.is_identity() {
     svg.attr("transform", SvgTransform(state.transform)) |> ignore
@@ -90,22 +90,8 @@ pub(all) struct WebImage {
 }
 
 ///|
-/// An error of [WebImage::new], which no longer raises it: upstream's
-/// `WebImage::new` is infallible.
-///
-/// TODO: Remove it with the `catch` of its callers (`pptx/media.mbt`).
-#derive(Debug)
-pub(all) suberror WebImageError {
-  WebImageError(String)
-}
-
-///|
 /// Prepare an image for embedding in SVG or HTML.
-///
-/// Upstream's is infallible; this one keeps its [WebImageError] until its
-/// callers drop their `catch` (see the TODO there).
-#warnings("-unused_error_type")
-pub fn WebImage::new(image : @library.Image) -> WebImage raise WebImageError {
+pub fn WebImage::new(image : @library.Image) -> WebImage {
   let (format, data) = match image.kind() {
     Raster(raster) =>
       match raster.format() {
