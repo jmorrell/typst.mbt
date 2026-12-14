@@ -319,9 +319,12 @@ XML.
     line's end splits (its trailing whitespace at the paragraph's level,
     rule L1). So spacing, negative or an indent, hidden text and an accent
     past its letter change nothing. A box with one paragraph is read where
-    it is in the line, its paragraph so in turn; a box of paragraphs side
-    by side (a repeat's copies, a stack's children) is read as drawn: that
-    undoes Unicode's rule L2 from each item's direction. An item's
+    it is in the line, its paragraph so in turn; paragraphs side by side
+    (a stack's children, in a box or not) are read as drawn, each as one
+    item in the direction its text reads in: that undoes Unicode's rule
+    L2 from each item's direction. Each is then read in its own order. An
+    equation shown as text reads as `linear_stacks` set its parts in a
+    row (`p̂/q`). An item's
     direction is its level's (a bracket at the edge of a span in another
     direction, `#text(lang: "ar")[(سلام)]` in English, reads with the span,
     and a number in Arabic text in English, at level 2, left to right);
@@ -330,12 +333,21 @@ XML.
     its neighbours' direction when those agree (N1), otherwise the
     paragraph's. Items next to each other in reading order have a space
     for the gap between them where they are next to each other on the
-    line; where they are not (numbers in Arabic text that the Unicode
-    bidi algorithm reversed around `h` between them), for the gap next to
-    one of them between items that are not next to each other in reading
-    order: `3#h(0.3em)km` in Arabic reads `3 km`, `Windows#h(0.3em)11`
-    reads `Windows 11`, `12#h(0.3em)34` reads `12 34`, and
-    `2$pi$` reads `2π`. The paragraph's direction is the one
+    line, an equation's items as one object and items that show nothing
+    (a ligature's or a diacritic's empty mark) as none:
+    `3#h(0.3em)km` in Arabic reads `3 km`, `Windows#h(0.3em)11`
+    reads `Windows 11`, `$1/2$#h(0.5em)$3/4$` keeps its space in Arabic,
+    and `2$pi$` reads `2π`. Where they are not next to each other (digits
+    of two styles in Arabic text that the bidi algorithm reversed around
+    `h` between them, `12#h(0.3em)#strong[3]4`), the space is lost.
+  - Layout reads an inline box (and an equation) as one neutral
+    character: it goes with the text around it only where that reads one
+    way on both sides (rule N1). Where two boxes (or a box and text) both
+    read against the line but Typst sets them apart, a mark of the line's
+    direction goes between them (`Line::parted`): two English buttons in
+    Arabic, `اضغط #box[Save] #box[Cancel] هنا`, would else be one
+    left-to-right run with their texts on each other's backgrounds.
+    The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item
     ending in Arabic keeps its bullet on the left), of the deepest

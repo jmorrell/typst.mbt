@@ -1093,6 +1093,7 @@ fn analyse(
     // paragraph's one piece.
     let mut opens = !display && line.reads_rtl != rtl && open is None
     let spaced = line.spaced()
+    let parted = line.parted()
     // The copies of a `repeat` keep the pitch Typst set them at: the room
     // after a copy is the letter spacing of its last character (`Fill`).
     let fills = line.fills()
@@ -1133,8 +1134,15 @@ fn analyse(
           _ => None
         },
       }
-      if j > 0 && !line.logical[j - 1].ctx.label {
-        let before = line.logical[j - 1]
+      // Items that show nothing (a ligature's empty mark) are between no
+      // others (`Line::spaced`).
+      let empty = (item : Item) => item.text.is_empty() && item.width == 0.0
+      let mut b = j - 1
+      while b >= 0 && empty(line.logical[b]) {
+        b -= 1
+      }
+      if !empty(item) && b >= 0 && !line.logical[b].ctx.label {
+        let before = line.logical[b]
         match image_gap(unit.holes, line, before, item) {
           Some(width) =>
             push_run(
@@ -1233,6 +1241,10 @@ fn analyse(
         pieces.push(Run(mark.to_string(), mark_style(style)))
         open = Some(mark)
         opens = false
+      }
+      if parted[j] {
+        let mark = if line.reads_rtl { '\u{200F}' } else { '\u{200E}' }
+        pieces.push(Run(mark.to_string(), mark_style(style)))
       }
       match equation {
         Some(equation) => {

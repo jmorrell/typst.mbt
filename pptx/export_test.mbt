@@ -1975,8 +1975,13 @@ test "text reads in the order of the levels layout set it at" {
   // in its order, texts laid out right to left from the right: spacing
   // (negative, an indent, before a highlight or a shape), hidden text, an
   // accent past its letter and a ligature's empty mark change nothing;
-  // nor does a box of paragraphs side by side, read as drawn. Spacing
-  // between texts in both directions is a space.
+  // nor do paragraphs side by side, read as drawn, each in its order.
+  // Spacing between texts in both directions is a space, also between
+  // equations, and between a mark and the next letter. An equation shown
+  // as text reads as its parts were set in a row. Two boxes (or a box and
+  // text) that Typst sets apart, as text read the other way around them
+  // does not join them, are kept apart with a mark of the paragraph's
+  // direction, and so is an equation after a number in Arabic.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2081,6 +2086,18 @@ test "text reads in the order of the levels layout set it at" {
       #|#text(lang: "ar")[النص #box[#text(lang: "en")[Type مرحبا here]]]
       #|
       #|#text(lang: "ar")[#box[#stack(dir: ltr, spacing: 4pt, [abc], [def])] نص]
+      #|
+      #|#text(lang: "ar")[اضغط #box(fill: yellow, inset: 2pt)[Save] #box(fill: aqua, inset: 2pt)[Cancel] هنا]
+      #|
+      #|#text(lang: "ar")[اضغط Click #box[Save] #box[Cancel] now هنا]
+      #|
+      #|Estimate $hat(p/q) approx #highlight[0.5]$.
+      #|
+      #|Compare: #text(lang: "ar")[قارن $1/2$#h(0.5em)$3/4$ هنا].
+      #|
+      #|#text(lang: "ar")[#stack(dir: rtl, spacing: 4pt, [المسافة 3#h(0.3em)km], [السعر 5 USD])]
+      #|
+      #|#text(lang: "ar")[/ عُنْوَانٌ: مُقَدِّمَةٌ هنا]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2141,14 +2158,14 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: Example: قيمة 1 هنا.
       #|rtl: النسخة Windows 11 الجديدة
       #|ltr: Price: السعر 3 USD اليوم.
-      #|rtl: الطول 3 km الجديد و 3km و 2π
+      #|rtl: الطول 3 ‏km الجديد و 3‏km و 2‏π
       #|ltr: Translation: לפני 3 ימים in English.
       #|rtl: المسافة 3 km و 1 2
       #|rtl: الرمز 1 2
       #|rtl: مثال 3km و 3 km و 2π اليوم
       #|ltr: Distance: المسافة 3km هنا.
       #|ltr: See قبل 3 أيام here.
-      #|rtl: Foo سلام Barπ
+      #|rtl: Foo سلام Bar‏π
       #|rtl: الأرقام 1 2 3
       #|ltr: سلام عليكم
       #|rtl: Knuth, Donald — كتاب
@@ -2160,13 +2177,19 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: שלום עולם – hello
       #|rtl: جرّب iOS!
       #|ltr: Hello أهلاً and Hello أهلاً
-      #|rtl: 2f هنا و 3f
+      #|rtl: 2‏f هنا و 3‏f
       #|ltr: Hello قبل ا world
       #|rtl: قبل i OS بعد
       #|ltr: See قبل بعد here.
-      #|rtl: الرمز 12 34
+      #|rtl: الرمز 1234
       #|rtl: النص Type مرحبا here
       #|rtl: abc def نص
+      #|rtl: اضغط Save ‏Cancel هنا
+      #|rtl: اضغط Click Save Cancel now هنا
+      #|ltr: Estimate 𝑝̂/𝑞 ≈ 0.5.
+      #|ltr: Compare: قارن 12 34 هنا.
+      #|rtl: المسافة 3 km السعر 5 USD
+      #|rtl: عُنْوَانٌ مُقَدِّمَةٌ هنا
     ),
   )
 }
@@ -2258,7 +2281,7 @@ test "a list item is on its label's side" {
   // where it ends the line (a wrap), else on the side it is drawn on (after
   // a shape), nor does an equation PowerPoint shows (one shown as text
   // has letters). The mark that ends a span goes before the spaces and an
-  // image's room after it. A text marker whose own paragraph is in
+  // image's room after it. The label's room is no space in the item. A text marker whose own paragraph is in
   // another direction than its paragraph is marked, not one in it with
   // words in another language.
   let (deck, _, _) = export_markup(
@@ -2339,6 +2362,11 @@ test "a list item is on its label's side" {
       #|  - مثال لنص طويل هنا
       #|]
       #|- #text(lang: "ar")[احسب $x + #box(stroke: 0.5pt, inset: 2pt)[y]$ الآن]
+      #|#block[
+      #|  #set text(lang: "ar")
+      #|  - *Hello* world.
+      #|  + *Typst* 0.12: نظام تنضيد
+      #|]
       #|- #box(width: 8pt, height: 8pt, fill: red) #box[#text(lang: "ar")[مرحبا بالجميع!]]
       #|#box(width: 8pt, height: 8pt, fill: red) #box[#text(lang: "ar")[مرحبا بالجميع!]]
     ),
@@ -2408,10 +2436,12 @@ test "a list item is on its label's side" {
       #|rtl 1 marL 296583 none: <lrm>Tip:<lrm>	نص
       #|rtl - marL 151308 char •: <rlm>مرحبا بالجميع!<rlm> apples and bananas
       #|rtl - marL 151308 char •: <rlm>مرحبا بالجميع!<rlm>   apples and bananas
-      #|rtl 1 marL 0 char •: Compute المساحة below: 
-      #|rtl 1 marL 0 char •: Compute المساحة below: 𝑥
+      #|rtl 1 marL 0 char •: Compute المساحة below: <rlm>
+      #|rtl 1 marL 0 char •: Compute المساحة below: <rlm>𝑥
       #|rtl 1 marL 1406481 none: Tip:	مثال لنص طويل هنا
       #|rtl 1 marL 0 char •: احسب 𝑥 + y الآن
+      #|rtl 1 marL 1382857 none: •	Hello world.
+      #|rtl 1 marL 0 none: 1.	Typst 0.12: نظام تنضيد
       #|rtl - marL 0 none: •
       #|rtl 1 marL 1563011 none: مرحبا بالجميع!
       #|rtl 1 marL - none: مرحبا بالجميع!
