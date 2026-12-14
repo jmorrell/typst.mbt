@@ -797,11 +797,39 @@ fn paragraph(
   }
   // PowerPoint (16.115) draws a paragraph's number in the font of its first
   // run, whatever `buFont` says (it draws a bullet character in it): where
-  // the number's font is another, a zero-width space in it leads, as large
-  // as the text after it.
-  let pieces = match (plan.marker, plan.pieces.get(0)) {
-    (Some(Number(_, _, { font: Some(font), hints, .. })), Some(Run(_, style))) =>
-      [Run("\u{200B}", { ..style, font, hints, link: None, }), ..plan.pieces]
+  // the number's font is another, or the paragraph starts with no run (an
+  // equation, a break), a zero-width space in the number's font leads, as
+  // large as the first text, the size the marker's is relative to. It has
+  // none of that text's spacing, decorations or link.
+  let pieces = match plan.marker {
+    Some(Number(_, _, marker)) => {
+      let leads = plan.pieces.get(0) is Some(Run(_, _))
+      let text = match plan.pieces.iter().find_first(p => p is Run(_, _)) {
+        Some(run) => Some(run)
+        None => plan.pieces.get(0)
+      }
+      match text.map(Piece::style) {
+        Some(style) if marker.font is Some(_) || !leads => {
+          let space = {
+            ..style,
+            font: marker.font.unwrap_or(style.font),
+            hints: if marker.font is Some(_) {
+              marker.hints
+            } else {
+              style.hints
+            },
+            tracking: 0.0,
+            baseline: 0,
+            underline: false,
+            strike: false,
+            highlight: None,
+            link: None,
+          }
+          [Run("\u{200B}", space), ..plan.pieces]
+        }
+        _ => plan.pieces
+      }
+    }
     _ => plan.pieces
   }
   let content : Array[@slide.ParagraphContent] = pieces.map(piece => {
