@@ -31,9 +31,9 @@ fn render_image(
   let aspect = Float::from_double(image.width()) /
     Float::from_double(image.height())
   let w = @skia.f32_to_u32(
-    @skia.ceilf(scale_x * @skia.fmax(view_width, aspect * view_height)),
+    @libm.f32_ceil(scale_x * @skia.fmax(view_width, aspect * view_height)),
   )
-  let h = @skia.f32_to_u32(@skia.ceilf(Float::from_uint(w) / aspect))
+  let h = @skia.f32_to_u32(@libm.f32_ceil(Float::from_uint(w) / aspect))
   guard build_texture(image, w, h) is Some(pixmap) else { return }
   let paint_scale_x = view_width / Float::from_int(pixmap.width())
   let paint_scale_y = view_height / Float::from_int(pixmap.height())

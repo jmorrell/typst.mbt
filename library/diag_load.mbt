@@ -319,58 +319,7 @@ pub(all) struct Utf8Error {
 ///|
 /// Validate UTF-8 like Rust's `std::str::from_utf8`.
 pub fn validate_utf8(bytes : BytesView) -> Utf8Error? {
-  let n = bytes.length()
-  let mut i = 0
-  while i < n {
-    let first = bytes[i].to_int()
-    if first < 0x80 {
-      i += 1
-      continue
-    }
-    let width = if first >= 0xC2 && first <= 0xDF {
-      2
-    } else if first >= 0xE0 && first <= 0xEF {
-      3
-    } else if first >= 0xF0 && first <= 0xF4 {
-      4
-    } else {
-      0
-    }
-    let err = fn(len : Int32?) { Some({ valid_up_to: i, error_len: len, }) }
-    if width == 0 {
-      return err(Some(1))
-    }
-    if i + 1 >= n {
-      return err(None)
-    }
-    let second = bytes[i + 1].to_int()
-    let second_ok = match width {
-      2 => second >= 0x80 && second <= 0xBF
-      3 =>
-        (first == 0xE0 && second >= 0xA0 && second <= 0xBF) ||
-        (first >= 0xE1 && first <= 0xEC && second >= 0x80 && second <= 0xBF) ||
-        (first == 0xED && second >= 0x80 && second <= 0x9F) ||
-        (first >= 0xEE && first <= 0xEF && second >= 0x80 && second <= 0xBF)
-      _ =>
-        (first == 0xF0 && second >= 0x90 && second <= 0xBF) ||
-        (first >= 0xF1 && first <= 0xF3 && second >= 0x80 && second <= 0xBF) ||
-        (first == 0xF4 && second >= 0x80 && second <= 0x8F)
-    }
-    if !second_ok {
-      return err(Some(1))
-    }
-    for k in 2..<width {
-      if i + k >= n {
-        return err(None)
-      }
-      let b = bytes[i + k].to_int()
-      if b < 0x80 || b > 0xBF {
-        return err(Some(k))
-      }
-    }
-    i += width
-  }
-  None
+  @serde.utf8_error(bytes).map(e => { valid_up_to: e.0, error_len: e.1, })
 }
 
 ///|

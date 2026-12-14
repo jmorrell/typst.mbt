@@ -1520,6 +1520,8 @@ pub fn memoized_layout(Engine, MemoKey, Content, StyleChain, Content?, (Engine) 
 
 pub fn[T] memoized_pages(PageMemo[T], Engine, MemoKey, Content?, ArrayView[(Content, StyleChain)], StyleChain, (T) -> T, (T) -> Bool, (Engine) -> T raise SourceError) -> T raise SourceError
 
+pub fn[T, I : Eq] memoized_styled(StyledMemo[T, I], Engine, MemoKey, StyleChain, I, (T) -> T, (T) -> Bool, (Engine) -> T) -> T
+
 pub fn metadata_elem() -> Element
 
 pub let metadata_elem_value : Int32
@@ -11590,6 +11592,12 @@ pub struct StyledElem(Content)
 pub fn StyledElem::child(Content) -> Content
 pub fn StyledElem::new(Content, Styles) -> Content
 pub fn StyledElem::styles(Content) -> Styles
+
+pub struct StyledMemo[T, I] {
+  // private fields
+}
+pub fn[T, I] StyledMemo::entries(Self[T, I]) -> Int32
+pub fn[T, I] StyledMemo::new(String) -> Self[T, I]
 
 pub struct Styles {
   items : Array[Style]

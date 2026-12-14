@@ -23,10 +23,10 @@ fn scan_path_aa_fill_path(
   // this method rounds out first and then converts into a Rect.
   let b = path.bounds()
   let ir = @path.Rect::from_ltrb(
-    floorf(b.left()),
-    floorf(b.top()),
-    ceilf(b.right()),
-    ceilf(b.bottom()),
+    @libm.f32_floor(b.left()),
+    @libm.f32_floor(b.top()),
+    @libm.f32_ceil(b.right()),
+    @libm.f32_ceil(b.bottom()),
   ).bind(r => r.round_out())
   guard ir is Some(ir) else { return }
 

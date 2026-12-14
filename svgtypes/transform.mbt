@@ -206,11 +206,11 @@ pub fn Transform::from_str(text : String) -> Transform raise SvgTypesError {
         ts = multiply(ts, Transform::new(a, b, c, d, 0.0, 0.0))
       }
       Ok(SkewX(angle~)) => {
-        let c = libm_tan(f64_to_radians(angle))
+        let c = @libm.f64_tan(f64_to_radians(angle))
         ts = multiply(ts, Transform::new(1.0, 0.0, c, 1.0, 0.0, 0.0))
       }
       Ok(SkewY(angle~)) => {
-        let b = libm_tan(f64_to_radians(angle))
+        let b = @libm.f64_tan(f64_to_radians(angle))
         ts = multiply(ts, Transform::new(1.0, b, 0.0, 1.0, 0.0, 0.0))
       }
     }
