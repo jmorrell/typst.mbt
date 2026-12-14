@@ -61,6 +61,8 @@ priv struct LineExtent {
   bottom : Double
   /// Where its text is, unless raised or lowered.
   baseline : Double
+  /// The rotation of its frame, in radians, as `Item::angle` has it.
+  angle : Double
   empty : Double?
 }
 
@@ -71,6 +73,7 @@ fn LineExtent::scaled(self : LineExtent, scale : Double) -> LineExtent {
     top: self.top * scale,
     bottom: self.bottom * scale,
     baseline: self.baseline * scale,
+    angle: self.angle,
     empty: self.empty.map(size => size * scale),
   }
 }
@@ -365,6 +368,7 @@ fn Walker::visit_frame(
             top,
             bottom: down(region, pos),
             baseline,
+            angle: @math.atan2(ts.ky.get(), ts.sx.get()),
             empty: empty.map(size => size.to_pt() * scale),
           }
         }
@@ -420,7 +424,7 @@ fn Walker::visit_frame(
           }
         }
       // Room has no place in the drawing order.
-      Mark(Hidden(_, _) | InlineEquation(_, _, _)) =>
+      Mark(Hidden(_, _) | InlineEquation(_, _, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         self.current().children.push(

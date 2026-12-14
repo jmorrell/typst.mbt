@@ -495,7 +495,7 @@ pub fn Frame::hide(self : Frame) -> Unit {
         group.frame.hide()
         !group.frame.is_empty()
       }
-      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _)) => true
+      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _, _)) => true
       _ => false
     }
   })
@@ -531,7 +531,10 @@ fn Frame::transform_marks(self : Frame, ts : Transform) -> Unit {
   for i, entry in items {
     let (pos, item) = entry
     items[i] = match item {
-      Mark(Hidden(size, baseline) | InlineEquation(size, baseline, _) as mark) => {
+      Mark(
+        Hidden(size, baseline)
+        | InlineEquation(size, baseline, _, _) as mark,
+      ) => {
         let corners = [
           pos,
           pos + Point::with_x(size.x),
@@ -548,10 +551,17 @@ fn Frame::transform_marks(self : Frame, ts : Transform) -> Unit {
           box.y
         }
         let mark : Mark = match mark {
-          InlineEquation(_, _, after) => {
-            // Spacing runs along the x-axis.
+          InlineEquation(_, _, after, shift) => {
+            // Spacing runs along the x-axis, a shift along the y-axis.
             let scale = (ts.sx.get() * ts.sx.get() + ts.ky.get() * ts.ky.get()).sqrt()
-            InlineEquation(box, baseline, after.times(scale))
+            let vertical = (ts.kx.get() * ts.kx.get() +
+            ts.sy.get() * ts.sy.get()).sqrt()
+            InlineEquation(
+              box,
+              baseline,
+              after.times(scale),
+              shift.times(vertical),
+            )
           }
           _ => Hidden(box, baseline)
         }
@@ -803,8 +813,10 @@ pub(all) enum Mark {
   /// mark (`layout_equation_inline`): the room the equation takes there,
   /// with the spacing at its ends, which draws nothing. Then the spacing
   /// after it that layout gives the paragraph as an item of its own (after
-  /// an operator, where a line may break), which a line's end trims.
-  InlineEquation(Axes[Abs], Abs, Abs)
+  /// an operator, where a line may break), which a line's end trims. Then
+  /// how far down its glyphs are from that baseline: the text's baseline
+  /// shift (`text(baseline:)`), which each glyph takes.
+  InlineEquation(Axes[Abs], Abs, Abs, Abs)
 }
 
 ///|

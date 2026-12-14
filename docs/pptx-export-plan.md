@@ -322,11 +322,13 @@ XML.
     lines are of one paragraph, layout tells (`Line::gap`): its line
     marks sit at each line's corners and give an empty line's text size,
     so the indices count the empty lines (`marked_span`), the extents give
-    the leading (`marked_leading`), and the empty lines are at their own
-    size. A line between that draws no text (an image's) parts the
-    paragraph. Elsewhere a paragraph of two lines takes Typst's default
-    leading. The break ending a line is at the size of its largest text,
-    an empty line's at the size it is set at (`set_lines`).
+    the leading (`marked_leading`), and the empty lines are at the size
+    of the first in the gap (one size a gap). A line between that draws
+    no text (an image's) parts the paragraph. Elsewhere a paragraph of two
+    lines takes Typst's default leading. Before empty lines, the break
+    ending a line is at the size of its largest text and an empty line's
+    at the size it is set at (`set_lines`); elsewhere a break is at the
+    size of the text before it.
   - A one-line paragraph whose items are more than 1em apart (a footer's
     `h(1fr)`) is split into pieces with hugging boxes, so each part stays
     in place.

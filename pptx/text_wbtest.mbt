@@ -2825,7 +2825,7 @@ test "an equation in a raised box keeps the text's line" {
       "#set page(width: 200pt, height: 200pt, margin: 10pt)\nA #box(baseline: -0.95em)[$a/b$] B",
     ),
     content=(
-      #|box 10,9.09 180x25.17
+      #|box 10,16.82 180x15.01
       #|  par left spacing 14.39 as 109%
       #|    "A " Libertinus Serif 11 #000000 en
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
@@ -2949,7 +2949,7 @@ test "layout marks the pieces an inline equation may break between" {
           text_of(block, buf)
           let after = block.marks.fold(init=0.0, (a, placed) => {
             match placed.item {
-              Mark(InlineEquation(_, _, after)) => after.to_pt()
+              Mark(InlineEquation(_, _, after, _)) => after.to_pt()
               _ => a
             }
           })
@@ -4509,6 +4509,7 @@ test "lines of different sizes are no empty lines" {
       #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
       #|    inline "𝑦" NewComputerModernMath 11 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
     ),
   )
@@ -4589,7 +4590,7 @@ test "items are on the lines layout set them on" {
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
       #|    "down z" Libertinus Serif 11 #000000 en
       #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
-      #|box 10,9.09 200x25.17
+      #|box 10,16.82 200x15.01
       #|  par left spacing 14.39 as 109%
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
       #|    " B" Libertinus Serif 11 #000000 en
@@ -4931,6 +4932,39 @@ test "the line's baseline is layout's, however long a raised word" {
       #|box 10,3.16 200x26
       #|  par left spacing 26 margin 17.02 indent -17.02 bullet "•"
       #|    "First item" Libertinus Serif 20 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "text is raised or lowered by its shift, not by shaping" {
+  // `rest`: a symbol raised warns as a word does; a mark that shaping sets
+  // over a letter does not; text all raised (a badge's) is on its own
+  // baseline; an equation takes its text's shift.
+  let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "Na#text(baseline: -0.5em)[+] and x#text(baseline: -2pt)[2]") +
+    boxes(page + "A\u{0301}E\u{0301} vi\u{0065}\u{0323}\u{0302}t") +
+    boxes(page + "#text(baseline: -0.15em)[Tag]") +
+    boxes(page + "A #text(baseline: -0.6em)[$x$] B"),
+    content=(
+      #|box 10,6.24 200x14
+      #|  par left spacing 14
+      #|    "Na+ and x2" Libertinus Serif 11 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
+      #|box 10,6.24 200x14
+      #|  par left spacing 14
+      #|    "ÁÉ việt" Libertinus Serif 11 #000000 en
+      #|box 10,4.59 200x14
+      #|  par left spacing 14
+      #|    "Tag" Libertinus Serif 11 #000000 en
+      #|box 10,6.45 200x14.39
+      #|  par left spacing 14.39 as 109%
+      #|    "A " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|    " B" Libertinus Serif 11 #000000 en
+      #|warning: PowerPoint cannot raise or lower text in a line without making it smaller (text raised or lowered on its line (`text(baseline:)`, a box's `baseline`) is set on the line's baseline)
       #|
     ),
   )

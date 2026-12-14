@@ -71,7 +71,14 @@ pub fn layout_equation_inline(
     frame.prepend(@library.Point::zero(), Mark(Start(kind)))
     frame.push(
       @library.Point::zero(),
-      Mark(InlineEquation(frame.size(), frame.baseline(), after)),
+      Mark(
+        InlineEquation(
+          frame.size(),
+          frame.baseline(),
+          after,
+          @library.TextElem::baseline_in(styles).resolve(styles),
+        ),
+      ),
     )
     frame.push(@library.Point::with_x(frame.width()), Mark(End(kind)))
     piece += 1

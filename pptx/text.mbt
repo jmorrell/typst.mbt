@@ -1046,13 +1046,13 @@ fn Collector::marked_room(
 ) -> Unit {
   guard ctx.equation != 0 else { return }
   for placed in block.marks {
-    let (size, baseline, after, hidden) = match placed.item {
+    let (size, baseline, after, shift, hidden) = match placed.item {
       // An inline equation's pieces hold what they hide, each on its line;
       // a hidden part takes its height there (`m:phant`).
       Mark(Hidden(size, baseline)) =>
-        (size, baseline, @library.Abs::zero(), true)
-      Mark(InlineEquation(size, baseline, after)) =>
-        (size, baseline, after, false)
+        (size, baseline, @library.Abs::zero(), @library.Abs::zero(), true)
+      Mark(InlineEquation(size, baseline, after, shift)) =>
+        (size, baseline, after, shift, false)
       _ => continue
     }
     let region = placed.region
@@ -1071,8 +1071,10 @@ fn Collector::marked_room(
     let (c, _) = at(size.x + after, baseline)
     let (_, top) = at(@library.Abs::zero(), @library.Abs::zero())
     let (_, bottom) = at(@library.Abs::zero(), size.y)
+    // The piece's baseline is where its glyphs are, which a baseline
+    // shift moves (`text(baseline:)`) and its room does not.
     if !hidden && ctx.piece >= 0 {
-      self.pieces[ctx.piece] = y
+      self.pieces[ctx.piece] = at(@library.Abs::zero(), baseline + shift).1
     }
     self.rooms.push({
       equation: ctx.equation,

@@ -263,12 +263,18 @@ fn split_lines(
     line.equations = equation_ink(line.items)
     // Where layout set the line's text, unless raised or lowered; else as
     // its items tell (`baseline`).
+    // Where some of its text is on it: text all raised or lowered (a
+    // badge's) is on its own baseline.
     match laid_baseline(line, lines_of, extents, downs) {
-      Some(y) => {
+      Some(y) if line.items
+        .iter()
+        .any(item => {
+          rest(pieces, item) is Some(at) && (at - y).abs() <= position_tolerance
+        }) => {
         line.y = y
         line.laid = true
       }
-      None => line.y = baseline(line, pieces)
+      _ => line.y = baseline(line, pieces)
     }
     line.marked = line.items
       .iter()
@@ -360,6 +366,20 @@ fn split_lines(
   for line in lines {
     line.rtl = directions(line.items, base_rtl)
     line.logical = reading_order(line.items, line.rtl, base_rtl)
+    // An equation raised or lowered on a line layout set is on its
+    // baseline in PowerPoint (`shifted`): its ink is where it is drawn.
+    guard line.laid else { continue }
+    line.equations = line.equations.map(ink => {
+      let (equation, top, bottom) = ink
+      let off = line.items
+        .iter()
+        .filter(item => item.ctx.equation == equation)
+        .filter_map(item => piece_baseline(pieces, item))
+        .head()
+        .map(y => y - line.y)
+        .unwrap_or(0.0)
+      (equation, top - off, bottom - off)
+    })
   }
   lines
 }
@@ -450,23 +470,15 @@ fn read_lines(unit : TextUnit) -> Unit {
 }
 
 ///|
-/// The first item that layout raised or lowered on its line, which the
-/// line sets on its baseline (`Line::laid`): text with letters or digits
-/// more than a fifth of its size off it (not a mark that shaping moves), or
-/// a piece of an equation (in a raised box). Scripts are no such text.
+/// The first item that layout raised or lowered on its line (`rest`), which
+/// the line sets on its baseline (`Line::laid`): text, or an inline
+/// equation's piece (in a raised box, or with its text's baseline shift).
 fn shifted(unit : TextUnit) -> Item? {
   for line in unit.lines {
     guard line.laid else { continue }
     for item in line.items {
-      guard !item.ctx.label && item.script == 0 else { continue }
-      let y = if item.ctx.equation != 0 {
-        guard piece_baseline(unit.pieces, item) is Some(y) else { continue }
-        y
-      } else {
-        guard item.text.iter().any(is_letter_or_digit) else { continue }
-        item.y
-      }
-      if (y - line.y).abs() > shift_shown * item.size.abs() {
+      if rest(unit.pieces, item) is Some(y) &&
+        (y - line.y).abs() > position_tolerance {
         return Some(item)
       }
     }
@@ -475,16 +487,22 @@ fn shifted(unit : TextUnit) -> Item? {
 }
 
 ///|
-/// How far off its line's baseline, in ems, text is raised or lowered (see
-/// `shifted`): further than shaping moves a mark.
-let shift_shown = 0.2
-
-///|
-/// Whether a character is a letter or a decimal digit (General_Category L*
-/// or Nd, in `@unicode.rb_general_category`'s numbering).
-fn is_letter_or_digit(c : Char) -> Bool {
-  let gc = @unicode.rb_general_category(c.to_int())
-  (gc >= 5 && gc <= 9) || gc == 13
+/// Where an item's text would be unless raised or lowered: text's baseline
+/// less what shaping moves its glyphs by (a mark over a letter, cursive
+/// joins: `Glyph::y_offset`, the same for an item's glyphs), and the
+/// baseline of an equation's piece (`piece_baseline`). None for a list
+/// item's label and for subscripts and superscripts, which PowerPoint
+/// raises and lowers itself.
+fn rest(pieces : Array[Double], item : Item) -> Double? {
+  guard !item.ctx.label && item.script == 0 else { return None }
+  if item.ctx.equation != 0 {
+    return piece_baseline(pieces, item)
+  }
+  let offset = match item.source.glyphs.get(0) {
+    Some(glyph) => glyph.y_offset.at(item.source.size).to_pt() * item.scale
+    None => 0.0
+  }
+  Some(item.y + offset)
 }
 
 ///|
@@ -623,9 +641,10 @@ fn overlap(a : Item, b : Item) -> Bool {
 
 ///|
 /// The baseline of a line as layout set it (`LineExtent::baseline`), where
-/// all its items are on paragraph lines: of the innermost one they are on (an inline box's, if
-/// the line is all in it), carried to the items' frame by one of them
-/// (`downs`): text that layout raised or lowered is off it.
+/// all its items are on paragraph lines: of the innermost one they are on
+/// (an inline box's, if the line is all in it), carried to the items' frame
+/// by one of them turned as it is (`downs`): text that layout raised or
+/// lowered is off it.
 fn laid_baseline(
   line : Line,
   lines_of : (Item) -> Array[MarkedLine],
@@ -653,9 +672,13 @@ fn laid_baseline(
   guard depth > 0 else { return None }
   let at = first[depth - 1]
   guard extents(at.par, at.index) is Some(extent) else { return None }
-  // The item nearest the baseline carries it, against rounding.
+  // The item nearest the baseline carries it, against rounding, turned as
+  // the line is: not a list item's label, which may be turned.
   let mut best : (Double, Double)? = None
   for item in line.items {
+    guard !item.ctx.label && (item.angle - extent.angle).abs() <= 1.0e-6 else {
+      continue
+    }
     if downs(item.order) is Some(down) {
       let off = extent.baseline - down
       match best {
@@ -1410,7 +1433,12 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
     // A piece of a line is on its baseline where layout tells and some of
     // it is on it; a piece set apart raised or lowered is where it is.
     piece.y = if line.laid &&
-      items.iter().any(i => (i.y - line.y).abs() <= position_tolerance) {
+      items
+      .iter()
+      .any(item => {
+        rest(unit.pieces, item) is Some(y) &&
+        (y - line.y).abs() <= position_tolerance
+      }) {
       line.y
     } else {
       baseline(piece, unit.pieces)
