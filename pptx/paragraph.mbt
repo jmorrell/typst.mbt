@@ -1068,8 +1068,28 @@ fn analyse(
   let forced = Array::make(@cmp.maximum(n - 1, 0), false)
   // Whether PowerPoint breaks the line before this one itself.
   let mut soft_before = false
+  // PowerPoint sets what is at the ends of text read in another direction
+  // than its paragraph's (punctuation, brackets) by the paragraph's; marks
+  // of the text's direction around each span of such lines keep it as
+  // Typst sets it. The span's open mark and its style.
+  let mut open : (Char, RunStyle)? = None
   for i, line in lines {
-    let start = pieces.length()
+    let mark = if line.reads_rtl { '\u{200F}' } else { '\u{200E}' }
+    // A span ends where the direction changes, at a forced break (which
+    // PowerPoint's reordering resets to the paragraph's level) and at the
+    // paragraph's end.
+    if open is Some((m, style)) &&
+      (
+        line.reads_rtl == rtl ||
+        m != mark ||
+        pieces.last() is Some(LineBreak(_))
+      ) {
+      close_mark(pieces, m, style)
+      open = None
+    }
+    // The span's first line opens it before its first text, after the
+    // space that sets the line in.
+    let mut opens = line.reads_rtl != rtl && open is None
     let spaced = line.spaced()
     // The copies of a `repeat` keep the pitch Typst set them at: the room
     // after a copy is the letter spacing of its last character (`Fill`).
@@ -1203,6 +1223,12 @@ fn analyse(
         Some({ room, .. }) => room
         None => style.tracking
       }
+      if opens {
+        let style = mark_style(style)
+        pieces.push(Run(mark.to_string(), style))
+        open = Some((mark, style))
+        opens = false
+      }
       match equation {
         Some(equation) => {
           equation.placed = true
@@ -1248,20 +1274,6 @@ fn analyse(
           }
         }
       }
-    }
-    // PowerPoint sets what is at the ends of text read in another
-    // direction than its paragraph's (punctuation, brackets) by the
-    // paragraph's; marks of the text's direction keep it as Typst sets it.
-    if line.reads_rtl != rtl {
-      bracket(
-        pieces,
-        start,
-        if line.reads_rtl {
-          '\u{200F}'
-        } else {
-          '\u{200E}'
-        },
-      )
     }
     guard i < n - 1 else { break }
     // PowerPoint breaks an equation's lines itself, where the box wraps.
@@ -1330,6 +1342,9 @@ fn analyse(
       forced[i] = true
       push_break(pieces, last)
     }
+  }
+  if open is Some((m, style)) {
+    close_mark(pieces, m, style)
   }
   let count = if rows is [] {
     spans.fold(init=1, (sum, k) => sum + k)
@@ -1837,42 +1852,45 @@ fn run_style(item : Item) -> RunStyle {
 fn push_run(pieces : Array[Piece], text : String, style : RunStyle) -> Unit {
   guard text != "" else { return }
   match pieces.last() {
-    Some(Run(prev, prev_style)) if prev_style == style =>
+    Some(Run(prev, prev_style)) if prev_style == style && !is_mark(prev) =>
       pieces[pieces.length() - 1] = Run(prev + text, style)
     _ => pieces.push(Run(text, style))
   }
 }
 
 ///|
-/// Put a directional mark around the text of the pieces from `start` on:
-/// before the first run's text, and after the last's but its trailing
-/// spaces and soft hyphens, which a line break drops or shows
-/// (`push_break`). A run is added for it beside an equation at an end.
-fn bracket(pieces : Array[Piece], start : Int32, mark : Char) -> Unit {
-  let runs = pieces[start:].iter().filter(p => p is Run(_, _))
-  guard runs.head() is Some(Run(_, style)) else { return }
-  let mark = mark.to_string()
-  match pieces[start] {
-    Run(text, style) => pieces[start] = Run(mark + text, style)
-    _ => pieces.insert(start, Run(mark, style))
+/// The style of a directional mark in text of `style`: of its font and
+/// size, with nothing that would draw it or give it room (tracking, a
+/// link, decorations).
+fn mark_style(style : RunStyle) -> RunStyle {
+  {
+    ..style,
+    tracking: 0.0,
+    baseline: 0,
+    underline: false,
+    strike: false,
+    highlight: None,
+    link: None,
   }
-  match pieces.last() {
-    Some(Run(text, style)) => {
-      let kept = text.trim_end(chars=" \u{AD}")
-      let rest = text.exact_view(start=kept.length(), end=text.length())
-      pieces[pieces.length() - 1] = Run(
-        kept.to_owned() + mark + rest.to_owned(),
-        style,
-      )
-    }
-    _ => {
-      guard pieces[start:].iter().filter(p => p is Run(_, _)).last()
-        is Some(Run(_, style)) else {
-        return
-      }
-      pieces.push(Run(mark, style))
-    }
+}
+
+///|
+/// Whether a run is a directional mark alone (`close_mark`), which no
+/// text joins.
+fn is_mark(text : String) -> Bool {
+  text == "\u{200E}" || text == "\u{200F}"
+}
+
+///|
+/// Close a span of text read in another direction than its paragraph's
+/// with its mark: before the line breaks that end it, after the text and
+/// the hyphen that a break shows (`push_break`).
+fn close_mark(pieces : Array[Piece], mark : Char, style : RunStyle) -> Unit {
+  let mut at = pieces.length()
+  while at > 0 && pieces[at - 1] is LineBreak(_) {
+    at -= 1
   }
+  pieces.insert(at, Run(mark.to_string(), style))
 }
 
 ///|
@@ -1885,9 +1903,14 @@ fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
 ///|
 /// End a line where PowerPoint does not break it itself, at a line break
 /// or the end of a part of a paragraph (`parted`): without its trailing
-/// spaces, a soft hyphen shown.
+/// spaces, a soft hyphen shown, inside the mark that closes text read in
+/// another direction (`close_mark`).
 fn end_line(pieces : Array[Piece]) -> Unit {
-  if pieces.last() is Some(Run(text, run_style)) {
+  let at = match pieces.last() {
+    Some(Run(text, _)) if is_mark(text) => pieces.length() - 2
+    _ => pieces.length() - 1
+  }
+  if pieces.get(at) is Some(Run(text, run_style)) {
     let text = text.trim_end(chars=" ").to_owned()
     // PowerPoint shows a soft hyphen only where it breaks a line itself.
     let text = if text.has_suffix("\u{AD}") {
@@ -1895,9 +1918,10 @@ fn end_line(pieces : Array[Piece]) -> Unit {
     } else {
       text
     }
-    pieces.pop() |> ignore
     if text != "" {
-      pieces.push(Run(text, run_style))
+      pieces[at] = Run(text, run_style)
+    } else {
+      pieces.remove(at) |> ignore
     }
   }
 }

@@ -6846,7 +6846,7 @@ test "a paragraph is parted where its lines change size" {
       #|    <br>
       #|    "2026" Libertinus Serif 11 #000000 en
       #|box 10,6.24 280x14
-      #|  par left spacing 14 indent -9.36 no-marker
+      #|  par left spacing 14 no-marker
       #|    "•" Libertinus Serif 11 #000000 en
       #|box 10,6.24 280x68
       #|  par left spacing 14 margin 9.36 indent 20 no-marker

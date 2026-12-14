@@ -319,19 +319,23 @@ XML.
     ending in Arabic keeps its bullet on the left), of the deepest
     paragraph whose lines hold all its text but a list label's (boxes in a
     line are paragraphs of their own); each paragraph split off has its
-    own. A list item whose text reads in one direction is on its label's
-    side, as Typst places labels by their list's direction (an item of
-    inline code in an Arabic list, or a marker of code, has its bullet on
-    the right): right to left where the labels are right of the rest. A
-    label reads in its own paragraph's direction (an automatic number in
-    an Arabic list of code). PowerPoint sets what is at the ends of text
-    read in another direction than its paragraph's (punctuation, brackets)
-    by the paragraph's, so such a line's text is marked with its own at
-    its ends (U+200E or U+200F): `` `--help` `` in an Arabic list, an
-    Arabic sentence ending in a full stop in an English one. The items of
-    a list level share one indent only where their text starts at one
-    margin from one side: an item whose text Typst right-aligns keeps its
-    own. Where there is none (text on no line, a display equation's, or
+    own. A list item is on its label's side, as Typst places labels by
+    their list's direction (an item of inline code in an Arabic list, or a
+    marker of code, has its bullet on the right; an item that is all
+    `text(lang: "ar")` in an English list has its bullet on the left and
+    its text right-aligned): right to left where the labels are right of
+    the rest. A label reads in its own paragraph's direction (an automatic
+    number in an Arabic list of code). PowerPoint sets what is at the ends
+    of text read in another direction than its paragraph's (punctuation,
+    brackets) by the paragraph's, so each span of lines read in another
+    direction is marked with its own at its ends (U+200E or U+200F, runs
+    of their own with no link, tracking or decoration): `` `--help` `` in
+    an Arabic list, an Arabic sentence ending in a full stop in an English
+    one. A span goes across the lines PowerPoint wraps itself and ends
+    before a forced break, after the hyphen that the break shows. The
+    items of a list level share one indent only where their text starts
+    at one margin (within 0.5pt) from one side: an item whose text Typst
+    right-aligns keeps its own. Where there is none (text on no line, a display equation's, or
     paragraphs that share a PowerPoint paragraph), it is the direction of
     the language of most of the text outside code; each line still reads
     in its own paragraph's direction. Known limit: a neutral item

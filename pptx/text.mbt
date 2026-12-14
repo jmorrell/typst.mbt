@@ -1923,33 +1923,20 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 
 ///|
 /// Whether a paragraph is written right to left, as layout set it
-/// (`Mark::Line`): its text's (`text_rtl`). A list item's is its
-/// label's where its text reads in one direction, as Typst places a label
-/// by its list's direction, which its body's paragraph may not have (an
-/// item of inline code in an Arabic list); text in both directions reads
-/// in its own paragraph's, the side of the label aside. Where neither says
+/// (`Mark::Line`): its text's (`text_rtl`). A list item's is the side of
+/// its label, as Typst places a label by its list's direction, which its
+/// body's paragraph may not have (an item of inline code in an Arabic
+/// list); its lines read in their own paragraph's direction, marked where
+/// that is another (`close_mark`). Where neither says
 /// (text on no line, a display equation's, or of paragraphs side by side),
 /// whether most of its text, leaving out code, is in a language written
 /// right to left.
 fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
-  let text = text_rtl(items, lines)
   let labels = items.filter(item => item.ctx.label)
   if !labels.is_empty() && label_side(items, lines) is Some(rtl) {
-    let mut ltr_text = false
-    let mut rtl_text = false
-    for item in items {
-      guard !item.ctx.label else { continue }
-      match @bidi.get_base_direction(item.text) {
-        Ltr => ltr_text = true
-        Rtl => rtl_text = true
-        _ => ()
-      }
-    }
-    if !(ltr_text && rtl_text) || text is None {
-      return rtl
-    }
+    return rtl
   }
-  if text is Some(rtl) {
+  if text_rtl(items, lines) is Some(rtl) {
     return rtl
   }
   let mut rtl = 0

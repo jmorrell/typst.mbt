@@ -2023,12 +2023,12 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|ltr: Word: |سَلَامٌ|.
       #|rtl: مرحبا| |بكم| |في| Typst |اليوم
       #|rtl: Latin text set right to left.
-      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
+      #|ltr: <rlm>|مرحبا| |بكم| |في| Typst |اليوم|<rlm>
       #|ltr: Welcome
       #|rtl: مرحبا| |بكم| |في| Typst |اليوم
       #|ltr: سلام| |Welcome to Typst
       #|ltr: سعر| |=| |𝑥| |+| |𝑦| |+| |100
-      #|ltr: Many English words come first here|<rlm>مرحبا| |بكم| |في| Typst |اليوم<rlm>
+      #|ltr: Many English words come first here|<rlm>|مرحبا| |بكم| |في| Typst |اليوم|<rlm>
     ),
   )
 }
@@ -2037,12 +2037,12 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
 test "a list item is on its label's side" {
   // Typst places a list's labels by the list's direction, whatever the
   // direction of an item's body (code in an Arabic list) or of a marker's
-  // own text (code). An item whose text reads in one direction is on its
-  // label's side, and the label reads in its own paragraph's direction (an
-  // automatic number); one with text in both directions reads in its own
-  // paragraph's. Text read in another direction than its paragraph's is
-  // marked with its own at its ends, where PowerPoint would set
-  // punctuation by the paragraph's.
+  // own text (code). An item is on its label's side, and the label reads
+  // in its own paragraph's direction (an automatic number); its text reads
+  // in its own paragraph's, which may be another (`text(lang:)` around all
+  // of it). Text read in another direction than its paragraph's is marked
+  // with its own at its ends, where PowerPoint would set punctuation by
+  // the paragraph's.
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 300pt, height: auto)
@@ -2114,17 +2114,100 @@ test "a list item is on its label's side" {
     .join("\n"),
     content=(
       #|rtl 1 marL 2183345 char •: <lrm>git status<lrm>
-      #|rtl 1 marL 0 auto arabicPeriod: <lrm>git status<lrm>
-      #|rtl 1 marL 2230005 auto arabicPeriod: <lrm>git log<lrm>
-      #|rtl 1 marL 2230005 auto arabicPeriod: التالي
+      #|rtl 1 marL 0 auto arabicPeriod: ​<lrm>git status<lrm>
+      #|rtl 1 marL 2230005 auto arabicPeriod: ​<lrm>git log<lrm>
+      #|rtl 1 marL 2230005 auto arabicPeriod: ​التالي
       #|rtl 1 marL 0 char &gt;: مرحبا
       #|rtl 1 marL 0 none: •	مرحبا بكمعالم
       #|rtl - marL 118885 char •: git status
-      #|rtl 1 marL 0 char •: مرحبا Typst
-      #|rtl 1 marL 0 char •: Typst مرحبا
+      #|rtl - marL 2127766 char •: <rlm>مرحبا Typst<rlm>
+      #|rtl - marL 2127766 char •: <rlm>Typst مرحبا<rlm>
       #|rtl - marL 2164346 char •: <rlm>مرحبا بكم.<rlm>
       #|rtl 1 marL 0 char •: <lrm>--help<lrm>
       #|rtl 1 marL 0 char •: <lrm>main()<lrm>
+    ),
+  )
+}
+
+///|
+test "directional marks bracket each span of text read in another direction" {
+  // One span across lines PowerPoint wraps itself, closed before a forced
+  // break and opened again after it; a mark is a run of its own, with no
+  // link, tracking or decoration of the text beside it.
+  let show = (markup : String) => {
+    let (deck, _, _) = export_markup(markup)
+    guard deck is Some(deck) else { return "no deck" }
+    slide_xml(deck, 0)
+    .split("<a:p>")
+    .drop(1)
+    .map(p => {
+      let runs = p
+        .split("<a:r>")
+        .drop(1)
+        .map(r => {
+          let r = r.to_owned()
+          let text = between(r, "<a:t>", "</a:t>")
+            .replace_all(old="\u{200E}", new="<lrm>")
+            .replace_all(old="\u{200F}", new="<rlm>")
+            .replace_all(old="\u{AD}", new="<shy>")
+          let link = if r.contains("hlinkClick") { "@" } else { "" }
+          let spc = if r.contains(" spc=") { "~" } else { "" }
+          let under = if r.contains(" u=") { "_" } else { "" }
+          "\{link}\{spc}\{under}\{text}"
+        })
+        .collect()
+      let breaks = p.split("<a:br>").count() - 1
+      "\{runs.join("|")} (\{breaks} br)"
+    })
+    .filter(p => p != " (0 br)")
+    .join("\n")
+  }
+  inspect(
+    [
+      (
+        #|#set page(width: 140pt, height: auto, margin: 10pt)
+        #|#set text(lang: "ar")
+        #|#set align(right)
+        #|- #text(lang: "en")[Hello world, hello world, hello world!]
+      ),
+      (
+        #|#set page(width: 300pt, height: auto)
+        #|#set text(lang: "ar")
+        #|#set align(right)
+        #|- #text(lang: "en")[inter#sym.hyph.soft;national \ #link("https://typst.app")[#underline[linked]] (#text(tracking: 2pt)[spaced])]
+      ),
+    ]
+    .map(show)
+    .join("\n"),
+    content=(
+      #|<lrm>|Hello world, hello world, hello world!|<lrm> (0 br)
+      #|<lrm>|inter<shy>national|<lrm>|<lrm>|@_linked| (|~spaced)|<lrm> (1 br)
+    ),
+  )
+}
+
+///|
+test "list items whose margins differ by rounding share an indent" {
+  // The numbers of one level align at the widest's start.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: 200pt, margin: 10pt)
+      #|#set text(lang: "ar", size: 33pt)
+      #|#set enum(start: 99)
+      #|+ مرحبا
+      #|+ مثال
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  inspect(
+    slide_xml(deck, 0)
+    .split("<a:pPr")
+    .drop(1)
+    .map(p => between(p.to_owned(), " indent=\"", "\""))
+    .collect()
+    .join(" "),
+    content=(
+      #|-886396 -886396
     ),
   )
 }

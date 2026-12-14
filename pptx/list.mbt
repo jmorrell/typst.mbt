@@ -390,7 +390,13 @@ fn align_markers(paragraphs : Array[Paragraph]) -> Array[Paragraph] {
         _ => None
       }
     },
-    (a, b) => physical_equal(a.0, b.0) && a.1 == b.1 && a.2 == b.2 && a.3 == b.3,
+    // Margins apart by rounding are one.
+    (a, b) => {
+      physical_equal(a.0, b.0) &&
+      a.1 == b.1 &&
+      (a.2 - b.2).abs() <= emu(position_tolerance) &&
+      a.3 == b.3
+    },
   )
   for level in levels {
     let indent = level.fold(init=indents[level[0]], (m, i) => {
