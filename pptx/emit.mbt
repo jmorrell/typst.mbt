@@ -795,6 +795,21 @@ fn paragraph(
   let run = (style : RunStyle) => {
     run_properties(style, writer, full=placeholder)
   }
+  // PowerPoint sets an equation alone on its line as a display equation,
+  // centred in the box (a table cell): a zero-width space after it keeps
+  // it in the line, where Typst has it.
+  let display = plan.display_math()
+  let inline : Array[Piece] = []
+  for k, piece in plan.pieces {
+    inline.push(piece)
+    if !display &&
+      piece is Math(_, style) &&
+      (k == 0 || plan.pieces[k - 1] is LineBreak(_)) &&
+      (k + 1 == plan.pieces.length() || plan.pieces[k + 1] is LineBreak(_)) {
+      // Nothing to click.
+      inline.push(Run("\u{200B}", { ..style, link: None, }))
+    }
+  }
   // PowerPoint (16.115) draws a paragraph's number in the font of its first
   // run, whatever `buFont` says (it draws a bullet character in it): where
   // the number's font is another, or the paragraph starts with no run (an
@@ -825,12 +840,12 @@ fn paragraph(
             highlight: None,
             link: None,
           }
-          [Run("\u{200B}", space), ..plan.pieces]
+          [Run("\u{200B}", space), ..inline]
         }
-        _ => plan.pieces
+        _ => inline
       }
     }
-    _ => plan.pieces
+    _ => inline
   }
   let content : Array[@slide.ParagraphContent] = pieces.map(piece => {
     match piece {
@@ -861,7 +876,7 @@ fn paragraph(
   // The paragraph's end takes the last piece's look, but not its link:
   // PowerPoint keeps no hyperlink there, and text typed after the link
   // would take the link's hidden underline.
-  let last = match plan.pieces.last() {
+  let last = match pieces.last() {
     Some(Run(_, style) | LineBreak(style) | Math(_, style)) =>
       Some(run({ ..style, link: None, }))
     None => None

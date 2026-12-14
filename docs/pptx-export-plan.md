@@ -1283,7 +1283,9 @@ XML.
     `equation_segment`). Measured: `equations` p7 within 1pt.
     Whether PowerPoint breaks inside an equation's delimiters, where
     Typst breaks a fenced body, is not measured.
-    A delimiter assembled from
+    PowerPoint sets an inline equation alone on its line as a display
+    one, centred in the box (a table cell): a zero-width space after it
+    keeps it inline. A delimiter assembled from
     pieces is as wide as its widest piece. Its line is as tall as the
     equation above its baseline, so that the box holds it.
   - Runs and structures carry DrawingML run properties as PowerPoint
