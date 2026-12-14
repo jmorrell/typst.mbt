@@ -4330,6 +4330,7 @@ test "a leader beside an image, in a card or with an equation that breaks" {
         #|#block(width: 140pt)[#outline(title: none)]
         #|#pagebreak()
         #|= Boundary conditions for the recurrence $a_n = a_(n-1) + a_(n-2) + a_(n-3)$
+        #|= Recurrence $a_n = a_(n-1) + a_(n-2) + a_(n-3) + a_(n-4)$
       ),
     ),
     content=(
@@ -4416,18 +4417,28 @@ test "a leader beside an image, in a card or with an equation that breaks" {
       #|    "Total " Libertinus Serif 11 #000000 en
       #|    "......................................................................" Libertinus Serif 11 #000000 en tracking 0.01
       #|    ". $42" Libertinus Serif 11 #000000 en
-      #|box 10,71.88 142.75x43.98 link page 2
+      #|box 10,71.88 142.75x73.3 link page 2
       #|  par left spacing 14.66 as 111.06%
       #|    "Boundary conditions for the recurrence " Libertinus Serif 11 #000000 en
       #|    inline "𝑎ₙ = 𝑎ₙ₋₁ + 𝑎ₙ₋₂ + 𝑎ₙ₋₃" NewComputerModernMath 11 #000000 en
       #|    " " Libertinus Serif 11 #000000 en
       #|    "................" Libertinus Serif 11 #000000 en tracking 1.89
       #|    ". ⁠2" Libertinus Serif 11 #000000 en
+      #|  par left spacing 14.66 as 111.06%
+      #|    "Recurrence " Libertinus Serif 11 #000000 en
+      #|    inline "𝑎ₙ = 𝑎ₙ₋₁ + 𝑎ₙ₋₂ + 𝑎ₙ₋₃ + 𝑎ₙ₋₄" NewComputerModernMath 11 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    "........" Libertinus Serif 11 #000000 en tracking 1.75
+      #|    ". ⁠2" Libertinus Serif 11 #000000 en
       #|slide 2
       #|box 10,4.53 216.33x61.59 heading [title]
       #|  par left spacing 20.53 as 111.09%
       #|    "Boundary conditions for the recurrence " Libertinus Serif 15.4 #000000 en bold
       #|    inline "𝑎ₙ = 𝑎ₙ₋₁ + 𝑎ₙ₋₂ + 𝑎ₙ₋₃" NewComputerModernMath 15.4 #000000 en
+      #|box 10,75.91 240x41.06 heading
+      #|  par left spacing 20.53 as 111.09%
+      #|    "Recurrence " Libertinus Serif 15.4 #000000 en bold
+      #|    inline "𝑎ₙ = 𝑎ₙ₋₁ + 𝑎ₙ₋₂ + 𝑎ₙ₋₃ + 𝑎ₙ₋₄" NewComputerModernMath 15.4 #000000 en
       #|
     ),
   )

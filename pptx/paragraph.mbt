@@ -797,7 +797,8 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   let mut tracked : Double? = None
   // A paragraph with a line a `repeat` fills keeps Typst's breaks, unless
   // an equation goes on across one: PowerPoint breaks it there itself.
-  let filled_par = lines.iter().any(Line::filled) &&
+  let has_fill = lines.iter().any(Line::filled)
+  let filled_par = has_fill &&
     !(0)
     .until(n - 1)
     .any(i => {
@@ -987,12 +988,16 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       }
     }
     guard i < n - 1 else { break }
-    // PowerPoint breaks an equation's lines itself.
+    // PowerPoint breaks an equation's lines itself; a box whose leader's
+    // width would keep it from wrapping must wrap.
     let end = line.logical[line.logical.length() - 1]
     if equation_of(equations, end) is Some(_) &&
       next_start(lines, i + 1) is [first, ..] &&
       first.ctx.equation == end.ctx.equation {
       soft_before = true
+      if has_fill {
+        wraps = true
+      }
       continue
     }
     let last = run_style(end)
