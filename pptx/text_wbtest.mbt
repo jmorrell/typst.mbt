@@ -6352,7 +6352,49 @@ test "text in a column of a page or a `columns` element has the column" {
       (
         #|#set page(width: 220pt, height: 90pt, margin: (x: 10pt, y: 30pt), columns: 2)
         #|#set text(font: "DejaVu Sans Mono", size: 11pt)
-        #|Abstract Analysis Findings Appendix
+        #|Abstract Summary Results Appendix
+      ),
+    ) +
+    // Overflow: a word wider than its column keeps Typst's breaks.
+    boxes(
+      (
+        #|#set page(width: 260pt, height: 200pt, margin: 30pt, columns: 2)
+        #|#set text(font: "DejaVu Sans Mono", size: 11pt)
+        #|Intro #colbreak()
+        #|TransactionHistory is the main table
+      ),
+    ) +
+    // An inset in a column (`pad`, a soft frame) narrows it; a placed
+    // text hugs its lines; a turned frame keeps its space.
+    boxes(
+      (
+        #|#set page(width: 220pt, height: 160pt, margin: 10pt, columns: 2)
+        #|#set text(font: "DejaVu Sans Mono", size: 11pt)
+        #|Left #colbreak()
+        #|#pad(x: 18pt)[Daily team notes]
+        #|#place(bottom + right)[Placed]
+      ),
+    ) +
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 160pt, margin: 10pt, columns: 2)
+        #|#rotate(90deg, reflow: true)[#block(width: 60pt)[#align(center)[A turned label]]]
+      ),
+    ) +
+    // Columns in a cell of a grid.
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 160pt, margin: 10pt)
+        #|#set text(font: "DejaVu Sans Mono", size: 11pt)
+        #|#grid(columns: (200pt, 40pt), [#columns(2)[Abstract Summary #colbreak() Results]], [X])
+      ),
+    ) +
+    // A heading wrapped in a column.
+    boxes(
+      (
+        #|#set page(width: 300pt, height: 160pt, margin: 10pt, columns: 2)
+        #|= A heading that Typst wraps in its column
+        #|Text under it.
       ),
     ) +
     // A list, and text after it, in the next column.
@@ -6376,10 +6418,47 @@ test "text in a column of a page or a `columns` element has the column" {
     content=(
       #|box 10,26.11 98.75x32
       #|  par left spacing 16
-      #|    "Abstract Analysis" DejaVu Sans Mono 11 #000000 en
+      #|    "Abstract Summary" DejaVu Sans Mono 11 #000000 en
       #|box 114,26.11 98.75x32
       #|  par left spacing 16
-      #|    "Findings Appendix" DejaVu Sans Mono 11 #000000 en
+      #|    "Results Appendix" DejaVu Sans Mono 11 #000000 en
+      #|box 30,26.36 96x16
+      #|  par left spacing 16
+      #|    "Intro" DejaVu Sans Mono 11 #000000 en
+      #|box 134,25.86 119.21x48 nowrap
+      #|  par left spacing 16
+      #|    "TransactionHistory" DejaVu Sans Mono 11 #000000 en
+      #|    <br>
+      #|    "is the main" DejaVu Sans Mono 11 #000000 en
+      #|    <br>
+      #|    "table" DejaVu Sans Mono 11 #000000 en
+      #|box 10,6.36 96x16
+      #|  par left spacing 16
+      #|    "Left" DejaVu Sans Mono 11 #000000 en
+      #|box 132,5.86 35.86x48
+      #|  par left spacing 16
+      #|    "Daily team notes" DejaVu Sans Mono 11 #000000 en
+      #|box 170.26,138 39.74x16 nowrap
+      #|  par left spacing 16
+      #|    "Placed" DejaVu Sans Mono 11 #000000 en
+      #|box -10.18,26 62.75x28 rot 90
+      #|  par center spacing 14
+      #|    "A turned label" Libertinus Serif 11 #000000 en
+      #|box 10,6.11 98.75x32
+      #|  par left spacing 16
+      #|    "Abstract Summary" DejaVu Sans Mono 11 #000000 en
+      #|box 114,6.36 96x16
+      #|  par left spacing 16
+      #|    "Results" DejaVu Sans Mono 11 #000000 en
+      #|box 210,6.36 6.62x16 nowrap
+      #|  par left spacing 16
+      #|    "X" DejaVu Sans Mono 11 #000000 en
+      #|box 10,4.88 138.25x60 heading [title]
+      #|  par left spacing 20
+      #|    "A heading that Typst wraps in its column" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,64.31 134.4x14
+      #|  par left spacing 14
+      #|    "Text under it." Libertinus Serif 11 #000000 en
       #|box 10,6.24 137.15x43
       #|  par left spacing 14 margin 9.36 indent -9.36 bullet "•"
       #|    "First point of the list" Libertinus Serif 11 #000000 en

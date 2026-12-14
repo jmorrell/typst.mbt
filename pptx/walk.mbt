@@ -64,11 +64,13 @@ priv struct PageModel {
 
 ///|
 /// A column that layout set text in (`@library.MarkKind::Column`): from
-/// `x` in `region`'s frame, which it was inlined into, and `width` wide.
+/// `x` in `region`'s frame, which it was inlined into, and `width` wide;
+/// and the cell of a table or a grid it is laid out in, if any.
 priv struct LaidColumn {
   region : Region
   x : @library.Abs
   width : @library.Abs
+  cell : Block?
 }
 
 ///|
@@ -277,6 +279,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.open_shifts.clear()
   self.underlines.clear()
   self.columns.clear()
+  self.open_columns.clear()
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -431,7 +434,15 @@ fn Walker::visit_frame(
       Mark(End(Shift(_))) => self.open_shifts.pop() |> ignore
       // Nor is a column.
       Mark(Start(Column(width))) =>
-        self.open_columns.push({ region, x: pos.x, width, })
+        self.open_columns.push({
+          region,
+          x: pos.x,
+          width,
+          cell: self.stack
+          .rev_iter()
+          .map(entry => entry.1)
+          .find_first(block => block.kind is (TableCell(_) | GridCell(_))),
+        })
       Mark(End(Column(_))) => self.open_columns.pop() |> ignore
       Mark(Start(kind)) => {
         if kind is EquationNumber {

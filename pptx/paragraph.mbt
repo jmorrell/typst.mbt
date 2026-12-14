@@ -452,40 +452,35 @@ fn assign_columns(
       }
       (None, _) => Lines
       (Some(_), _) if unit.hug => Lines
-      (Some((_, angle)), Some(cell)) =>
-        match cell_frame(frames, cell, root) {
-          Some(frame) =>
+      (Some((text, angle)), Some(cell)) =>
+        match
+          (cell_frame(frames, cell, root), laid_column(unit, laid, fit, angle)) {
+          // Columns laid out in the cell: text right in one has it.
+          (_, Some(column)) if column.laid.cell is Some(c) &&
+            physical_equal(c, cell) &&
+            physical_equal(column.at, text) =>
+            Frame(in_column(units, column, laid, fit, angle))
+          (Some(frame), _) =>
             Frame(inset_column(of_cell(cell), column_of(frame, fit, angle)))
-          None => Lines
+          (None, _) => Lines
         }
-      (Some((frame, angle)), None) => {
-        let column = match
+      (Some((frame, angle)), None) =>
+        match
           settle(
             units,
             frame,
             angle,
             { left: page_left, right: page_right, },
             fit,
+            laid_column(unit, laid, fit, angle),
+            laid,
           ) {
           Page if unit.container.kind is Placed => Lines
+          Frame(_) if unit.container.kind is Placed &&
+            laid_column(unit, laid, fit, angle) is Some(column) &&
+            physical_equal(column.at, frame) => Lines
           column => column
         }
-        // Layout inlines a column of a page or a `columns` element into a
-        // frame around all of them: text right in the column (its frame
-        // is that one, or one around it) has the column, as has text in a
-        // frame in the column that the column holds.
-        match laid_column(unit, laid, fit, angle) {
-          Some((laid, at)) if at.within(frame) => Frame(laid)
-          Some((laid, _)) =>
-            match column {
-              Page => Frame(laid)
-              Frame(inner) if inner.left < laid.left - position_tolerance ||
-                inner.right > laid.right + position_tolerance => Frame(laid)
-              _ => column
-            }
-          None => column
-        }
-      }
     }
   })
   let on_page = []
@@ -520,16 +515,24 @@ fn assign_columns(
 }
 
 ///|
+/// A column of a page or a `columns` element that layout set text in
+/// (`LaidColumn`), in the box space of text turned by `angle`, and the
+/// frame layout inlined it into, which is as wide as all the columns.
+priv struct InColumn {
+  laid : LaidColumn
+  extent : Extent
+  at : Region
+}
+
+///|
 /// The column of a page or a `columns` element that layout set all of a
-/// paragraph's text in (`LaidColumn`), with its lines, which may reach out
-/// of it, in the box space of text turned by `angle`; and the frame layout
-/// inlined it into.
+/// paragraph's text in, if it is one.
 fn laid_column(
   unit : TextUnit,
   laid : Array[LaidColumn?],
   fit : PageFit,
   angle : Double,
-) -> (Extent, Region)? {
+) -> InColumn? {
   let text = unit.items.filter(i => i.ctx.equation == 0 || i.ctx.display)
   guard text is [first, ..] &&
     laid.get(first.order) is Some(Some(column)) &&
@@ -552,15 +555,34 @@ fn laid_column(
     fit,
     angle,
   )
-  let lines = extent_of([unit])
-  Some(
-    (
-      {
-        left: @cmp.minimum(@cmp.minimum(a, b), lines.left),
-        right: @cmp.maximum(@cmp.maximum(a, b), lines.right),
-      },
-      column.region.frame(),
-    ),
+  Some({
+    laid: column,
+    extent: { left: @cmp.minimum(a, b), right: @cmp.maximum(a, b), },
+    at: column.region.frame(),
+  })
+}
+
+///|
+/// The column of the paragraphs right in a column of a page or a
+/// `columns` element (their frame is the one it was inlined into): the
+/// column, inside an inset its lines show (a `pad`, a soft frame).
+fn in_column(
+  units : Array[TextUnit],
+  column : InColumn,
+  laid : Array[LaidColumn?],
+  fit : PageFit,
+  angle : Double,
+) -> Extent {
+  inset_column(
+    units.filter(unit => {
+      !unit.hug &&
+      !(unit.container.kind is Placed) &&
+      text_frame(unit) is Some((f, _)) &&
+      physical_equal(f, column.at) &&
+      laid_column(unit, laid, fit, angle) is Some(c) &&
+      physical_equal(c.laid, column.laid)
+    }),
+    column.extent,
   )
 }
 
@@ -767,9 +789,16 @@ fn settle(
   angle : Double,
   page : Extent,
   fit : PageFit,
+  laid_in : InColumn?,
+  laid : Array[LaidColumn?],
 ) -> Column {
   let mut region = frame
   while !region.page {
+    // Layout inlines a column of a page or a `columns` element into a
+    // frame around all of them: there, the text's frame is the column.
+    if laid_in is Some(c) && physical_equal(region, c.at) {
+      return Frame(in_column(units, c, laid, fit, angle))
+    }
     let inside = units.filter(unit => {
       !unit.hug &&
       unit.cell is None &&
@@ -788,11 +817,18 @@ fn settle(
       return Frame(column)
     }
     let outer = parent.frame()
-    let wider = if outer.page { page } else { column_of(outer, fit, angle) }
+    let wider = match laid_in {
+      Some(c) if physical_equal(outer, c.at) => c.extent
+      _ if outer.page => page
+      _ => column_of(outer, fit, angle)
+    }
     guard keeps_breaks(inside, wider) else { return Frame(column) }
     region = outer
   }
-  Page
+  match laid_in {
+    Some(c) if c.at.page => Frame(in_column(units, c, laid, fit, angle))
+    _ => Page
+  }
 }
 
 ///|

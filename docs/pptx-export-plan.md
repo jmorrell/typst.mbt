@@ -389,11 +389,15 @@ XML.
   - Layout lays each column of a page or a `columns` element out in a
     soft frame of its width and inlines it into one frame around all the
     columns, which says nothing of each; a mark tells where it was
-    (`@library.MarkKind::Column`, `LaidColumn`). Text all of which is in
-    one column has that column (with its lines, which may reach out of
-    it), where it is right in the column (its frame is the one the column
-    was inlined into, or one around it), or where the column found for
-    it (the page's, a frame) reaches out of the column (`laid_column`).
+    (`@library.MarkKind::Column`, `LaidColumn`). For text all of which is
+    in one column (`laid_column`), the frame the column was inlined into
+    is a frame as wide as the column (`settle`): text right in it has the
+    column, inside an inset that the lines of the column's text show (a
+    `pad`, `in_column`; placed text is not in its flow and hugs its
+    lines, as on the page), and text in a frame inside it leaves that
+    frame for the column only where the column keeps its breaks. A turned
+    frame is never left. Columns laid out in a cell of a grid are the
+    cell's (`LaidColumn::cell`).
   - Neither the page's margins nor a block's or cell's inset is in the
     frames, and `block` and `box` have no tags to read them from.
     `inner_column` finds them from the lines inside: an edge that two
