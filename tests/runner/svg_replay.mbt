@@ -90,8 +90,8 @@ priv struct FrameDecoder {
   /// The images of the port's own document, for image resources the decoder
   /// can't build from the asset files (see [compiled_images]).
   compiled : () -> Map[String, @library.ImageKind]
-  /// Whether SVG images are taken from the port's document (see
-  /// [FrameDecoder::image_kind]).
+  /// Whether the exporter draws SVG images (PDF), so that they are parsed and
+  /// taken from the port's document (see [FrameDecoder::image_kind]).
   svg_fonts : Bool
 }
 
@@ -123,8 +123,8 @@ fn FrameDecoder::new(
 /// data is not an asset file (bytes made by the test, raw pixels, a file
 /// edited by the test) can't be decoded from it. Those are taken from the
 /// port's document of the test, but only if their record is the same as
-/// upstream's: same kind, data hash, size, DPI, EXIF rotation and ICC profile
-/// hash. Everything else still comes from upstream's frames.
+/// upstream's: same kind, data hash, PDF page index, size, DPI, EXIF rotation
+/// and ICC profile hash. Everything else still comes from upstream's frames.
 fn compiled_images(
   rel : String,
   tc : TestCase,
@@ -181,7 +181,7 @@ fn FrameDecoder::image_kind(
   if self.svg_fonts && rec[2] is String("svg") && compiled() is Some(kind) {
     return kind
   }
-  decode_image(rec) catch {
+  decode_image(rec, draws_svg=self.svg_fonts) catch {
     Unsupported(msg) =>
       match compiled() {
         Some(kind) => kind
@@ -776,8 +776,13 @@ fn decode_svg_asset(sha : String, data : Bytes) -> @library.SvgImage? {
 }
 
 ///|
-/// Reconstruct an image from its `image-resource` record.
-fn decode_image(rec : Array[Json]) -> @library.ImageKind raise Unsupported {
+/// Reconstruct an image from its `image-resource` record. With `draws_svg`
+/// (the PDF exporter), an SVG image is parsed; otherwise only its data is
+/// kept, which is all the SVG exporter reads.
+fn decode_image(
+  rec : Array[Json],
+  draws_svg~ : Bool,
+) -> @library.ImageKind raise Unsupported {
   guard rec[2] is String(kind) && rec[3] is String(sha) else {
     raise Unsupported("image resource")
   }
@@ -793,12 +798,13 @@ fn decode_image(rec : Array[Json]) -> @library.ImageKind raise Unsupported {
       guard image_assets().get(sha) is Some(data) else {
         raise Unsupported("unknown svg image")
       }
-      // Parse the tree for exporters that draw it (PDF); the SVG exporter
-      // only embeds the data.
+      if !draws_svg {
+        return Svg(@library.SvgImage::synthetic(data, width, height))
+      }
       match decode_svg_asset(sha, data) {
         Some(svg) if svg.width() == width && svg.height() == height =>
           return Svg(svg)
-        _ => return Svg(@library.SvgImage::synthetic(data, width, height))
+        _ => raise Unsupported("svg image with another size")
       }
     }
     "pdf" => {

@@ -3,13 +3,14 @@
 // the `paged` goldens, exports it to PDF and compares the result with the
 // `pdf-semantic` goldens.
 //
-// The decoded document has no document info, format options or
-// introspection data (headings, element positions), so only the page
-// content is compared (see [pdf_replay_canonicalize]): pages, text, paths,
-// images, shadings and annotation rectangles with their URI targets. Of the
-// format options, only `pdf.pages` is decoded: it selects the exported pages.
-// Documents with export errors upstream (which depend on the document's
-// format options) are skipped.
+// The decoded document has no document info and no introspection data
+// (headings, element positions; a link to a location goes to the first
+// page), and of the format options only `pdf.pages` is decoded (it selects
+// the exported pages). So only the page content is compared (see
+// [pdf_replay_canonicalize]): pages, text, paths, images, shadings and
+// annotation rectangles with their URI targets. Documents with export errors
+// upstream (which depend on the PDF standard and tagging options) are
+// skipped.
 
 ///|
 /// Decode a document from its `typst-frame-v1` records and export it.
@@ -40,7 +41,7 @@ fn pdf_replay_report(rel : String, tc : TestCase) -> String {
   let doc = decoder.document(records) catch {
     Unsupported(msg) => return "<unsupported: \{msg}>\n"
   }
-  // Export errors depend on the document's format options, which the
+  // Export errors depend on the PDF standard and tagging options, which the
   // decoded document lacks.
   if pdf_semantic_golden(rel)
     .get(tc.name)
