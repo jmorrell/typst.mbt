@@ -290,7 +290,11 @@ XML.
     baselines are on it (an inline box's first line, a math text's); the
     others (a box's next lines and paragraphs, a stack's) are placed by
     geometry. The walker tells them from the frames (`MarkedLine::anchor`):
-    a box's baseline is its first line's unless its frame has none. A
+    a box's baseline is its first line's unless its frame has none. The
+    line's baseline is the one most of its own largest text is on; text
+    raised or lowered from it (`text(baseline:)`, a raised box's) keeps
+    its offset as the run's baseline, in hundredths of its size
+    (`raised`). A
     paragraph flowing into the next column starts a box there
     (`split_at_leaps`: a paragraph's lines go down). A
     list item's label, a paragraph of its own, and a display equation's

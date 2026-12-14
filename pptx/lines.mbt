@@ -257,7 +257,13 @@ fn split_lines(
   for line in lines {
     drawing_order(line.items)
     line.equations = equation_ink(line.items)
-    line.y = baseline(line, pieces)
+    // Text in a box on the line is where the box puts it: the line's own
+    // text is on its baseline.
+    let depth = (item : Item) => lines_of(item).length()
+    let least = line.items.fold(init=2147483647, (m, item) => {
+      @cmp.minimum(m, depth(item))
+    })
+    line.y = baseline(line, pieces, item => depth(item) == least)
     line.marked = line.items
       .iter()
       .filter(item => !item.ctx.label)
@@ -572,23 +578,41 @@ fn overlap(a : Item, b : Item) -> Bool {
 }
 
 ///|
-/// The baseline of a line: that of its largest text, leaving out
-/// subscripts, superscripts and equations; else that of a piece of an
+/// The baseline of a line: that most of its largest text is on, leaving
+/// out subscripts, superscripts and equations, of its own text (`own`)
+/// where it has any; else that of a piece of an
 /// equation in it, where layout marks it (`Context::piece`), wherever its
 /// glyphs are: a fraction's parts are above and below it, a radical's sign
 /// is raised. Else, the baseline that most of its largest pieces share.
-fn baseline(line : Line, pieces : Array[Double]) -> Double {
-  let mut best : Item? = None
-  for item in line.items {
-    if item.script == 0 && item.ctx.equation == 0 {
-      match best {
-        Some(b) if b.size >= item.size => ()
-        _ => best = Some(item)
-      }
+fn baseline(
+  line : Line,
+  pieces : Array[Double],
+  own : (Item) -> Bool,
+) -> Double {
+  // Of the largest of the line's own text, the baseline most of it is on:
+  // text raised or lowered on the line (`text(baseline:)`) is off it.
+  let plain = line.items.filter(item => {
+    item.script == 0 && item.ctx.equation == 0
+  })
+  let mine = plain.filter(own)
+  let text = if mine.is_empty() { plain } else { mine }
+  if !text.is_empty() {
+    // A negative size draws the text turned; its size is its magnitude.
+    let size = text.fold(init=0.0, (m, i) => @cmp.maximum(m, i.size.abs()))
+    let largest = text.filter(i => i.size.abs() >= size - 1.0e-6)
+    let on = (y : Double) => {
+      largest
+      .iter()
+      .filter(i => (i.y - y).abs() <= position_tolerance)
+      .fold(init=0, (n, i) => n + i.text.length())
     }
-  }
-  if best is Some(item) {
-    return item.y
+    return largest.fold(init=largest[0], (m, i) => {
+        if on(i.y) > on(m.y) {
+          i
+        } else {
+          m
+        }
+      }).y
   }
   for item in line.items {
     if piece_baseline(pieces, item) is Some(y) {
@@ -1028,7 +1052,7 @@ fn char_at(text : String, offset : Int32) -> Char? {
 /// forced break onto an empty line adds a leading and the empty line's top
 /// edge, at the size of the text at the break. Where the lines are of one
 /// paragraph, layout tells how many lines a gap spans and how tall its
-/// empty lines are (`marked_span`, `Line::empty_heights`), and so the
+/// empty lines are (`marked_span`, `marked_leading`), and so the
 /// leading and their size. Else the empty lines are at the size of the
 /// line above or below, the leading is the least of the gaps less the next
 /// line's extent, and a paragraph of two lines takes Typst's default, 0.65em
@@ -1057,7 +1081,7 @@ fn line_spacing(
   }
   // The leading: layout's, where it tells (`marked_leading`); else the
   // least of the gaps.
-  let leading = lines
+  let leading = lines[:rests.length()]
     .iter()
     .filter_map(marked_leading)
     .filter(leading => leading >= 0.0)
@@ -1083,15 +1107,8 @@ fn line_spacing(
   let sides = rests.map(_ => 0)
   let spans = rests.mapi((i, rest) => {
     let extra = rest - leading
-    // Layout's count; the empty lines at the size of the line above or
-    // below, whichever their room fits.
+    // Layout's count, its empty lines at their own sizes (`told`).
     if known[i] is Some(span) {
-      if span > 1 {
-        let miss = (side : Int32) => {
-          (extra - (span - 1).to_double() * (leading + edges[i + side])).abs()
-        }
-        sides[i] = if miss(1) < miss(0) { 1 } else { 0 }
-      }
       return span
     }
     let mut span = 1
@@ -1252,6 +1269,8 @@ fn split_at_leaps(
     for line in lines {
       items.append(line.logical)
     }
+    // A piece's last line has no next line in it.
+    lines[lines.length() - 1].gap = None
     { ..unit, items, lines, }
   })
 }
@@ -1315,7 +1334,9 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       piece.x0 = @cmp.minimum(piece.x0, mark.1.left)
       piece.x1 = @cmp.maximum(piece.x1, mark.1.right)
     }
-    piece.y = baseline(piece, unit.pieces)
+    piece.y = baseline(piece, unit.pieces, item => {
+      (item.y - line.y).abs() <= position_tolerance
+    })
     piece.logical = reading_order(items, piece.rtl, unit.rtl)
     {
       ..unit,

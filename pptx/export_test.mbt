@@ -1608,7 +1608,7 @@ test "an empty line's breaks are at the size it was told by" {
 ///|
 test "an empty line's break is at the size layout set it at" {
   // The empty line is at the paragraph's 16pt, the lines beside it at 24pt:
-  // its height tells (`Line::empty_heights`).
+  // layout tells its size (`@library.MarkKind::Line`).
   let (deck, _, _) = export_markup(
     (
       #|#set text(size: 16pt)

@@ -1435,6 +1435,8 @@ test "a word wider than its block widens the box, which keeps its lines" {
 
 ///|
 test "raised and lowered text stays on its line" {
+  // With its offset: DrawingML's baseline, in hundredths of its size
+  // (`raised`).
   inspect(
     boxes(
       (
@@ -1445,7 +1447,11 @@ test "raised and lowered text stays on its line" {
     content=(
       #|box 10,6.24 180x14
       #|  par left spacing 14
-      #|    "xup ydown z" Libertinus Serif 11 #000000 en
+      #|    "x" Libertinus Serif 11 #000000 en
+      #|    "up" Libertinus Serif 11 #000000 en baseline 70
+      #|    " y" Libertinus Serif 11 #000000 en
+      #|    "down" Libertinus Serif 11 #000000 en baseline -70
+      #|    " z" Libertinus Serif 11 #000000 en
       #|
     ),
   )
@@ -4583,14 +4589,16 @@ test "items are on the lines layout set them on" {
       #|  par left spacing 14.39 as 109%
       #|    "A " Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
-      #|    "down z" Libertinus Serif 11 #000000 en
+      #|    "down" Libertinus Serif 11 #000000 en baseline -70
+      #|    " z" Libertinus Serif 11 #000000 en
       #|box 10,9.09 200x25.17
       #|  par left spacing 14.39 as 109%
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
       #|    " B" Libertinus Serif 11 #000000 en
-      #|box 10,5.69 200x19.92
+      #|box 10,14.7 200x14.39
       #|  par left spacing 14.39 as 109%
-      #|    "Label " Libertinus Serif 11 #000000 en
+      #|    "Label" Libertinus Serif 11 #000000 en baseline 75
+      #|    " " Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
       #|box 12,7.49 240x35.19
       #|  par left spacing 17.6 as 111.08%
