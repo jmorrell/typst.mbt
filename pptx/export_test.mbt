@@ -2006,11 +2006,20 @@ test "text reads in the order of the levels layout set it at" {
       #|#block(width: 90pt)[#set text(lang: "ar"); نص #text(lang: "en")[#strong[Hello] #emph[world] today]]
       #|
       #|Example: قيمة $1$ هنا.
+      #|
+      #|See #text(lang: "ar")[قبل $"نص" + x$ بعد].
+      #|
+      #|#text(lang: "ar")[النص #text(lang: "en")[#box[Foo #text(lang: "ar")[سلام] Bar]] هنا]
+      #|
+      #|- #text(lang: "ar")[المسافة 3#h(0.3em)km]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
-  // The fallback for viewers without math repeats the shape.
+  // The fallback for viewers without math repeats the shape. An
+  // equation's text is shown where it is.
   let xml = slide_xml(deck, 0)
+    .replace_all(old="<m:t>", new="<a:t>")
+    .replace_all(old="</m:t>", new="</a:t>")
     .split("<mc:Fallback>")
     .mapi((k, part) => {
       if k == 0 {
@@ -2044,7 +2053,7 @@ test "text reads in the order of the levels layout set it at" {
       #|rtl: السعر 5 USD
       #|rtl: الصفحات 3، 6، 9
       #|rtl: العام 2026
-      #|ltr: The Arabic phrase: قبل  أيام.
+      #|ltr: The Arabic phrase: قبل 3 أيام.
       #|ltr: Example: לפני 3 ימים.
       #|rtl: المسافة 3 km و 1 2 3
       #|ltr: EN
@@ -2053,7 +2062,10 @@ test "text reads in the order of the levels layout set it at" {
       #|rtl: Typst هو نظام تنضيد.
       #|ltr: سلام is Arabic for peace.
       #|rtl: نص Hello world today
-      #|ltr: Example: قيمة  هنا.
+      #|ltr: Example: قيمة 1 هنا.
+      #|ltr: See قبل نص+x بعد.
+      #|rtl: النص Foo سلام Bar هنا
+      #|ltr: المسافة 3km
     ),
   )
 }

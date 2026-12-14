@@ -977,32 +977,33 @@ fn levels(
   let base = if base_rtl { 1 } else { 0 }
   let n = items.length()
   let stacks = items.map(item => par_lines.get(item.order).unwrap_or([]))
-  // The line's own paragraph: as deep as all its text but labels shares.
-  let mut depth = -1
-  for i, item in items {
-    guard !item.ctx.label else { continue }
-    if depth < 0 {
-      depth = stacks[i].length()
-      continue
-    }
-    let mut d = 0
-    while d < depth &&
-          d < stacks[i].length() &&
-          stacks[i][d].par == stacks[0].get(d).map(l => l.par).unwrap_or(-1) {
-      d += 1
-    }
-    depth = @cmp.minimum(depth, d)
+  // The line's own paragraph: as deep as all its text but labels and
+  // equations shares.
+  let own = items
+    .iter()
+    .filter(item => !item.ctx.label && item.ctx.equation == 0)
+    .map(item => par_lines.get(item.order).unwrap_or([]))
+    .collect()
+  let depth = match own {
+    [] => 0
+    [first, .. rest] =>
+      rest.fold(init=first.length(), (depth, stack) => {
+        let mut d = 0
+        while d < depth && d < stack.length() && stack[d].par == first[d].par {
+          d += 1
+        }
+        d
+      })
   }
-  let depth = @cmp.maximum(depth, 0)
-  // Text of another container: its key and its own direction.
+  // Text of another container: its key and its own direction. An
+  // equation's, its text with a paragraph of its own too, is left to right
+  // (layout isolates it so).
   let container = items.mapi((i, item) => {
     let stack = stacks[i]
-    if stack.length() > depth {
-      Some(
-        (stack[depth].par, if stack[stack.length() - 1].rtl { 1 } else { 0 }),
-      )
-    } else if item.ctx.equation != 0 && item.level == 0 {
+    if item.ctx.equation != 0 {
       Some((-1 - item.ctx.equation, 0))
+    } else if stack.length() > depth {
+      Some((stack[depth].par, if stack[depth].rtl { 1 } else { 0 }))
     } else {
       None
     }
