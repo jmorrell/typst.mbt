@@ -55,8 +55,9 @@ fn plan_title(
 ///|
 /// The box as a slide's title placeholder. LibreOffice wraps the text of a
 /// placeholder at its width even where the box says not to, so a box of
-/// one line that hugs its text gets 1em more on the side the line would
-/// grow to: a title box made by hand is wider than its text anyway.
+/// one paragraph of Typst (in parts or not) that hugs its text gets 1em
+/// more on the side its lines would grow to: a title box made by hand is
+/// wider than its text anyway.
 fn TextBoxPlan::as_title(
   self : TextBoxPlan,
   placeholder : Placeholder,

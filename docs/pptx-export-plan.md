@@ -738,7 +738,9 @@ XML.
     (`TextBoxPlan::text_top`, `text_bottom`): a line's top edge, an inline
     equation's reach, a display equation's ink. Not where its box starts:
     PowerPoint's line spacing may set that well above its text. An
-    equation's number is beside its equation, whose box is there too.
+    equation's number is beside its equation, whose box is there too
+    (unless the equation is hidden, when the number alone is not
+    counted).
   - The comparison ignores case and curly quotes (a heading's plain text
     has straight ones), and the shown text may start with the heading's
     number ("2.1 Title"). Of several hidden headings, the last is the

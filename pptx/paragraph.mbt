@@ -507,8 +507,8 @@ fn assign_columns(
 /// (`part_starts`), each at its own exact pitch and the gap between them
 /// space before; a part of one line is spaced by the paragraph's leading.
 /// `par` is the paragraph `unit` makes whole, whose role, column, surface
-/// and cell the parts keep, and its alignment, margin and leading
-/// (`Whole`). Only where
+/// and cell the parts keep, and its alignment, margin, leading and
+/// tracking (`Whole`). Only where
 /// that sets every line where Typst does, each part's lines after its
 /// first one pitch apart (a soft break may keep lines of two sizes in a
 /// part), where the parts stack in one box, each joining the parts
