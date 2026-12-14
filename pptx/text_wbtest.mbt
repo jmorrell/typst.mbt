@@ -3408,7 +3408,7 @@ test "hidden pieces of a one-line equation are on its line" {
       ),
     ),
     content=(
-      #|box 10,6.38 200x14.93
+      #|box 10,5.37 200x16.27
       #|  par left spacing 14.39 as 109%
       #|    "A " Libertinus Serif 11 #000000 en
       #|    inline "/2" NewComputerModernMath 11 #000000 en
@@ -4303,12 +4303,93 @@ test "text after an inline equation with no break between goes with it" {
       #|    "Notice (" Libertinus Serif 11 #000000 en
       #|    inline "𝑎 + 𝑏 + 𝑐 + 𝑑 = 𝑒" NewComputerModernMath 11 #000000 en
       #|    "), so" Libertinus Serif 11 #000000 en
-      #|box 10,6.4 62.75x58.29
+      #|box 10,6.4 59.53x58.29
       #|  par left spacing 14.66 as 110.39%
       #|    "Consider " Libertinus Serif 11 #000000 en
       #|    inline "𝑎 + 𝑏 + 𝑐 + 𝑑 = 𝑒" NewComputerModernMath 11 #000000 en
       #|    ", which is" Libertinus Serif 11 #000000 en
       #|
+    ),
+  )
+}
+
+///|
+test "a hidden part of an inline equation keeps its line's height" {
+  // PowerPoint keeps room for it (`m:phant`), as Typst does: the lines are
+  // placed as with the part shown, even where it is a piece of its own.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(
+      page + "Before \\\nResult $x + #hide[$mat(a; b; c; d; e)$]$ \\\nAfter",
+    ) +
+    boxes(page + "Before \\\nResult $x + mat(a; b; c; d; e)$ \\\nAfter"),
+    content=(
+      #|box 10,5.7 180x79.87
+      #|  par left spacing 30.83 as 100%
+      #|    "Before" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Result " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥 +" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    "After" Libertinus Serif 11 #000000 en
+      #|box 10,5.7 180x79.87
+      #|  par left spacing 30.83 as 100%
+      #|    "Before" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Result " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥 + (𝑎; 𝑏; 𝑐; 𝑑; 𝑒)" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    "After" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "an inline fraction after text is as wide as its room" {
+  // What keeps the fraction off the line before is its room's width, not
+  // its parts' widths side by side.
+  inspect(
+    boxes(
+      "#set page(width: 300pt, height: 200pt, margin: 10pt)\n#box(width: 82pt)[Then we take $1234/5678$ and more]",
+    ),
+    content=(
+      #|box 10,7.22 82.97x28.63
+      #|  par left spacing 14.66 as 101.24%
+      #|    "Then we take " Libertinus Serif 11 #000000 en
+      #|    inline "1234/5678" NewComputerModernMath 11 #000000 en
+      #|    " and more" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "an inline equation's next line is told by its pieces" {
+  // A fraction on the line after larger text starts at the line's start,
+  // where its room does, though its numerator is centred further right.
+  // The pieces of one equation share a line only at one baseline: a wrapped
+  // equation after a large label goes on a line down.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "#text(size: 20pt)[A] \\ $1/(a + b + c)$") +
+    boxes(
+      page +
+      "#block(width: 120pt)[#text(size: 50pt)[1.] $a + b + c + d + e + f + g + h + i$]",
+    ),
+    content=(
+      #|box 10,3.96 180x39.49
+      #|  par left spacing 14.66 as 100%
+      #|    "A" Libertinus Serif 20 #000000 en
+      #|    <br>
+      #|    inline "1/(𝑎+𝑏+𝑐)" NewComputerModernMath 11 #000000 en
+      #|box 10,-7.22 128.13x73.2
+      #|  par left spacing 14.66 as 100%
+      #|    "1." Libertinus Serif 50 #000000 en
+      #|    " " Libertinus Serif 11 #000000 en
+      #|    inline "𝑎 + 𝑏 + 𝑐 + 𝑑 + 𝑒 + 𝑓 + 𝑔 + ℎ + 𝑖" NewComputerModernMath 11 #000000 en
+      #|
+
     ),
   )
 }

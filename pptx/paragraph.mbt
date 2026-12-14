@@ -1006,7 +1006,7 @@ fn analyse(
       line.x0 +
       shrunk[i] +
       line.trailing_space() +
-      first_segment(next_start(lines, i + 1))
+      first_segment(next_start(lines, i + 1), unit.rooms)
     let available = available(i)
     let full = match align {
       // A justified line is full unless a forced break ends it.
@@ -1292,10 +1292,14 @@ fn breaks_after_equation(item : Item) -> Bool {
 ///|
 /// The width of the text at the start of a line up to its first line
 /// break opportunity, without the spaces there: what did not fit on the
-/// line before when Typst broke the line.
-fn first_segment(items : ArrayView[Item]) -> Double {
+/// line before when Typst broke the line. A piece of an inline equation
+/// is as wide as its room (`piece_segment`), its parts stacked or not.
+fn first_segment(items : ArrayView[Item], rooms : Array[Room]) -> Double {
   let mut width = 0.0
-  for item in items {
+  for k, item in items {
+    if piece_room(rooms, item) is Some(room) {
+      return width + piece_segment(items[k:], room, rooms)
+    }
     let text = item.source.text
     let breaks = @linebreak.default_segmenter().segment_str(text)
     let len = breaks[breaks.length() - 1]
@@ -1322,7 +1326,7 @@ fn next_segment(unit : TextUnit, i : Int32) -> Double {
     [first, ..] if end.ctx.equation != 0 &&
       first.ctx.equation == end.ctx.equation =>
       equation_segment(end, next, unit.rooms)
-    _ => line.trailing_space() + first_segment(next)
+    _ => line.trailing_space() + first_segment(next, unit.rooms)
   }
 }
 
@@ -1340,33 +1344,12 @@ fn equation_segment(
   rooms : Array[Room],
 ) -> Double {
   guard items is [first, ..] else { return 0.0 }
-  let room = (item : Item) => {
-    guard item.ctx.piece >= 0 else { return None }
-    rooms
-    .iter()
-    .find_first(r => {
-      !r.hidden && r.equation == item.ctx.equation && r.piece == item.ctx.piece
-    })
-  }
-  let after = match room(end) {
+  let after = match piece_room(rooms, end) {
     Some({ after: Some(after), .. }) => after.width()
     _ => 0.0
   }
-  if room(first) is Some(next) {
-    let width = after + next.x1 - next.x0
-    // Text after the equation's last piece with no break between goes
-    // with it (`$a = e$,`), as Typst measures it too.
-    let rest = items.search_by(i => {
-      i.ctx.equation != first.ctx.equation || i.ctx.piece != first.ctx.piece
-    })
-    guard rest is Some(k) &&
-      items[k].ctx.equation == 0 &&
-      !breaks_after_equation(items[k]) else {
-      return width
-    }
-    return width +
-      @cmp.maximum(0.0, items[k].x - next.x1) +
-      first_segment(items[k:])
+  if piece_room(rooms, first) is Some(next) {
+    return after + piece_segment(items, next, rooms)
   }
   let mut x0 = first.x
   let mut x1 = first.x + first.width
@@ -1379,6 +1362,43 @@ fn equation_segment(
     x1 = @cmp.maximum(x1, item.x + item.width)
   }
   after + x1 - x0
+}
+
+///|
+/// The room of the piece of an inline equation that an item is in, as
+/// layout marks it (`Room`), if it does.
+fn piece_room(rooms : Array[Room], item : Item) -> Room? {
+  guard item.ctx.equation != 0 && item.ctx.piece >= 0 else { return None }
+  rooms
+  .iter()
+  .find_first(r => {
+    !r.hidden && r.equation == item.ctx.equation && r.piece == item.ctx.piece
+  })
+}
+
+///|
+/// The width of the piece of an inline equation that `items` start with,
+/// whose room is `room`, up to where a line may break: after it, which
+/// layout gives the paragraph whole, but for text after the equation's
+/// last piece with no break between (`$a = e$,`), as Typst measures it.
+fn piece_segment(
+  items : ArrayView[Item],
+  room : Room,
+  rooms : Array[Room],
+) -> Double {
+  let first = items[0]
+  let width = room.x1 - room.x0
+  let rest = items.search_by(i => {
+    i.ctx.equation != first.ctx.equation || i.ctx.piece != first.ctx.piece
+  })
+  guard rest is Some(k) &&
+    items[k].ctx.equation == 0 &&
+    !breaks_after_equation(items[k]) else {
+    return width
+  }
+  width +
+  @cmp.maximum(0.0, items[k].x - room.x1) +
+  first_segment(items[k:], rooms)
 }
 
 ///|
@@ -1754,8 +1774,8 @@ fn display_rows(unit : TextUnit) -> Array[Double] {
 /// The display equation that a paragraph is alone, which PowerPoint shows
 /// as one (`m:oMathPara`, `ParPlan::display_math`): all its items are a
 /// display equation's that PowerPoint can show. A display equation beside
-/// other text (its number, in a line too narrow to set it apart) or shown
-/// as text is a paragraph's text. So is a list item's label: PowerPoint
+/// other text (a heading's) or shown as text is a paragraph's text; its
+/// number is a paragraph of its own (`Collector::number_unit`). So is a list item's label: PowerPoint
 /// draws a marker before text only, so the label stays text before the
 /// equation (`plan_markers`).
 fn display_equation(

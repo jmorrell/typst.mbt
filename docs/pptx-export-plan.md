@@ -510,7 +510,7 @@ XML.
     So a display equation is single spaced; the emitter writes the space
     above it as the space after the paragraph above. A paragraph with
     inline equations gets the percentage of 1.2em, from 100% to Typst's
-    pitch over its line of smallest text, that sets its lines nearest Typst's (`nearest_percent`,
+    widest step over its line of smallest text, that sets its lines nearest Typst's (`nearest_percent`,
     above). Each line holding an equation is set single spaced to its
     equations' extents, then spaced (`set_lines`, `line_math`), which
     places the paragraphs after it.
@@ -1135,8 +1135,11 @@ XML.
     Known limit: the paragraph merges weak spacing after an operator to
     the widest (`$x=#h(1em)#h(1em)$`), and the formula holds both. The piece bounds the line
     too, so spacing at a paragraph's start is no indent, with or without
-    a glyph on the baseline (a fraction alone). Known limit: the boxes take the room's width, not yet
-    its height, which the marks also give.
+    a glyph on the baseline (a fraction alone). The rooms' heights tell
+    how far an inline equation grows its line in Typst (`Line::reach`,
+    `equation_growth`); a hidden part's height counts in its line's ink,
+    as PowerPoint keeps room for it (`m:phant`), inline and in display
+    equations.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is
     PowerPoint's to make. Its size is that of its text

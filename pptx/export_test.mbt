@@ -1464,7 +1464,9 @@ test "an empty line's breaks are at its line's largest text" {
   let sizes = xml
     .split("<a:br>")
     .drop(1)
-    .map(r => between(r.to_owned(), "sz=\"", "\""))
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
     .collect()
   inspect(sizes.join(" "), content="2000 2000 2000 2000")
 }
@@ -1484,7 +1486,9 @@ test "breaks after an equation alone are at its text's size" {
   let sizes = xml
     .split("<a:br>")
     .drop(1)
-    .map(r => between(r.to_owned(), "sz=\"", "\""))
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
     .collect()
   inspect(
     sizes.join(" "),

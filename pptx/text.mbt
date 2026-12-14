@@ -887,13 +887,13 @@ priv struct Room {
 }
 
 ///|
-/// What each row of the broken equations draws, by the equation's location
-/// and the row's index (`@library.MarkKind::EquationRow`): its text, in
-/// drawing order, on every page.
+/// What each row of the display equations draws, by the equation's
+/// location and the row's index (`@library.MarkKind::EquationRow`): its
+/// text, in drawing order, on every page. Broken equations read theirs.
 type EquationRows = Map[@library.Location, Map[Int32, String]]
 
 ///|
-/// What each row of the pages' broken equations draws.
+/// What each row of the pages' display equations draws.
 fn equation_rows(pages : Array[PageModel]) -> EquationRows {
   let built : Map[@library.Location, Map[Int32, StringBuilder]] = Map([])
   fn visit(block : Block, equation : @library.Location?, row : Int32?) -> Unit {
@@ -996,8 +996,8 @@ fn Collector::marked_room(
   guard ctx.equation != 0 else { return }
   for placed in block.marks {
     let (size, baseline, after, hidden) = match placed.item {
-      // An inline equation's pieces hold what they hide, each on its line.
-      Mark(Hidden(_, _)) if !ctx.display => continue
+      // An inline equation's pieces hold what they hide, each on its line;
+      // a hidden part takes its height there (`m:phant`).
       Mark(Hidden(size, baseline)) =>
         (size, baseline, @library.Abs::zero(), true)
       Mark(InlineEquation(size, baseline, after)) =>

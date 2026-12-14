@@ -104,11 +104,20 @@ fn split_lines(
   rooms : Array[Room],
 ) -> Array[Line] {
   let lines : Array[Line] = []
-  // The pieces the last line has.
+  // The pieces the last line has, and where each piece starts.
   let held : Set[Int32] = Set([])
+  let starts : Map[Int32, Double] = Map([])
+  for room in rooms {
+    if !room.hidden && room.piece >= 0 {
+      starts[room.piece] = @cmp.minimum(
+        starts.get(room.piece).unwrap_or(room.x0),
+        room.x0,
+      )
+    }
+  }
   for i, item in items {
     match lines.last() {
-      Some(line) if continues_line(line, items, i, held, pieces) => {
+      Some(line) if continues_line(line, items, i, held, pieces, starts) => {
         line.items.push(item)
         line.x0 = @cmp.minimum(line.x0, item.x)
         line.x1 = @cmp.maximum(line.x1, item.x + item.width)
@@ -147,27 +156,49 @@ fn split_lines(
   // its own (hidden, or spacing) is on the line whose baseline is within an
   // em of its own, whatever the line holds: its bottom may be its baseline
   // (`layout_equation_inline` trims its descent), while lines are more than
-  // an em apart.
-  for room in rooms {
-    let holder = if room.piece >= 0 {
-      lines.search_by(line => {
-        line.items.iter().any(i => i.ctx.piece == room.piece)
-      })
-    } else {
-      None
+  // an em apart; what it hides is on that line too.
+  let placed : Map[Int32, Line] = Map([])
+  for line in lines {
+    for item in line.items {
+      if item.ctx.piece >= 0 && !placed.contains(item.ctx.piece) {
+        placed[item.ctx.piece] = line
+      }
     }
-    let best = match holder {
-      Some(k) => Some(lines[k])
-      None if room.hidden && room.piece >= 0 => None
-      None => nearest_line(lines, room)
+  }
+  let ordered = [
+    ..rooms.filter(room => !room.hidden),
+    ..rooms.filter(room => room.hidden),
+  ]
+  for room in ordered {
+    let best = match placed.get(room.piece) {
+      Some(line) if room.piece >= 0 => Some(line)
+      _ if room.hidden && room.piece >= 0 => None
+      _ => nearest_line(lines, room)
     }
     guard best is Some(line) else { continue }
+    if room.piece >= 0 && !placed.contains(room.piece) {
+      placed[room.piece] = line
+    }
     line.marks.push((room.equation, { left: room.x0, right: room.x1, }))
     if !room.hidden {
       line.reach = (
         @cmp.maximum(line.reach.0, room.y - room.top),
         @cmp.maximum(line.reach.1, room.bottom - room.y),
       )
+    } else {
+      // PowerPoint keeps room for a hidden part (`m:phant`): its ink is
+      // the equation's.
+      match line.equations.search_by(ink => ink.0 == room.equation) {
+        Some(k) => {
+          let (equation, top, bottom) = line.equations[k]
+          line.equations[k] = (
+            equation,
+            @cmp.minimum(top, room.top),
+            @cmp.maximum(bottom, room.bottom),
+          )
+        }
+        None => line.equations.push((room.equation, room.top, room.bottom))
+      }
     }
     line.x0 = @cmp.minimum(line.x0, room.x0)
     line.x1 = @cmp.maximum(line.x1, room.x1)
@@ -286,8 +317,17 @@ fn continues_line(
   i : Int32,
   held : Set[Int32],
   pieces : Array[Double],
+  starts : Map[Int32, Double],
 ) -> Bool {
   let item = items[i]
+  // Where the item starts on its line: a piece of an inline equation where
+  // its room does, its glyphs anywhere in it (a fraction's centred
+  // numerator).
+  let x = if item.ctx.piece >= 0 {
+    starts.get(item.ctx.piece).unwrap_or(item.x)
+  } else {
+    item.x
+  }
   let size = line.items.fold(init=item.size, (m, i) => @cmp.maximum(m, i.size))
   let equation = item.ctx.equation
   let before = items[i - 1]
@@ -318,7 +358,7 @@ fn continues_line(
     // equation goes on a line down.
     if piece_baseline(pieces, before) is Some(at) &&
       piece_baseline(pieces, item) is Some(_) {
-      return (y - at).abs() < line_step * size
+      return (y - at).abs() <= position_tolerance
     }
     // Unmarked: a limit or a fraction's part under the equation's other
     // pieces, or a piece further right, such as a tall delimiter that layout
@@ -333,7 +373,7 @@ fn continues_line(
   let dy = y - line.y
   dy < line_down * size &&
   dy > -line_up * size &&
-  !(item.x < line.x1 - line_back * size && dy > line_step * size)
+  !(x < line.x1 - line_back * size && dy > line_step * size)
 }
 
 ///|
