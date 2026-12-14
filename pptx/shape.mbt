@@ -61,7 +61,20 @@ fn collect_shapes(
 ) -> Unit {
   for i, child in block.children {
     match child {
-      Sub({ kind: Equation(_), .. }) => ()
+      // Only an equation's numbers hold shapes of their own.
+      Sub({ kind: Equation(_), .. } as equation) => {
+        let within = within.enter(equation, links)
+        for number in equation.numbers() {
+          collect_shapes(
+            number,
+            within.enter(number, links),
+            links,
+            fit,
+            warnings,
+            out,
+          )
+        }
+      }
       Sub(sub) => {
         let within = within.enter(sub, links)
         collect_shapes(sub, within, links, fit, warnings, out)

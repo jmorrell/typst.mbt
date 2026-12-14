@@ -170,7 +170,8 @@ test "large operators take what follows them up to a relation" {
       (
         #|$sum_(i=0)^n i^2 = x$ $integral_0^1 f(x) dif x$ $sum a + sum b$
         #|$ sum_(i=0)^n a_i $ $ limits(integral)_0^1 x $ $ scripts(sum)_i x $
-        #|$ product = 1 $ $ union.big x $
+        #|$ product = 1 $ $ union.big x $ $ limits(sum \ )_i^n x $
+        #|$ limits(a \ \ ) $
       ),
     ),
     content=(
@@ -182,6 +183,8 @@ test "large operators take what follows them up to a relation" {
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=∑ limLoc=subSup supHide=1) sub("i") sup e("x"))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=∏ limLoc=undOvr subHide=1 supHide=1) sub sup e) "=1"))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=⋃ limLoc=undOvr subHide=1 supHide=1) sub sup e("x"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=∑ limLoc=undOvr) sub("i") sup("n") e("x"))))
+      #|oMathPara(oMathParaPr(jc=center) oMath("a") oMath)
       #|
     ),
   )
@@ -255,6 +258,85 @@ test "arguments are set at Typst's size, where PowerPoint's differs" {
       #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) f(num("1") den("2"))))))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(f(num("1") den(box(e(argPr(argSz=-1) "a")) "+b"))))
       #|oMath(f(num(argPr(argSz=1) "1") den(argPr(argSz=1) "2")) "+" box(e(argPr(argSz=-2) "c")))
+      #|
+    ),
+  )
+}
+
+///|
+test "hidden pieces are phantoms that take their room" {
+  // Touying hides what a later subslide shows (`#pause`). Typst lays the
+  // hidden pieces out in their row, spaced by their classes, and draws
+  // none of them; neighbouring hidden pieces are one phantom, which
+  // PowerPoint spaces as the row. A hidden base is a group, which has no
+  // limits; a hidden operator takes the hidden part of its operand. A
+  // hidden piece split by a line break counts only where it starts and
+  // ends.
+  inspect(
+    equations(
+      (
+        #|$ a = b #hide[$+ c^2$] $ $x + #hide[$1/2$]$
+        #|$ #hide[$sum$]_(i=1)^n y $ $ a #hide[$&$]= b \ c &= d $
+        #|$ a + #hide[$sum_(k=1)^n 1/k$] $ $ #hide[$sum_(k=1)^n$] 1/k $
+        #|$ #hide[#hide[$sum$]]_(i=1)^n y $ $ lim_(x #hide[$-> 0$]) f(x) $
+        #|$ a &= b #hide[$= c \ d$] &#hide[$= e$] $
+        #|$ a + #hide[$integral_0^1 sin(x) dif x$] $
+        #|$ #hide[$script(a + b)$] + script(#hide[$c + d$]) $
+        #|$ script(#hide[$sum_(k=1)^n sin x$]) + #hide[$a =$] script(#hide[$b$]) $
+        #|$ script(#hide[$display(a)$]) + attach(limits(a), b: i #hide[$=1$], tr: v) $
+        #|$ x + sscript(#hide[$sum_i^n y$]) + #hide[$sscript(sum_i^n y)$] $
+        #|$ attach(scripts(0), t: 0, tr: 2, b: i #hide[$+ 1$]) $
+        #|$ attach(scripts(0), t: i #hide[$+ 1$], b: 0, br: #math.primes(1)) $
+        #|$ x + sscript(sum_i^n #hide[$y$]) $
+        #|$ x + sscript(sum_i^n a #hide[$b$]) $
+        #|$ x + script(sum_i^n sin #hide[$x$]) $
+        #|#show math.equation.where(block: false): math.display
+        #|Text $sum_i^#hide[n] i$.
+      ),
+    ),
+    content=(
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a=b" phant(phantPr(show=0) e("+" sSup(e("c") sup("2"))))))
+      #|oMath("x+" phant(phantPr(show=0) e(f(num("1") den("2")))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr subHide=1 supHide=1) sub sup e)))) sub("i=1") sup("n")) "y"))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(eqArr(e("a" "&" "=b") e("c" "&" "=d"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a+" phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr) sub("k=1") sup("n") e(f(num("1") den("k"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr) sub("k=1") sup("n") e))) f(num("1") den("k"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr subHide=1 supHide=1) sub sup e)))) sub("i=1") sup("n")) "y"))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(func(fName(limLow(e([sty=p]"lim") lim("x" phant(phantPr(show=0) e("→0"))))) e("f")) d(e("x"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(eqArr(e("a" "&" "=b" phant(phantPr(show=0) e("=c"))) e(phant(phantPr(show=0) e("d")) "&" phant(phantPr(show=0) e("=e"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a+" phant(phantPr(show=0) e(nary(naryPr(chr=∫ limLoc=subSup) sub("0") sup("1") e(func(fName([sty=p]"sin") e(d(e("x")))) " " [sty=p]"d" "x"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(argPr(argSz=-1) "a+b")) "+" phant(phantPr(show=0) e(argPr(argSz=-1) "c+d"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(argPr(argSz=-1) nary(naryPr(chr=∑ limLoc=subSup) sub("k=1") sup("n") e(func(fName([sty=p]"sin") e("x")))))) "+" phant(phantPr(show=0) e("a=" box(e(argPr(argSz=-1) "b"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e("a")) "+" sSup(e(limLow(e("a") lim("i" phant(phantPr(show=0) e("=1"))))) sup("v"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" phant(phantPr(show=0) e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("y")))) "+" phant(phantPr(show=0) e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("y"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(limUpp(e("0") lim("0"))) sub("i" phant(phantPr(show=0) e("+1"))) sup("2"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(limLow(e("0") lim("0"))) sub("′") sup("i" phant(phantPr(show=0) e("+1"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e(phant(phantPr(show=0) e("y"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("a" phant(phantPr(show=0) e("b"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-1) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e(func(fName([sty=p]"sin") e(phant(phantPr(show=0) e("x"))))))))))
+      #|oMath(nary(naryPr(chr=∑ limLoc=undOvr) sub("i") sup(phant(phantPr(show=0) e([nor]"n"))) e("i")))
+      #|
+    ),
+  )
+}
+
+///|
+test "hidden pieces show nothing in the text for other viewers" {
+  inspect(
+    equations(
+      (
+        #|$x^#hide[2] + y$ $x^#hide[$a + b$] + y$
+        #|$root(#hide[$3$], x)$ $ a = b \ #hide[$c = d$] $
+        #|$x^overbrace(#hide[$y$])$
+      ),
+      fallback=true,
+    ),
+    content=(
+      #|𝑥 + 𝑦
+      #|𝑥 + 𝑦
+      #|√𝑥
+      #|𝑎 = 𝑏
+      #|𝑥
       #|
     ),
   )

@@ -77,6 +77,14 @@ priv struct Line {
   /// equation (`Context::equation`), inline or display, as Typst drew
   /// them: the items of a stacked part move to its line (`linear_stacks`).
   mut equations : Array[(Int32, Double, Double)]
+  /// The room that the line's equations take, by equation (`Room`): their
+  /// hidden pieces, and the pieces of inline equations with the spacing at
+  /// their ends.
+  marks : Array[(Int32, Extent)]
+  /// The spacing after pieces of inline equations that layout gives the
+  /// paragraph as items of their own, by equation: it is the equation's
+  /// (`Line::gap`), and in no extent, as a line's end trims it.
+  spacing : Array[(Int32, Extent)]
 }
 
 ///|
@@ -95,6 +103,7 @@ fn split_lines(
   ends : Map[Int32, EquationEnd],
   shapes : Map[Int32, EquationShape],
   sizes : Map[Int32, Double],
+  rooms : Array[Room],
 ) -> Array[Line] {
   let lines : Array[Line] = []
   let places = item_places(items, rules, ends, shapes)
@@ -136,6 +145,8 @@ fn split_lines(
           x0: item.x,
           x1: item.x + item.width,
           y: places[i].bind(p => p.baseline).unwrap_or(item.y),
+          marks: [],
+          spacing: [],
         })
       }
     }
@@ -191,6 +202,61 @@ fn split_lines(
       }
     }
     line.y = baseline(line, rules)
+  }
+  // A hidden piece is on the line of its equation, wherever it is in it (a
+  // numerator, a limit). Of an equation of several rows, it is on the row
+  // whose baseline it spans (a fraction, a matrix), or else the row whose
+  // baseline is near its own: within half an em, as a script's are, while
+  // rows are more than an em apart. A row that is all hidden has no line,
+  // and its pieces are on none. A piece of an inline equation is on the
+  // line whose baseline is within an em of its own: its bottom may be its
+  // baseline (`layout_equation_inline` trims its descent), and the line's
+  // baseline a glyph's below it (a fraction alone), while lines are more
+  // than an em apart. A piece with no glyph of its own (hidden) is on its
+  // line too, whatever the line holds.
+  for room in rooms {
+    let holding = lines.filter(line => {
+      !room.hidden ||
+      line.items.iter().any(i => i.ctx.equation == room.equation)
+    })
+    let mut best : Line? = None
+    for line in holding {
+      let size = line.items.fold(init=0.0, (m, i) => {
+        if i.ctx.equation == room.equation || !room.hidden {
+          @cmp.maximum(m, i.size)
+        } else {
+          m
+        }
+      })
+      let distance = (y : Double) => {
+        if room.top < y && y < room.bottom {
+          0.0
+        } else {
+          (y - room.y).abs()
+        }
+      }
+      let near = if room.hidden {
+        holding.length() == 1 || distance(line.y) <= size / 2.0
+      } else {
+        distance(line.y) <= size
+      }
+      if near &&
+        (match best {
+          Some(b) => distance(line.y) < distance(b.y)
+          None => true
+        }) {
+        best = Some(line)
+      }
+    }
+    guard best is Some(line) else { continue }
+    line.marks.push((room.equation, { left: room.x0, right: room.x1, }))
+    line.x0 = @cmp.minimum(line.x0, room.x0)
+    line.x1 = @cmp.maximum(line.x1, room.x1)
+    if room.after is Some(after) {
+      line.spacing.push((room.equation, after))
+    }
+  }
+  for line in lines {
     line.rtl = directions(line.items, base_rtl)
     line.logical = reading_order(line.items, line.rtl, base_rtl)
   }
@@ -261,6 +327,15 @@ fn continues_line(
   let item = items[i]
   let size = line.items.fold(init=item.size, (m, i) => @cmp.maximum(m, i.size))
   let equation = item.ctx.equation
+  let before = items[i - 1]
+  // Layout's rows of a broken equation are lines of their own.
+  if equation != 0 &&
+    before.ctx.equation == equation &&
+    before.ctx.row >= 0 &&
+    item.ctx.row >= 0 &&
+    before.ctx.row != item.ctx.row {
+    return false
+  }
   // An inline equation of several rows or an equation array is one line;
   // a display equation's rows are lines of their own. (The item before
   // is on the line.)
@@ -864,17 +939,49 @@ fn Line::extent(self : Line) -> Extent {
   }
   // Right-to-left text hangs at its start, on the left; left-to-right text
   // at its end, on the right.
-  let x0 = if self.rtl[first] {
-    self.x0 + hang(self.items[first], from_end=false)
-  } else {
-    self.x0
-  }
+  let (a, b) = (self.items[first], self.items[last])
+  let x0 = if self.rtl[first] { a.x + hang(a, from_end=false) } else { a.x }
   let x1 = if self.rtl[last] {
-    self.x1
+    b.x + b.width
   } else {
-    self.x1 - hang(self.items[last], from_end=true)
+    b.x + b.width - hang(b, from_end=true)
   }
-  { left: x0, right: x1, }
+  self.marks.fold(init={ left: x0, right: x1, }, (e, mark) => {
+    left: @cmp.minimum(e.left, mark.1.left),
+    right: @cmp.maximum(e.right, mark.1.right),
+  })
+}
+
+///|
+/// The gap between two items next to each other on the line, `a` left of
+/// `b`, from where `a`'s text ends (`right`) to where `b`'s starts
+/// (`left`). The room that an equation takes and draws nothing in is the
+/// equation's.
+fn Line::gap(
+  self : Line,
+  a : Item,
+  right : Double,
+  b : Item,
+  left : Double,
+) -> Double {
+  let mut right = right
+  let mut left = left
+  if a.ctx.equation != b.ctx.equation {
+    for mark in [..self.marks, ..self.spacing] {
+      let (equation, extent) = mark
+      if equation == a.ctx.equation &&
+        extent.right > right &&
+        extent.left < left {
+        right = extent.right
+      }
+      if equation == b.ctx.equation &&
+        extent.left < left &&
+        extent.right > right {
+        left = extent.left
+      }
+    }
+  }
+  left - right
 }
 
 ///|
@@ -885,12 +992,24 @@ fn Line::extent_without(self : Line, skip : (Item) -> Bool) -> Extent {
   guard kept.length() < self.items.length() && !kept.is_empty() else {
     return self.extent()
   }
-  kept.fold(init={ left: @double.infinity, right: -@double.infinity, }, (
-    e,
-    item,
-  ) => {
-    left: @cmp.minimum(e.left, item.x),
-    right: @cmp.maximum(e.right, item.x + item.width),
+  let extent = kept.fold(
+    init=Extent::{ left: @double.infinity, right: -@double.infinity, },
+    (e, item) => {
+      left: @cmp.minimum(e.left, item.x),
+      right: @cmp.maximum(e.right, item.x + item.width),
+    },
+  )
+  // The room of the hidden pieces of the equations kept.
+  self.marks.fold(init=extent, (e, mark) => {
+    let (equation, room) = mark
+    if kept.iter().any(i => i.ctx.equation == equation) {
+      {
+        left: @cmp.minimum(e.left, room.left),
+        right: @cmp.maximum(e.right, room.right),
+      }
+    } else {
+      e
+    }
   })
 }
 
@@ -1064,7 +1183,8 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
     let (a, b) = (line.items[i - 1], line.items[i])
     // A list item's label stays with its text, whatever the indent.
     // An image between them is in the text (see `image_gap`).
-    let apart = left(b) - right(a) > gap_apart * @cmp.maximum(a.size, b.size) &&
+    let apart = line.gap(a, right(a), b, left(b)) >
+      gap_apart * @cmp.maximum(a.size, b.size) &&
       image_gap(unit.holes, line, a, b) is None &&
       (b.ctx.equation == 0 || b.ctx.equation != a.ctx.equation) &&
       !(a.ctx.label || b.ctx.label)
@@ -1081,6 +1201,10 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
     // line's do. It is on a baseline of its own: text can be raised, and a
     // display equation set apart from its number is centred on it.
     let display = items.iter().all(i => i.ctx.display)
+    // It takes the rooms of its own equations only.
+    let own = (equation : Int32) => {
+      items.iter().any(i => i.ctx.equation == equation)
+    }
     // The line's items are its own: reading them moves them
     // (`linear_stacks`), the unit's stay as drawn.
     let piece : Line = {
@@ -1091,6 +1215,8 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       x1: items.fold(init=items[0].x + items[0].width, (m, i) => {
         @cmp.maximum(m, i.x + i.width)
       }),
+      marks: line.marks.filter(mark => own(mark.0)),
+      spacing: line.spacing.filter(mark => own(mark.0)),
       y: 0.0,
       ends: Map([]),
       bases: Map([]),
@@ -1106,11 +1232,16 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
         piece.bases[item.ctx.equation] = y
       }
     }
+    for mark in piece.marks {
+      piece.x0 = @cmp.minimum(piece.x0, mark.1.left)
+      piece.x1 = @cmp.maximum(piece.x1, mark.1.right)
+    }
     piece.y = baseline(piece, unit.rules)
     piece.logical = reading_order(items, piece.rtl, unit.rtl)
     {
       ..unit,
       items,
+      rooms: unit.rooms.filter(room => own(room.equation)),
       lines: [piece],
       par: None,
       // A display equation keeps its column; its number hugs its text.
@@ -1283,12 +1414,13 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
     } else {
       left
     }
-    let spaced = left - right > space_gap * @cmp.maximum(a.size, b.size) &&
+    let gap = self.gap(a, right, b, left)
+    let spaced = gap > space_gap * @cmp.maximum(a.size, b.size) &&
       !(repeated(i) && (repeated(i - 1) || repeated(i + 1))) &&
       !a.text.has_suffix(" ") &&
       !b.text.has_prefix(" ")
     if spaced {
-      Some(left - right)
+      Some(gap)
     } else {
       None
     }

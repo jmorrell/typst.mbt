@@ -152,9 +152,34 @@ pub fn Frame::kind(self : Frame) -> FrameKind {
 }
 
 ///|
-/// Whether the frame contains no items.
+/// Whether the frame contains no items. Marks count for nothing
+/// ([Frame::content_len]).
 pub fn Frame::is_empty(self : Frame) -> Bool {
-  self.items.is_empty()
+  // From the end: what was pushed last is content more often than not, so
+  // marks before it are not scanned again for each push.
+  for i = self.items.length() - 1; i >= 0; i = i - 1 {
+    if !(self.items[i].1 is Mark(_)) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// How many items the frame has, but its marks, counted up to `limit`:
+/// layout decides by it as upstream does by the number of items, so marks
+/// change no decision ([Mark]).
+pub fn Frame::content_len(self : Frame, limit? : Int32) -> Int32 {
+  let mut n = 0
+  for entry in self.items {
+    if !(entry.1 is Mark(_)) {
+      n += 1
+      if limit is Some(limit) && n >= limit {
+        break
+      }
+    }
+  }
+  n
 }
 
 ///|
@@ -347,8 +372,9 @@ pub fn Frame::retain(self : Frame, filter : (FrameItem) -> Bool) -> Unit {
 ///|
 /// Whether the given frame should be inlined.
 fn Frame::should_inline(self : Frame, frame : Frame) -> Bool {
-  // We do not inline big frames and hard frames.
-  frame.kind().is_soft() && (self.items.is_empty() || frame.items.length() <= 5)
+  // We do not inline big frames and hard frames. The small frame is tested
+  // first: a frame of marks only would be scanned whole for each push.
+  frame.kind().is_soft() && (frame.content_len(limit=6) <= 5 || self.is_empty())
 }
 
 ///|
@@ -459,6 +485,9 @@ pub fn Frame::translate_visual(self : Frame, offset : Point) -> Unit {
 
 ///|
 /// Hide all content in the frame, but keep metadata.
+///
+/// Marks are kept but those of hidden content: what is hidden now takes the
+/// room of the whole frame (`Mark::Hidden`, pushed by `modify_frame`).
 pub fn Frame::hide(self : Frame) -> Unit {
   self.retain(item => {
     match item {
@@ -466,7 +495,7 @@ pub fn Frame::hide(self : Frame) -> Unit {
         group.frame.hide()
         !group.frame.is_empty()
       }
-      Tag(_) => true
+      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _)) => true
       _ => false
     }
   })
@@ -486,6 +515,50 @@ pub fn Frame::fill(self : Frame, fill : Paint) -> Unit {
 pub fn Frame::transform(self : Frame, transform : Transform) -> Unit {
   if !self.is_empty() {
     self.group(g => g.transform = transform)
+  } else {
+    self.transform_marks(transform)
+  }
+}
+
+///|
+/// Transform the marks of a frame that has nothing else to group (not
+/// upstream; see [Mark]): a hidden room becomes the box around it.
+fn Frame::transform_marks(self : Frame, ts : Transform) -> Unit {
+  guard !ts.is_identity() && self.items.iter().any(entry => entry.1 is Mark(_)) else {
+    return
+  }
+  let items = self.make_mut()
+  for i, entry in items {
+    let (pos, item) = entry
+    items[i] = match item {
+      Mark(Hidden(size, baseline) | InlineEquation(size, baseline, _) as mark) => {
+        let corners = [
+          pos,
+          pos + Point::with_x(size.x),
+          pos + Point::with_y(size.y),
+          pos + Point::new(size.x, size.y),
+        ].map(p => p.transform(ts))
+        let min = corners.fold(init=corners[0], (a, p) => a.min(p))
+        let max = corners.fold(init=corners[0], (a, p) => a.max(p))
+        let box = Axes::new(max.x - min.x, max.y - min.y)
+        // The baseline stays where it is unless the frame turns.
+        let baseline = if ts.kx.is_zero() && ts.ky.is_zero() {
+          (pos + Point::with_y(baseline)).transform(ts).y - min.y
+        } else {
+          box.y
+        }
+        let mark : Mark = match mark {
+          InlineEquation(_, _, after) => {
+            // Spacing runs along the x-axis.
+            let scale = (ts.sx.get() * ts.sx.get() + ts.ky.get() * ts.ky.get()).sqrt()
+            InlineEquation(box, baseline, after.times(scale))
+          }
+          _ => Hidden(box, baseline)
+        }
+        (min, Mark(mark))
+      }
+      item => (pos.transform(ts), item)
+    }
   }
 }
 
@@ -604,12 +677,43 @@ pub fn Frame::mark_line(self : Frame, y : Abs) -> Unit {
 
 ///|
 /// Structural equality (upstream derives `PartialEq` through `Hash`-based
-/// `LazyHash` comparison of the items).
+/// `LazyHash` comparison of the items). Marks are left out, as from the
+/// fingerprint (not upstream; see [Mark]): frames that upstream's are equal
+/// are, so that layout compares paints and strokes as upstream does.
 pub impl Eq for Frame with fn equal(self, other) {
   self.size == other.size &&
   self.baseline == other.baseline &&
   self.kind == other.kind &&
-  (physical_equal(self.items, other.items) || self.items == other.items)
+  (
+    physical_equal(self.items, other.items) ||
+    content_equal(self.items, other.items)
+  )
+}
+
+///|
+/// Whether two lists of items are equal but for their marks.
+fn content_equal(
+  a : Array[(Point, FrameItem)],
+  b : Array[(Point, FrameItem)],
+) -> Bool {
+  let mut i = 0
+  let mut j = 0
+  while true {
+    while i < a.length() && a[i].1 is Mark(_) {
+      i += 1
+    }
+    while j < b.length() && b[j].1 is Mark(_) {
+      j += 1
+    }
+    match (i < a.length(), j < b.length()) {
+      (false, false) => return true
+      (true, true) => if a[i] != b[j] { return false }
+      _ => return false
+    }
+    i += 1
+    j += 1
+  }
+  true
 }
 
 ///|
@@ -664,6 +768,60 @@ pub(all) enum FrameItem {
   Link(Destination, Axes[Abs])
   /// An introspectable element that produced something within this frame.
   Tag(Tag)
+  /// Structure that layout states for exporters (not upstream; see [Mark]).
+  Mark(Mark)
+}
+
+///|
+/// Structure that layout states for exporters, where it builds it, so that
+/// an exporter that needs it (PPTX) does not infer it from the glyphs (not
+/// upstream).
+///
+/// A mark draws nothing, is not introspectable and counts for nothing in
+/// layout: a frame inlines, groups and tests empty as if its marks were not
+/// there ([Frame::content_len]), so an exporter that ignores marks sees
+/// upstream's frames. A frame's fingerprint leaves them out, so the
+/// identities derived from it (locations) are upstream's. Marks are frame
+/// data, cached and replayed with the frames. Where layout drops a frame
+/// as empty, its marks go with it.
+#derive(Eq)
+pub(all) enum Mark {
+  /// The start of what layout laid out for a purpose. The next `End` of
+  /// the kind at the same level of the same frame ends it: the items
+  /// between are what it laid out for it, in its frame or in groups.
+  Start(MarkKind)
+  /// The end of the last `Start` of the kind.
+  End(MarkKind)
+  /// Content of this size and baseline (from its top) was laid out here,
+  /// with its top left corner at the mark, and hidden (`HideElem`): it
+  /// takes its room and shows nothing. Hidden glyphs leave no other trace
+  /// in the frame. What is hidden in it has no mark of its own
+  /// ([Frame::hide]).
+  Hidden(Axes[Abs], Abs)
+  /// A piece of an inline equation that layout gives its line, of this
+  /// size and baseline (from its top), with its top left corner at the
+  /// mark (`layout_equation_inline`): the room the equation takes there,
+  /// with the spacing at its ends, which draws nothing. Then the spacing
+  /// after it that layout gives the paragraph as an item of its own (after
+  /// an operator, where a line may break), which a line's end trims.
+  InlineEquation(Axes[Abs], Abs, Abs)
+}
+
+///|
+/// What a pair of marks encloses.
+#derive(Eq)
+pub(all) enum MarkKind {
+  /// The number of a numbered equation, laid out apart and added after the
+  /// equation's content in each region (`add_equation_number`).
+  EquationNumber
+  /// The part of a display equation broken across regions that one region
+  /// holds (`layout_equation_block`): its rows from `first` to before
+  /// `end`, of `rows` in all, counted from zero where layout breaks the
+  /// equation into rows.
+  EquationPart(first~ : Int32, end~ : Int32, rows~ : Int32)
+  /// A row of a display equation broken across regions, by its index among
+  /// the equation's rows (`layout_equation_block`).
+  EquationRow(Int32)
 }
 
 ///|

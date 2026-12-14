@@ -35,6 +35,11 @@ priv struct Block {
   /// a line, is on the line before.
   mut end : (Region, @library.Point)?
   children : Array[Child]
+  /// The room that layout marks in the block, with its size: what it hid
+  /// (`@library.Mark::Hidden`) and the pieces of an inline equation
+  /// (`@library.Mark::InlineEquation`). It draws nothing, so it is no
+  /// child.
+  marks : Array[Placed]
 }
 
 ///|
@@ -173,6 +178,9 @@ priv enum BlockKind {
   Image
   /// An equation; `true` if it is a block.
   Equation(Bool)
+  /// What layout marks (`@library.Mark::Start`): an equation's number, or
+  /// the part of a broken equation that a region holds.
+  Marked(@library.MarkKind)
   Table
   /// A table cell; `true` for a repeated header or footer cell, which a
   /// slide shows again.
@@ -242,6 +250,7 @@ fn Block::new(kind : BlockKind, elem : @library.Content?) -> Block {
     start_at: @library.Point::zero(),
     end: None,
     children: [],
+    marks: [],
   }
 }
 
@@ -252,6 +261,25 @@ fn Block::span(self : Block) -> @syntax.Span {
     Some(elem) => elem.span()
     None => @syntax.Span::detached()
   }
+}
+
+///|
+/// The numbers in an equation (`@library.MarkKind::EquationNumber`), which
+/// are not part of it: what they draw is drawn as outside it.
+fn Block::numbers(self : Block) -> Array[Block] {
+  let out = []
+  fn go(block : Block) {
+    for child in block.children {
+      match child {
+        Sub({ kind: Marked(EquationNumber), .. } as number) => out.push(number)
+        Sub(sub) => go(sub)
+        Leaf(_) => ()
+      }
+    }
+  }
+
+  go(self)
+  out
 }
 
 ///|
@@ -267,5 +295,6 @@ fn Block::continuation(self : Block, start : Region?) -> Block {
     start_at: @library.Point::zero(),
     end: None,
     children: [],
+    marks: [],
   }
 }

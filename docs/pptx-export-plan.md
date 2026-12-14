@@ -1059,8 +1059,75 @@ XML.
     structure for (`box`, `context`, images), keeps the equation as text
     (linearised runs, §3.2) with a warning; so do warnings for what OMML
     leaves out only when the equation is OMML. A numbered equation's
-    number is the text whose glyphs come from none of the equation's
-    content: it stays text beside the equation.
+    number is not part of it: layout lays the number out apart and adds
+    it after the content in each region (`add_equation_number`), and
+    marks it there (`Mark::Start(EquationNumber)` … `Mark::End`, see
+    [export marks](export-marks.md)). The walker makes the marked items an
+    `EquationNumber` block. Nothing is inferred from spans, characters or
+    places, so show rules, `context`, numbering functions of any kind and
+    rebuilt equations (touying) make no difference. The number is a
+    paragraph of its own whose box hugs it, beside an equation of several
+    lines, in a heading, in a grid cell or laid out as a block too. An
+    equation in a number (a numbering may give one) stays an inline
+    equation; what a number draws (a box's fill) is drawn, and what it
+    hides is not the equation's.
+  - A display equation broken across regions (columns, pages) is an
+    equation in each, where Typst lays out its part: layout marks the rows
+    each region holds of all its rows (`Mark::Start(EquationPart(..))`),
+    and each part is the formula of those lines, with its number if it
+    has one, in a heading too. The lines are the reader's only if they are
+    as many as layout's rows (a line break at the end makes none, after
+    spaces, weak spacing and what layout ignores, and an element that is
+    no piece of the formula keeps its row), and each line draws what
+    layout's row draws (`rows_drawn`): layout marks each row of a broken
+    equation (`Mark::Start(EquationRow(..))`), and what each draws, on
+    every page, is known before the pages are planned (`equation_rows`).
+    Otherwise the equation is text. The count is not enough: layout may
+    break where the reader does not (a fence around a line break, an
+    equation in it), and with as many rows one region could show another's,
+    whatever its source (a `let`, an operator's name). Every line must
+    tell: one that holds what the reader cannot read may break where the
+    reader does not (`context`), so the whole equation is text; its rows
+    stay lines of their own, as layout marks them. A part
+    that draws nothing but what PowerPoint cannot hold is told, and what draws nothing (hidden) tells nothing. An
+    equation that draws no text has nothing to be placed by, and is told. A tag that spans a line break
+    (touying's `#hide`) goes on in the next part, and the number takes
+    nothing from it, nor from an equation in it.
+  - `hide` in an equation is a phantom (`m:phant` with `m:show` off),
+    which takes the room Typst lays the hidden piece out in and shows
+    nothing: touying hides what a later subslide shows this way. Typst
+    keeps a hidden piece's items in their row, so each is a phantom of its
+    own, spaced by its class, with its size inside (`script(#hide[..])`
+    and `#hide[$script(..)$]` are alike). Neighbouring ones are one
+    `m:phant`, in which PowerPoint spaces operators as Typst does in the
+    row (a phantom each, an `=` alone, loses its spacing). Alignment
+    points and line breaks in it still align and break, and a hidden
+    operator takes the hidden start of its operand. A hidden base is a
+    group (its tags are items too), which has no limits: its attachments
+    are scripts. Limits are judged from the top and bottom attachments
+    that are all shown and whose corner is free (a top one also when it
+    joins primes there). Hidden glyphs are not in the frame; layout marks
+    each hidden frame with its size and baseline (`Mark::Hidden`), so the
+    room is known glyph by glyph, on each line a break splits it into.
+    It is that of the equation's line (`Line::marks`), wherever in it the
+    piece is (a numerator, a limit), or, of an equation of several rows,
+    of the row whose baseline it spans, or else of the row within half an
+    em (a hidden limit farther from its row is on none). So no space stands for it beside an
+    inline equation, and a display equation is centred with it, and with
+    rows that are all hidden, which have no line. The room is the
+    equation's whichever paragraph its text goes to, and only where
+    PowerPoint shows it as an equation. The fallback leaves out what is
+    hidden, and the operators and separators of hidden scripts, indices
+    and lines. Spacing at an inline equation's ends, shown or hidden, is
+    in the equation: layout marks each piece it gives a line, with that
+    spacing and the spacing after it that the paragraph holds as an item
+    of its own (after an operator; `Mark::InlineEquation`), and no space
+    beside it, nor one for a picture beside it, stands for it again.
+    Known limit: the paragraph merges weak spacing after an operator to
+    the widest (`$x=#h(1em)#h(1em)$`), and the formula holds both. The piece bounds the line
+    too, so spacing at a paragraph's start is no indent, with or without
+    a glyph on the baseline (a fraction alone). Known limit: the boxes take the room's width, not yet
+    its height, which the marks also give.
   - Inline equations are one `MathContent` piece in the paragraph, where
     their first item is; a break that layout made inside one is
     PowerPoint's to make. Its size is that of its text
@@ -1370,7 +1437,8 @@ cannot hide anything.
   `a:buAutoNum`, rendered per scheme. Numbers continue per level of a text
   body while the scheme and its `startAt` stay the same. A shallower or an
   unnumbered paragraph, an empty one included, restarts them. It skips the
-  `mc:Fallback` of equations, nested or empty ones included. Mathematical
+  `mc:Fallback` of equations, nested or empty ones included, and phantoms
+  with `m:show` off, which show nothing. Mathematical
   alphanumerics count as their plain letters.
 - The lints that are implemented:
   - unique shape ids, the slide tree's own included, outside equation
@@ -1500,6 +1568,10 @@ repository.
   24, and the `lines` fixture records them: 22 of 36 pages pass. The
   rest are PowerPoint's own math layout and the limits of whole points;
   `tests/pptx/README.md` lists them.
+  The touying decks of the corpus run through it too, in fonts PowerPoint
+  has: 186 of 354 pages passed at first. They found numbered and paused
+  equations in touying falling back to text (fixed); what remains is
+  mostly the hyperlink colour of outlines and navigation (§3.4).
 - **Merged subslides:** the merged slide must match the last page of its run,
   and the plan's builds are snapshot-tested (`present_wbtest.mbt`). That
   each click shows what the matching page shows is checked by hand in a

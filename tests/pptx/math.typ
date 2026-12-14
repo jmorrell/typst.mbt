@@ -8,3 +8,8 @@ $ f(x) = cases(x "if" x > 0, -x "otherwise") $
 $ lim_(x -> 0) (sin x)/x = 1, quad hat(x), overline(a b), arrow(v), bb(R), cal(A) $
 Sizes: $display(1/2) + script(a + b) + mat(1, 2) + script(sin) x$ and
 $ ((1/2)/3)/4 + x^(1/2) + script(a \ b) $
+
+== Numbers and hidden pieces
+#set math.equation(numbering: "(1)")
+$ a + b #hide[$+ c^2$] = d $
+$ #hide[$sum$]_(i=1)^n x_i #hide[$= 1/2$] $

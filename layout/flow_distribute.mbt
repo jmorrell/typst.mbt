@@ -103,7 +103,11 @@ fn Item::migratable(self : Item) -> Bool {
     Tag(_) => true
     Frame(frame, _) =>
       frame.size().is_zero_size() &&
-      frame.items().iter().all(entry => entry.1 is (Link(_, _) | Tag(_)))
+      // Marks count for nothing (`@library.Mark`).
+      frame
+      .items()
+      .iter()
+      .all(entry => entry.1 is (Link(_, _) | Tag(_) | Mark(_)))
     Placed(_, placed) => !placed.float
     _ => false
   }
