@@ -128,7 +128,7 @@ fn libm_scalbn(x : Double, n : Int32) -> Double {
 ///                                2 - c(r)
 ///
 ///   3. Scale back to obtain exp(x): exp(x) = 2^k * exp(r)
-fn libm_exp(x : Double) -> Double {
+pub fn exp(x : Double) -> Double {
   let x1p1023 = LIBM_X1P1023.reinterpret_as_double() // 0x1p1023 === 2 ^ 1023
   let mut x = x
   let mut hx = libm_high_word(x)
@@ -214,7 +214,7 @@ fn libm_exp(x : Double) -> Double {
 ///   Note that the range of i is +-TBLSIZE/2, so we actually index the tables
 ///   by i0 = i + TBLSIZE/2.  For cache efficiency, exp2t[] and eps[] are
 ///   virtual tables, interleaved in the real table tbl[].
-fn libm_exp2(x : Double) -> Double {
+pub fn exp2(x : Double) -> Double {
   let tblsize = 256U
   let redux = 0x4338000000000000UL.reinterpret_as_double() / 256.0
   let p1 = 0x3fe62e42fefa39efUL.reinterpret_as_double()
@@ -308,7 +308,7 @@ let libm_p10 : ReadOnlyArray[Double] = [
 
 ///|
 /// `libm::exp10`: 10 raised to the power of `x`.
-fn libm_exp10(x : Double) -> Double {
+pub fn exp10(x : Double) -> Double {
   let ln10 = 3.32192809488736234787031942948939
   let (y, n) = libm_modf(x)
   let u = n.reinterpret_as_uint64()
@@ -317,16 +317,16 @@ fn libm_exp10(x : Double) -> Double {
     if y == 0.0 {
       return libm_p10[n.to_int() + 15]
     }
-    let y = libm_exp2(ln10 * y)
+    let y = exp2(ln10 * y)
     return y * libm_p10[n.to_int() + 15]
   }
-  libm_pow(10.0, x)
+  pow(10.0, x)
 }
 
 ///|
 /// `libm::expm1`: `exp(x) - 1`, accurate even for small values of `x`
 /// (origin: FreeBSD /usr/src/lib/msun/src/s_expm1.c).
-fn libm_expm1(x : Double) -> Double {
+pub fn expm1(x : Double) -> Double {
   let o_threshold = 7.09782712893383973096e+02 // 0x40862E42, 0xFEFA39EF
   // Scaled Q's: Qn_here = 2**n * Qn_above, for R(2*z) where z = hxs = x*x/2:
   let q1 = -3.33333333333331316428e-02 // BFA11111 111110F4
@@ -437,5 +437,5 @@ fn libm_expo2(x : Double) -> Double {
   // note that k is odd and scale*scale overflows
   let scale = ((0x3ff + k / 2).to_uint64() << 52).reinterpret_as_double()
   // exp(x - k ln2) * 2**(k-1)
-  libm_exp(x - kln2) * scale * scale
+  exp(x - kln2) * scale * scale
 }

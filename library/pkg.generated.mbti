@@ -1375,6 +1375,7 @@ pub fn layout_memo_entries() -> Int32
 
 pub fn leq(Value, Value) -> Value raise HintedError
 
+#deprecated
 pub fn libm_erf(Double) -> Double
 
 pub fn limits_elem() -> Element

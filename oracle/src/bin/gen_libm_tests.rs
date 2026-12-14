@@ -1,6 +1,6 @@
-//! Generates `library/libm_cases_wbtest.mbt`: differential tests for the
+//! Generates `libm/libm_cases_wbtest.mbt`: differential tests for the
 //! MoonBit ports of the `libm` crate's `f64` functions that upstream Typst
-//! calls (`library/libm*.mbt`: `calc.exp`/`pow`/`root`/`log`/..., the
+//! calls (`libm/`: `calc.exp`/`pow`/`root`/`log`/..., the
 //! hyperbolic functions, `Angle::sin`/`cos`/`tan`/`asin`/`acos`/`atan`/
 //! `atan2`, `calc.erf` and `round_with_precision`'s `exp10`), with expected
 //! results produced by the real crate.
@@ -18,13 +18,13 @@
 //! * sweeps: pseudo-random arguments drawn from binary-exponent ranges. The
 //!   arguments are not stored: both sides regenerate them with the same
 //!   SplitMix64 generator (`sample` here, `libm_test_sample` in
-//!   `library/libm_wbtest.mbt`); only the hash of the results is recorded.
+//!   `libm/libm_wbtest.mbt`); only the hash of the results is recorded.
 //! * grids: regular grids (`i / 16` for the unary functions, quarter steps
 //!   and `x^(1/n)` for `pow`), also recorded as a hash.
 //!
 //! Usage (from `oracle/`, so that `rust-toolchain.toml` applies):
 //!   cargo run --release --offline --bin gen_libm_tests \
-//!     > ../library/libm_cases_wbtest.mbt && (cd .. && moon fmt)
+//!     > ../libm/libm_cases_wbtest.mbt && (cd .. && moon fmt)
 //! Debugging: `... --bin gen_libm_tests -- --tsv` writes every case in full
 //! as `name \t x [\t y] \t result` (16 hex digits of `f64::to_bits`), so a
 //! hash mismatch can be located.

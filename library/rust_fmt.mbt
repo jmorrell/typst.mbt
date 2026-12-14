@@ -29,7 +29,7 @@ pub fn rust_round(x : Double) -> Double {
 /// `libm::exp10` of an integer (`round_with_precision`; exact for
 /// `|n| < 16`, `libm::pow(10.0, n)` beyond).
 pub fn exp10(n : Int32) -> Double {
-  libm_exp10(n.to_double())
+  @libm.exp10(n.to_double())
 }
 
 ///|

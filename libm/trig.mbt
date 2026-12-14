@@ -6,8 +6,8 @@
 // `moonbitlang/core` differs from musl in the argument reduction and the
 // cosine kernel; both deviate in the last place for some arguments, which is
 // visible e.g. in hash-derived SVG IDs. The other `libm` functions upstream
-// calls are in `libm_exp.mbt`, `libm_log.mbt`, `libm_pow.mbt`,
-// `libm_hyperbolic.mbt`, `libm_inv_trig.mbt` and `libm.mbt` (`erf`); all are
+// calls are in `exp.mbt`, `log.mbt`, `pow.mbt`,
+// `hyperbolic.mbt`, `inv_trig.mbt` and `erf.mbt`; all are
 // checked against the crate by `libm_wbtest.mbt`.
 //
 // The reduction of huge arguments (`rem_pio2_large`) is the fdlibm
@@ -205,7 +205,7 @@ fn libm_k_cos(x : Double, y : Double) -> Double {
 
 ///|
 /// `libm::sin`.
-fn libm_sin(x : Double) -> Double {
+pub fn sin(x : Double) -> Double {
   let ix = libm_high_word(x) & 0x7fffffff
   // |x| ~< pi/4
   if ix <= 0x3fe921fb {
@@ -231,7 +231,7 @@ fn libm_sin(x : Double) -> Double {
 
 ///|
 /// `libm::cos`.
-fn libm_cos(x : Double) -> Double {
+pub fn cos(x : Double) -> Double {
   let ix = libm_high_word(x) & 0x7fffffff
   // |x| ~< pi/4
   if ix <= 0x3fe921fb {
@@ -351,7 +351,7 @@ fn libm_k_tan(x : Double, y : Double, odd : Int32) -> Double {
 
 ///|
 /// `libm::tan`.
-fn libm_tan(x : Double) -> Double {
+pub fn tan(x : Double) -> Double {
   let ix = libm_high_word(x) & 0x7fffffff
   // |x| ~< pi/4
   if ix <= 0x3fe921fb {
