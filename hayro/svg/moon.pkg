@@ -1,13 +1,12 @@
 import {
+  "moonbitlang/typst/internal/rust_fmt",
   "moonbitlang/typst/hayro/syntax" @hayro_syntax,
   "moonbitlang/typst/hayro/interpret",
   "moonbitlang/typst/kurbo",
   "moonbitlang/typst/xmlwriter",
   "moonbitlang/typst/codecs",
   "moonbitlang/x/codec/base64",
-  "moonbitlang/core/bigint",
   "moonbitlang/core/cmp",
-  "moonbitlang/core/math",
 }
 
 import {
