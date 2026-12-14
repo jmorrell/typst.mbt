@@ -1260,6 +1260,26 @@ test "a link to a page after the selection goes nowhere" {
 }
 
 ///|
+test "an equation broken across pages is told by all its rows" {
+  // Its rows on pages left out still tell which lines the selected page
+  // holds: the part there is an equation.
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 200pt, height: 40pt, margin: 10pt)
+      #|#show math.equation: set block(breakable: true)
+      #|$ a + b \ c + d $
+    ),
+    options=@pptx.PptxOptions::new(
+      pages=@library.PageRanges([{ start: Some(1), end: Some(1), }]),
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  inspect(deck.slide_count(), content="1")
+  inspect(slide_xml(deck, 0).contains("m:oMath"), content="true")
+  inspect(warnings.iter().any(w => w.contains("which lines")), content="false")
+}
+
+///|
 test "a selection of no pages" {
   // A deck without slides, which PowerPoint opens, as `--pages` past the
   // end exports no images for PNG.
@@ -1391,10 +1411,12 @@ test "the space above a display equation is the space after the paragraph above"
 
 ///|
 test "text in an equation's scripts is set at their size" {
-  // PowerPoint scales math by TeX's styles (Cambria Math: 73% and 60%),
-  // but not normal text, which is written at the size of the math beside
-  // it: smaller in scripts, inline fractions and a root's degree; not in a
-  // display fraction or a matrix, which PowerPoint does not scale.
+  // Normal text is written at the size Typst sets it, which PowerPoint
+  // keeps: smaller in scripts, inline fractions, a root's degree and an
+  // inline matrix's cells; not in a display fraction. Typst scales by its
+  // math font's factors, New Computer Modern Math's 70% and 50%;
+  // PowerPoint scales math, not text, by Cambria Math's 73% and 60%, so
+  // levels match Typst's, not point sizes.
   let (deck, _, _) = export_markup(
     (
       #|#set text(size: 20pt)
@@ -1421,12 +1443,12 @@ test "text in an equation's scripts is set at their size" {
     sizes.join("\n"),
     content=(
       #|x 2000
-      #|max 1460
+      #|max 1400
       #|x 2000
-      #|max 1200
-      #|p 1460
-      #|r 1200
-      #|m 2000
+      #|max 1000
+      #|p 1400
+      #|r 1000
+      #|m 1400
       #|q 2000
     ),
   )

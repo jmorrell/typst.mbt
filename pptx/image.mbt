@@ -57,7 +57,21 @@ fn collect_pictures(
 ) -> Unit {
   for child in block.children {
     match child {
-      Sub({ kind: Equation(_), .. }) => ()
+      // Only an equation's numbers hold pictures of their own.
+      Sub({ kind: Equation(_), .. } as equation) => {
+        let within = within.enter(equation, links)
+        for number in equation.numbers() {
+          collect_pictures(
+            number,
+            within.enter(number, links),
+            links,
+            fit,
+            media,
+            warnings,
+            out,
+          )
+        }
+      }
       Sub(sub) =>
         collect_pictures(
           sub,

@@ -417,16 +417,17 @@ fn assign_columns(
       Page => (page, true)
       Lines =>
         match unit.cell {
-          Some(cell) =>
+          Some(cell) if !unit.hug =>
             (
+              // An equation's number hugs its text (`number_unit`).
               extent_of(
                 units.filter(other => {
-                  other.cell is Some(c) && physical_equal(c, cell)
+                  !other.hug && other.cell is Some(c) && physical_equal(c, cell)
                 }),
               ),
               false,
             )
-          None => (extent_of([unit]), false)
+          _ => (extent_of([unit]), false)
         }
     }
     unit.column = column
@@ -683,16 +684,31 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       }
     })
   })
-  let starts = extents.map(e => {
+  let start_of = (e : Extent) => {
     snap(if rtl { right - e.right } else { e.left - left })
-  })
-  let ends = extents.map(e => {
+  }
+  let end_of = (e : Extent) => {
     snap(if rtl { e.left - left } else { right - e.right })
+  }
+  let starts = extents.map(start_of)
+  let ends = extents.map(end_of)
+  let shown = lines.mapi((i, line) => {
+    line.shows_break() &&
+    !(i + 1 < lines.length() && rows_apart(line, next_start(lines, i + 1)))
   })
-  let shown = lines.map(Line::shows_break)
   let stretched = lines[:n - 1].iter().any(Line::stretched)
   let centred = if lines[0].items[0].ctx.display {
-    centred_margin(starts, ends, size)
+    // Layout centres an equation with all it hides, in rows that are all
+    // hidden too, which have no line.
+    let equation = lines[0].items[0].ctx.equation
+    let hidden = unit.rooms
+      .filter(p => p.hidden && p.equation == equation)
+      .map(p => Extent::{ left: p.x0, right: p.x1, })
+    centred_margin(
+      [..starts, ..hidden.map(start_of)],
+      [..ends, ..hidden.map(end_of)],
+      size,
+    )
   } else {
     None
   }
@@ -1089,7 +1105,18 @@ fn next_start(lines : Array[Line], i : Int32) -> ArrayView[Item] {
 /// Whether PowerPoint could break after line `i` where Typst did: the
 /// text shows the break, or has a break opportunity there.
 fn can_break(lines : Array[Line], i : Int32) -> Bool {
-  lines[i].shows_break() || breakable(lines[i], next_start(lines, i + 1))
+  let next = next_start(lines, i + 1)
+  !rows_apart(lines[i], next) &&
+  (lines[i].shows_break() || breakable(lines[i], next))
+}
+
+///|
+/// Whether a line and the next are rows of an equation that is text, which
+/// break where layout's do: never by PowerPoint's wrapping.
+fn rows_apart(line : Line, next : ArrayView[Item]) -> Bool {
+  guard next is [first, ..] else { return false }
+  let end = line.logical[line.logical.length() - 1]
+  end.ctx.row >= 0 && first.ctx.row >= 0 && end.ctx.row != first.ctx.row
 }
 
 ///|
@@ -1100,6 +1127,9 @@ fn can_break(lines : Array[Line], i : Int32) -> Bool {
 /// to break.
 fn breakable(line : Line, next : ArrayView[Item]) -> Bool {
   guard next is [first, ..] else { return false }
+  if rows_apart(line, next) {
+    return false
+  }
   let end = line.logical[line.logical.length() - 1]
   if end.ctx.equation != 0 && first.ctx.equation == end.ctx.equation {
     return true
@@ -1408,19 +1438,17 @@ fn emu(pt : Double) -> Int64 {
 
 ///|
 /// The width between two items next to each other on a line when an image
-/// is between them.
+/// is between them. The room that an equation takes and draws nothing in
+/// is the equation's (`Line::gap`).
 fn image_gap(holes : Array[Hole], line : Line, a : Item, b : Item) -> Double? {
-  let (lo, hi) = if a.x <= b.x {
-    (a.x + a.width, b.x)
-  } else {
-    (b.x + b.width, a.x)
-  }
+  let (l, r) = if a.x <= b.x { (a, b) } else { (b, a) }
+  let (lo, hi) = (l.x + l.width, r.x)
   let tol = position_tolerance
   if hi - lo > tol &&
     holes
     .iter()
     .any(h => h.x0 >= lo - tol && h.x1 <= hi + tol && h.holds(line.y)) {
-    Some(hi - lo)
+    Some(line.gap(l, lo, r, hi))
   } else {
     None
   }

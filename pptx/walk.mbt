@@ -63,6 +63,16 @@ priv struct Walker {
   mut drawn : Int32
   /// The current page's `<pdfpc>` metadata, in document order.
   pdfpc : Array[@library.Value]
+  /// The blocks open in a broken equation at the end of one of its parts
+  /// or rows, by the equation's location and whether it is a row: they go
+  /// on in its next part or row (`Mark::Start(EquationPart)`,
+  /// `Mark::Start(EquationRow)`). A tag in an equation may span its line
+  /// breaks, and so the regions it is broken across.
+  between : Map[(@library.Location, Bool), Array[(@library.Location?, Block)]]
+  /// The blocks open in an equation where its number starts, for each
+  /// number open (a numbering may hold a numbered equation): they are not
+  /// the number's, and go on after it.
+  beside_number : Array[Array[(@library.Location?, Block)]]
 }
 
 ///|
@@ -76,6 +86,8 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     on_page: Map([]),
     drawn: 0,
     pdfpc: [],
+    between: Map([]),
+    beside_number: [],
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -220,6 +232,50 @@ fn Walker::visit_frame(
         }
       }
       Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
+      Mark(Start(kind)) => {
+        if kind is EquationNumber {
+          self.beside_number.push(self.set_aside())
+        }
+        let block = Block::new(Marked(kind), None)
+        block.start = Some(region)
+        block.start_at = pos
+        self.push(block)
+        if kind is (EquationPart(..) | EquationRow(_)) &&
+          self.equation() is Some((_, Some(loc))) {
+          let key = (loc, kind is EquationRow(_))
+          if self.between.get(key) is Some(open) {
+            self.between.remove(key)
+            open.each(entry => self.reopen(entry))
+          }
+        }
+      }
+      // Marks are balanced in a frame, so the block is open in the
+      // detached group we are in; tags in an equation need not be.
+      Mark(End(kind)) =>
+        for i = self.stack.length() - 1; i >= 0; i = i - 1 {
+          match self.stack[i].1.kind {
+            Marked(k) if k == kind => {
+              let open = self.stack[i + 1:].to_owned()
+              self.stack.truncate(i)
+              match kind {
+                EquationNumber =>
+                  if self.beside_number.pop() is Some(beside) {
+                    beside.each(entry => self.reopen(entry))
+                  }
+                EquationPart(..) | EquationRow(_) =>
+                  if self.equation() is Some((_, Some(loc))) {
+                    self.between[(loc, kind is EquationRow(_))] = open
+                  }
+              }
+              break
+            }
+            Detached(_) => break
+            _ => ()
+          }
+        }
+      // Room has no place in the drawing order.
+      Mark(Hidden(_, _) | InlineEquation(_, _, _)) =>
+        self.current().marks.push({ item, pos, region, order: self.drawn, })
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         self.current().children.push(
           Leaf({ item, pos, region, order: self.drawn, }),
@@ -228,6 +284,37 @@ fn Walker::visit_frame(
       }
     }
   }
+}
+
+///|
+/// The innermost open equation, or part of one, in the detached group we
+/// are in: its index in the stack and the equation's location.
+fn Walker::equation(self : Walker) -> (Int32, @library.Location?)? {
+  for i = self.stack.length() - 1; i >= 0; i = i - 1 {
+    match self.stack[i] {
+      (loc, { kind: Equation(_), .. }) => return Some((i, loc))
+      (_, { kind: Marked(EquationPart(..) | EquationRow(_)), .. }) =>
+        for j = i - 1; j >= 0; j = j - 1 {
+          match self.stack[j] {
+            (loc, { kind: Equation(_), .. }) => return Some((i, loc))
+            (_, { kind: Detached(_), .. }) => return None
+            _ => ()
+          }
+        }
+      (_, { kind: Detached(_), .. }) => return None
+      _ => ()
+    }
+  }
+  None
+}
+
+///|
+/// Take the blocks open in the innermost equation off the stack.
+fn Walker::set_aside(self : Walker) -> Array[(@library.Location?, Block)] {
+  guard self.equation() is Some((i, _)) else { return [] }
+  let open = self.stack[i + 1:].to_owned()
+  self.stack.truncate(i + 1)
+  open
 }
 
 ///|
@@ -291,6 +378,12 @@ fn Walker::close(self : Walker, loc : @library.Location) -> Unit {
   // An end tag whose start is not open (it was in content that is not on
   // a page) is ignored, as upstream does.
   guard index >= 0 else { return }
+  self.close_at(index)
+}
+
+///|
+/// Close the open block at `index` of the stack.
+fn Walker::close_at(self : Walker, index : Int32) -> Unit {
   // Close the blocks inside it too and reopen them after it.
   let inner = self.stack[index + 1:].to_owned()
   self.stack.truncate(index)
@@ -323,11 +416,13 @@ fn Walker::attach(self : Walker, block : Block, targets : Array[Block]) -> Unit 
               targets.iter().any(t => physical_equal(t, parent))
             ) => {
             parent.children.append(children)
+            parent.marks.append(detached.marks)
             targets.push(parent)
           }
           (_, Some(parent)) => {
             let continued = parent.continuation(detached.start)
             continued.children.append(children)
+            continued.marks.append(detached.marks)
             kept.push(Child::Sub(continued))
           }
           _ => kept.push(child)
@@ -354,6 +449,7 @@ fn Walker::resolve_late(self : Walker, block : Block) -> Unit {
     if sub.kind is Detached(loc) && self.by_loc.get(loc) is Some(parent) {
       let continued = parent.continuation(sub.start)
       continued.children.append(sub.children)
+      continued.marks.append(sub.marks)
       block.children[i] = Sub(continued)
     }
   }
@@ -387,7 +483,7 @@ fn Block::prune(self : Block) -> Unit {
     match child {
       Sub(sub) => {
         sub.prune()
-        !(sub.continued && sub.children.is_empty())
+        !(sub.continued && sub.children.is_empty() && sub.marks.is_empty())
       }
       Leaf(_) => true
     }

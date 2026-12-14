@@ -271,7 +271,7 @@ fn PagedIntrospectorBuilder::discover_frame(
         if dest is Location(loc) {
           self.frame_link_targets.insert(loc)
         }
-      Text(_) | Shape(_, _) | Image(_, _, _) => ()
+      Text(_) | Shape(_, _) | Image(_, _, _) | Mark(_) => ()
     }
   }
 }

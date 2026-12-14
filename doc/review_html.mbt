@@ -243,7 +243,7 @@ fn OriginTable::layer(
     let x = pos.x.to_pt()
     let y = pos.y.to_pt()
     let previous = before
-    if !(item is Tag(_)) {
+    if !(item is (Tag(_) | Mark(_))) {
       before = Option::None
     }
     match item {

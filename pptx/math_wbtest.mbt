@@ -24,14 +24,14 @@ fn equations(markup : String, fallback~ : Bool = false) -> String raise {
       for par in text.paragraphs {
         for piece in par.pieces {
           guard piece is Math(equation, style) else { continue }
-          let text = {
-            size: style.size,
-            color: style.color,
-            lang: style.lang,
-            level: TextLevel,
-          }
-          let display = equation.display && par.pieces.length() == 1
-          let omml = omml_of(equation.formula, text, display~, align=par.align)
+          let text = MathText::new(
+            size=style.size,
+            color=style.color,
+            lang=style.lang,
+            display=equation.display && par.pieces.length() == 1,
+            scales=equation.scales,
+          )
+          let omml = omml_of(equation.formula, text, align=par.align)
           out.write_string(
             if fallback {
               linear(equation.formula)
@@ -170,7 +170,8 @@ test "large operators take what follows them up to a relation" {
       (
         #|$sum_(i=0)^n i^2 = x$ $integral_0^1 f(x) dif x$ $sum a + sum b$
         #|$ sum_(i=0)^n a_i $ $ limits(integral)_0^1 x $ $ scripts(sum)_i x $
-        #|$ product = 1 $ $ union.big x $
+        #|$ product = 1 $ $ union.big x $ $ limits(sum \ )_i^n x $
+        #|$ limits(a \ \ ) $
       ),
     ),
     content=(
@@ -182,6 +183,8 @@ test "large operators take what follows them up to a relation" {
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=∑ limLoc=subSup supHide=1) sub("i") sup e("x"))))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=∏ limLoc=undOvr subHide=1 supHide=1) sub sup e) "=1"))
       #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=⋃ limLoc=undOvr subHide=1 supHide=1) sub sup e("x"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(nary(naryPr(chr=∑ limLoc=undOvr) sub("i") sup("n") e("x"))))
+      #|oMathPara(oMathParaPr(jc=center) oMath("a") oMath)
       #|
     ),
   )
@@ -234,6 +237,112 @@ test "delimiters, separators and roots" {
 }
 
 ///|
+test "arguments are set at Typst's size, where PowerPoint's differs" {
+  // PowerPoint keeps a display equation's fractions at their size, nested
+  // or in a script, and an inline one's a level smaller; it never scales a
+  // matrix's cells. Typst sets fractions and cells a level smaller below
+  // display style: `argSz` gives the difference.
+  inspect(
+    equations(
+      (
+        #|$ 1/(1 + 1/x) quad x^(1/2) quad mat(a; b) quad (mat(a; b))/2 $
+        #|$1/(1 + 1/x) quad x^(1/2) quad mat(a; b)$
+        #|$ ((1/2)/3)/4 $ $mat(1/2)$
+        #|$ 1/(script(a) + b) $ $display(1/2) + sscript(c)$
+      ),
+    ),
+    content=(
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(f(num("1") den("1+" f(num(argPr(argSz=-1) "1") den(argPr(argSz=-1) "x")))) " " sSup(e("x") sup(f(num(argPr(argSz=-1) "1") den(argPr(argSz=-1) "2")))) " " d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("a")) mr(e("b"))))) " " f(num(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "a")) mr(e(argPr(argSz=-1) "b")))))) den("2"))))
+      #|oMath(f(num("1") den("1+" f(num("1") den("x")))) " " sSup(e("x") sup(f(num("1") den("2")))) " " d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "a")) mr(e(argPr(argSz=-1) "b"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(f(num(f(num(argPr(argSz=-1) f(num(argPr(argSz=-1) "1") den(argPr(argSz=-1) "2"))) den(argPr(argSz=-1) "3"))) den("4"))))
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) f(num("1") den("2"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(f(num("1") den(box(e(argPr(argSz=-1) "a")) "+b"))))
+      #|oMath(f(num(argPr(argSz=1) "1") den(argPr(argSz=1) "2")) "+" box(e(argPr(argSz=-2) "c")))
+      #|
+    ),
+  )
+}
+
+///|
+test "hidden pieces are phantoms that take their room" {
+  // Touying hides what a later subslide shows (`#pause`). Typst lays the
+  // hidden pieces out in their row, spaced by their classes, and draws
+  // none of them; neighbouring hidden pieces are one phantom, which
+  // PowerPoint spaces as the row. A hidden base is a group, which has no
+  // limits; a hidden operator takes the hidden part of its operand. A
+  // hidden piece split by a line break counts only where it starts and
+  // ends.
+  inspect(
+    equations(
+      (
+        #|$ a = b #hide[$+ c^2$] $ $x + #hide[$1/2$]$
+        #|$ #hide[$sum$]_(i=1)^n y $ $ a #hide[$&$]= b \ c &= d $
+        #|$ a + #hide[$sum_(k=1)^n 1/k$] $ $ #hide[$sum_(k=1)^n$] 1/k $
+        #|$ #hide[#hide[$sum$]]_(i=1)^n y $ $ lim_(x #hide[$-> 0$]) f(x) $
+        #|$ a &= b #hide[$= c \ d$] &#hide[$= e$] $
+        #|$ a + #hide[$integral_0^1 sin(x) dif x$] $
+        #|$ #hide[$script(a + b)$] + script(#hide[$c + d$]) $
+        #|$ script(#hide[$sum_(k=1)^n sin x$]) + #hide[$a =$] script(#hide[$b$]) $
+        #|$ script(#hide[$display(a)$]) + attach(limits(a), b: i #hide[$=1$], tr: v) $
+        #|$ x + sscript(#hide[$sum_i^n y$]) + #hide[$sscript(sum_i^n y)$] $
+        #|$ attach(scripts(0), t: 0, tr: 2, b: i #hide[$+ 1$]) $
+        #|$ attach(scripts(0), t: i #hide[$+ 1$], b: 0, br: #math.primes(1)) $
+        #|$ x + sscript(sum_i^n #hide[$y$]) $
+        #|$ x + sscript(sum_i^n a #hide[$b$]) $
+        #|$ x + script(sum_i^n sin #hide[$x$]) $
+        #|#show math.equation.where(block: false): math.display
+        #|Text $sum_i^#hide[n] i$.
+      ),
+    ),
+    content=(
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a=b" phant(phantPr(show=0) e("+" sSup(e("c") sup("2"))))))
+      #|oMath("x+" phant(phantPr(show=0) e(f(num("1") den("2")))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr subHide=1 supHide=1) sub sup e)))) sub("i=1") sup("n")) "y"))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(eqArr(e("a" "&" "=b") e("c" "&" "=d"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a+" phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr) sub("k=1") sup("n") e(f(num("1") den("k"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr) sub("k=1") sup("n") e))) f(num("1") den("k"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(phant(phantPr(show=0) e(nary(naryPr(chr=∑ limLoc=undOvr subHide=1 supHide=1) sub sup e)))) sub("i=1") sup("n")) "y"))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(func(fName(limLow(e([sty=p]"lim") lim("x" phant(phantPr(show=0) e("→0"))))) e("f")) d(e("x"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(eqArr(e("a" "&" "=b" phant(phantPr(show=0) e("=c"))) e(phant(phantPr(show=0) e("d")) "&" phant(phantPr(show=0) e("=e"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a+" phant(phantPr(show=0) e(nary(naryPr(chr=∫ limLoc=subSup) sub("0") sup("1") e(func(fName([sty=p]"sin") e(d(e("x")))) " " [sty=p]"d" "x"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(argPr(argSz=-1) "a+b")) "+" phant(phantPr(show=0) e(argPr(argSz=-1) "c+d"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e(argPr(argSz=-1) nary(naryPr(chr=∑ limLoc=subSup) sub("k=1") sup("n") e(func(fName([sty=p]"sin") e("x")))))) "+" phant(phantPr(show=0) e("a=" box(e(argPr(argSz=-1) "b"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(phant(phantPr(show=0) e("a")) "+" sSup(e(limLow(e("a") lim("i" phant(phantPr(show=0) e("=1"))))) sup("v"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" phant(phantPr(show=0) e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("y")))) "+" phant(phantPr(show=0) e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("y"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(limUpp(e("0") lim("0"))) sub("i" phant(phantPr(show=0) e("+1"))) sup("2"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSubSup(e(limLow(e("0") lim("0"))) sub("′") sup("i" phant(phantPr(show=0) e("+1"))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e(phant(phantPr(show=0) e("y"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("a" phant(phantPr(show=0) e("b"))))))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x+" box(e(argPr(argSz=-1) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e(func(fName([sty=p]"sin") e(phant(phantPr(show=0) e("x"))))))))))
+      #|oMath(nary(naryPr(chr=∑ limLoc=undOvr) sub("i") sup(phant(phantPr(show=0) e([nor]"n"))) e("i")))
+      #|
+    ),
+  )
+}
+
+///|
+test "hidden pieces show nothing in the text for other viewers" {
+  inspect(
+    equations(
+      (
+        #|$x^#hide[2] + y$ $x^#hide[$a + b$] + y$
+        #|$root(#hide[$3$], x)$ $ a = b \ #hide[$c = d$] $
+        #|$x^overbrace(#hide[$y$])$
+      ),
+      fallback=true,
+    ),
+    content=(
+      #|𝑥 + 𝑦
+      #|𝑥 + 𝑦
+      #|√𝑥
+      #|𝑎 = 𝑏
+      #|𝑥
+      #|
+    ),
+  )
+}
+
+///|
 test "matrices, vectors and cases" {
   inspect(
     equations(
@@ -245,13 +354,13 @@ test "matrices, vectors and cases" {
       ),
     ),
     content=(
-      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e("1") e("2")) mr(e("3") e("4"))))))
-      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=left)))) mr(e("a") e("b")) mr(e("c") e)))))
-      #|oMath(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("a"))))
-      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("1")) mr(e("2"))))))
-      #|oMath(d(dPr(begChr={ endChr=) e(eqArr(e("x " "&" [nor]"if" " x>0") e("0 " "&" [nor]"else")))))
-      #|oMath(d(dPr(begChr= endChr=}) e(eqArr(e("&" "a") e("&" "b")))))
-      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e("1") e("2")) mr(e("3") e("4"))))))
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e(argPr(argSz=-1) "1") e(argPr(argSz=-1) "2")) mr(e(argPr(argSz=-1) "3") e(argPr(argSz=-1) "4"))))))
+      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=left)))) mr(e(argPr(argSz=-1) "a") e(argPr(argSz=-1) "b")) mr(e(argPr(argSz=-1) "c") e)))))
+      #|oMath(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "a"))))
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "1")) mr(e(argPr(argSz=-1) "2"))))))
+      #|oMath(d(dPr(begChr={ endChr=) e(eqArr(e(argPr(argSz=-1) "x " "&" [nor]"if" " x>0") e(argPr(argSz=-1) "0 " "&" [nor]"else")))))
+      #|oMath(d(dPr(begChr= endChr=}) e(eqArr(e(argPr(argSz=-1) "&" "a") e(argPr(argSz=-1) "&" "b")))))
+      #|oMath(d(e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e(argPr(argSz=-1) "1") e(argPr(argSz=-1) "2")) mr(e(argPr(argSz=-1) "3") e(argPr(argSz=-1) "4"))))))
       #|warning: PowerPoint's equations have no augmentation lines
       #|
     ),
@@ -377,9 +486,9 @@ test "set rules from outside an equation reach its delimiters" {
       ),
     ),
     content=(
-      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e("1") e("2"))))) "+" d(e("x")))
-      #|oMath(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("a")) mr(e("b"))))
-      #|oMath(d(dPr(begChr=[ endChr=) e(eqArr(e("&" "a") e("&" "b")))))
+      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e(argPr(argSz=-1) "1") e(argPr(argSz=-1) "2"))))) "+" d(e("x")))
+      #|oMath(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "a")) mr(e(argPr(argSz=-1) "b"))))
+      #|oMath(d(dPr(begChr=[ endChr=) e(eqArr(e(argPr(argSz=-1) "&" "a") e(argPr(argSz=-1) "&" "b")))))
       #|warning: PPTX export could not match an equation to its layout
       #|
     ),
@@ -469,7 +578,7 @@ test "a reversed cases' brace stays on the right" {
       ),
     ),
     content=(
-      #|oMath(d(dPr(begChr= endChr=}) e(eqArr(e("&" "a") e("&" "b")))))
+      #|oMath(d(dPr(begChr= endChr=}) e(eqArr(e(argPr(argSz=-1) "&" "a") e(argPr(argSz=-1) "&" "b")))))
       #|
     ),
   )
@@ -600,8 +709,8 @@ test "set rules repair delimiters per element, not those set in place" {
       ),
     ),
     content=(
-      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e("1") e("2"))))) d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("3")) mr(e("4"))))))
-      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("1"))))) "+" d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e("2"))))))
+      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=2 mcJc=center)))) mr(e(argPr(argSz=-1) "1") e(argPr(argSz=-1) "2"))))) d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "3")) mr(e(argPr(argSz=-1) "4"))))))
+      #|oMath(d(dPr(begChr=[ endChr=]) e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "1"))))) "+" d(e(m(mPr(mcs(mc(mcPr(count=1 mcJc=center)))) mr(e(argPr(argSz=-1) "2"))))))
       #|
     ),
   )
@@ -694,6 +803,69 @@ test "spaces in an equation stay beside text, as Typst keeps them" {
       #|oMath("a" sSub(e([nor]"if") sub("2")) "b")
       #|oMath("a " [nor]"if" " b")
       #|oMath("a" [nor]"x y" "b")
+      #|
+    ),
+  )
+}
+
+///|
+test "a size given to a part keeps its lines, operators and delimiters" {
+  // Each piece is marked with its size (`MathReader::sized_atoms`): line
+  // breaks and alignment points stay, a sum's operand stops at a binary
+  // operator inside `script(..)`, parentheses keep sizes set inside them,
+  // an operator's name takes its own, and nested sizes keep the innermost.
+  inspect(
+    equations(
+      (
+        #|$ script(a \ b) $ $ inline(a &= b \ &= c) $
+        #|$sum script(x + y)$ $x + (script(y))$ $(sscript(a) + b)$
+        #|$script(sin) x$ $ script(display(a)) + b $ $ x script("if" y) $
+      ),
+    ),
+    content=(
+      #|oMathPara(oMathParaPr(jc=center) oMath(box(e(argPr(argSz=-1) "a"))) oMath(box(e(argPr(argSz=-1) "b"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(eqArr(e("a" "&" "=b") e("&" "=c"))))
+      #|oMath(nary(naryPr(chr=∑ limLoc=subSup subHide=1 supHide=1) sub sup e(argPr(argSz=-1) "x")) box(e(argPr(argSz=-1) "+y")))
+      #|oMath("x+" d(e(argPr(argSz=-1) "y")))
+      #|oMath(d(e(box(e(argPr(argSz=-2) "a")) "+b")))
+      #|oMath(func(fName(argPr(argSz=-1) [sty=p]"sin") e("x")))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a+b"))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("x " box(e(argPr(argSz=-1) [nor]"if" " y"))))
+      #|
+    ),
+  )
+}
+
+///|
+test "sizes reach a large operator's limits, nested parts and fallback text" {
+  // A large operator in `sscript(..)` with its operand is set at its size;
+  // one whose operand is outside keeps the size around it, its limits
+  // theirs. A size set in a part set at another (`x^(display(a))`)
+  // keeps the innermost; text in a box is at Typst's size.
+  inspect(
+    equations(
+      (
+        #|$x + sscript(sum_i^n y)$ $script(sum x)$ $script(sum_i^n) x$
+        #|$ x^(display(a)) $ $ script(display(a) + b) $
+        #|$ script("max") + x $
+      ),
+    ),
+    content=(
+      #|oMath("x+" box(e(argPr(argSz=-2) nary(naryPr(chr=∑ limLoc=subSup) sub("i") sup("n") e("y")))))
+      #|oMath(box(e(argPr(argSz=-1) nary(naryPr(chr=∑ limLoc=subSup subHide=1 supHide=1) sub sup e("x")))))
+      #|oMath(nary(naryPr(chr=∑ limLoc=subSup) sub(argPr(argSz=-1) "i") sup(argPr(argSz=-1) "n") e("x")))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(sSup(e("x") sup(argPr(argSz=1) "a"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath("a" box(e(argPr(argSz=-1) "+b"))))
+      #|oMathPara(oMathParaPr(jc=centerGroup) oMath(box(e(argPr(argSz=-1) [nor]"max")) "+x"))
+      #|
+    ),
+  )
+  // The text for other viewers sees through sizes.
+  inspect(
+    equations("$x^(1 + sscript(2))$ $x script(+ y)$", fallback=true),
+    content=(
+      #|𝑥¹⁺²
+      #|𝑥 + 𝑦
       #|
     ),
   )

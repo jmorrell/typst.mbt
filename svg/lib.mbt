@@ -332,7 +332,7 @@ fn SVGRenderer::render_frame(
       Shape(shape, _) => self.render_shape(svg, state, shape)
       Image(image, size, _) => self.render_image(svg, state, image, size)
       Link(dest, size) => self.render_link(svg, state, dest, size)
-      Tag(_) => ()
+      Tag(_) | Mark(_) => ()
     }
   }
 }

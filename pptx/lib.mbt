@@ -40,11 +40,13 @@ fn convert(
   // Links reach every page, so every page is walked; only the exported
   // ones are planned, and so reported on.
   let pages = walk(document)
+  // An equation broken across pages is told by all its rows.
+  let rows = equation_rows(pages)
   let pages = match options.pages {
     Some(ranges) => pages.filter(page => ranges.includes_page(page.index + 1))
     None => pages
   }
-  let plan = plan_deck(document.info(), pages, options, warnings)
+  let plan = plan_deck(document.info(), pages, options, warnings, rows~)
   try emit(plan) catch {
     error =>
       Err([
