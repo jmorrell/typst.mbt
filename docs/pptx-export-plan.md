@@ -302,7 +302,9 @@ XML.
     equation's room reaches beyond its line's text edges (the cap height
     above, the baseline below), which layout has already trimmed by the
     0.7 of the leading it lets the equation reach into, is taken off a
-    gap first (`equation_growth`), so a tall matrix is no empty line.
+    gap first (`equation_growth`), so a tall matrix is no empty line. An
+    empty line's forced breaks are at the size of the line's largest
+    text, as the empty line is set (`set_lines`).
   - A one-line paragraph whose items are more than 1em apart (a footer's
     `h(1fr)`) is split into pieces with hugging boxes, so each part stays
     in place.
@@ -467,8 +469,8 @@ XML.
       between lines of text land within 1pt, where taking the
       line to start at the ink left a lone `x` 9pt low;
     - a paragraph with equations is spaced at the percentage, up to
-      Typst's pitch over single spacing of its line of smallest text
-      (PowerPoint spaces each line by its own), at which PowerPoint sets its
+      Typst's widest step over single spacing of its line of smallest
+      text (PowerPoint spaces each line by its own), at which PowerPoint sets its
       lines nearest Typst's baselines (`nearest_percent`): PowerPoint
       grows a line to its equations before spacing it, so Typst's pitch
       between lines that an equation made taller would count the
@@ -1151,7 +1153,9 @@ XML.
     is one piece. The pieces of a line have its baseline, where the
     paragraph aligns them; a piece a line down goes on the next line. A
     display equation's rows are lines of their own, unless they align: an
-    equation array is one line, at its first row's baseline. Nothing is
+    equation array is one line, at its first row's baseline. A hidden row
+    keeps its room (`m:phant`), so the paragraph is placed by its rows'
+    baselines as layout marks them, hidden or not (`display_rows`). Nothing is
     inferred from sources, so content drawn twice (`#let`), show rules
     and rebuilt equations make no difference. An equation without marks
     has its limits and stacked parts told by where they are

@@ -291,7 +291,8 @@ fn continues_line(
   let size = line.items.fold(init=item.size, (m, i) => @cmp.maximum(m, i.size))
   let equation = item.ctx.equation
   let before = items[i - 1]
-  // Layout's rows of a broken equation are lines of their own.
+  // Layout's rows of an equation that is text are lines of their own
+  // (`Context::row`).
   if equation != 0 &&
     before.ctx.equation == equation &&
     before.ctx.row >= 0 &&

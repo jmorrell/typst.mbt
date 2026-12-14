@@ -540,10 +540,13 @@ fn plan_text(
             collector.equations[p.equation - 1] is Some(_)
           }),
         ]
-        // Layout's rows are lines of their own where the equation is text;
-        // an equation PowerPoint shows is one line. Its rows are lines of
-        // its own unless they align: an equation array is one line, at its
-        // first row's baseline (`display_lines`).
+        // Layout's rows are lines of their own where the equation is text.
+        // Where PowerPoint shows it, they are its lines (`m:oMath`) if it
+        // is a paragraph of its own (`display_equation`) and they do not
+        // align; else it is one line, an equation array (`m:eqArr`), at
+        // its first row's baseline (`display_lines`).
+        let alone = unit.items is [first, ..] &&
+          unit.items.iter().all(i => i.ctx.equation == first.ctx.equation)
         let first_rows : Map[Int32, Int32] = Map([])
         for i, item in unit.items {
           guard item.ctx.equation != 0 &&
@@ -552,7 +555,7 @@ fn plan_text(
           }
           let mut ctx = item.ctx
           if ctx.row >= 0 {
-            if display_lines(plan.formula) is [_] {
+            if !alone || display_lines(plan.formula) is [_] {
               let first = match first_rows.get(ctx.equation) {
                 Some(first) => first
                 None => {
@@ -568,7 +571,23 @@ fn plan_text(
             unit.items[i] = { ..item, ctx, }
           }
         }
-        // So are its rows' hidden pieces.
+        // So are its rows' hidden pieces, and it is at its first row's
+        // baseline, hidden or not: its first piece (pieces are numbered
+        // as they are drawn).
+        for room in unit.rooms {
+          match first_rows.get(room.equation) {
+            Some(first) if room.piece >= 0 && room.piece < first =>
+              first_rows[room.equation] = room.piece
+            _ => ()
+          }
+        }
+        for i, item in unit.items {
+          match first_rows.get(item.ctx.equation) {
+            Some(first) if item.ctx.piece != first =>
+              unit.items[i] = { ..item, ctx: { ..item.ctx, piece: first, }, }
+            _ => ()
+          }
+        }
         unit.rooms = unit.rooms.map(room => {
           match first_rows.get(room.equation) {
             Some(first) if room.piece >= 0 => { ..room, piece: first, }
@@ -1201,7 +1220,7 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
 /// The context of an equation's number, which is not in the equation: an
 /// equation in it (a numbering may give one) is an inline equation.
 fn Collector::number_ctx(ctx : Context) -> Context {
-  { ..ctx, equation: 0, display: false, number: true, }
+  { ..ctx, equation: 0, display: false, row: -1, piece: -1, number: true, }
 }
 
 ///|

@@ -1705,8 +1705,8 @@ test "an inline equation that layout breaks stays in order" {
       ),
     ),
     content=(
-      #|box 10,6.52 182.75x29.32
-      #|  par left spacing 14.66 as 111.06% indent 11
+      #|box 10,6.52 182.75x29.33
+      #|  par left spacing 14.66 as 111.08% indent 11
       #|    "Some words before " Libertinus Serif 11 #000000 en
       #|    inline "𝑎 + 𝑏 + 𝑐 + 𝑑 + 𝑒 + 𝑓 + 𝑔 = ℎ" NewComputerModernMath 11 #000000 en
       #|    " after." Libertinus Serif 11 #000000 en
@@ -2272,8 +2272,8 @@ test "a skewed fraction's slash and spacing are at its text's size" {
       page + "$frac(a, b, style: \"skewed\")$ \\ $script(x) quad script(y)$",
     ),
     content=(
-      #|box 10,6.52 20.52x29.32 nowrap
-      #|  par left spacing 14.66 as 111.06%
+      #|box 10,6.52 20.52x29.33 nowrap
+      #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
       #|    <br>
       #|    inline "𝑥 𝑦" NewComputerModernMath 11 #000000 en
@@ -2559,8 +2559,8 @@ test "an equation's lines are found from its structure" {
       #|box 23.81,6.41 152.38x28.75
       #|  par center spacing 15.82 as 100%
       #|    display "𝑥 + 𝑦; 𝑥 + 𝑦" NewComputerModernMath 11 #000000 en
-      #|box 10,6.52 60.66x58.64
-      #|  par left spacing 14.66 as 111.06%
+      #|box 10,6.52 60.66x58.65
+      #|  par left spacing 14.66 as 111.08%
       #|    inline "(𝑎 + 𝑏 + 𝑐 + 𝑑 + 𝑒 + 𝑓 + 𝑔 + ℎ + 𝑖 + 𝑗)" NewComputerModernMath 11 #000000 en
       #|box 10,3.26 62.75x40.18
       #|  par left spacing 17.45 as 100%
@@ -2679,8 +2679,8 @@ test "an equation breaks where Typst may break it" {
       #|    "A " Libertinus Serif 11 #000000 en
       #|    inline "𝑎 + 𝑏; 𝑐 + 𝑑" NewComputerModernMath 11 #000000 en
       #|    " B" Libertinus Serif 11 #000000 en
-      #|box 10,6.52 50.87x29.32
-      #|  par left spacing 14.66 as 111.06%
+      #|box 10,6.52 50.87x29.33
+      #|  par left spacing 14.66 as 111.08%
       #|    inline "(𝑎+𝑏+𝑐)/(𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
       #|box 10,5.83 62.75x69.02
       #|  par left spacing 25.4 as 100%
@@ -2777,8 +2777,8 @@ test "an equation's structure is read with its styles" {
     boxes(narrow + "Z $lr( ( mat(a; b; c; d) ) ) + e + f + g$") +
     boxes(page + "$lr(a + b)$"),
     content=(
-      #|box 10,6.52 50.87x29.32
-      #|  par left spacing 14.66 as 111.06%
+      #|box 10,6.52 50.87x29.33
+      #|  par left spacing 14.66 as 111.08%
       #|    inline "(𝑎+𝑏+𝑐)/(𝑑+𝑒+𝑓)" NewComputerModernMath 11 #000000 en
       #|box 10,5.83 62.75x69.02
       #|  par left spacing 25.4 as 100%
@@ -2840,8 +2840,8 @@ test "an equation's next piece up to a break is what keeps it off a line" {
     boxes(narrow + "$a = - b + c + d + e + f + g$") +
     boxes(narrow + "$a + (b + c)/d + e + f + g + h$"),
     content=(
-      #|box 10,6.52 56.79x43.98
-      #|  par left spacing 14.66 as 111.06%
+      #|box 10,6.52 56.79x43.99
+      #|  par left spacing 14.66 as 111.08%
       #|    inline "𝑎 = −𝑏 + 𝑐 + 𝑑 + 𝑒 + 𝑓 + 𝑔" NewComputerModernMath 11 #000000 en
       #|box 10,5.07 57.67x45.2
       #|  par left spacing 14.66 as 108.75%
@@ -2864,9 +2864,8 @@ test "a tall line's spacing is not counted twice" {
 ///|
 test "reused content is placed by where it is drawn across rows" {
   // A fraction drawn in two rows of a display equation, and an operator
-  // drawn three times in a row: their sources tell no piece. A fraction's
-  // parts are on either side of its bar; a piece Typst may break after
-  // is not where the piece before it is.
+  // drawn three times in a row: each is in the row and the piece layout
+  // marks around it, wherever its source is.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
   let narrow = "#set page(width: 80pt, height: 200pt, margin: 10pt)\n"
   inspect(
@@ -3380,8 +3379,8 @@ test "a breakable equation has a number in each region" {
       ),
     ),
     content=(
-      #|box 10,34.86 200x37.19
-      #|  par left spacing 12.13 as 100% margin 45.48 indent -0.39
+      #|box 10,34.86 200x39.97
+      #|  par left spacing 13.52 as 100% margin 45.48 indent -0.39
       #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 11 #000000 en
       #|box 91.94,48.77 14.06x15 nowrap
       #|  par left spacing 15
@@ -3529,8 +3528,8 @@ test "each region's part of a broken equation is an equation of its own" {
       #|  par left spacing 17
       #|    "(1)" NewComputerModernMath 12.77 #000000 en
       #|slide 2
-      #|box 11.61,5.26 232.26x15.4
-      #|  par left spacing 17.03 as 100% indent 52.36
+      #|box 11.61,5.26 232.26x46.8
+      #|  par left spacing 15.7 as 100% indent 52.36
       #|    display "𝑎" NewComputerModernMath 12.77 #000000 en
       #|box 106.77,21.57 16.33x17 nowrap
       #|  par left spacing 17
@@ -3586,8 +3585,8 @@ test "each region's part of a broken equation is an equation of its own" {
       #|  par left spacing 24
       #|    "(5)" NewComputerModernMath 17.88 #000000 en
       #|slide 7
-      #|box 11.61,5.26 232.26x43.58
-      #|  par left spacing 14.09 as 100% margin 52.82 indent -0.45
+      #|box 11.61,5.26 232.26x46.8
+      #|  par left spacing 15.7 as 100% margin 52.82 indent -0.45
       #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 12.77 #000000 en
       #|box 106.77,21.57 16.33x17 nowrap
       #|  par left spacing 17
@@ -3623,7 +3622,7 @@ test "a hidden piece of an equation of several rows is on the row it spans" {
       ),
     ),
     content=(
-      #|box 14.29,4.86 191.43x34.97
+      #|box 14.29,4.86 191.43x39.59
       #|  par center spacing 22.04 as 100%
       #|    display "𝑎; 𝑏 +" NewComputerModernMath 11 #000000 en
       #|
@@ -3720,7 +3719,7 @@ test "hidden pieces of an equation take their room" {
       ),
     ),
     content=(
-      #|box 10,9.11 200x90.52
+      #|box 10,9.11 200x107.68
       #|  par center spacing 14.66 as 100%
       #|    display "+ 𝑐²" NewComputerModernMath 11 #000000 en
       #|  par center spacing 14.66 as 100% before 10
@@ -3729,7 +3728,7 @@ test "hidden pieces of an equation take their room" {
       #|    "A" Libertinus Serif 11 #000000 en
       #|    inline "𝑥" NewComputerModernMath 11 #000000 en
       #|    "B" Libertinus Serif 11 #000000 en
-      #|  par center spacing 24.27 as 100% before 8
+      #|  par center spacing 41.43 as 100% before 8
       #|    display "𝑎 = 𝑏; 𝑐 = 𝑑" NewComputerModernMath 11 #000000 en
       #|
     ),
@@ -3929,15 +3928,15 @@ test "a part that draws only what PowerPoint cannot hold is told" {
     ),
     content=(
       #|slide 1
-      #|box 11.61,5.26 232.26x43.58
-      #|  par left spacing 14.09 as 100% margin 52.82 indent -0.45
+      #|box 11.61,5.26 232.26x46.8
+      #|  par left spacing 15.7 as 100% margin 52.82 indent -0.45
       #|    display "𝑎; 𝑏; 𝑐" NewComputerModernMath 12.77 #000000 en
       #|box 11.61,32.36 232.26x17
       #|  par center spacing 17 margin 120.77
       #|    "𝑎" NewComputerModernMath 12.77 #000000 en
       #|slide 2
-      #|box 11.61,8.66 232.26x45.99
-      #|  par left spacing 14.09 as 100% margin 52.27 indent 0.65
+      #|box 11.61,7.99 232.26x46.89
+      #|  par left spacing 14.09 as 101.96% margin 52.27 indent 0.65
       #|    "𝑏" NewComputerModernMath 12.77 #000000 en
       #|    <br>
       #|    "𝑐" NewComputerModernMath 12.77 #000000 en
@@ -4059,8 +4058,8 @@ test "an inline equation's spacing is its own on any line, in any direction" {
       #|  par left spacing 15.04 as 100%
       #|    inline "𝑎 +  (1/2)/3" NewComputerModernMath 11 #000000 en
       #|slide 2
-      #|box 10,6.86 41.29x43.17
-      #|  par left spacing 14.39 as 109.02%
+      #|box 10,6.69 41.29x43.58
+      #|  par left spacing 14.39 as 110.04%
       #|    "A" Libertinus Serif 11 #000000 en
       #|    " " NewComputerModernMath 11 #000000 en tracking 1.35
       #|    inline "𝑎 +" NewComputerModernMath 11 #000000 en
@@ -4194,12 +4193,121 @@ test "an equation array's hidden row is on its line" {
     boxes(page + "$ a &= 1 \\ #hide[$123456$] &= 2 $") +
     boxes(page + "$ a &= 1 \\ 123456 &= 2 $"),
     content=(
-      #|box 10,8.39 166.19x23.66
-      #|  par left spacing 23.66 as 100%
+      #|box 10,8.39 166.19x23.9
+      #|  par left spacing 23.9 as 100%
       #|    display "𝑎 = 1; = 2" NewComputerModernMath 11 #000000 en
       #|box 10,8.39 166.19x23.9
       #|  par left spacing 23.9 as 100%
       #|    display "𝑎 = 1; 123456 = 2" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a display equation's hidden rows keep their room" {
+  // PowerPoint keeps room for a hidden row (`m:phant`): the equation is
+  // placed by its rows' baselines, as layout marks them, hidden or not,
+  // and the text after it stays where it is, as with the rows shown.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    [
+      "$ a \\ b $", "$ #hide[$a$] \\ b $", "$ a \\ #hide[$b$] $", "$ a &= 1 \\ b &= 2 $",
+      "$ #hide[$a$] &= 1 \\ b &= 2 $",
+    ]
+    .map(eq => boxes(page + eq + "\nText"))
+    .join(""),
+    content=(
+      #|box 10,4.86 180x48.84
+      #|  par center spacing 14.9 as 100%
+      #|    display "𝑎; 𝑏" NewComputerModernMath 11 #000000 en
+      #|  par left spacing 14 before 7
+      #|    "Text" Libertinus Serif 11 #000000 en
+      #|box 10,4.86 180x48.84
+      #|  par center spacing 14.9 as 100%
+      #|    display "𝑏" NewComputerModernMath 11 #000000 en
+      #|  par left spacing 14 before 7
+      #|    "Text" Libertinus Serif 11 #000000 en
+      #|box 10,4.86 180x48.84
+      #|  par center spacing 14.9 as 100%
+      #|    display "𝑎" NewComputerModernMath 11 #000000 en
+      #|  par left spacing 14 before 7
+      #|    "Text" Libertinus Serif 11 #000000 en
+      #|box 10,8.39 180x46.96
+      #|  par center spacing 23.96 as 100%
+      #|    display "𝑎 = 1; 𝑏 = 2" NewComputerModernMath 11 #000000 en
+      #|  par left spacing 14 before 9
+      #|    "Text" Libertinus Serif 11 #000000 en
+      #|box 10,8.39 180x46.96
+      #|  par center spacing 23.96 as 100%
+      #|    display "= 1; 𝑏 = 2" NewComputerModernMath 11 #000000 en
+      #|  par left spacing 14 before 9
+      #|    "Text" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "the spacing search reaches Typst's widest step" {
+  // A line with a taller top edge is further from the line above than
+  // the common pitch: the search goes up to that step.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#set text(size: 20pt, top-edge: 0.7em)\nA $x$ \\ #text(top-edge: 1em)[B] \\ C",
+    ),
+    content=(
+      #|box 10,3 180x90
+      #|  par left spacing 27 as 125%
+      #|    "A " Libertinus Serif 20 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 20 #000000 en
+      #|    <br>
+      #|    "B" Libertinus Serif 20 #000000 en
+      #|    <br>
+      #|    "C" Libertinus Serif 20 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "an equation beside text is one line, its rows too" {
+  // PowerPoint shows a display equation beside text (a heading's) as an
+  // equation array in the paragraph's line: its rows are one line.
+  inspect(
+    boxes(
+      "#set page(width: 200pt, height: 200pt, margin: 10pt)\n= Heading $ a = 1 \\ b = 2 $",
+    ),
+    content=(
+      #|box 10,2.01 180x69.01 heading [title]
+      #|  par left spacing 30.06 as 129.29% margin 11.31 indent -11.31
+      #|    "Heading" Libertinus Serif 15.4 #000000 en bold
+      #|    <br>
+      #|    display "𝑎 = 1; 𝑏 = 2" NewComputerModernMath 15.4 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "text after an inline equation with no break between goes with it" {
+  // Typst breaks the equation where its last piece and the punctuation
+  // after it do not fit: the box keeps the column, as with other text.
+  let page = "#set page(width: 300pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "#box(width: 60pt)[Notice ($a + b + c + d = e$), so]") +
+    boxes(page + "#box(width: 60pt)[Consider $a + b + c + d = e$, which is]"),
+    content=(
+      #|box 10,6.52 62.75x43.99
+      #|  par left spacing 14.66 as 111.08%
+      #|    "Notice (" Libertinus Serif 11 #000000 en
+      #|    inline "𝑎 + 𝑏 + 𝑐 + 𝑑 = 𝑒" NewComputerModernMath 11 #000000 en
+      #|    "), so" Libertinus Serif 11 #000000 en
+      #|box 10,6.4 62.75x58.29
+      #|  par left spacing 14.66 as 110.39%
+      #|    "Consider " Libertinus Serif 11 #000000 en
+      #|    inline "𝑎 + 𝑏 + 𝑐 + 𝑑 = 𝑒" NewComputerModernMath 11 #000000 en
+      #|    ", which is" Libertinus Serif 11 #000000 en
       #|
     ),
   )

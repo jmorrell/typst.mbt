@@ -79,8 +79,8 @@ test "a display equation's line is its font's about its baseline, or its extent'
     ),
   )
   // `1/2`, with its leading: the extent is taller than a line about any
-  // baseline in it, and the baseline that a stacked numerator gives the
-  // line does not count.
+  // baseline in it, so the line is its ink alone, whatever its baseline
+  // (measured: `equations` p1).
   assert_true(
     near(math_line(78.0, 78.0, (62.0, 107.0, 1), size), (62.0, 107.0)),
   )

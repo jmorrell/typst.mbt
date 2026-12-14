@@ -635,7 +635,7 @@ fn lr_parts(body : @library.Content, chain : @library.StyleChain) -> LrParts {
 
 ///|
 /// The lines of content, at its line breaks.
-/// `top`: the content is the equation's, whose notes (`MathReader::read_at`)
+/// `top`: the content is the equation's, whose notes (`MathReader::note`)
 /// become the rows they are in.
 fn MathReader::lines(
   self : MathReader,
