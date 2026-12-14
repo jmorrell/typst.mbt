@@ -479,19 +479,15 @@ fn restore_script_sizes(line : Line) -> Unit {
 /// they agree, else the paragraph's (Unicode's rule N1).
 fn directions(items : Array[Item], base_rtl : Bool) -> Array[Bool] {
   let own = items.map(item => {
-    // Glyphs of text another item has (`Mark::OwnText`) have none here.
+    // Glyphs of text another item has (`Mark::OwnText`) have their
+    // clusters clamped to the item's text, empty at the end they were
+    // past: in order still, by where they start and then end (a point
+    // before a parenthesis of its own, right to left).
     let glyphs = item.source.glyphs
-    let shows = (k : Int32) => glyphs[k].range_start < glyphs[k].range_end
-    let mut first = 0
-    while first < glyphs.length() && !shows(first) {
-      first += 1
-    }
-    let mut last = glyphs.length() - 1
-    while last > first && !shows(last) {
-      last -= 1
-    }
-    if last > first && glyphs[first].range_start != glyphs[last].range_start {
-      Some(glyphs[first].range_start > glyphs[last].range_start)
+    let n = glyphs.length()
+    let key = (k : Int32) => (glyphs[k].range_start, glyphs[k].range_end)
+    if n >= 2 && key(0) != key(n - 1) {
+      Some(key(0) > key(n - 1))
     } else {
       match @bidi.get_base_direction(item.text) {
         Ltr => Some(false)

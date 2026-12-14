@@ -3460,3 +3460,37 @@ test "text with raised accents of their own stays together" {
     ),
   )
 }
+
+///|
+test "pointed text keeps its order, its superscripts and its letters' font" {
+  // A point whose cluster is another item's leaves its parenthesis right to
+  // left; a superscript's accent sits on the script's baseline, not the
+  // line's; a tofu for a mark no font has takes no letter from its font.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 400pt, height: 400pt, margin: 10pt)
+        #|Word of the day: #text(lang: "he")[(כָּתַבְתָּֽ)].
+        #|
+        #|#set text(size: 20pt)
+        #|A#super(baseline: -0.55em)[x\u{0302}] and more
+        #|
+        #|#text(font: ("DejaVu Sans Mono", "Libertinus Serif"), lang: "he")[ו\u{1AB0}ו]
+      ),
+    ),
+    content=(
+      #|box 10,6.24 380x93
+      #|  par left spacing 14
+      #|    "Word of the day: " Libertinus Serif 11 #000000 en
+      #|    "(כָּתַבְתָּֽ)" Libertinus Serif 11 #000000 he
+      #|    "." Libertinus Serif 11 #000000 en
+      #|  par left spacing 26 before 14
+      #|    "A" Libertinus Serif 20 #000000 en
+      #|    "x̂" Libertinus Serif 20 #000000 en baseline 30
+      #|    " and more" Libertinus Serif 20 #000000 en
+      #|  par right spacing 26 before 13 rtl
+      #|    "ו᪰ו" Libertinus Serif 20 #000000 he
+      #|
+    ),
+  )
+}

@@ -402,3 +402,41 @@ test "notes slides are linted too" {
     content="notes 1: shape id 2 is used twice",
   )
 }
+
+///|
+test "a cascading Nastaliq word stays on its line" {
+  // Noto Nastaliq Urdu raises each glyph of a word a little more than the
+  // last (`Mark::OwnText`): the word is one line, as Typst draws it.
+  let font = @fs.read_file_to_bytes(
+    rustybuzz_dir + "/tests/fonts/in-house/NotoNastaliqUrdu-Regular.ttf",
+  ) catch {
+    _ => return
+  }
+  let world : SourceWorld = {
+    docs: @doc.DocWorld::in_memory(fonts=[font]),
+    main: TestWorld::main_source(
+      "pptx/nastaliq.typ",
+      (
+        #|#set page(width: 400pt, height: 225pt, margin: 20pt)
+        #|#set text(lang: "ur", font: "Noto Nastaliq Urdu", size: 24pt)
+        #|تقسیم
+      ),
+    ),
+  }
+  let document = @typst.compile(world).output.unwrap()
+  inspect(pptx_check(document), content="ok\n")
+  let bytes = @pptx.pptx(document, @pptx.PptxOptions::default()).output.unwrap()
+  let deck = @opc.Package::open(bytes.to_fixedarray())
+  let xml = deck.require_part("/ppt/slides/slide1.xml").text()
+  let texts = xml
+    .split("<a:t>")
+    .drop(1)
+    .map(t => t.split("</a:t>").next().unwrap_or("").to_owned())
+    .collect()
+  debug_inspect(
+    (texts, xml.contains("<a:br"), xml.split("<p:sp>").count() - 1),
+    content=(
+      #|(["تقسیم"], false, 1)
+    ),
+  )
+}

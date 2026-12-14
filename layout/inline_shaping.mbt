@@ -311,6 +311,9 @@ priv struct ShapedGlyph {
   mut x_offset : @library.Em
   /// The vertical offset of the glyph.
   y_offset : @library.Em
+  /// The part of `y_offset` that synthesizes a sub- or superscript, not
+  /// the font's (not upstream; see `Mark::OwnText`).
+  script_shift : @library.Em
   /// The font size for the glyph.
   size : @library.Abs
   /// The adjustability of the glyph.
@@ -686,17 +689,19 @@ fn ShapedText::build(
       glyphs,
     }
     let width = item.width()
-    if owns is Some(owns) && owns[group_index] is Some((own_start, own_end)) {
-      frame.push(
-        pos,
-        Mark(
-          OwnText(
-            own_start - range_start,
-            own_end - range_start,
-            y_offset.at(size),
-          ),
-        ),
-      )
+    // How far the font raised the item off its run's baseline (a mark
+    // over a letter, a glyph of a cascading word): not a script's shift,
+    // which raises the run.
+    let rise = (y_offset - first.script_shift).at(size)
+    match owns {
+      Some(owns) if owns[group_index] is Some((own_start, own_end)) =>
+        frame.push(
+          pos,
+          Mark(OwnText(own_start - range_start, own_end - range_start, rise)),
+        )
+      _ if !rise.is_zero() =>
+        frame.push(pos, Mark(OwnText(0, range_end - range_start, rise)))
+      _ => ()
     }
     group_index += 1
     if decos.is_empty() {
@@ -725,8 +730,9 @@ fn ShapedText::build(
 /// accent; a base and marks that fallback shaped again, whose clusters
 /// overlap) is the text of several items. Each byte is the own text of
 /// the item with the glyph over it that advances most (a mark may move
-/// back or on a little), the first of those if several do: the one whose
-/// room it takes. `None` if no item shares a cluster, without allocating: this is
+/// back or on a little), of the glyphs the font has (a tofu shows no
+/// character), the first of those if several do: the one whose room it
+/// takes. `None` if no item shares a cluster, without allocating: this is
 /// every run's path.
 fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?]? {
   let same = (a : ShapedGlyph, b : ShapedGlyph) => {
@@ -760,12 +766,19 @@ fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?]? {
   let most : Array[Double] = Array::make(hi - lo, 0.0)
   // Without the tracking that `track_and_space` gave a cluster's last
   // glyph (a raised accent after a narrow letter).
+  // A glyph the font has comes before a tofu (the `.notdef` glyph of a
+  // font that has none for a mark), which shows no character.
+  let real : Array[Bool] = Array::make(hi - lo, false)
   for k, glyph in all {
     let advance = (glyph.x_advance - glyph.tracking).get()
+    let shows = glyph.glyph_id != 0
     for b in glyph.range_start..<glyph.range_end {
-      if owner[b - lo] < 0 || advance > most[b - lo] {
+      if owner[b - lo] < 0 ||
+        (shows && !real[b - lo]) ||
+        (shows == real[b - lo] && advance > most[b - lo]) {
         owner[b - lo] = items[k]
         most[b - lo] = advance
+        real[b - lo] = shows
       }
     }
   }
@@ -1026,6 +1039,7 @@ fn ShapedText::hyphen(
           x_advance,
           x_offset: @library.Em::zero(),
           y_offset: @library.Em::zero(),
+          script_shift: @library.Em::zero(),
           size,
           adjustability: Adjustability::default(),
           range_start: pos,
@@ -1603,6 +1617,7 @@ fn shape_segment(
         x_advance,
         x_offset: font.to_em(pos[i].x_offset.to_double()) + script_compensation,
         y_offset: font.to_em(pos[i].y_offset.to_double()) + script_shift,
+        script_shift,
         size: scale.at(ctx.size),
         adjustability: Adjustability::default(),
         range_start: start,
@@ -1780,6 +1795,7 @@ fn shape_tofus(
       x_advance,
       x_offset: @library.Em::zero(),
       y_offset: @library.Em::zero(),
+      script_shift: @library.Em::zero(),
       size: ctx.size,
       adjustability: Adjustability::default(),
       range_start: start,
