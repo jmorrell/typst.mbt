@@ -842,26 +842,26 @@ test "a label without a paragraph in its list's box stays text" {
     ),
     content=(
       #|box 10,6.24 200x14
-      #|  par left spacing 14 indent -13.03 no-marker
+      #|  par left spacing 14 no-marker
       #|    "1." Libertinus Serif 11 #000000 en
       #|box 10,23.39 200x14
       #|  par left spacing 14 margin 72.23 no-marker
       #|    "Figure 1: A box" Libertinus Serif 11 #000000 en
       #|box 10,37.78 200x28
-      #|  par left spacing 14 indent -13.03 no-marker
+      #|  par left spacing 14 no-marker
       #|    "2." Libertinus Serif 11 #000000 en
-      #|  par left spacing 14 indent -13.03 no-marker
+      #|  par left spacing 14 no-marker
       #|    "3." Libertinus Serif 11 #000000 en
       #|box 10,52.16 200x28
       #|  par left spacing 14 margin 22.4 indent -9.36 level 1 bullet "•"
       #|    "Nested first" Libertinus Serif 11 #000000 en
-      #|  par left spacing 14 indent -13.03 no-marker
+      #|  par left spacing 14 no-marker
       #|    "4." Libertinus Serif 11 #000000 en
       #|cell 0,0: box 28.03,71.55 17.83x14
       #|  par left spacing 14 no-marker
       #|    "Cell" Libertinus Serif 11 #000000 en
       #|box 10,92.81 200x14
-      #|  par left spacing 14 indent -13.03 no-marker
+      #|  par left spacing 14 no-marker
       #|    "5." Libertinus Serif 11 #000000 en
       #|box 10,93.81 200x27.93
       #|  par center spacing 14.66 as 100% margin 12.42 no-marker

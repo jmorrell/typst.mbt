@@ -906,6 +906,7 @@ fn analyse(
   // Whether PowerPoint breaks the line before this one itself.
   let mut soft_before = false
   for i, line in lines {
+    let start = pieces.length()
     let spaced = line.spaced()
     // The copies of a `repeat` keep the pitch Typst set them at: the room
     // after a copy is the letter spacing of its last character (`Fill`).
@@ -1082,6 +1083,20 @@ fn analyse(
           }
         }
       }
+    }
+    // PowerPoint sets what is at the ends of text read in another
+    // direction than its paragraph's (punctuation, brackets) by the
+    // paragraph's; marks of the text's direction keep it as Typst sets it.
+    if line.reads_rtl != rtl {
+      bracket(
+        pieces,
+        start,
+        if line.reads_rtl {
+          '\u{200F}'
+        } else {
+          '\u{200E}'
+        },
+      )
     }
     guard i < n - 1 else { break }
     // PowerPoint breaks an equation's lines itself, where the box wraps.
@@ -1645,6 +1660,38 @@ fn push_run(pieces : Array[Piece], text : String, style : RunStyle) -> Unit {
     Some(Run(prev, prev_style)) if prev_style == style =>
       pieces[pieces.length() - 1] = Run(prev + text, style)
     _ => pieces.push(Run(text, style))
+  }
+}
+
+///|
+/// Put a directional mark around the text of the pieces from `start` on:
+/// before the first run's text, and after the last's but its trailing
+/// spaces and soft hyphens, which a line break drops or shows
+/// (`push_break`). A run is added for it beside an equation at an end.
+fn bracket(pieces : Array[Piece], start : Int32, mark : Char) -> Unit {
+  let runs = pieces[start:].iter().filter(p => p is Run(_, _))
+  guard runs.head() is Some(Run(_, style)) else { return }
+  let mark = mark.to_string()
+  match pieces[start] {
+    Run(text, style) => pieces[start] = Run(mark + text, style)
+    _ => pieces.insert(start, Run(mark, style))
+  }
+  match pieces.last() {
+    Some(Run(text, style)) => {
+      let kept = text.trim_end(chars=" \u{AD}")
+      let rest = text.exact_view(start=kept.length(), end=text.length())
+      pieces[pieces.length() - 1] = Run(
+        kept.to_owned() + mark + rest.to_owned(),
+        style,
+      )
+    }
+    _ => {
+      guard pieces[start:].iter().filter(p => p is Run(_, _)).last()
+        is Some(Run(_, style)) else {
+        return
+      }
+      pieces.push(Run(mark, style))
+    }
   }
 }
 

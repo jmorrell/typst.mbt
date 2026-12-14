@@ -324,7 +324,14 @@ XML.
     inline code in an Arabic list, or a marker of code, has its bullet on
     the right): right to left where the labels are right of the rest. A
     label reads in its own paragraph's direction (an automatic number in
-    an Arabic list of code). Where there is none (text on no line, a display equation's, or
+    an Arabic list of code). PowerPoint sets what is at the ends of text
+    read in another direction than its paragraph's (punctuation, brackets)
+    by the paragraph's, so such a line's text is marked with its own at
+    its ends (U+200E or U+200F): `` `--help` `` in an Arabic list, an
+    Arabic sentence ending in a full stop in an English one. The items of
+    a list level share one indent only where their text starts at one
+    margin from one side: an item whose text Typst right-aligns keeps its
+    own. Where there is none (text on no line, a display equation's, or
     paragraphs that share a PowerPoint paragraph), it is the direction of
     the language of most of the text outside code; each line still reads
     in its own paragraph's direction. Known limit: a neutral item
