@@ -937,6 +937,8 @@ fn tracking_of(text : @library.TextItem) -> Double? {
       continue
     }
     match glyph_char(text, glyph) {
+      // A glyph of text another item has (`Mark::OwnText`).
+      None => continue
       Some(' ' | '\u{A0}' | '\u{3000}') => continue
       Some(c) if is_ideograph(c) => continue
       _ => changes.push(glyph.x_advance.get() - natural.get())

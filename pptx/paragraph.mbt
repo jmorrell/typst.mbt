@@ -1134,6 +1134,10 @@ fn breakable(line : Line, next : ArrayView[Item]) -> Bool {
   if end.ctx.equation != 0 && first.ctx.equation == end.ctx.equation {
     return true
   }
+  // Items whose text another item has (`Mark::OwnText`) keep only their
+  // room: the break is between the text around them.
+  let end = line.last_text()
+  let first = next.iter().find_first(item => item.text != "").unwrap_or(first)
   let before = run_text(end.text)
   let breaks = @linebreak.default_segmenter().segment_str(
     before + run_text(first.text),

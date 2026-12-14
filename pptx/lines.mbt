@@ -851,11 +851,24 @@ let space_gap = 0.2
 /// hyphen or a zero-width space. Other breaks are forced, unless the next
 /// word did not fit.
 fn Line::shows_break(self : Line) -> Bool {
-  let text = self.logical[self.logical.length() - 1].text
+  let text = self.last_text().text
   text.has_suffix(" ") ||
   text.has_suffix("\u{AD}") ||
   text.has_suffix("-") ||
   text.has_suffix("\u{200B}")
+}
+
+///|
+/// The last item of the line in reading order with text: an item whose
+/// text another item has (`Mark::OwnText`) keeps only its room.
+fn Line::last_text(self : Line) -> Item {
+  let logical = self.logical
+  for k = logical.length() - 1; k > 0; k = k - 1 {
+    if logical[k].text != "" {
+      return logical[k]
+    }
+  }
+  logical[0]
 }
 
 ///|
@@ -931,7 +944,7 @@ fn is_ideograph(c : Char) -> Bool {
 /// The width of the space that layout trimmed at the end of the line, as
 /// the font has it: what PowerPoint puts before a word it fits there.
 fn Line::trailing_space(self : Line) -> Double {
-  let item = self.logical[self.logical.length() - 1]
+  let item = self.last_text()
   let to_pt = item.source.size.to_pt() * item.scale
   let mut width = 0.0
   for glyph in item.source.glyphs {

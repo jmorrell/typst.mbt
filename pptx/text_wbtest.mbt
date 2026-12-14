@@ -3245,6 +3245,9 @@ test "marks that Typst gives items of their own are written once" {
         #|
         #|#text(lang: "ar", font: ("Libertinus Serif", "DejaVu Sans Mono"), fallback: false)[اللّٰه]
         #|
+        #|#block(width: 55pt)[#set text(tracking: 1pt); alpha x\u{0302} \ beta]
+        #|#text(tracking: 0.35em)[aaa l\u{0302}bb] #text(tracking: 2pt)[abc x\u{0302}\u{0302}\u{0302} y]
+        #|
         #|#let show-char(c) = [*#c*]
         #|Letter #show-char("a") and accent #show-char("\u{0302}").
         #|
@@ -3257,7 +3260,7 @@ test "marks that Typst gives items of their own are written once" {
     ),
     content=(
       #|slide 1
-      #|box 10,6.24 180x159.39
+      #|box 10,6.24 180x119.39
       #|  par left spacing 14
       #|    "x̂ q̇ in Libertinus" Libertinus Serif 11 #000000 en
       #|  par right spacing 16 before 7 rtl
@@ -3273,17 +3276,27 @@ test "marks that Typst gives items of their own are written once" {
       #|    "לָֽ א" Libertinus Serif 11 #000000 he
       #|  par right spacing 16 before 6 rtl
       #|    "اللّٰه" DejaVu Sans Mono 11 #000000 ar
+      #|box 10,131.57 55x28
+      #|  par left spacing 14
+      #|    "alpha x̂" Libertinus Serif 11 #000000 en tracking 1
+      #|    <br>
+      #|    "beta" Libertinus Serif 11 #000000 en tracking 1
+      #|box 10,166.21 180x34
+      #|  par left spacing 14
+      #|    "aaa l̂bb " Libertinus Serif 11 #000000 en tracking 3.85
+      #|    "abc x̂̂̂ y" Libertinus Serif 11 #000000 en tracking 2
       #|  par left spacing 14 before 6
       #|    "Letter " Libertinus Serif 11 #000000 en
       #|    "a" Libertinus Serif 11 #000000 en bold
       #|    " and accent " Libertinus Serif 11 #000000 en
       #|    "̂" Libertinus Serif 11 #000000 en bold
       #|    "." Libertinus Serif 11 #000000 en
-      #|  par right spacing 14 before 6 rtl
+      #|slide 2
+      #|box 10,6.24 180x14
+      #|  par right spacing 14 rtl
       #|    "ָ" Libertinus Serif 11 #ff4136 he
       #|    "ב" Libertinus Serif 11 #000000 he
-      #|slide 2
-      #|box 10,6.48 62.75x42
+      #|box 10,26.92 62.75x42
       #|  par left spacing 14
       #|    "alpha" Libertinus Serif 11 #000000 en bold
       #|    " " Libertinus Serif 11 #000000 en

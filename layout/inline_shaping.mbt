@@ -583,7 +583,7 @@ fn ShapedText::build(
   let all = self.glyphs.all()
   // The text of each item that is its own, where items share clusters
   // (not upstream; see `Mark::OwnText`).
-  let owns = own_texts(all)
+  let owns = own_texts(all, self.styles)
   let mut group_index = 0
   let mut gstart = 0
   while gstart < all.length() {
@@ -719,7 +719,10 @@ fn ShapedText::build(
 /// back or on a little), the first of those if several do: the one whose
 /// room it takes. `None` if no item shares a cluster, without allocating: this is
 /// every run's path.
-fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?]? {
+fn own_texts(
+  all : ArrayView[ShapedGlyph],
+  styles : @library.StyleChain,
+) -> Array[(Int32, Int32)?]? {
   let same = (a : ShapedGlyph, b : ShapedGlyph) => {
     a.font == b.font && a.y_offset == b.y_offset && a.size == b.size
   }
@@ -749,8 +752,18 @@ fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?]? {
   }
   let owner : Array[Int32] = Array::make(hi - lo, -1)
   let most : Array[Double] = Array::make(hi - lo, 0.0)
+  // Without the tracking that `track_and_space` gives a cluster's last
+  // glyph (a raised accent after a narrow letter).
+  let tracking = @library.TextElem::tracking_in(styles).resolve(styles)
   for k, glyph in all {
-    let advance = glyph.x_advance.get()
+    let last = k + 1 == all.length() ||
+      all[k + 1].range_start != glyph.range_start
+    let advance = glyph.x_advance.get() -
+      (if last {
+        @library.Em::from_abs(tracking, glyph.size).get()
+      } else {
+        0.0
+      })
     for b in glyph.range_start..<glyph.range_end {
       if owner[b - lo] < 0 || advance > most[b - lo] {
         owner[b - lo] = items[k]
