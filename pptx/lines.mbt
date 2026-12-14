@@ -97,9 +97,10 @@ priv struct Line {
   /// first (`PageModel::lines`): its first item's that is on one, not a
   /// list item's label.
   mut marked : Array[MarkedLine]
-  /// The same, of its last item that is on one: an inline box's line where
-  /// the line ends in a box that breaks (`mandatory_break`).
-  mut last_marked : Array[MarkedLine]
+  /// The paragraph lines of the first and the last item the line reads
+  /// (`Line::logical`) that are on one, not a label's: an inline box's
+  /// line where the line ends in a box that breaks (`mandatory_break`).
+  mut read_ends : (Array[MarkedLine], Array[MarkedLine])
   /// Where the line and the next are, and the lines of their paragraph
   /// between them, where layout tells (`PageModel::extents`): the lines
   /// are of one paragraph.
@@ -257,7 +258,7 @@ fn split_lines(
           spacing: [],
           bare: [],
           marked: [],
-          last_marked: [],
+          read_ends: ([], []),
           gap: None,
           laid: false,
         })
@@ -310,12 +311,6 @@ fn split_lines(
     }
     line.marked = line.items
       .iter()
-      .filter(item => !item.ctx.label)
-      .map(lines_of)
-      .find_first(marked => !marked.is_empty())
-      .unwrap_or([])
-    line.last_marked = line.items
-      .rev_iter()
       .filter(item => !item.ctx.label)
       .map(lines_of)
       .find_first(marked => !marked.is_empty())
@@ -420,6 +415,19 @@ fn read_line(
 ) -> Unit {
   let base = text_rtl(line.items, par_lines).unwrap_or(base_rtl)
   line.reads_rtl = base
+  defer {
+    let marked = (items : Iter[Item]) => {
+      items
+      .filter(item => !item.ctx.label)
+      .map(item => par_lines.get(item.order).unwrap_or([]))
+      .find_first(marked => !marked.is_empty())
+      .unwrap_or([])
+    }
+    line.read_ends = (
+      marked(line.logical.iter()),
+      marked(line.logical.rev_iter()),
+    )
+  }
   let labels = line.items.filter(item => item.ctx.label)
   if labels.is_empty() || labels.length() == line.items.length() {
     line.rtl = directions(line.items, base)
@@ -1578,7 +1586,7 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       spacing: line.spacing.filter(mark => own(mark.0)),
       bare: line.bare.filter(room => own(room.equation)),
       marked: line.marked,
-      last_marked: line.last_marked,
+      read_ends: line.read_ends,
       gap: None,
       laid: line.laid,
       y: 0.0,

@@ -2301,8 +2301,10 @@ test "a forced break stays where the next word would not have fitted" {
   // larger) and its text could break there, yet PowerPoint, setting text
   // a little wider, must not wrap it elsewhere: also a break in a box
   // after text on its line, and a paragraph's end before the next
-  // paragraph of its box (a stack's). A soft hyphen shows at no such
-  // break. A line that wraps in Typst keeps wrapping.
+  // paragraph of its box (a stack's), or the start of a paragraph after
+  // a display equation. Lines read in their order: the end of a line of
+  // Hebrew is its left. A soft hyphen shows at no such break. A line that
+  // wraps in Typst keeps wrapping.
   let show = (markup : String) => {
     let (deck, _, _) = export_markup(markup)
     guard deck is Some(deck) else { return "no deck" }
@@ -2334,7 +2336,8 @@ test "a forced break stays where the next word would not have fitted" {
       "#box[Alpha \\ Gamma \\ Delta]", "#align(center, text(size: 40pt)[Thank you! \\ #text(size: 0.6em)[Questions?]])",
       "#set page(width: 200pt)\nA paragraph that wraps over more than one line by itself.",
       "#set text(lang: \"ja\", size: 20pt)\n会場：#box[東京 \\ 大阪]", "#set text(lang: \"ja\", size: 20pt)\n#box[#stack(spacing: 4pt, [東京都], [大阪府])]",
-      "#box[co\u{ad}#linebreak()operate]",
+      "#box[co\u{ad}#linebreak()operate]", "#set text(lang: \"he\")\n#box[מקום:] #box(width: 35pt)[תל אביב יפו חיפה]",
+      "#set text(lang: \"he\")\nמקום: #box[תל- \\ אביב]", "#box[#stack(spacing: 4pt, [?], [$ 1 + 2 = 3 $], [答])]",
     ]
     .map(show)
     .join("\n"),
@@ -2346,6 +2349,10 @@ test "a forced break stays where the next word would not have fitted" {
       #|none: 会場：東京|大阪
       #|none: 東京都|大阪府
       #|square: co|operate
+      #|square: מקום: תל אביב יפו חיפה
+      #|square: מקום: תל-|אביב
+      #|square: ?|​|答 / ?|1 + 2 = 3​|答
+
     ),
   )
 }

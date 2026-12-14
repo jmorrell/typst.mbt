@@ -507,9 +507,11 @@ XML.
     is often full (a box as wide as its widest line, a larger word
     next), and PowerPoint, setting the text a little wider, would wrap it
     elsewhere. So is a break from a paragraph's end to the next paragraph
-    of its box (a stack's next child), and one in an inline box after text
-    on its line (each line is read from the paragraph line its last item
-    is on). A soft hyphen shows at none of these, as in Typst. A justified
+    of its box (a stack's next child) or to the start of a paragraph
+    after a display equation, and one in an inline box after text on its
+    line (each line is read from the paragraph line of the last item it
+    reads, its left in right-to-left text, to the next line's first). A
+    soft hyphen shows at none of these, as in Typst. A justified
     forced break (`linebreak(justify: true)`) stays ragged: DrawingML has
     no justified line break. Otherwise, a break the text shows (after a space, soft hyphen, hyphen or
     zero-width space) is soft. So is a break where the text has a line

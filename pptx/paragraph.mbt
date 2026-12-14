@@ -1612,8 +1612,11 @@ fn mandatory_break(lines : Array[Line], i : Int32) -> Bool {
   // breaks, after text before the box) to the next line's: a break inside
   // the paragraph they share at the first level they differ, or the end of
   // the line's paragraph where the next is another's (a stack's next
-  // child, a display equation, which is on none).
-  let (a, b) = (lines[i].last_marked, lines[i + 1].marked)
+  // child, a display equation, which is on none), or the start of a
+  // paragraph inside the one it ends on (a stack's child after a display
+  // equation). Lines read in their order: in right-to-left text, the end
+  // of a line is its left.
+  let (a, b) = (lines[i].read_ends.1, lines[i + 1].read_ends.0)
   for k in 0..<a.length() {
     match b.get(k) {
       Some(lb) if lb.par == a[k].par =>
@@ -1623,7 +1626,7 @@ fn mandatory_break(lines : Array[Line], i : Int32) -> Bool {
       _ => return a[k].mandatory
     }
   }
-  false
+  b.get(a.length()) is Some(inner) && inner.index == 0
 }
 
 ///|
