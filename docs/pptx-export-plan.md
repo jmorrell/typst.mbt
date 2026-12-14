@@ -498,11 +498,14 @@ XML.
     together, the most specific first, unless it names a weight or italic
     that is a flag; another axis takes its own value, else the range whose
     nominal value it is, else a range that holds it, else no name; an axis
-    the font does not vary on is at the one value the table gives it. Ties
-    keep the table's order. The default instance is named without a
-    record of its own. Without a style table only the default instance
-    is, as Windows lists only it, and a weight other than 400 and 700
-    needs a name (Roboto Flex names no weight of 1000). Coordinates are
+    the font does not vary on is at the one value the table's values give
+    it (format 4 too). Ties keep the table's order. The default instance
+    is named without a record of its own, and comes first at the default
+    optical size. A font without a style table has only its default
+    instance, as Windows lists only it: the file's legacy family and
+    flags. A weight other than 400 and 700 needs a name (Roboto Flex
+    names no weight of 1000). Coordinates compare at the style table's
+    precision. Coordinates are
     those shaping uses: on the font's axes, clamped to their ranges; the
     optical size counts at its default where an instance has it, as
     PowerPoint does not set it by size, else at Typst's. Names are in

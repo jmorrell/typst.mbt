@@ -479,6 +479,7 @@ test "a variable font's named instances keep their legacy families" {
         #|#text(variations: (wght: 1000))[ExtraBlack]
         #|
         #|#text(font: "Mona Sans", weight: 200, size: 20pt, variations: (opsz: 0))[Default]
+        #|#text(font: "Mona Sans", weight: 200, size: 72pt)[Heading]
       ),
     )
     is Some(faces) else {
@@ -495,9 +496,9 @@ test "a variable font's named instances keep their legacy families" {
       #|Cantarell
       #|Cantarell Extra Bold
       #|Cantarell
-      #|Source Serif 4 Variable Semibold (theme)
+      #|Source Serif 4 Variable Semibold
       #|Source Serif 4 Variable
-      #|Source Serif 4 Variable Semibold (theme) +i
+      #|Source Serif 4 Variable Semibold +i
       #|Mona Sans VF Display SemiBold
       #|Mona Sans VF Display
       #|Mona Sans VF Display +i
@@ -510,10 +511,34 @@ test "a variable font's named instances keep their legacy families" {
       #|Fraunces 9pt
       #|Fraunces 9pt SemiBold +i
       #|Roboto Flex SemiBold
-      #|Roboto Flex
-      #|Roboto Flex +b
-      #|Roboto Flex +b
+      #|Roboto Flex (theme)
+      #|Roboto Flex (theme) +b
+      #|Roboto Flex (theme) +b
       #|Mona Sans VF Display ExtraLight
+      #|Roboto Flex (theme)
+      #|Mona Sans VF Display ExtraLight
+      #|warning: PowerPoint shows a variable font only at its named instances
+    ),
+  )
+}
+
+///|
+test "a weight a variable font's names do not tell warns" {
+  // Roboto Flex has an instance at 1000, but its style table names no
+  // weight there: bold, with the warning.
+  guard pptx_faces(
+      [
+        "RobotoFlex-VariableFont_GRAD,XOPQ,XTRA,YOPQ,YTAS,YTDE,YTFI,YTLC,YTUC,opsz,slnt,wdth,wght.ttf",
+      ],
+      "#text(font: \"Roboto Flex\", variations: (wght: 1000))[ExtraBlack]",
+    )
+    is Some(faces) else {
+    return
+  }
+  inspect(
+    faces,
+    content=(
+      #|Roboto Flex (theme) +b
       #|warning: PowerPoint shows a variable font only at its named instances
     ),
   )

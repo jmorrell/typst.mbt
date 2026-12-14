@@ -99,15 +99,23 @@ fn name_of(ttf : @otf.Face, id : UInt16) -> String? {
 /// 16, else 1) with the names its style table (`STAT`) gives the
 /// instance's coordinates, in the table's order and less the elidable
 /// ones, a weight of 400 or 700 and italic, which are flags. `None` where
-/// the names cannot tell the instance: a weight they do not name, or no
-/// style table, where Windows lists only the default instance.
+/// the names cannot tell the instance (a weight they do not name). A font
+/// without a style table has only its default instance, as Windows lists
+/// it: the file's legacy family and flags.
 fn named_face(
   ttf : @otf.Face,
   fvar : Fvar,
   coords : Array[Int32],
 ) -> (String, Bool, Bool)? {
-  guard fvar.instance(coords) is Some(instance) &&
-    (match name_of(ttf, @otf.name_id_typographic_family) {
+  guard fvar.instance(coords) is Some(instance) else { return None }
+  // Without a style table, the default instance is the file's face.
+  guard ttf.tables().stat is Some(stat) else {
+    guard instance.default && name_of(ttf, @otf.name_id_family) is Some(family) else {
+      return None
+    }
+    return Some((family, ttf.is_bold(), ttf.is_italic()))
+  }
+  guard (match name_of(ttf, @otf.name_id_typographic_family) {
       Some(name) => Some(name)
       None => name_of(ttf, @otf.name_id_family)
     })
@@ -125,12 +133,9 @@ fn named_face(
     Some(weight) => weight == 700.0
     None => ttf.is_bold()
   }
-  let default = coords == fvar.defaults
-  let names = match ttf.tables().stat {
-    Some(stat) => style_names(ttf, stat, instance, italic)
-    None => if default { Some([]) } else { None }
+  guard style_names(ttf, stat, instance, italic) is Some(names) else {
+    return None
   }
-  guard names is Some(names) else { return None }
   // A weight that is no flag needs a name.
   if weight is Some(w) &&
     w != 400.0 &&
@@ -180,21 +185,26 @@ fn style_names(
     }
   }
   // An axis the font does not vary on (the width of a family split into
-  // files) is at its one value, if the table gives one.
+  // files) is at its one value, if the table's values give it one.
   let fixed = axes.mapi((k, _) => {
-    let values = subtables.filter_map(subtable => {
+    let values : Array[Double] = []
+    let add = (axis_index : UInt16, value : @otf.Fixed) => {
+      if axis_index.to_int() == k && !values.contains(at(value)) {
+        values.push(at(value))
+      }
+    }
+    for subtable in subtables {
       match subtable {
         Format1({ axis_index, value, .. })
         | Format3({ axis_index, value, .. })
         | Format2({ axis_index, nominal_value: value, .. }) =>
-          if axis_index.to_int() == k {
-            Some(at(value))
-          } else {
-            None
+          add(axis_index, value)
+        Format4({ values: pairs, .. }) =>
+          for pair in pairs.iter() {
+            add(pair.axis_index, pair.value)
           }
-        _ => None
       }
-    })
+    }
     if values.length() == 1 {
       Some(values[0])
     } else {
@@ -410,25 +420,31 @@ fn Fvar::coords(self : Fvar, set : Array[(String, Double)]) -> Array[Int32] {
 }
 
 ///|
-/// A named instance of a variable font: its axes' tags and coordinates.
+/// A named instance of a variable font: its axes' tags and coordinates,
+/// and whether it is the default instance.
 priv struct NamedInstance {
   tags : Array[String]
   coords : Array[Double]
+  default : Bool
 }
 
 ///|
 /// The named instance at `coords`. An optical size is the default one if
 /// an instance has it, as PowerPoint does not set it by size, else the
-/// one given.
+/// one given. The default instance is named even without a record of its
+/// own. Coordinates are as precise as the style table's (`@otf.Fixed`).
 fn Fvar::instance(self : Fvar, coords : Array[Int32]) -> NamedInstance? {
+  let named = (coords : Array[Int32]) => {
+    tags: self.tags,
+    coords: coords.map(c => (Float::from_int(c) / 65536.0).to_double()),
+    default: coords == self.defaults,
+  }
   let find = (coords : Array[Int32]) => {
-    self.instances
-    .iter()
-    .find_first(instance => instance == coords)
-    .map(instance => {
-      tags: self.tags,
-      coords: instance.map(c => c.to_double() / 65536.0),
-    })
+    if coords == self.defaults || self.instances.contains(coords) {
+      Some(named(coords))
+    } else {
+      None
+    }
   }
   let defaults = coords.mapi((k, c) => {
     if self.tags[k] == "opsz" {
@@ -439,16 +455,6 @@ fn Fvar::instance(self : Fvar, coords : Array[Int32]) -> NamedInstance? {
   })
   match find(defaults) {
     Some(instance) => Some(instance)
-    None =>
-      match find(coords) {
-        Some(instance) => Some(instance)
-        // The default instance is named even without a record of its own.
-        None if defaults == self.defaults || coords == self.defaults =>
-          Some({
-            tags: self.tags,
-            coords: self.defaults.map(c => c.to_double() / 65536.0),
-          })
-        None => None
-      }
+    None => find(coords)
   }
 }
