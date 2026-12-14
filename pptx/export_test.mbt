@@ -2445,7 +2445,6 @@ test "a forced break stays where the next word would not have fitted" {
       #|square:  |Hello / Body (2) [title]
       #|square: Quarterly results |Outlook / Body (2) [title]
       #|square: Phase 1 -|A survey of the proposal (2)
-
     ),
   )
 }
