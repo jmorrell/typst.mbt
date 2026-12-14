@@ -799,7 +799,9 @@ fn paragraph(
     match piece {
       Run(text, style) =>
         RunContent({ properties: run(style), text, extension: [], })
-      LineBreak(style) => Break(run(style))
+      // A break has no text to click: it takes the look of the line before
+      // it but not its link, as the paragraph's end does below.
+      LineBreak(style) => Break(run({ ..style, link: None, }))
       Math(equation, style) => {
         let text = MathText::new(
           size=style.size,
@@ -821,7 +823,7 @@ fn paragraph(
   })
   // The paragraph's end takes the last piece's look, but not its link:
   // PowerPoint keeps no hyperlink there, and text typed after the link
-  // would take the link's colour extension and hidden underline.
+  // would take the link's hidden underline.
   let last = match plan.pieces.last() {
     Some(Run(_, style) | LineBreak(style) | Math(_, style)) =>
       Some(run({ ..style, link: None, }))

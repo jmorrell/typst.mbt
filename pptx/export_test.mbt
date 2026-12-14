@@ -1017,6 +1017,7 @@ test "a paragraph that ends in a link ends without its link properties" {
   debug_inspect(warnings, content="[]")
   guard deck is Some(deck) else { fail("no deck") }
   let xml = slide_xml(deck, 0)
+  inspect(xml.contains("<a:endParaRPr"), content="true")
   let end = between(xml, "<a:endParaRPr", "</a:p>")
   inspect(end.contains("uFill"), content="false")
   inspect(end.contains("hlinkClick"), content="false")
@@ -1024,6 +1025,26 @@ test "a paragraph that ends in a link ends without its link properties" {
   let link = between(xml, "<a:t>See </a:t>", "<a:t>the site</a:t>")
   inspect(link.contains("<a:uFill><a:noFill/></a:uFill>"), content="true")
   inspect(link.contains("val=\"tx\""), content="true")
+}
+
+///|
+test "a line break after a link has no link properties" {
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: 200pt, margin: 20pt)
+      #|See #link("https://typst.app")[the site] \
+      #|next line
+    ),
+  )
+  debug_inspect(warnings, content="[]")
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  inspect(xml.contains("<a:br>"), content="true")
+  let br = between(xml, "<a:br>", "</a:br>")
+  inspect(br.contains("uFill"), content="false")
+  inspect(br.contains("hlinkClick"), content="false")
+  // Only the link's own run refers to it.
+  inspect(xml.split("<a:hlinkClick").count() - 1, content="1")
 }
 
 ///|
