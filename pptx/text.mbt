@@ -580,6 +580,47 @@ fn plan_text(
 }
 
 ///|
+/// Whether a block is on the line of the text before it, being gathered,
+/// or of the text after it (`rest`, what follows it in its parent): its
+/// first text's baseline within half that text's size of theirs.
+fn Collector::in_line(
+  self : Collector,
+  block : Block,
+  rest : ArrayView[Child],
+) -> Bool {
+  // The baseline and size of the first text, in points on the slide.
+  fn first(self : Collector, children : ArrayView[Child]) -> (Double, Double)? {
+    for child in children {
+      match child {
+        Leaf({ item: Text(text), pos, region, .. }) => {
+          let ts = region.ts
+          let angle = @math.atan2(ts.ky.get(), ts.sx.get())
+          let (_, y) = to_box(region, pos, self.fit, angle)
+          return Some((y, text.size.to_pt() * self.fit.scale))
+        }
+        Sub(sub) =>
+          if first(self, sub.children[:]) is Some(found) {
+            return Some(found)
+          }
+        Leaf(_) => ()
+      }
+    }
+    None
+  }
+
+  guard first(self, block.children[:]) is Some((y, _)) else { return true }
+  match self.open {
+    Some({ items: [.., last], .. }) if (y - last.y).abs() <= 0.5 * last.size =>
+      return true
+    _ => ()
+  }
+  match first(self, rest) {
+    Some((after, size)) => (y - after).abs() <= 0.5 * size
+    None => self.open is None
+  }
+}
+
+///|
 /// Collect the paragraphs in a block. `container` is the block whose
 /// paragraphs may share a box.
 fn Collector::walk(
@@ -705,12 +746,13 @@ fn Collector::walk(
           // Inline content continues the text around it. Text with no
           // paragraph has an image only in an inline box: a block image
           // would make paragraphs of the text around it.
-          Inline(_)
-          | Footnote
-          | Code(false)
-          | Quote(false)
-          | Image
-          | Artifact(Repeat) => self.walk(sub, container, self.within(sub, ctx))
+          Inline(_) | Footnote | Code(false) | Quote(false) | Image =>
+            self.walk(sub, container, self.within(sub, ctx))
+          // A `repeat` on the line of the text before it fills that line (a
+          // leader); one of its own (a divider between a stack's children)
+          // is a block.
+          Artifact(Repeat) if self.in_line(sub, block.children[i + 1:]) =>
+            self.walk(sub, container, self.within(sub, ctx))
           // Other blocks keep their text in boxes of their own. Each kind
           // is named, so a new kind needs a decision here.
           Root

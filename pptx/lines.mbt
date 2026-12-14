@@ -945,8 +945,13 @@ priv struct Fill {
   /// the room up to what follows it in reading order, with what Typst
   /// adds to its last glyph's advance (tracking): the copies keep their
   /// pitch. Else 0, but for text read just before the copies that ends
-  /// in a space: the room from it to the copies, added to the space's.
+  /// in a space: the room from it to the copies, with what Typst added to
+  /// the space (none at the end of its run).
   room : Double
+  /// The letter spacing added to the item's first character: for the
+  /// copy read first, when it starts with a space and the text before
+  /// does not end in one, the room from that text to it.
+  lead : Double
   /// What Typst adds to the advance of the last character of an item that
   /// ends a copy (tracking), in points; part of `room`.
   extra : Double
@@ -1049,6 +1054,7 @@ fn Line::fills(self : Line) -> Array[Fill?] {
       fills[k] = Some({
         repeat: Some(repeat),
         room: extra,
+        lead: 0.0,
         extra,
         inner: round(inner(k)),
         copy_ends,
@@ -1082,15 +1088,21 @@ fn Line::fills(self : Line) -> Array[Fill?] {
       }
     }
     if before >= 0 && before < n && repeat_of(before) is None {
-      if items[before].text.has_suffix(" ") || items[first].text.has_prefix(" ") {
-        let room = if rtl { gap(first, before) } else { gap(before, first) }
+      let room = if rtl { gap(first, before) } else { gap(before, first) }
+      if items[before].text.has_suffix(" ") {
+        let extra = extra(before)
         fills[before] = Some({
           repeat: None,
-          room: round(room),
-          extra: 0.0,
+          room: round(extra + room),
+          lead: 0.0,
+          extra: round(extra),
           inner: 0.0,
           copy_ends: false,
         })
+      } else if items[first].text.has_prefix(" ") && fills[first] is Some(fill) {
+        // On the copy's own space, not on the text before (a letter that
+        // joins, a decoration).
+        fills[first] = Some({ ..fill, lead: round(room), })
       }
     }
     start = end

@@ -796,6 +796,8 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   let mut slack = @double.infinity
   let mut tracked : Double? = None
   let filled_par = lines.iter().any(Line::filled)
+  // Whether PowerPoint breaks the line before this one itself.
+  let mut soft_before = false
   for i, line in lines {
     let spaced = line.spaced()
     // The copies of a `repeat` keep the pitch Typst set them at: the room
@@ -810,7 +812,11 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     for j, item in line.logical {
       // The label becomes the paragraph's bullet or number.
       guard !item.ctx.label else { continue }
-      guard !(j == 0 && repeats_hyphen(lines, i)) else { continue }
+      // PowerPoint does not repeat the hyphen where it breaks a line; a
+      // break it is given keeps it.
+      guard !(j == 0 && soft_before && repeats_hyphen(lines, i)) else {
+        continue
+      }
       // An equation PowerPoint shows is one piece, where its first item is.
       let equation = equation_of(equations, item)
       guard !(equation is Some(e) && e.placed) else { continue }
@@ -920,10 +926,8 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       let image_next = next is Some(next) &&
         image_gap(unit.holes, line, item, next) is Some(_)
       let room = match fill {
-        Some({ repeat: Some(_), extra, .. }) if image_next => extra
-        Some({ repeat: None, .. }) if image_next => style.tracking
-        Some({ repeat: Some(_), room, .. }) => room
-        Some({ repeat: None, room, .. }) => style.tracking + room
+        Some({ extra, .. }) if image_next => extra
+        Some({ room, .. }) => room
         None => style.tracking
       }
       match equation {
@@ -934,10 +938,33 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
         None if fill is None =>
           push_run(pieces, String::from_array(chars), style)
         None => {
-          let last = chars.pop()
-          push_run(pieces, String::from_array(chars), style)
-          if last is Some(last) {
-            push_run(pieces, last.to_string(), { ..style, tracking: room, })
+          // Whole graphemes: a mark stays with its letter.
+          let text = String::from_array(chars)
+          let lead = fill.map(fill => fill.lead).unwrap_or(0.0)
+          let first = if lead != 0.0 && text != "" {
+            @unicode.grapheme_end(text, 0)
+          } else {
+            0
+          }
+          let cut = @cmp.maximum(
+            first,
+            @unicode.grapheme_start(text, text.length()),
+          )
+          let piece = (from : Int32, to : Int32) => {
+            text.exact_view(start=from, end=to).to_owned()
+          }
+          if first == text.length() {
+            push_run(pieces, text, { ..style, tracking: room + lead, })
+          } else {
+            push_run(pieces, piece(0, first), {
+              ..style,
+              tracking: style.tracking + lead,
+            })
+            push_run(pieces, piece(first, cut), style)
+            push_run(pieces, piece(cut, text.length()), {
+              ..style,
+              tracking: room,
+            })
           }
         }
       }
@@ -948,6 +975,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
     if equation_of(equations, end) is Some(_) &&
       next_start(lines, i + 1) is [first, ..] &&
       first.ctx.equation == end.ctx.equation {
+      soft_before = true
       continue
     }
     let last = run_style(end)
@@ -956,6 +984,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       for _ in 0..<spans[i] {
         push_break(pieces, last)
       }
+      soft_before = false
       continue
     }
     // The width of the line with the next word, as PowerPoint would set
@@ -987,6 +1016,7 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       first.ctx.equation == end.ctx.equation {
       push_run(pieces, " ", last)
     }
+    soft_before = soft
     if soft {
       wraps = true
       slack = @cmp.minimum(slack, next - available)
@@ -1312,6 +1342,12 @@ fn push_run(pieces : Array[Piece], text : String, style : RunStyle) -> Unit {
 fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
   if pieces.last() is Some(Run(text, run_style)) {
     let text = text.trim_end(chars=" ").to_owned()
+    // PowerPoint shows a soft hyphen only where it breaks a line itself.
+    let text = if text.has_suffix("\u{AD}") {
+      text.trim_end(chars="\u{AD}").to_owned() + "-"
+    } else {
+      text
+    }
     pieces.pop() |> ignore
     if text != "" {
       pieces.push(Run(text, run_style))
