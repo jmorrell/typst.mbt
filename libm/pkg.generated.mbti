@@ -4,7 +4,63 @@ package "moonbitlang/typst/libm"
 // Values
 pub fn cbrt(Double) -> Double
 
+pub fn f32_acos(Float) -> Float
+
+pub fn f32_atan2(Float, Float) -> Float
+
+pub fn f32_ceil(Float) -> Float
+
+pub fn f32_cos(Float) -> Float
+
+pub fn f32_floor(Float) -> Float
+
+pub fn f32_mul_add(Float, Float, Float) -> Float
+
+pub fn f32_powf(Float, Float) -> Float
+
+pub fn f32_rem(Float, Float) -> Float
+
+pub fn f32_round(Float) -> Float
+
+pub fn f32_round_ties_even(Float) -> Float
+
+pub fn f32_sin(Float) -> Float
+
+pub fn f32_sincos_cos(Float) -> Float
+
+pub fn f32_sincos_sin(Float) -> Float
+
+pub fn f32_tan(Float) -> Float
+
+pub fn f32_trunc(Float) -> Float
+
+pub fn f64_acos(Double) -> Double
+
+pub fn f64_atan2(Double, Double) -> Double
+
 pub fn f64_cbrt(Double) -> Double
+
+pub fn f64_cos(Double) -> Double
+
+pub fn f64_hypot(Double, Double) -> Double
+
+pub fn f64_ln(Double) -> Double
+
+pub fn f64_log2(Double) -> Double
+
+pub fn f64_mul_add(Double, Double, Double) -> Double
+
+pub fn f64_powf(Double, Double) -> Double
+
+pub fn f64_rem(Double, Double) -> Double
+
+pub fn f64_sin(Double) -> Double
+
+pub fn f64_sincos_cos(Double) -> Double
+
+pub fn f64_sincos_sin(Double) -> Double
+
+pub fn f64_tan(Double) -> Double
 
 // Errors
 

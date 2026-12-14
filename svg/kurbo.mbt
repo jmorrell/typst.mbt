@@ -560,11 +560,11 @@ fn arc_to_cubic_beziers(
   }
   let scaled_err = 1.0 / tolerance
   // Number of subdivisions per ellipse based on error tolerance.
-  let n_err = f64_max(libm_pow(1.1163 * scaled_err, 1.0 / 6.0), 3.999_999)
+  let n_err = f64_max(@libm.f64_powf(1.1163 * scaled_err, 1.0 / 6.0), 3.999_999)
   let n = (n_err * sweep_angle.abs() * (1.0 / (2.0 * @math.PI))).ceil()
   let angle_step = sweep_angle / n
   let n = n.to_int()
-  let arm_len = 4.0 / 3.0 * libm_tan((0.25 * angle_step).abs()) * sign
+  let arm_len = 4.0 / 3.0 * @libm.f64_tan((0.25 * angle_step).abs()) * sign
   let mut angle0 = start_angle
   let mut p0 = sample_unit_circle(angle0)
   for _ in 0..<n {
@@ -684,7 +684,7 @@ fn StrokeCtx::do_join(self : StrokeCtx, style : KStroke, tan0 : KPoint) -> Unit 
     let cd = tan0
     let cross = ab.cross(cd)
     let dot = ab.dot(cd)
-    let hypot = libm_hypot(cross, dot)
+    let hypot = @libm.f64_hypot(cross, dot)
     if dot <= 0.0 || cross.abs() >= hypot * self.join_thresh {
       match style.join {
         JBevel => {
@@ -715,7 +715,7 @@ fn StrokeCtx::do_join(self : StrokeCtx, style : KStroke, tan0 : KPoint) -> Unit 
           self.backward_path.line_to(p0.add(norm))
         }
         JRound => {
-          let angle = libm_atan2(cross, dot)
+          let angle = @libm.f64_atan2(cross, dot)
           if angle > 0.0 {
             self.backward_path.line_to(p0.add(norm))
             round_join(self.forward_path, tolerance, p0, norm, angle)

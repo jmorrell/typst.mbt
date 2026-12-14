@@ -149,7 +149,7 @@ fn specular_lighting(
       if @path.approx_eq_ulps(fe.specular_exponent, 1.0, 4) {
         n_dot_h
       } else {
-        @skia.powf(n_dot_h, fe.specular_exponent)
+        @libm.f32_powf(n_dot_h, fe.specular_exponent)
       }
     } else {
       let s = fe.surface_scale / 255.0
@@ -160,7 +160,7 @@ fn specular_lighting(
       if @path.approx_eq_ulps(fe.specular_exponent, 1.0, 4) {
         n_dot_h
       } else {
-        @skia.powf(n_dot_h, fe.specular_exponent)
+        @libm.f32_powf(n_dot_h, fe.specular_exponent)
       }
     }
     fe.specular_constant * k
@@ -212,9 +212,9 @@ fn lighting_apply(
       let azimuth = @skia.to_radians(light.azimuth)
       let elevation = @skia.to_radians(light.elevation)
       {
-        x: sincosf_cos(azimuth) * sincosf_cos(elevation),
-        y: sincosf_sin(azimuth) * sincosf_cos(elevation),
-        z: sincosf_sin(elevation),
+        x: @libm.f32_sincos_cos(azimuth) * @libm.f32_sincos_cos(elevation),
+        y: @libm.f32_sincos_sin(azimuth) * @libm.f32_sincos_cos(elevation),
+        z: @libm.f32_sincos_sin(elevation),
       }
     }
     _ => { x: 1.0, y: 1.0, z: 1.0, }
@@ -300,11 +300,11 @@ fn light_color(
         return @usvg.Color::black()
       }
       if light.limiting_cone_angle is Some(limiting_cone_angle) {
-        if minus_l_dot_s < @skia.cosf(@skia.to_radians(limiting_cone_angle)) {
+        if minus_l_dot_s < @libm.f32_cos(@skia.to_radians(limiting_cone_angle)) {
           return @usvg.Color::black()
         }
       }
-      let factor = @skia.powf(minus_l_dot_s, light.specular_exponent.get())
+      let factor = @libm.f32_powf(minus_l_dot_s, light.specular_exponent.get())
       let compute = fn(x : Int32) -> Int32 {
         f32_to_u8(f32_bound(0.0, Float::from_int(x) * factor, 255.0) + 0.5)
       }

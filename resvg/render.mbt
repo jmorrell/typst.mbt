@@ -52,16 +52,18 @@ fn render_group(
   let mut ibbox = if group.filters().is_empty() {
     // Convert group bbox into an integer one, expanding each side outwards by 2px
     // to make sure that anti-aliased pixels would not be clipped.
-    guard checked_sub_i32(f32_to_i32(@skia.floorf(bbox.x())), 2) is Some(x) else {
+    guard checked_sub_i32(f32_to_i32(@libm.f32_floor(bbox.x())), 2) is Some(x) else {
       return None
     }
-    guard checked_sub_i32(f32_to_i32(@skia.floorf(bbox.y())), 2) is Some(y) else {
+    guard checked_sub_i32(f32_to_i32(@libm.f32_floor(bbox.y())), 2) is Some(y) else {
       return None
     }
-    guard checked_add_u32(f32_to_u32(@skia.ceilf(bbox.width())), 4) is Some(w) else {
+    guard checked_add_u32(f32_to_u32(@libm.f32_ceil(bbox.width())), 4)
+      is Some(w) else {
       return None
     }
-    guard checked_add_u32(f32_to_u32(@skia.ceilf(bbox.height())), 4) is Some(h) else {
+    guard checked_add_u32(f32_to_u32(@libm.f32_ceil(bbox.height())), 4)
+      is Some(h) else {
       return None
     }
     guard @path.IntRect::from_xywh(x, y, w, h) is Some(r) else { return None }

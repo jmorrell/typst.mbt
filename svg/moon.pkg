@@ -12,10 +12,3 @@ import {
   "moonbitlang/typst/hayro/svg" @hayro_svg,
   "moonbitlang/typst/typst_assets/pdf" @pdf_fonts,
 }
-
-options(
-  targets: {
-    "libm_native.mbt": [ "native" ],
-    "libm_other.mbt": [ "not", "native" ],
-  },
-)

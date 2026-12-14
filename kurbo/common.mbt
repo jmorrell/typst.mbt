@@ -44,13 +44,13 @@ pub fn solve_cubic(
   }
   let (c0, c1, c2) = (scaled_c0, scaled_c1, scaled_c2)
   // (d0, d1, d2) is called "Delta" in article
-  let d0 = libm_fma(-c2, c2, c1)
-  let d1 = libm_fma(-c1, c2, c0)
+  let d0 = @libm.f64_mul_add(-c2, c2, c1)
+  let d1 = @libm.f64_mul_add(-c1, c2, c0)
   let d2 = c2 * c0 - c1 * c1
   // d is called "Discriminant"
   let d = 4.0 * d0 * d2 - d1 * d1
   // de is called "Depressed.x", Depressed.y = d0
-  let de = libm_fma(-2.0 * c2, d0, d1)
+  let de = @libm.f64_mul_add(-2.0 * c2, d0, d1)
   // TODO: handle the cases where these intermediate results overflow.
   if d < 0.0 {
     let sq = (-0.25 * d).sqrt()
@@ -62,7 +62,7 @@ pub fn solve_cubic(
     result.push(t1 - c2)
     result.push(-2.0 * t1 - c2)
   } else {
-    let th = libm_atan2(d.sqrt(), -de) * onethird
+    let th = @libm.f64_atan2(d.sqrt(), -de) * onethird
     // (th_cos, th_sin) is called "CubicRoot"
     let (th_sin, th_cos) = sin_cos(th)
     // (r0, r1, r2) is called "Root"
@@ -71,9 +71,9 @@ pub fn solve_cubic(
     let r1 = 0.5 * (-th_cos + ss3)
     let r2 = 0.5 * (-th_cos - ss3)
     let t = 2.0 * (-d0).sqrt()
-    result.push(libm_fma(t, r0, -c2))
-    result.push(libm_fma(t, r1, -c2))
-    result.push(libm_fma(t, r2, -c2))
+    result.push(@libm.f64_mul_add(t, r0, -c2))
+    result.push(@libm.f64_mul_add(t, r1, -c2))
+    result.push(@libm.f64_mul_add(t, r2, -c2))
   }
   result
 }
@@ -238,7 +238,7 @@ fn solve_itp_bracket(
   let mut ya = ya
   let mut yb = yb
   let n1_2 = f64_to_u64_sat(
-    fmax(fceil(libm_log2((b - a) / epsilon)) - 1.0, 0.0),
+    fmax(fceil(@libm.f64_log2((b - a) / epsilon)) - 1.0, 0.0),
   )
   // `usize` arithmetic wraps and `<<` masks its shift amount in release
   // builds.

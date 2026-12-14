@@ -8,7 +8,7 @@
 #include <moonbit.h>
 
 MOONBIT_FFI_EXPORT
-double usvg_sincos_sin(double x) {
+double typst_libm_sincos_sin(double x) {
 #if defined(__APPLE__)
   return __sincos_stret(x).__sinval;
 #else
@@ -17,7 +17,7 @@ double usvg_sincos_sin(double x) {
 }
 
 MOONBIT_FFI_EXPORT
-double usvg_sincos_cos(double x) {
+double typst_libm_sincos_cos(double x) {
 #if defined(__APPLE__)
   return __sincos_stret(x).__cosval;
 #else
@@ -26,7 +26,7 @@ double usvg_sincos_cos(double x) {
 }
 
 MOONBIT_FFI_EXPORT
-float usvg_sincosf_sin(float x) {
+float typst_libm_sincosf_sin(float x) {
 #if defined(__APPLE__)
   return __sincosf_stret(x).__sinval;
 #else
@@ -35,7 +35,7 @@ float usvg_sincosf_sin(float x) {
 }
 
 MOONBIT_FFI_EXPORT
-float usvg_sincosf_cos(float x) {
+float typst_libm_sincosf_cos(float x) {
 #if defined(__APPLE__)
   return __sincosf_stret(x).__cosval;
 #else
