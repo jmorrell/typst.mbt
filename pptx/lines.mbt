@@ -480,10 +480,18 @@ fn restore_script_sizes(line : Line) -> Unit {
 fn directions(items : Array[Item], base_rtl : Bool) -> Array[Bool] {
   let own = items.map(item => {
     // Glyphs of text another item has (`Mark::OwnText`) have none here.
-    let glyphs = item.source.glyphs.filter(g => g.range_start < g.range_end)
-    let n = glyphs.length()
-    if n >= 2 && glyphs[0].range_start != glyphs[n - 1].range_start {
-      Some(glyphs[0].range_start > glyphs[n - 1].range_start)
+    let glyphs = item.source.glyphs
+    let shows = (k : Int32) => glyphs[k].range_start < glyphs[k].range_end
+    let mut first = 0
+    while first < glyphs.length() && !shows(first) {
+      first += 1
+    }
+    let mut last = glyphs.length() - 1
+    while last > first && !shows(last) {
+      last -= 1
+    }
+    if last > first && glyphs[first].range_start != glyphs[last].range_start {
+      Some(glyphs[first].range_start > glyphs[last].range_start)
     } else {
       match @bidi.get_base_direction(item.text) {
         Ltr => Some(false)

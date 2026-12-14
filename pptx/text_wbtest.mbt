@@ -3243,6 +3243,8 @@ test "marks that Typst gives items of their own are written once" {
         #|
         #|#text(tracking: 1pt)[x\u{0302}\u{0361} y] #text(lang: "he")[לָֽ א]
         #|
+        #|#text(lang: "ar", font: ("Libertinus Serif", "DejaVu Sans Mono"), fallback: false)[اللّٰه]
+        #|
         #|#let show-char(c) = [*#c*]
         #|Letter #show-char("a") and accent #show-char("\u{0302}").
         #|
@@ -3254,7 +3256,8 @@ test "marks that Typst gives items of their own are written once" {
       ),
     ),
     content=(
-      #|box 10,6.24 180x138.39
+      #|slide 1
+      #|box 10,6.24 180x159.39
       #|  par left spacing 14
       #|    "x̂ q̇ in Libertinus" Libertinus Serif 11 #000000 en
       #|  par right spacing 16 before 7 rtl
@@ -3268,16 +3271,19 @@ test "marks that Typst gives items of their own are written once" {
       #|  par left spacing 14 before 6
       #|    "x̂͡ y " Libertinus Serif 11 #000000 en
       #|    "לָֽ א" Libertinus Serif 11 #000000 he
+      #|  par right spacing 16 before 6 rtl
+      #|    "اللّٰه" DejaVu Sans Mono 11 #000000 ar
       #|  par left spacing 14 before 6
       #|    "Letter " Libertinus Serif 11 #000000 en
       #|    "a" Libertinus Serif 11 #000000 en bold
       #|    " and accent " Libertinus Serif 11 #000000 en
       #|    "̂" Libertinus Serif 11 #000000 en bold
       #|    "." Libertinus Serif 11 #000000 en
-      #|  par right spacing 14 before 7 rtl
+      #|  par right spacing 14 before 6 rtl
       #|    "ָ" Libertinus Serif 11 #ff4136 he
       #|    "ב" Libertinus Serif 11 #000000 he
-      #|box 10,150.94 62.75x42
+      #|slide 2
+      #|box 10,6.48 62.75x42
       #|  par left spacing 14
       #|    "alpha" Libertinus Serif 11 #000000 en bold
       #|    " " Libertinus Serif 11 #000000 en

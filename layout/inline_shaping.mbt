@@ -713,53 +713,67 @@ fn ShapedText::build(
 /// `Mark::OwnText`). The build groups the glyphs into items by font,
 /// vertical offset and size, and an item has the text of all its glyphs'
 /// clusters, so a cluster whose glyphs differ (a letter and its raised
-/// accent) is the text of several items. It is the own text of the item
-/// with the glyph of it that advances most (a mark may move back or on a
-/// little), the first of those if several do: the one whose room it
-/// takes. `None` if no item shares a cluster, without allocating: this is
+/// accent; a base and marks that fallback shaped again, whose clusters
+/// overlap) is the text of several items. Each byte is the own text of
+/// the item with the glyph over it that advances most (a mark may move
+/// back or on a little), the first of those if several do: the one whose
+/// room it takes. `None` if no item shares a cluster, without allocating: this is
 /// every run's path.
 fn own_texts(all : ArrayView[ShapedGlyph]) -> Array[(Int32, Int32)?]? {
   let same = (a : ShapedGlyph, b : ShapedGlyph) => {
     a.font == b.font && a.y_offset == b.y_offset && a.size == b.size
   }
-  // Items share a cluster only where one ends inside a cluster.
+  // Items share text only where the glyphs on both sides of a change of
+  // item have text in common: a cluster, or overlapping clusters where
+  // fallback shaped part of one again.
   let mut shared = false
   for k in 1..<all.length() {
-    if all[k - 1].range_start == all[k].range_start && !same(all[k - 1], all[k]) {
+    let (a, b) = (all[k - 1], all[k])
+    if a.range_start < b.range_end && b.range_start < a.range_end && !same(a, b) {
       shared = true
       break
     }
   }
   guard shared else { return None }
-  // The item of each glyph, and the owner of each cluster, by its start:
-  // the item, and whether its glyph advances.
+  // The item of each glyph, and of each byte of the text the item whose
+  // glyph over it advances most, and how much.
   let items : Array[Int32] = Array::make(all.length(), 0)
-  let owners : Map[Int32, (Int32, Double)] = Map([])
+  let mut lo = all[0].range_start
+  let mut hi = all[0].range_end
   for k, glyph in all {
     if k > 0 {
       items[k] = items[k - 1] + (if same(all[k - 1], glyph) { 0 } else { 1 })
     }
+    lo = @cmp.minimum(lo, glyph.range_start)
+    hi = @cmp.maximum(hi, glyph.range_end)
+  }
+  let owner : Array[Int32] = Array::make(hi - lo, -1)
+  let most : Array[Double] = Array::make(hi - lo, 0.0)
+  for k, glyph in all {
     let advance = glyph.x_advance.get()
-    match owners.get(glyph.range_start) {
-      Some((_, most)) if advance <= most => ()
-      _ => owners[glyph.range_start] = (items[k], advance)
+    for b in glyph.range_start..<glyph.range_end {
+      if owner[b - lo] < 0 || advance > most[b - lo] {
+        owner[b - lo] = items[k]
+        most[b - lo] = advance
+      }
     }
   }
   let count = items[all.length() - 1] + 1
   let ranges : Array[(Int32, Int32)?] = Array::make(count, None)
   let whole : Array[(Int32, Int32)?] = Array::make(count, None)
-  for k, glyph in all {
-    let item = items[k]
-    let (start, end) = (glyph.range_start, glyph.range_end)
-    whole[item] = match whole[item] {
+  let widen = (range : (Int32, Int32)?, start : Int32, end : Int32) => {
+    match range {
       Some((s, e)) => Some((@cmp.minimum(s, start), @cmp.maximum(e, end)))
       None => Some((start, end))
     }
-    if owners.get(start) is Some((owner, _)) && owner == item {
-      ranges[item] = match ranges[item] {
-        Some((s, e)) => Some((@cmp.minimum(s, start), @cmp.maximum(e, end)))
-        None => Some((start, end))
-      }
+  }
+  for k, glyph in all {
+    let item = items[k]
+    whole[item] = widen(whole[item], glyph.range_start, glyph.range_end)
+  }
+  for b in 0..<(hi - lo) {
+    if owner[b] >= 0 {
+      ranges[owner[b]] = widen(ranges[owner[b]], lo + b, lo + b + 1)
     }
   }
   Some(
