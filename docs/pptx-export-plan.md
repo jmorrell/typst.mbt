@@ -350,8 +350,11 @@ XML.
     one line is spaced by the paragraph's leading and its top edge
     (`TextUnit::leading`). A part's first line is in no gap of it, so a
     larger line goes first in its part where the next line is smaller,
-    and a smaller or larger first line parts nothing. Lines with equations
-    are spaced relatively instead (`nearest_percent`).
+    and a smaller or larger first line parts nothing. Only a forced break
+    parts a paragraph: across a soft one PowerPoint would no longer reflow
+    it as one, nor justify the line before, so a wrapped paragraph keeps
+    one pitch. Lines with equations are spaced relatively instead
+    (`nearest_percent`).
 - **Columns.**
   - Layout sizes a block without a set width (a heading, a stroked block,
     an inline box) to its content. So a paragraph's column is the smallest

@@ -6289,6 +6289,10 @@ test "a paragraph is parted where its lines change size" {
     boxes(
       page +
       "#table(columns: (160pt,), inset: 2pt, [Revenue \\ #text(24pt)[TOTAL] \\ Forecast], [Next row])",
+    ) +
+    // A soft break parts nothing.
+    boxes(
+      "#set page(width: 200pt, height: 300pt, margin: 10pt)\n#set par(justify: true)\nSome words to wrap here #text(24pt)[Large] and more words to wrap onto the lines below it.",
     ),
     content=(
       #|box 10,6.24 280x67
@@ -6344,6 +6348,11 @@ test "a paragraph is parted where its lines change size" {
       #|cell 1,0: box 12,56.81 156x10
       #|  par left spacing 10
       #|    "Next row" Libertinus Serif 11 #000000 en
+      #|box 10,15.18 180x42
+      #|  par justify spacing 14
+      #|    "Some words to wrap here " Libertinus Serif 11 #000000 en
+      #|    "Large" Libertinus Serif 24 #000000 en
+      #|    " and more words to wrap onto the lines below it." Libertinus Serif 11 #000000 en
       #|
     ),
   )

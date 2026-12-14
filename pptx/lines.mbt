@@ -1437,8 +1437,10 @@ fn split_at_leaps(
 ///   better first, where it sets no pitch (one space before reaches it
 ///   and the part after it).
 ///
-/// Lines with equations are spaced relatively, each by its own text
-/// (`nearest_percent`), and are left alone.
+/// Only a forced break parts a paragraph: across a soft one PowerPoint
+/// would no longer reflow the paragraph as one, nor justify the line
+/// before. Lines with equations are spaced relatively, each by its own
+/// text (`nearest_percent`), and are left alone.
 fn resized(
   lines : Array[Line],
   i : Int32,
@@ -1451,6 +1453,7 @@ fn resized(
   let top = (k : Int32) => top_edge(lines[k], sizes)
   let tol = position_tolerance
   guard text_only(lines[i - 1]) && text_only(lines[i]) else { return false }
+  guard !can_break(lines, i - 1) else { return false }
   if n >= 2 {
     (top(i) - top(i - 1)).abs() > tol
   } else {
