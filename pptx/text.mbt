@@ -637,7 +637,7 @@ fn plan_text(
             _ => rule
           }
         })
-        unit.rtl = base_rtl(unit.items)
+        unit.rtl = base_rtl(unit.items, page.lines)
         unit.lines = split_lines(
           unit.items,
           unit.rtl,
@@ -861,7 +861,7 @@ fn Collector::walk(
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
           // No block (`Walker::visit_frame`).
-          Marked(Line(_, _, _) | Shift(_)) => self.walk(sub, container, ctx)
+          Marked(Line(_, _, _, _) | Shift(_)) => self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))
@@ -1801,11 +1801,27 @@ fn column_of(region : Region, fit : PageFit, angle : Double) -> Extent {
 }
 
 ///|
-/// Whether a paragraph is written right to left: whether most of its text,
-/// leaving out code, is in a language written right to left. Layout takes
-/// the direction from the paragraph's language, which inline code and short
-/// quotations in other languages leave alone.
-fn base_rtl(items : Array[Item]) -> Bool {
+/// Whether a paragraph is written right to left: as layout set its lines
+/// (`Mark::Line`), the lines of its items that are least deep, as a box in
+/// a line has a paragraph of its own; a word in another direction leaves
+/// it alone. Where its items are on no line (a display equation), whether
+/// most of its text, leaving out code, is in a language written right to
+/// left.
+fn base_rtl(items : Array[Item], lines : Array[Array[MarkedLine]]) -> Bool {
+  let mut shallowest : MarkedLine? = None
+  let mut depth = 0
+  for item in items {
+    match lines.get(item.order) {
+      Some([_, ..] as stack) if shallowest is None || stack.length() < depth => {
+        shallowest = Some(stack[stack.length() - 1])
+        depth = stack.length()
+      }
+      _ => ()
+    }
+  }
+  if shallowest is Some(line) {
+    return line.rtl
+  }
   let mut rtl = 0
   let mut ltr = 0
   for item in items {

@@ -675,7 +675,8 @@ fn commit(
 
   // Construct the line's frame.
   // The line's items, for exporters (not upstream; see `@library.Mark`),
-  // its baseline, and the size of its text if it draws nothing.
+  // its baseline, the size of its text if it draws nothing, and the
+  // paragraph's direction.
   let mut empty = None
   let mut drawn = false
   for entry in line.items.0 {
@@ -693,7 +694,10 @@ fn commit(
     }
   }
   let empty = if drawn { None } else { empty }
-  output.push(@library.Point::zero(), Mark(Start(Line(index, top, empty))))
+  output.push(
+    @library.Point::zero(),
+    Mark(Start(Line(index, top, empty, p.config.dir))),
+  )
   for entry in frames {
     let (offset, frame, _) = entry
     let x = offset + p.config.align.position(remaining)
@@ -702,7 +706,7 @@ fn commit(
   }
   output.push(
     @library.Point::new(width, top + bottom),
-    Mark(End(Line(index, top, empty))),
+    Mark(End(Line(index, top, empty, p.config.dir))),
   )
   output
 }

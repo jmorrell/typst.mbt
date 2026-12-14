@@ -314,9 +314,14 @@ XML.
     its glyphs, whose clusters run backwards in right-to-left text, or from
     its first strong character. Neutral items take their neighbours'
     direction when those agree (N1), otherwise the paragraph's. The
-    paragraph's direction is that of the language of most of its text
-    outside code (inline `raw` is always English); `text(dir:)` is not
-    visible in frames.
+    paragraph's direction is the one layout set it in (`Mark::Line`): its
+    language's or `text(dir:)`, whatever words in other directions it
+    quotes (an English list item ending in Arabic keeps its bullet on the
+    left). Text on no line (a display equation) is in the direction of
+    the language of most of it outside code. Known limit: a neutral item
+    at the edge of a span in another direction (the brackets of
+    `#text(lang: "ar")[(سلام)]` in English) cannot tell its direction, as
+    it has no strong letter and one glyph.
   - Line spacing is the most common gap between adjacent baselines.
     Typst puts the leading between the lines' extents: the next line's
     top edge (the cap height of its largest text, `top_edge`) and what an

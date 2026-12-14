@@ -1745,3 +1745,49 @@ test "an inline equation alone on its line stays inline" {
     ),
   )
 }
+
+///|
+test "a paragraph's direction is its language's, whatever words it quotes" {
+  // Layout sets a paragraph in the direction of its language (or `dir`),
+  // not of most of its text: an English list item that ends in an Arabic
+  // phrase keeps its bullet on the left, and an Arabic paragraph with an
+  // English word is right to left.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: auto)
+      #|- Peace: #text(lang: "ar")[سَلَامٌ]
+      #|- Hello: #text(lang: "ar")[مَرْحَبًا بِكُمْ]
+      #|
+      #|Word: #text(lang: "ar")[سَلَامٌ].
+      #|
+      #|#text(lang: "ar")[مرحبا بكم في Typst اليوم]
+      #|
+      #|#text(dir: rtl)[Latin text set right to left.]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  inspect(
+    xml
+    .split("<a:p>")
+    .drop(1)
+    .map(p => {
+      let p = p.to_owned()
+      let dir = if p.contains(" rtl=\"1\"") { "rtl" } else { "ltr" }
+      let texts = p
+        .split("<a:t>")
+        .drop(1)
+        .map(t => t.split("</a:t>").next().unwrap_or("").to_owned())
+        .collect()
+      "\{dir}: \{texts.join("|")}"
+    })
+    .join("\n"),
+    content=(
+      #|ltr: Peace: |سَلَامٌ
+      #|ltr: Hello: |مَرْحَبًا| |بِكُمْ
+      #|ltr: Word: |سَلَامٌ|.
+      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
+      #|rtl: Latin text set right to left.
+    ),
+  )
+}

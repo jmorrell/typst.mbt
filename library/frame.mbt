@@ -857,9 +857,11 @@ pub(all) enum MarkKind {
   /// (`commit`): the items layout set on it, in order. A paragraph laid out
   /// in its line (an inline box's, a math text's) has lines of its own in
   /// it; a paragraph's first line has index 0. Then how far its baseline is
-  /// below its top, and the size of its text where it draws nothing (an
-  /// empty line, which is as tall as its text's edges).
-  Line(Int32, Abs, Abs?)
+  /// below its top, the size of its text where it draws nothing (an
+  /// empty line, which is as tall as its text's edges), and the
+  /// paragraph's direction (`ltr` or `rtl`), from its language or `dir`,
+  /// whatever text in other directions it holds.
+  Line(Int32, Abs, Abs?, Dir)
   /// The items of a text that its baseline shift (`text(baseline:)`) moves
   /// down by this much (`ShapedText::build`, where it is not zero): what
   /// shaping moves (a mark over a letter) is in their positions too.
