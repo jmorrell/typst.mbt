@@ -2644,7 +2644,8 @@ test "a run's language is the direction PowerPoint reads it in" {
   // other; spaces and gaps Typst reads right to left keep Arabic, or
   // PowerPoint would set them with the English word before them; a space
   // ending a line is English only between English words before it and at
-  // the next line's start. Checked in PowerPoint 16
+  // the next line's start. A mark goes in no Arabic run, where it would
+  // make a unit of its own. Checked in PowerPoint 16
   // (scripts/pptx_powerpoint.sh).
   let (deck, _, _) = export_markup(
     (
@@ -2658,6 +2659,8 @@ test "a run's language is the direction PowerPoint reads it in" {
       #|#block(width: 76pt, text(lang: "ar")[Windows 11 (#text(fill: red)[Pro])])
       #|
       #|#block(width: 76pt, text(lang: "ar")[نظام Windows وهو جيد])
+      #|
+      #|#text(lang: "ar")[التقرير الجديد #text(lang: "en")[2026 *Report*]]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2684,6 +2687,7 @@ test "a run's language is the direction PowerPoint reads it in" {
       #|en:Translation: |ar:بعد|ar: 3 |ar:أيام
       #|en:Windows 11 (|en:Pro|en:)
       #|ar:نظام|ar: |en:Windows|ar: |ar:وهو|ar: |ar:جيد
+      #|ar:التقرير|ar: |ar:الجديد|ar: |en:<lrm>2026 |en:Report
     ),
   )
 }

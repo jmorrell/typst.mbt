@@ -362,14 +362,17 @@ XML.
     right. After a line's text is set, it is read as PowerPoint would,
     and a mark (LRM or RLM) goes where it brings the most of the line's
     items (by their letters and digits; punctuation looks the same
-    mirrored) to Typst's order, as long as one does, in a run that is no
-    unit: two English buttons in Arabic, `#box[Build 42]#h(0.5em)#box[Passed]`,
+    mirrored, and an item's own letters and digits) to Typst's order, as
+    long as one does, in a run in no right-to-left language (where it
+    would be a unit of its own): two English buttons in Arabic, `#box[Build 42]#h(0.5em)#box[Passed]`,
     would else read as one left-to-right run; so would numbers in boxes
     and words that hidden text parts. Boxes inside a span read against
     the line cannot always be set so (a `stack(dir: rtl)` of English and
     numbers in Arabic), nor can Latin words in Arabic quoted in a
     left-to-right paragraph (`Price: #text(lang: "ar")[السعر 3 USD]`),
-    nor numbers in boxes joined by a colon in Arabic.
+    nor numbers in boxes joined by a colon in Arabic, nor numbers in
+    boxes after an English word in Arabic (a mark does not keep that
+    word's direction from them in PowerPoint).
     The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item

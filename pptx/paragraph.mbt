@@ -2337,7 +2337,7 @@ fn settle_order(
   }
   let read = (target : Int32) => {
     runs.search_by(run => run.0 <= target && target < run.1) is Some(p) &&
-    runs[p].3 is (Ltr | Rtl)
+    runs[p].3 is Ltr
   }
   let options : Array[(Int32, Char, Bool)] = []
   for at in places {
