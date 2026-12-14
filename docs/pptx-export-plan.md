@@ -373,7 +373,9 @@ XML.
     nor numbers in boxes joined by a colon in Arabic, nor numbers in
     boxes after an English word in Arabic (a mark does not keep that
     word's direction from them in PowerPoint), nor Arabic-Indic digits
-    before an English word in an English span.
+    before an English word in an English span, nor lines that PowerPoint
+    wraps elsewhere than Typst (Arabic in a narrow English list item, a
+    date in Arabic quoted in English).
     The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item

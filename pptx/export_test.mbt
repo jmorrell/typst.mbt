@@ -2645,8 +2645,8 @@ test "a run's language is the direction PowerPoint reads it in" {
   // PowerPoint would set them with the English word before them; a space
   // ending a line is English only between English words before it and at
   // the next line's start, digits before it after a Latin word. A mark
-  // goes in no Arabic run, where it would make a unit of its own, and may
-  // start the line. Checked in PowerPoint 16
+  // goes in no Arabic run, where it would make a unit of its own, also
+  // one that opens or closes a span, and may start the line. Checked in PowerPoint 16
   // (scripts/pptx_powerpoint.sh).
   let (deck, _, _) = export_markup(
     (
@@ -2666,6 +2666,8 @@ test "a run's language is the direction PowerPoint reads it in" {
       #|#text(lang: "ar")[#text(lang: "en")[5 USD] فقط]
       #|
       #|#block(width: 101pt, text(lang: "ar")[اشتراك Pro بسعر 5 USD شهريا])
+      #|
+      #|- #text(lang: "ar")[مرحبا 5 أيام]
     ),
   )
   guard deck is Some(deck) else { fail("no deck") }
@@ -2695,6 +2697,7 @@ test "a run's language is the direction PowerPoint reads it in" {
       #|ar:التقرير|ar: |ar:الجديد|ar: |en:<lrm>2026 |en:Report
       #|en:<lrm>5 USD|ar: |ar:فقط
       #|ar:اشتراك|ar: |en:Pro|ar: |ar:بسعر|ar: |en:5|ar: |en:USD|ar: |ar:شهريا
+      #|en:<rlm>|ar:مرحبا|ar: |en:5|ar: |ar:أيام|en:<rlm>
     ),
   )
 }

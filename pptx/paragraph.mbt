@@ -2438,6 +2438,13 @@ fn settle_order(
 fn mark_style(style : RunStyle) -> RunStyle {
   {
     ..style,
+    // In a right-to-left language, PowerPoint reads it as a unit of its own
+    // that the digits after it do not see (`settle_order`).
+    lang: if rtl_language(style.lang) {
+      "en"
+    } else {
+      style.lang
+    },
     tracking: 0.0,
     baseline: 0,
     underline: false,
