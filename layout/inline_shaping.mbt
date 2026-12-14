@@ -691,6 +691,11 @@ fn ShapedText::build(
     offset = offset + width
     gstart = gend
   }
+  // The shift, for exporters (not upstream; see `@library.Mark`).
+  if !shift.is_zero() {
+    frame.prepend(@library.Point::zero(), Mark(Start(Shift(shift))))
+    frame.push(@library.Point::with_x(frame.width()), Mark(End(Shift(shift))))
+  }
   modify_text(frame, self.styles)
   frame
 }
