@@ -170,6 +170,14 @@ priv enum Piece {
 }
 
 ///|
+/// The style of a piece's text.
+fn Piece::style(self : Piece) -> RunStyle {
+  match self {
+    Run(_, style) | LineBreak(style) | Math(_, style) => style
+  }
+}
+
+///|
 /// An equation that PowerPoint's equations show.
 #derive(Eq)
 priv struct EquationPlan {
