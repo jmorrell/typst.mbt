@@ -383,6 +383,13 @@ XML.
     column's end by chance. With a margin (a hanging indent), the last line must stop short
     of the column's end, or the lines are right-aligned.
   - Right: every line ends at the column end and some start elsewhere.
+    A line with a `repeat` (an outline entry's dots) reaches the
+    column's end at any alignment, so it tells nothing about centred or
+    right-aligned text, and such a last line does not stop a paragraph
+    being justified. An
+    indented outline entry is a left-aligned paragraph set in. A
+    right-aligned line whose `repeat` has a fixed width is left-aligned
+    and set in, which looks the same.
   - Otherwise left.
   - Left and justified paragraphs take `marL` from the smallest start of
     the lines after the first, clamped at 0, and `indent` from the first
@@ -414,8 +421,33 @@ XML.
     The gap of an item in an inline box the other is not in starts at the
     box's edge, as its inset is no space. The space keeps the next run's
     font but none of its decorations.
-    Items repeated to fill a line (an outline's dots) are not spaced, as
-    the line would no longer fit; tab stops with leaders come with outlines.
+    The copies that `repeat` lays out (an outline's dots; the walker
+    keeps the `repeat` as a block) are not spaced between copies,
+    whatever their gap, and are not set apart. They keep the pitch Typst
+    set them at, gap, justification and tracking included: the room after
+    a copy is the letter spacing (`spc`, in hundredths of a point) of its
+    last character, so the line ends where Typst's does; an image in a
+    copy is a space of its own. The copies are the `repeat`'s items on
+    the line, split by the period of their texts. A space next to them
+    is a no-break space, and the one before them takes the room up to
+    them (their box's inset). PowerPoint sets text a little wider or
+    narrower than Typst, and only Typst's `repeat` takes up the
+    difference, so a paragraph with such a line breaks where Typst does
+    and its box does not wrap, nor shares one with a paragraph Typst
+    wrapped, unless an equation goes on across one of its breaks
+    (PowerPoint breaks an equation itself). Such a line tells no
+    alignment, not even alone in a card; in a table cell it stays a
+    text box over the cell, as PowerPoint wraps a cell's text. A `repeat` is never a gap that splits
+    its line into boxes; one that is not on the line of the text around
+    it (a divider between a stack's children) is a block. The room
+    before the copies goes on a space: the text's last, or else the
+    copy's first, never on a letter (Arabic joins it, a decoration would
+    grow), and an image just before them keeps it; a copy's last grapheme takes the room whole. At a break
+    PowerPoint is given, a soft hyphen becomes a hyphen and a hyphen
+    that the language repeats stays. Tracking inside a copy
+    and room between its items are kept however small. Copies that are
+    equations keep no pitch: PowerPoint places each. DrawingML's tab
+    stops have no leaders, so the dots stay text.
   - Typst wraps text against the paragraph's direction in directional
     embeddings (U+202A to U+202C), not always both in one item. They are
     dropped: runs are in reading order, and PowerPoint finds their

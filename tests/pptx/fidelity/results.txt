@@ -17,6 +17,9 @@ lines p7 pass bands 3/3 y 1.0pt x 0.1pt
 lines p8 pass bands 5/5 y 0.2pt x 0.1pt
 lines p9 differ bands 8/8 y 2.1pt x 0.0pt y-over 8
 lines p10 pass bands 6/6 y 0.8pt x 0.6pt
+outline p1 differ bands 6/6 y 0.4pt x 2.5pt x-over 3
+outline p2 differ bands 5/5 y 0.1pt x 3.8pt x-over 5
+outline p3 pass bands 5/5 y 0.4pt x 0.5pt
 spacing p1 pass bands 5/5 y 0.6pt x 1.0pt
 spacing p2 pass bands 5/5 y 0.6pt x 0.2pt
 spacing p3 pass bands 5/5 y 0.6pt x 0.1pt

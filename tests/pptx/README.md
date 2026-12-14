@@ -20,6 +20,7 @@ a difference points at it.
 | `equations.typ` | display and inline fractions; scripts and limits; matrices and vectors, inline too; cases; braces with labels; numbered and aligned equations |
 | `tables.typ` | merged cells with all borders; partial borders (`stroke` by cell, `hline`) around a 2×2 merge; rows of 10 to 24pt text |
 | `terms.typ` | a term list; `h()` gaps (absolute, `em`, `fr`); links to URLs and to a label; the label's page |
+| `outline.typ` | 1: Typst's outline, three levels, numbered; 2: entries made as touying makes them, a box of `repeat[.]` filling each line; 3: the headings |
 | `lines.typ` | 1–3: twelve-line paragraphs pitched 14.45, 15.71 and 16.55pt, which PowerPoint rounds to whole points; 4–8: `x`, `x^2`, `1/2`, `(x)` and a sum as display equations between two lines of text; 9: a table whose rows are too low for PowerPoint's lines; 10: text at the bottom and the middle of rows taller than it |
 
 The fixtures name Office fonts, which CI doesn't have, so they stay out of
@@ -89,7 +90,7 @@ The harness is not in CI: it needs PowerPoint and a logged-in user.
 
 ### Results (PowerPoint 16.115, macOS)
 
-21 of 34 pages pass (the first run passed 9 of the 24 pages it had). The
+22 of 37 pages pass (the first run passed 9 of the 24 pages it had). The
 rest differ in these ways:
 
 - **Whole points** (`lines` 1–3). PowerPoint rounds exact line spacing
@@ -129,6 +130,10 @@ rest differ in these ways:
   - A superscript in a display equation (`lines` 5) is drawn a little
     lower than the 0.15em of headroom the line model gives it: 0.6pt,
     and the line below is 1.4pt high.
+- **Outline leaders** (`outline` p1, p2): the dots keep Typst's pitch
+  (§3.2), but PowerPoint sets each Aptos dot about 0.055pt wider than
+  Typst does, whatever its letter spacing, so a line of 30 to 66 dots
+  ends 1.5 to 3.8pt right of Typst's.
 
 PowerPoint doesn't hyphenate, a known limit (§3.2). The fixtures leave
 hyphenation off (no justified text), so it doesn't show here.
