@@ -78,6 +78,7 @@ fn kind_name(kind : BlockKind) -> String {
         Watermark => "watermark"
         Background => "background"
         PageNumber => "page-number"
+        Repeat => "repeat"
         Other => "other"
       }) +
       ")"
