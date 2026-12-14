@@ -851,7 +851,10 @@ fn analyse(
   } else {
     single_spacing(unit.items, sizes)
   }
-  let (spacing, spans) = line_spacing(lines, single, sizes)
+  let (spacing, spans, sides) = line_spacing(lines, single, sizes)
+  // The size of each gap's empty lines: the text of the line by which they
+  // were told (`line_spacing`).
+  let empties = sides.mapi((i, side) => math[i + side].largest)
   let spacing = if rows.length() > 1 {
     (rows[rows.length() - 1] - rows[0]) / (rows.length() - 1).to_double()
   } else {
@@ -985,9 +988,9 @@ fn analyse(
     // At the size of an equation's text, as the empty lines are set.
     let last = { ..run_style(end), size: sized(end), }
     // An empty line between: forced breaks, at the size the empty lines
-    // are set at (`set_lines`): the line's largest text.
+    // are set at (`set_lines`).
     if spans[i] > 1 {
-      let largest = math[i].largest
+      let largest = empties[i]
       let empty = {
         ..last,
         size: if last.size < 0.0 {
@@ -1055,7 +1058,7 @@ fn analyse(
       })
     let most = @cmp.maximum(100.0, widest / (single_line_em * least) * 100.0)
     let typst = lines.map(line => line.y - lines[0].y)
-    Some(nearest_percent(typst, math, spans, spacing, most))
+    Some(nearest_percent(typst, math, spans, empties, spacing, most))
   } else {
     None
   }
@@ -1066,7 +1069,7 @@ fn analyse(
   // PowerPoint spaces its lines alike, and Typst's are not quite (exact
   // spacing in whole points, lines grown by equations): the errors are
   // spread least, as much above as below (`nearest_percent`).
-  let set = set_lines(math, spans, pitch, percent)
+  let set = set_lines(math, spans, empties, pitch, percent)
   let (first, last) = if rows is [first, .., last] {
     (first, last)
   } else if display {
@@ -1789,6 +1792,9 @@ fn display_rows(unit : TextUnit) -> Array[Double] {
       ids.insert(room.piece)
     }
   }
+  for piece in unit.rows {
+    ids.insert(piece)
+  }
   let rows = ids
     .iter()
     .filter_map(id => {
@@ -1996,6 +2002,7 @@ fn nearest_percent(
   typst : Array[Double],
   math : Array[LineMath],
   spans : Array[Int32],
+  empties : Array[Double],
   pitch : Double,
   most : Double,
 ) -> Double {
@@ -2005,7 +2012,13 @@ fn nearest_percent(
     return most.to_double() / 1000.0
   }
   let spread = (k : Int32) => {
-    let set = set_lines(math, spans, pitch, Some(k.to_double() / 1000.0))
+    let set = set_lines(
+      math,
+      spans,
+      empties,
+      pitch,
+      Some(k.to_double() / 1000.0),
+    )
     let mut least = @double.infinity
     let mut largest = -@double.infinity
     for i, y in typst {
@@ -2098,37 +2111,43 @@ fn line_extent(line : LineMath) -> (Double, Double) {
 /// single spacing. An exact line is in whole points (`whole_points`). A
 /// relative one is first set single spaced, as high as `single_line_em` of
 /// its largest text and as far as its equations reach (`line_math`, one
-/// for each line), then spaced (`spaced_line`). An empty line between two
-/// (`spans`) is as high as the text of the line above it.
+/// for each line), then spaced (`spaced_line`). The empty lines between
+/// two (`spans`) are each as high as a line of their text (`empties`, its
+/// size for each gap).
 fn set_lines(
   lines : Array[LineMath],
   spans : Array[Int32],
+  empties : Array[Double],
   pitch : Double,
   percent : Double?,
 ) -> SetLines {
-  // Above the baseline, below it, and the height of an empty line.
+  // Above the baseline and below it.
   let extents = lines.map(line => {
     match percent {
       None => {
         let above = exact_above(pitch)
-        (above, pitch - above, pitch)
+        (above, pitch - above)
       }
       Some(percent) => {
-        let m = percent / 100.0
-        let single = single_line_em * line.largest
         let (above, below) = line_extent(line)
-        let (above, below) = spaced_line(above, below, m)
-        (above, below, m * single)
+        spaced_line(above, below, percent / 100.0)
       }
     }
   })
+  // The height of an empty line of text of a size.
+  let empty = (size : Double) => {
+    match percent {
+      None => pitch
+      Some(percent) => percent / 100.0 * single_line_em * size
+    }
+  }
   let baselines = [0.0]
   for i in 1..<lines.length() {
-    let (_, below, height) = extents[i - 1]
+    let (_, below) = extents[i - 1]
     baselines.push(
       baselines[i - 1] +
       below +
-      (spans[i - 1] - 1).to_double() * height +
+      (spans[i - 1] - 1).to_double() * empty(empties[i - 1]) +
       extents[i].0,
     )
   }

@@ -109,31 +109,41 @@ fn split_lines(
   pieces : Array[Double],
   rooms : Array[Room],
   rules : Array[Rule],
+  par_lines : Array[Array[Int32]],
 ) -> Array[Line] {
   let lines : Array[Line] = []
-  // The pieces the last line has, where each piece starts, and how far up
-  // and down its room is.
+  // The pieces the last line has, and where each piece starts.
   let held : Set[Int32] = Set([])
   let starts : Map[Int32, Double] = Map([])
-  let bands : Map[Int32, (Double, Double)] = Map([])
   for room in rooms {
     if !room.hidden && room.piece >= 0 {
       starts[room.piece] = @cmp.minimum(
         starts.get(room.piece).unwrap_or(room.x0),
         room.x0,
       )
-      let (top, bottom) = bands
-        .get(room.piece)
-        .unwrap_or((room.top, room.bottom))
-      bands[room.piece] = (
-        @cmp.minimum(top, room.top),
-        @cmp.maximum(bottom, room.bottom),
-      )
+    }
+  }
+  // The paragraph line of each item that layout set on one
+  // (`PageModel::lines`): of the paragraph the items are in, not of one in
+  // an inline box in its line, unless all of them are in that box.
+  let depth = items.fold(init=0, (d, item) => {
+    match par_lines.get(item.order) {
+      Some(ids) if ids.length() > 0 && (d == 0 || ids.length() < d) =>
+        ids.length()
+      _ => d
+    }
+  })
+  let line_of = (item : Item) => {
+    match par_lines.get(item.order) {
+      Some(ids) if depth > 0 && ids.length() >= depth => Some(ids[depth - 1])
+      _ => None
     }
   }
   for i, item in items {
     match lines.last() {
-      Some(line) if continues_line(line, items, i, held, pieces, starts, bands) => {
+      Some(line) if continues_line(
+          line, items, i, held, pieces, starts, line_of,
+        ) => {
         line.items.push(item)
         line.x0 = @cmp.minimum(line.x0, item.x)
         line.x1 = @cmp.maximum(line.x1, item.x + item.width)
@@ -361,7 +371,7 @@ fn continues_line(
   held : Set[Int32],
   pieces : Array[Double],
   starts : Map[Int32, Double],
-  bands : Map[Int32, (Double, Double)],
+  line_of : (Item) -> Int32?,
 ) -> Bool {
   let item = items[i]
   // Where the item starts on its line: a piece of an inline equation where
@@ -396,35 +406,18 @@ fn continues_line(
       return false
     }
   }
-  // Where the line's items and this one are pieces of inline equations
-  // and text, at least one a piece, their extents tell: layout stacks a
-  // paragraph's lines with the leading between their extents, which take
-  // in their pieces' rooms (`layout_equation_inline` trims each room to
-  // what the line takes) and their text from its top edge to its baseline,
-  // so a line's extent is all below the line's before. A part of a line
-  // raised in a box can be all above the rest; none of it is all below,
-  // but for a box lowered by more than its height.
-  let band = (i : Item) => {
-    if i.ctx.piece >= 0 {
-      bands.get(i.ctx.piece)
-    } else if i.ctx.equation == 0 {
-      Some((i.y - i.face.cap_height * i.size.abs(), i.y))
-    } else {
-      None
+  // Layout tells which items share a line of their paragraph
+  // (`@library.MarkKind::ParLine`). A list item's label is a paragraph of
+  // its own, beside its item's first line, and a display equation's rows
+  // are on none: the geometry below tells for them.
+  if !item.ctx.label && line_of(item) is Some(id) {
+    let on_line = line.items
+      .iter()
+      .find_first(other => !other.ctx.label && line_of(other) is Some(_))
+    if on_line is Some(other) {
+      return line_of(other) == Some(id)
     }
   }
-  let marked = (i : Item) => i.ctx.piece >= 0 && bands.contains(i.ctx.piece)
-  if band(item) is Some((top, _)) &&
-    line.items.iter().all(i => band(i) is Some(_)) &&
-    (marked(item) || line.items.iter().any(marked)) {
-    // The bottom of the line's extent so far.
-    let below = line.items.fold(init=-@double.infinity, (m, i) => {
-      guard band(i) is Some((_, b)) else { m }
-      @cmp.maximum(m, b)
-    })
-    return top < below - position_tolerance
-  }
-
   let y = piece_baseline(pieces, item).unwrap_or(item.y)
   if equation != 0 && before.ctx.equation == equation {
     // The paragraph aligns the pieces of a line on its baseline; a broken
@@ -913,8 +906,9 @@ fn char_at(text : String, offset : Int32) -> Char? {
 }
 
 ///|
-/// The distance between the baselines of a paragraph's lines, and how many
-/// lines each gap between them spans.
+/// The distance between the baselines of a paragraph's lines, how many
+/// lines each gap between them spans, and which line's text size its empty
+/// lines are at: 0 for the line above, 1 for the one below.
 ///
 /// Typst puts the leading between the lines' extents: a gap is the
 /// extent of the line above below its baseline, the leading, and the
@@ -923,14 +917,14 @@ fn char_at(text : String, offset : Int32) -> Char? {
 /// forced break onto an empty line adds a leading and the empty line's top
 /// edge, at the size of the text at the break: the line's above or below.
 /// The leading is the least of the gaps less the next line's extent; a
-/// paragraph of two lines takes Typst's default instead (`single`, the
-/// spacing of a paragraph of one line of the largest text), as there is
-/// nothing else to tell a wide leading from an empty line.
+/// paragraph of two lines takes Typst's default instead, 0.65em of its
+/// largest text, as there is nothing else to tell a wide leading from an
+/// empty line.
 fn line_spacing(
   lines : Array[Line],
   single : Double,
   sizes : Map[Int32, Double],
-) -> (Double, Array[Int32]) {
+) -> (Double, Array[Int32], Array[Int32]) {
   let growth = lines.map(line => equation_growth(line, sizes))
   let edges = lines.map(line => top_edge(line, sizes))
   // Each gap without the extents of the lines beside it: its leading, and
@@ -943,20 +937,28 @@ fn line_spacing(
   } else {
     @double.infinity
   }
+  // Typst's default leading, 0.65em of the largest text.
   let leading = if leading.is_inf() {
-    single - edges.fold(init=0.0, @cmp.maximum)
+    0.65 *
+    lines.fold(init=0.0, (m, line) => {
+      line.items.fold(init=m, (m, item) => {
+        @cmp.maximum(m, text_size(sizes, item).abs())
+      })
+    })
   } else {
     leading
   }
+  let sides = rests.map(_ => 0)
   let spans = rests.mapi((i, rest) => {
     let extra = rest - leading
     let mut span = 1
-    for edge in [edges[i], edges[i + 1]] {
-      let pitch = leading + edge
+    for side in 0..<2 {
+      let pitch = leading + edges[i + side]
       guard pitch > 0.0 else { continue }
       let m = (extra / pitch).round()
       if m >= 1.0 && (extra - m * pitch).abs() <= 0.05 * pitch {
         span = m.to_int() + 1
+        sides[i] = side
         break
       }
     }
@@ -993,7 +995,7 @@ fn line_spacing(
     None if !smallest.is_inf() => smallest
     None => single
   }
-  (spacing, spans)
+  (spacing, spans, sides)
 }
 
 ///|

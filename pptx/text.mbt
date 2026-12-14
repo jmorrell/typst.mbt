@@ -357,6 +357,10 @@ priv struct TextUnit {
   /// The rooms of its equations' hidden pieces and inline pieces
   /// (`Room`), as `rules`.
   mut rooms : Array[Room]
+  /// The rows of its display equation where PowerPoint shows them as lines
+  /// of their own, by their pieces (`Context::piece`), drawn or not: an
+  /// empty row has its baseline too.
+  mut rows : Array[Int32]
   /// The baseline of each piece of the page's equations
   /// (`Collector::pieces`, shared).
   pieces : Array[Double]
@@ -435,6 +439,8 @@ priv struct Collector {
   /// The index of each piece among `pieces`, by its equation and its row's
   /// or its own index in it (`Collector::piece_id`).
   piece_ids : Map[(Int32, Int32, Int32), Int32]
+  /// The pieces of each equation's rows, by its index, as met.
+  row_pieces : Map[Int32, Array[Int32]]
   /// What Typst drew for the page's equations, by number, until they are
   /// checked.
   drawings : Array[EquationDrawing?]
@@ -476,6 +482,7 @@ fn plan_text(
     drawings: [],
     pieces: [],
     piece_ids: Map([]),
+    row_pieces: Map([]),
     rules: [],
     rooms: [],
     rows,
@@ -574,14 +581,27 @@ fn plan_text(
           }
         }
         // So are its rows' hidden pieces, and it is at its first row's
-        // baseline, hidden or not: its first piece (pieces are numbered
-        // as they are drawn).
+        // baseline, hidden, empty or not: its first piece (pieces are
+        // numbered as they are drawn).
+        for equation in first_rows.keys().to_array() {
+          first_rows[equation] = collector.row_pieces
+            .get(equation)
+            .unwrap_or([])
+            .fold(init=first_rows[equation], @cmp.minimum)
+        }
         for room in unit.rooms {
           match first_rows.get(room.equation) {
             Some(first) if room.piece >= 0 && room.piece < first =>
               first_rows[room.equation] = room.piece
             _ => ()
           }
+        }
+        // Rows of their own are lines of the equation, drawn or not.
+        if alone && !first_rows.contains(unit.items[0].ctx.equation) {
+          unit.rows = collector.row_pieces
+            .get(unit.items[0].ctx.equation)
+            .unwrap_or([])
+            .copy()
         }
         for i, item in unit.items {
           match first_rows.get(item.ctx.equation) {
@@ -609,6 +629,7 @@ fn plan_text(
           collector.pieces,
           unit.rooms,
           unit.rules,
+          page.lines,
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
@@ -764,6 +785,8 @@ fn Collector::walk(
           // equation.
           Marked(EquationRow(_) | EquationPiece(_)) =>
             self.walk(sub, container, self.within(sub, ctx))
+          // No block (`Walker::visit_frame`).
+          Marked(ParLine) => self.walk(sub, container, ctx)
           // The rest of a paragraph that an overlapping end tag split.
           Par if sub.continued && self.continues(sub, container) => {
             self.gather(sub, self.within(sub, ctx))
@@ -1265,6 +1288,7 @@ fn TextUnit::new(
     rules: [],
     pieces,
     rooms: [],
+    rows: [],
     lines: [],
     rtl: false,
     column: { left: 0.0, right: 0.0, },
@@ -1477,6 +1501,11 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
     // A row of an equation, at its baseline, where its marks are.
     Marked(EquationRow(row)) => {
       let piece = self.piece_id(ctx.equation, row~)
+      match self.row_pieces.get(ctx.equation) {
+        Some(pieces) if !pieces.contains(piece) => pieces.push(piece)
+        Some(_) => ()
+        None => self.row_pieces[ctx.equation] = [piece]
+      }
       if block.start is Some(region) && self.pieces[piece].is_nan() {
         let ts = region.ts
         let angle = @math.atan2(ts.ky.get(), ts.sx.get())

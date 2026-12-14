@@ -4526,6 +4526,9 @@ test "empty lines between lines of different sizes" {
     ) +
     boxes(
       page + "#set text(size: 16pt)\n#text(size: 12pt)[Note:] \\ \\ First line",
+    ) +
+    boxes(
+      page + "Call #text(font: \"DejaVu Sans Mono\")[foo()] \\ \\ Returns 0",
     ),
     content=(
       #|box 10,-1.86 180x104
@@ -4550,6 +4553,103 @@ test "empty lines between lines of different sizes" {
       #|    <br>
       #|    <br>
       #|    "First line" Libertinus Serif 16 #000000 en
+      #|box 10,7.75 180x42
+      #|  par left spacing 14
+      #|    "Call " Libertinus Serif 11 #000000 en
+      #|    "foo()" DejaVu Sans Mono 11 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    "Returns 0" Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "items are on the lines layout set them on" {
+  // Lowered text after an equation, a raised box starting a line, and a
+  // paragraph flowing into the next column (`@library.MarkKind::ParLine`).
+  let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "A $x$#text(baseline: 0.7em)[down] z") +
+    boxes(page + "#box(baseline: -0.95em)[$a/b$] B") +
+    boxes(page + "#box(baseline: -0.75em)[Label] $x$") +
+    boxes(
+      "#set page(width: 220pt, height: 60pt, margin: 10pt, columns: 2)\nLine one \\ Line two $x$ \\ Line three \\ Line four",
+    ),
+    content=(
+      #|box 10,6.72 200x14.39
+      #|  par left spacing 14.39 as 109%
+      #|    "A " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|    "down z" Libertinus Serif 11 #000000 en
+      #|box 10,9.09 200x25.17
+      #|  par left spacing 14.39 as 109%
+      #|    inline "𝑎/𝑏" NewComputerModernMath 11 #000000 en
+      #|    " B" Libertinus Serif 11 #000000 en
+      #|box 10,5.69 200x19.92
+      #|  par left spacing 14.39 as 109%
+      #|    "Label " Libertinus Serif 11 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 11 #000000 en
+      #|box 12,-6.16 240x63.36
+      #|  par left spacing 17.27 as 100%
+      #|    "Line one" Libertinus Serif 13.2 #000000 en
+      #|    <br>
+      #|    "Line two " Libertinus Serif 13.2 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 13.2 #000000 en
+      #|    <br>
+      #|    " " Libertinus Serif 13.2 #000000 en tracking 121.5
+      #|    "Line three" Libertinus Serif 13.2 #000000 en
+      #|    <br>
+      #|    " " Libertinus Serif 13.2 #000000 en tracking 121.5
+      #|    "Line four" Libertinus Serif 13.2 #000000 en
+      #|warning: the pages are smaller than PowerPoint's smallest slide (1 in) (the slides are scaled up to fit)
+      #|
+    ),
+  )
+}
+
+///|
+test "empty lines are at the size of the text they were told by" {
+  // The empty line is at 16pt, not at the 32pt of the line above it.
+  inspect(
+    boxes(
+      "#set page(width: 220pt, height: 200pt, margin: 10pt)\n#set text(size: 16pt)\nIntro $x$ \\ #text(size: 32pt)[Result] \\ \\ Next",
+    ),
+    content=(
+      #|box 10,4.78 200x96
+      #|  par left spacing 31.46 as 100%
+      #|    "Intro " Libertinus Serif 16 #000000 en
+      #|    inline "𝑥" NewComputerModernMath 16 #000000 en
+      #|    <br>
+      #|    "Result" Libertinus Serif 32 #000000 en
+      #|    <br>
+      #|    <br>
+      #|    "Next" Libertinus Serif 16 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a display equation's empty rows are its lines" {
+  // Layout marks an empty row, and PowerPoint sets an empty line for it
+  // (`<m:oMath/>`); an equation array is at its first row, empty or not.
+  let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "$ \\ x $") +
+    boxes(page + "$ x \\ \\ y $") +
+    boxes(page + "$ \\ a &= b \\ c &= d $"),
+    content=(
+      #|box 23.81,0 172.38x24.94
+      #|  par center spacing 12.01 as 100%
+      #|    display "𝑥" NewComputerModernMath 11 #000000 en
+      #|box 23.81,4.86 172.38x32.21
+      #|  par center spacing 9.64 as 100%
+      #|    display "𝑥; 𝑦" NewComputerModernMath 11 #000000 en
+      #|box 23.81,15.54 172.38x24.27
+      #|  par center spacing 24.27 as 100%
+      #|    display "𝑎 = 𝑏; 𝑐 = 𝑑" NewComputerModernMath 11 #000000 en
       #|
     ),
   )

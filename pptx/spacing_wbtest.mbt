@@ -296,9 +296,16 @@ test "the spacing search finds what trying every percentage finds" {
   for case in cases {
     let (math, typst, most) = case
     let spans = math.map(_ => 1)
+    let empties = math.map(line => line.largest)
     let pitch = typst[1] - typst[0]
     let spread = (k : Int32) => {
-      let set = set_lines(math, spans, pitch, Some(k.to_double() / 1000.0))
+      let set = set_lines(
+        math,
+        spans,
+        empties,
+        pitch,
+        Some(k.to_double() / 1000.0),
+      )
       let errors = typst.mapi((i, y) => y - set.baselines[i])
       errors.fold(init=-@double.infinity, @cmp.maximum) -
       errors.fold(init=@double.infinity, @cmp.minimum)
@@ -311,7 +318,7 @@ test "the spacing search finds what trying every percentage finds" {
         best = k
       }
     }
-    let found = nearest_percent(typst, math, spans, pitch, most)
+    let found = nearest_percent(typst, math, spans, empties, pitch, most)
     assert_true(
       (spread((found * 1000.0).round().to_int()) - spread(best)).abs() <= 1.0e-6,
       msg="\{found} against \{best.to_double() / 1000.0}",

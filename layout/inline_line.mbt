@@ -673,12 +673,15 @@ fn commit(
   frames.sort_by_key(entry => entry.2)
 
   // Construct the line's frame.
+  // The line's items, for exporters (not upstream; see `@library.Mark`).
+  output.push(@library.Point::zero(), Mark(Start(ParLine)))
   for entry in frames {
     let (offset, frame, _) = entry
     let x = offset + p.config.align.position(remaining)
     let y = top - frame.baseline()
     output.push_frame(@library.Point::new(x, y), frame)
   }
+  output.push(@library.Point::with_x(width), Mark(End(ParLine)))
   output
 }
 

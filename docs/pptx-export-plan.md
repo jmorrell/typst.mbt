@@ -283,10 +283,16 @@ XML.
 - **Lines.**
   - Items are sorted left to right, keeping an equation's pieces together:
     layout keeps a run against the paragraph's direction in reading order.
-  - An item starts a new line when it is a line down (0.9em), or left of the
-    line's end and lower by 0.3em. Raised and lowered text stays on its
-    line, and so do an equation's pieces unless layout broke the equation
-    there.
+  - Layout marks each line of a paragraph (`ParLine`), and an item is on
+    the line it marks: raised and lowered text, boxes and an equation's
+    pieces stay on their line, a paragraph flowing into the next column
+    starts a line there, and a paragraph in an inline box is on its line
+    unless the box's items are all the unit has. A list item's label, a
+    paragraph of its own, and a display equation's rows, which are on no
+    paragraph line, are told by their place: an item starts a new line
+    when it is a line down (0.9em), or left of the line's end and lower by
+    0.3em; an equation's pieces stay together unless layout broke the
+    equation there.
   - Reading order undoes Unicode's rule L2. Each item's direction comes from
     its glyphs, whose clusters run backwards in right-to-left text, or from
     its first strong character. Neutral items take their neighbours'
