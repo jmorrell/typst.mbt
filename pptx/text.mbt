@@ -354,7 +354,8 @@ priv struct TextUnit {
   /// The bars of the fractions in its inline equations, once they are
   /// all collected; units that share arrays get their own then.
   mut rules : Array[Rule]
-  /// The hidden pieces of its equations, as `rules`.
+  /// The rooms of its equations' hidden pieces and inline pieces
+  /// (`Room`), as `rules`.
   mut rooms : Array[Room]
   /// The baseline of each piece of the page's equations
   /// (`Collector::pieces`, shared).
@@ -437,8 +438,9 @@ priv struct Collector {
   /// What Typst drew for the page's equations, by number, until they are
   /// checked.
   drawings : Array[EquationDrawing?]
-  /// The lines drawn in the page's equations, and their hidden pieces:
-  /// they are the equations', whichever paragraph their text goes to.
+  /// The lines drawn in the page's equations, and the rooms of their
+  /// hidden and inline pieces (`Room`): they are the equations',
+  /// whichever paragraph their text goes to.
   rules : Array[Rule]
   rooms : Array[Room]
   /// What each row of the document's broken equations draws
@@ -594,12 +596,19 @@ fn plan_text(
             _ => room
           }
         })
+        unit.rules = unit.rules.map(rule => {
+          match first_rows.get(rule.equation) {
+            Some(first) if rule.piece >= 0 => { ..rule, piece: first, }
+            _ => rule
+          }
+        })
         unit.rtl = base_rtl(unit.items)
         unit.lines = split_lines(
           unit.items,
           unit.rtl,
           collector.pieces,
           unit.rooms,
+          unit.rules,
         )
         unit.slot = unit.cell.bind(cell => slot_of(slots, cell))
         let above = floor(unit)
@@ -851,6 +860,9 @@ fn Rule::holds(self : Rule, item : Item, size : Double) -> Bool {
 /// and below it are a fraction's parts.
 priv struct Rule {
   equation : Int32
+  /// The piece of the equation it is in (`Context::piece`), -1 if none:
+  /// its ink is on that piece's line.
+  piece : Int32
   /// The source of the element that drew it (a fraction's).
   span : @syntax.Span
   x0 : Double
@@ -1073,6 +1085,7 @@ fn Collector::rule(
   let det = ts.sx.get() * ts.sy.get() - ts.kx.get() * ts.ky.get()
   let rule = {
     equation: ctx.equation,
+    piece: ctx.piece,
     span,
     x0: @cmp.minimum(a, b),
     x1: @cmp.maximum(a, b),

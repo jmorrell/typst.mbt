@@ -4063,7 +4063,6 @@ test "an inline equation's spacing is its own on any line, in any direction" {
       #|    "A" Libertinus Serif 11 #000000 en
       #|    " " NewComputerModernMath 11 #000000 en tracking 1.35
       #|    inline "𝑎 +" NewComputerModernMath 11 #000000 en
-      #|    <br>
       #|    " foo" Libertinus Serif 11 #000000 en
       #|slide 3
       #|box 10,6.72 9.04x14.39 nowrap
@@ -4389,7 +4388,79 @@ test "an inline equation's next line is told by its pieces" {
       #|    " " Libertinus Serif 11 #000000 en
       #|    inline "𝑎 + 𝑏 + 𝑐 + 𝑑 + 𝑒 + 𝑓 + 𝑔 + ℎ + 𝑖" NewComputerModernMath 11 #000000 en
       #|
+    ),
+  )
+}
 
+///|
+test "a forced break between equations of different sizes stays" {
+  // Marked pieces share a line only on one baseline, however large the
+  // next equation's text.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "$1/2$ \\ #text(size: 36pt)[$x$]") +
+    boxes(page + "#text(size: 36pt)[$x$] \\ $1/2$"),
+    content=(
+      #|box 10,4.23 20.59x58.05 nowrap
+      #|  par left spacing 31.74 as 100%
+      #|    inline "1/2" NewComputerModernMath 11 #000000 en
+      #|    <br>
+      #|    inline "𝑥" NewComputerModernMath 36 #000000 en
+      #|box 10,-1.41 20.59x58.05 nowrap
+      #|  par left spacing 14.66 as 100%
+      #|    inline "𝑥" NewComputerModernMath 36 #000000 en
+      #|    <br>
+      #|    inline "1/2" NewComputerModernMath 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "a hidden term a line wraps to goes on with its equation" {
+  // The term draws no glyph: the line it wraps to still goes on with the
+  // equation, and the punctuation after stays with it, as when shown.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "#block(width: 52pt)[$x + #hide[$12345678$]$,]") +
+    boxes(page + "#block(width: 52pt)[$x + 12345678$,]"),
+    content=(
+      #|box 10,6.52 54.75x29.33
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑥 +" NewComputerModernMath 11 #000000 en
+      #|    "," Libertinus Serif 11 #000000 en
+      #|box 10,6.52 54.75x29.33
+      #|  par left spacing 14.66 as 111.08%
+      #|    inline "𝑥 + 12345678" NewComputerModernMath 11 #000000 en
+      #|    "," Libertinus Serif 11 #000000 en
+      #|
+    ),
+  )
+}
+
+///|
+test "an overline is ink of its line" {
+  // Typst draws the bar apart from the glyphs (`math/line.rs`); its line is
+  // as tall as its top.
+  let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
+  inspect(
+    boxes(page + "A $overline(1/2)$ B \\ C") + boxes(page + "A $1/2$ B \\ C"),
+    content=(
+      #|box 10,4.71 180x30.57
+      #|  par left spacing 14.39 as 102.22%
+      #|    "A " Libertinus Serif 11 #000000 en
+      #|    inline "1̅/̅2̅" NewComputerModernMath 11 #000000 en
+      #|    " B" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "C" Libertinus Serif 11 #000000 en
+      #|box 10,5.89 180x29.48
+      #|  par left spacing 14.39 as 105.09%
+      #|    "A " Libertinus Serif 11 #000000 en
+      #|    inline "1/2" NewComputerModernMath 11 #000000 en
+      #|    " B" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "C" Libertinus Serif 11 #000000 en
+      #|
     ),
   )
 }

@@ -316,5 +316,6 @@ test "the spacing search finds what trying every percentage finds" {
       (spread((found * 1000.0).round().to_int()) - spread(best)).abs() <= 1.0e-6,
       msg="\{found} against \{best.to_double() / 1000.0}",
     )
+    assert_eq((found * 1000.0).round().to_int(), best)
   }
 }

@@ -84,6 +84,10 @@ priv struct Line {
   /// paragraph as items of their own, by equation: it is the equation's
   /// (`Line::gap`), and in no extent, as a line's end trims it.
   spacing : Array[(Int32, Extent)]
+  /// The rooms of pieces of inline equations on the line that draw no
+  /// glyph (a hidden term the line wraps to): the line goes on with their
+  /// equation though none of its items is in it (`equation_goes_on`).
+  bare : Array[Room]
 }
 
 ///|
@@ -102,6 +106,7 @@ fn split_lines(
   base_rtl : Bool,
   pieces : Array[Double],
   rooms : Array[Room],
+  rules : Array[Rule],
 ) -> Array[Line] {
   let lines : Array[Line] = []
   // The pieces the last line has, and where each piece starts.
@@ -135,6 +140,7 @@ fn split_lines(
           marks: [],
           reach: (0.0, 0.0),
           spacing: [],
+          bare: [],
         })
       }
     }
@@ -178,6 +184,9 @@ fn split_lines(
     guard best is Some(line) else { continue }
     if room.piece >= 0 && !placed.contains(room.piece) {
       placed[room.piece] = line
+      if !room.hidden {
+        line.bare.push(room)
+      }
     }
     line.marks.push((room.equation, { left: room.x0, right: room.x1, }))
     if !room.hidden {
@@ -188,17 +197,7 @@ fn split_lines(
     } else {
       // PowerPoint keeps room for a hidden part (`m:phant`): its ink is
       // the equation's.
-      match line.equations.search_by(ink => ink.0 == room.equation) {
-        Some(k) => {
-          let (equation, top, bottom) = line.equations[k]
-          line.equations[k] = (
-            equation,
-            @cmp.minimum(top, room.top),
-            @cmp.maximum(bottom, room.bottom),
-          )
-        }
-        None => line.equations.push((room.equation, room.top, room.bottom))
-      }
+      line.add_ink(room.equation, room.top, room.bottom)
     }
     line.x0 = @cmp.minimum(line.x0, room.x0)
     line.x1 = @cmp.maximum(line.x1, room.x1)
@@ -206,11 +205,44 @@ fn split_lines(
       line.spacing.push((room.equation, after))
     }
   }
+  // A bar (an overline, a fraction's) is ink of its equation on its
+  // piece's line, beyond its glyphs' (`math/line.rs` draws it apart).
+  for rule in rules {
+    guard rule.piece >= 0 && placed.get(rule.piece) is Some(line) else {
+      continue
+    }
+    line.add_ink(
+      rule.equation,
+      rule.y - rule.thickness / 2.0,
+      rule.y + rule.thickness / 2.0,
+    )
+  }
   for line in lines {
     line.rtl = directions(line.items, base_rtl)
     line.logical = reading_order(line.items, line.rtl, base_rtl)
   }
   lines
+}
+
+///|
+/// Extend the ink of an equation in a line (`Line::equations`).
+fn Line::add_ink(
+  self : Line,
+  equation : Int32,
+  top : Double,
+  bottom : Double,
+) -> Unit {
+  match self.equations.search_by(ink => ink.0 == equation) {
+    Some(k) => {
+      let (_, a, b) = self.equations[k]
+      self.equations[k] = (
+        equation,
+        @cmp.minimum(a, top),
+        @cmp.maximum(b, bottom),
+      )
+    }
+    None => self.equations.push((equation, top, bottom))
+  }
 }
 
 ///|
@@ -351,6 +383,13 @@ fn continues_line(
       line.items.iter().any(other => other.ctx.equation == equation) {
       return false
     }
+  }
+  // Where the line's items and this one are pieces whose baselines layout
+  // marks, the paragraph aligns them on one: an equation, however large,
+  // a line down starts the next line.
+  if piece_baseline(pieces, item) is Some(y) &&
+    line.items.iter().all(i => piece_baseline(pieces, i) is Some(_)) {
+    return (y - line.y).abs() <= position_tolerance
   }
   let y = piece_baseline(pieces, item).unwrap_or(item.y)
   if equation != 0 && before.ctx.equation == equation {
@@ -1026,10 +1065,9 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
       // Typst's line is as tall for every piece of it.
       reach: line.reach,
       spacing: line.spacing.filter(mark => own(mark.0)),
+      bare: line.bare.filter(room => own(room.equation)),
       y: 0.0,
-      equations: line.equations.filter(ink => {
-        items.iter().any(item => item.ctx.equation == ink.0)
-      }),
+      equations: line.equations.filter(ink => own(ink.0)),
     }
     for mark in piece.marks {
       piece.x0 = @cmp.minimum(piece.x0, mark.1.left)

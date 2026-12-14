@@ -520,8 +520,9 @@ XML.
     drew them (`split_lines`), and each piece is read for runs after
     (`read_lines`). What is left is Typst's own: Typst lets a fraction reach into
     the leading, where PowerPoint grows the line, so a paragraph's lines
-    cannot all keep their places. The export puts the error as much at
-    its first line as at its last (`spacing` p11).
+    cannot all keep their places. The export spreads the lines' errors
+    least: the largest less the least, whichever lines they are at
+    (`nearest_percent`, `spacing` p11).
   - Viewers put the first baseline at `box top + line height − descent`,
     where the descent is their own, not the font's. PowerPoint 16.115 puts
     it a quarter of the line's height above its bottom, with exact and

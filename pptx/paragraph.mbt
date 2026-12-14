@@ -965,18 +965,13 @@ fn analyse(
     guard i < n - 1 else { break }
     // PowerPoint breaks an equation's lines itself, where the box wraps.
     let end = line.logical[line.logical.length() - 1]
-    if equation_of(equations, end) is Some(_) &&
-      next_start(lines, i + 1) is [first, ..] &&
-      first.ctx.equation == end.ctx.equation {
+    if equation_of(equations, end) is Some(_) && equation_goes_on(lines, i) {
       // An inline one only where the box wraps, so as narrow as keeps
       // the next of its pieces off the line, as for words; a display
       // equation's lines are its own.
       if !end.ctx.display {
         wraps = true
-        let next = line.x1 -
-          line.x0 +
-          shrunk[i] +
-          equation_segment(end, next_start(lines, i + 1), unit.rooms)
+        let next = line.x1 - line.x0 + shrunk[i] + next_segment(unit, i)
         slack = @cmp.minimum(slack, next - available(i))
       }
       continue
@@ -1002,27 +997,17 @@ fn analyse(
     }
     // The width of the line with the next word, as PowerPoint would set
     // it: spaces whole, and no punctuation hanging at the end.
-    let next = line.x1 -
-      line.x0 +
-      shrunk[i] +
-      line.trailing_space() +
-      first_segment(next_start(lines, i + 1), unit.rooms)
+    let next = line.x1 - line.x0 + shrunk[i] + next_segment(unit, i)
     let available = available(i)
     let full = match align {
       // A justified line is full unless a forced break ends it.
       Justify => ends[i] <= tol
       Left | Center | Right => next > available - tol
     }
-    let soft = !widened &&
-      (shown[i] || (full && breakable(line, next_start(lines, i + 1))))
+    let soft = !widened && (shown[i] || (full && breakable(lines, i)))
     // Layout breaks an equation after an operator; PowerPoint needs a
     // space to break there.
-    let end = line.logical[line.logical.length() - 1]
-    if soft &&
-      !shown[i] &&
-      end.ctx.equation != 0 &&
-      next_start(lines, i + 1) is [first, ..] &&
-      first.ctx.equation == end.ctx.equation {
+    if soft && !shown[i] && equation_goes_on(lines, i) {
       push_run(pieces, " ", last)
     }
     if soft {
@@ -1242,8 +1227,7 @@ fn next_start(lines : Array[Line], i : Int32) -> ArrayView[Item] {
 /// text shows the break, or has a break opportunity there.
 fn can_break(lines : Array[Line], i : Int32) -> Bool {
   let next = next_start(lines, i + 1)
-  !rows_apart(lines[i], next) &&
-  (lines[i].shows_break() || breakable(lines[i], next))
+  !rows_apart(lines[i], next) && (lines[i].shows_break() || breakable(lines, i))
 }
 
 ///|
@@ -1262,13 +1246,15 @@ fn rows_apart(line : Line, next : ArrayView[Item]) -> Bool {
 /// break (`\`) takes the space before it along, so letters meet where
 /// Typst was told to break; a display equation's rows are lines of their
 /// own.
-fn breakable(line : Line, next : ArrayView[Item]) -> Bool {
+fn breakable(lines : Array[Line], i : Int32) -> Bool {
+  let line = lines[i]
+  let next = next_start(lines, i + 1)
   guard next is [first, ..] else { return false }
   if rows_apart(line, next) {
     return false
   }
   let end = line.logical[line.logical.length() - 1]
-  if end.ctx.equation != 0 && first.ctx.equation == end.ctx.equation {
+  if equation_goes_on(lines, i) {
     return !end.ctx.display
   }
   let before = run_text(end.text)
@@ -1322,11 +1308,43 @@ fn next_segment(unit : TextUnit, i : Int32) -> Double {
   let line = lines[i]
   let next = next_start(lines, i + 1)
   let end = line.logical[line.logical.length() - 1]
-  match next {
-    [first, ..] if end.ctx.equation != 0 &&
-      first.ctx.equation == end.ctx.equation =>
-      equation_segment(end, next, unit.rooms)
-    _ => line.trailing_space() + first_segment(next, unit.rooms)
+  if !equation_goes_on(lines, i) {
+    return line.trailing_space() + first_segment(next, unit.rooms)
+  }
+  match
+    lines[i + 1].bare.iter().find_first(r => r.equation == end.ctx.equation) {
+    Some(room) if next is [] || next[0].ctx.equation != end.ctx.equation =>
+      spacing_after(end, unit.rooms) + room_segment(room, next, unit.rooms)
+    _ => equation_segment(end, next, unit.rooms)
+  }
+}
+
+///|
+/// Whether the inline equation that ends line `i` goes on at the start of
+/// the next line: with its items, or with a piece that draws no glyph
+/// there (a hidden term, `Line::bare`).
+fn equation_goes_on(lines : Array[Line], i : Int32) -> Bool {
+  guard i + 1 < lines.length() else { return false }
+  let line = lines[i]
+  let end = line.logical[line.logical.length() - 1]
+  guard end.ctx.equation != 0 else { return false }
+  match next_start(lines, i + 1) {
+    [first, ..] if first.ctx.equation == end.ctx.equation => true
+    _ =>
+      lines[i + 1].bare
+      .iter()
+      .any(room => room.equation == end.ctx.equation && !end.ctx.display)
+  }
+}
+
+///|
+/// The spacing after the piece of an inline equation that ends a line,
+/// which layout gives the paragraph (after an operator) and PowerPoint
+/// sets before the next piece.
+fn spacing_after(end : Item, rooms : Array[Room]) -> Double {
+  match piece_room(rooms, end) {
+    Some({ after: Some(after), .. }) => after.width()
+    _ => 0.0
   }
 }
 
@@ -1344,10 +1362,7 @@ fn equation_segment(
   rooms : Array[Room],
 ) -> Double {
   guard items is [first, ..] else { return 0.0 }
-  let after = match piece_room(rooms, end) {
-    Some({ after: Some(after), .. }) => after.width()
-    _ => 0.0
-  }
+  let after = spacing_after(end, rooms)
   if piece_room(rooms, first) is Some(next) {
     return after + piece_segment(items, next, rooms)
   }
@@ -1387,18 +1402,28 @@ fn piece_segment(
   rooms : Array[Room],
 ) -> Double {
   let first = items[0]
-  let width = room.x1 - room.x0
   let rest = items.search_by(i => {
     i.ctx.equation != first.ctx.equation || i.ctx.piece != first.ctx.piece
   })
-  guard rest is Some(k) &&
-    items[k].ctx.equation == 0 &&
-    !breaks_after_equation(items[k]) else {
+  room_segment(room, items[rest.unwrap_or(items.length()):], rooms)
+}
+
+///|
+/// The width of a piece of an inline equation whose room is `room`, and
+/// of the text `rest` after it up to where a line may break
+/// (`piece_segment`).
+fn room_segment(
+  room : Room,
+  rest : ArrayView[Item],
+  rooms : Array[Room],
+) -> Double {
+  let width = room.x1 - room.x0
+  guard rest is [next, ..] &&
+    next.ctx.equation == 0 &&
+    !breaks_after_equation(next) else {
     return width
   }
-  width +
-  @cmp.maximum(0.0, items[k].x - room.x1) +
-  first_segment(items[k:], rooms)
+  width + @cmp.maximum(0.0, next.x - room.x1) + first_segment(rest, rooms)
 }
 
 ///|
