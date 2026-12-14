@@ -251,9 +251,6 @@ priv struct PageFit {
 priv struct Context {
   deco : Decorations
   underline : Bool
-  /// What the innermost underline's stroke sets: its paint and thickness.
-  underline_color : Rgba?
-  underline_thickness : @library.Length?
   strike : Bool
   highlight : Rgba?
   /// -1 in a subscript, 1 in a superscript.
@@ -337,6 +334,11 @@ priv struct Item {
   tracking : Double?
   /// Its place in the page's drawing order.
   order : Int32
+  /// The colour and width, in points on the slide, of the underline layout
+  /// drew under it, where they are not PowerPoint's own: the text's colour
+  /// and the font's thickness.
+  mut underline_color : Rgba?
+  mut underline_width : Double?
 }
 
 ///|
@@ -463,8 +465,6 @@ fn plan_text(
   let ctx = {
     deco: Decorations::none(),
     underline: false,
-    underline_color: None,
-    underline_thickness: None,
     strike: false,
     highlight: None,
     script: 0,
@@ -640,11 +640,15 @@ fn Collector::walk(
   ctx : Context,
 ) -> Unit {
   self.marked_room(block, ctx)
+  let underlines = underlines_of(block, ctx)
   for i, child in block.children {
     self.note_drawn(child, ctx)
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
         let item = self.item(text, pos, region, order, ctx)
+        if underlines.get(i) is Some(stroke) {
+          self.underline(item, stroke)
+        }
         self.draw(item)
         // Text outside paragraphs goes on while it stays in the frame it
         // started in (an inline box is in it, another block is not), or
@@ -1087,11 +1091,15 @@ fn frame_of(items : ArrayView[Item]) -> Region? {
 /// Collect all the text in a paragraph block.
 fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
   self.marked_room(block, ctx)
-  for child in block.children {
+  let underlines = underlines_of(block, ctx)
+  for i, child in block.children {
     self.note_drawn(child, ctx)
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
         let item = self.item(text, pos, region, order, ctx)
+        if underlines.get(i) is Some(stroke) {
+          self.underline(item, stroke)
+        }
         self.draw(item)
         self.add(item)
       }
@@ -1345,30 +1353,7 @@ fn same_transform(a : Item, b : Item) -> Bool {
 fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context {
   let ctx = { ..ctx, deco: ctx.deco.within(block.kind), }
   match block.kind {
-    Inline(Underline) => {
-      // Its paint and thickness, where its stroke sets them.
-      let stroke = match block.elem.bind(@library.UnderlineElem::of) {
-        Some(elem) =>
-          match elem.stroke_local() {
-            Some(Custom(stroke)) => Some(stroke)
-            _ => None
-          }
-        None => None
-      }
-      {
-        ..ctx,
-        underline: true,
-        underline_color: match stroke {
-          Some({ paint: Custom(paint), .. }) =>
-            Some(self.paint(paint, block.span(), "underlines"))
-          _ => None
-        },
-        underline_thickness: match stroke {
-          Some({ thickness: Custom(thickness), .. }) => Some(thickness)
-          _ => None
-        },
-      }
-    }
+    Inline(Underline) => { ..ctx, underline: true, }
     Inline(Strike) => { ..ctx, strike: true, }
     Inline(Overline) => {
       if block.has_leaves() {
@@ -1552,6 +1537,45 @@ fn Collector::item(
     source: text,
     region,
     order,
+    underline_color: None,
+    underline_width: None,
+  }
+}
+
+///|
+/// The strokes of the underlines drawn under a block's text items, by index.
+fn underlines_of(
+  block : Block,
+  ctx : Context,
+) -> Map[Int32, @library.FixedStroke] {
+  if ctx.underline {
+    ctx.deco.underlines(block.children)
+  } else {
+    Map([])
+  }
+}
+
+///|
+/// Note the stroke of the underline layout drew under an item, where it is
+/// not the one PowerPoint draws: the text's colour, and the thickness the
+/// font gives at the text's size.
+fn Collector::underline(
+  self : Collector,
+  item : Item,
+  stroke : @library.FixedStroke,
+) -> Unit {
+  let text = item.source
+  if stroke.paint != text.fill {
+    item.underline_color = Some(
+      self.paint(stroke.paint, @syntax.Span::detached(), "underlines"),
+    )
+  }
+  let own = text.font.metrics().underline.thickness.at(text.size).to_pt()
+  let thickness = stroke.thickness.to_pt()
+  if (thickness - own).abs() > 1.0e-3 && thickness > 0.0 {
+    // As wide as layout draws it, scaled with the text; DrawingML's lines
+    // are at most 1584pt.
+    item.underline_width = Some(@cmp.minimum(1584.0, thickness * item.scale))
   }
 }
 

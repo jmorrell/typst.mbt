@@ -390,14 +390,18 @@ test "text becomes text boxes that PowerPoint can edit" {
 
 ///|
 test "an underline keeps its stroke's colour and thickness" {
-  // Set on the element or by a set rule; a thickness in em is the text's.
-  // Where the stroke leaves them, PowerPoint draws its own: the text's
-  // colour and the font's thickness.
+  // As layout draws it: set on the element or by a set rule, folded (a
+  // thickness keeps the set rule's paint), a thickness in em at the
+  // underline's size. Where it is PowerPoint's own (the text's colour,
+  // the font's thickness), nothing is written; a hidden underline draws
+  // nothing and does not warn.
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 400pt, height: 300pt, margin: 20pt)
       #|#underline(stroke: 1.5pt + red)[red] #underline(stroke: blue)[blue]
       #|#underline(stroke: 2pt)[thick] #underline[plain]
+      #|#underline(stroke: 0.1em)[small #text(size: 30pt)[large]]
+      #|#hide[#underline(stroke: gradient.linear(red, blue))[hidden]]
       #|#set underline(stroke: green)
       #|#underline[set] #text(size: 20pt)[#underline(stroke: 0.1em)[em]]
     ),
@@ -430,8 +434,10 @@ test "an underline keeps its stroke's colour and thickness" {
       #|blue: <a:uFill><a:solidFill><a:srgbClr val="0074D9"/></a:solidFill></a:uFill>
       #|thick: <a:uLn w="25400"/>
       #|plain: 
+      #|small : <a:uLn w="13970"/>
+      #|large: <a:uLn w="13970"/>
       #|set: <a:uFill><a:solidFill><a:srgbClr val="2ECC40"/></a:solidFill></a:uFill>
-      #|em: <a:uLn w="25400"/>
+      #|em: <a:uLn w="25400"/><a:uFill><a:solidFill><a:srgbClr val="2ECC40"/></a:solidFill></a:uFill>
     ),
   )
 }

@@ -536,10 +536,13 @@ XML.
     unstroked rect) next to a text item in the same region that spans the
     shape's x range. They are then skipped, so they aren't drawn twice.
     PowerPoint has no overline: it warns and is dropped. An underline
-    whose stroke sets a paint or a thickness (on the element or by a set
-    rule) keeps them as the run's underline fill (`uFill`) and line width
-    (`uLn`), the thickness at the text's size; otherwise PowerPoint draws
-    its own, in the text's colour and the font's thickness. Its offset,
+    keeps the paint and thickness of the line layout draws (its stroke
+    folded with its set rules, an em thickness at the underline's size)
+    as the run's underline fill (`uFill`) and line width (`uLn`, scaled
+    with the text, at most DrawingML's 1584pt), where they are not what
+    PowerPoint draws itself: the text's colour and the font's thickness.
+    Reading the drawn line, not the element, a hidden underline or one a
+    show rule replaces has none, nor warns. Its offset,
     extent, dash and evasion of descenders are not kept, nor a strike's
     stroke (DrawingML has none).
   - A highlight takes the fill of the first filled shape inside it, and its
@@ -1143,7 +1146,8 @@ XML.
     off: PowerPoint 16.115 ignores `u="none"` on hyperlinked text. It draws
     that underline with the run's underline fill, though, so a link Typst
     doesn't underline gets `<a:uFill><a:noFill/></a:uFill>`; an underlined
-    link keeps `u="sng"` and the text's colour. Measured in PowerPoint
+    link keeps `u="sng"` and the text's colour, or its stroke's paint
+    where that is another (above). Measured in PowerPoint
     through the clipboard (`terms` p3, §6.6). Someone who underlines such a
     link in PowerPoint sees no underline until they set its colour.
 

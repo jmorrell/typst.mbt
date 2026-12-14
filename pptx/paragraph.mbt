@@ -1344,11 +1344,16 @@ fn run_style(item : Item) -> RunStyle {
       _ => 0
     },
     underline: item.ctx.underline,
-    underline_color: item.ctx.underline_color,
-    // As layout draws it, scaled with the text.
-    underline_width: item.ctx.underline_thickness.map(thickness => {
-      thickness.at(item.source.size).to_pt() * item.scale
-    }),
+    underline_color: if item.ctx.underline {
+      item.underline_color
+    } else {
+      None
+    },
+    underline_width: if item.ctx.underline {
+      item.underline_width
+    } else {
+      None
+    },
     strike: item.ctx.strike,
     highlight: item.ctx.highlight,
     link: item.ctx.link,
