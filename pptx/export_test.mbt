@@ -2330,7 +2330,6 @@ test "a forced break stays where the next word would not have fitted" {
       #|none: 会場：東京|大阪
       #|none: 東京都|大阪府
       #|square: co|operate
-
     ),
   )
 }
