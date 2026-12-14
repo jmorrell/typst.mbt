@@ -1766,7 +1766,11 @@ fn Collector::item(
   let color = self.paint(text.fill, span, "text")
   // Text is underlined where layout says it is; an equation has no mark,
   // and is where it is in an underline.
-  let stroke = self.underlines.get(order).unwrap_or(None)
+  // A line of no thickness draws nothing.
+  let stroke = match self.underlines.get(order) {
+    Some(Some(stroke)) if stroke.thickness.to_pt() > 0.0 => Some(stroke)
+    _ => None
+  }
   let underline = if ctx.equation != 0 {
     ctx.underline
   } else {

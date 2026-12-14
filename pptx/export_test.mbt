@@ -447,7 +447,8 @@ test "an underline is where layout draws it, on each run it underlines" {
   // Layout says which text it underlines and with what: a line wrapped
   // under a background underline, a descender the line evades, lowered
   // text keep the stroke; a show rule that replaces the underline leaves
-  // none, nor does gradient text with an underline of its own paint.
+  // none, nor does gradient text with an underline of its own paint, nor
+  // a line of no thickness.
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 140pt, height: 300pt, margin: 10pt)
@@ -461,6 +462,8 @@ test "an underline is where layout draws it, on each run it underlines" {
       #|#underline(stroke: red)[replaced]]
       #|
       #|#text(fill: gradient.linear(red, blue))[#underline[grad]]
+      #|
+      #|#underline(stroke: 0pt)[none]
     ),
   )
   debug_inspect(
@@ -503,6 +506,7 @@ test "an underline is where layout draws it, on each run it underlines" {
       #|up down: u <a:uLn w="25400"/> FF4136
       #|replaced: -
       #|grad: u
+      #|none: -
     ),
   )
 }

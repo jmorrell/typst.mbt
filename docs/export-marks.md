@@ -24,6 +24,7 @@ the inference relies on. Only layout knows for sure, so layout states it.
   - `Frame::hide` keeps it, as it keeps tags, but a `Hidden` mark: what
     is hidden takes the room of the whole frame now, which `modify_frame`
     marks. An `InlineEquation` mark stays: the piece still takes its room.
+    An `Underline` mark goes with the text it is about.
   - A transform that layout skips on a frame with nothing else to group
     still moves its marks (`Frame::transform_marks`).
 - **Layout decides as if there were no marks.**
@@ -69,7 +70,7 @@ the inference relies on. Only layout knows for sure, so layout states it.
 | `Hidden(size, baseline)` | `modify_frame`, after `Frame::hide` | content of that size and baseline was laid out here and hidden; its top left corner is at the mark |
 | `Start(Shift(shift))` … `End(..)` | `ShapedText::build`, around the items of a shaped text whose baseline shift (`text(baseline:)`) is not zero | the items that the shift moves `shift` down; what shaping moves (a mark over a letter) is in their positions too, so an exporter tells a shifted text from a shaped one by this |
 | `InlineEquation(size, baseline, after, shift)` | `layout_equation_inline`, in each frame it gives the paragraph | the room of that piece of the equation on its line, with the spacing at its ends; its top left corner is at the mark. `after`: the spacing after it that layout gives the paragraph as items of their own (after an operator), merged as the paragraph merges them, which a line's end trims. `shift`: how far below that baseline its glyphs are, the text's baseline shift (`text(baseline:)`) that each glyph takes |
-| `Underline(stroke)` | `ShapedText::build`, before each text item of a run that an underline decorates | the next item is underlined, with the `stroke` that `decorate` draws (its paint and thickness resolved, the innermost underline's of several), also where evasion leaves no piece of the line under it; no mark where no underline applies (a show rule replaced it) |
+| `Underline(stroke)` | `ShapedText::build`, before each text item of a run that an underline decorates | the next item is underlined, with the `stroke` that `decorate` draws (its paint and thickness resolved, the innermost underline's of several), also where evasion leaves no piece of the line under it; no mark where no underline applies (a show rule replaced it). `Frame::hide` drops it with its text |
 
 ## Adding a mark
 
