@@ -433,6 +433,9 @@ priv struct Whole {
   align : ParAlign
   /// Its margin, in points.
   margin : Double
+  /// The tracking of the text before the part, which text too short to
+  /// show its own has.
+  tracked : Double?
 }
 
 ///|

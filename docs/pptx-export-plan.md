@@ -358,14 +358,16 @@ XML.
     pitch does not set a small first line's box far above it. A part's
     last line keeps a hyphen Typst broke a word at (`end_line`). The parts
     are made after the paragraph is planned whole and
-    keep its role, column, alignment, margin, surface and list item
-    (`Whole`, `ParPlan::continues`
+    keep its role, column, alignment, margin, tracking, surface and list
+    item (`Whole`, `ParPlan::continues`
     joins them whatever the space between, and a box of them is one
-    paragraph for a slide's title), and only where every line is where
-    Typst sets it (each part's lines after its first one pitch apart) and
-    they stack in one box, the box before them taking all of them or none,
-    and the first part's pitch is no more than its first line's own (its
-    box would reach far above its text, into what is above); else the paragraph stays whole, at one pitch. Only a forced
+    paragraph for a slide's title), and only where each part's lines after
+    its first are one pitch apart (within `position_tolerance`; PowerPoint
+    then rounds spacing to whole points), where they stack in one box, the
+    box before them taking all of them or none, and where the first
+    part's pitch is no more than its first line's own (its box would reach
+    far above its text, into what is above); else the paragraph stays
+    whole, at one pitch. Only a forced
     break between lines of text parts a paragraph: across a soft one
     PowerPoint would no longer reflow it as one, nor justify the line
     before. Headings and titles (which stay one paragraph of their own),
@@ -731,6 +733,12 @@ XML.
     header or not. It is then one shape, in the placeholder.
   - A title is one paragraph, not turned. A heading with text or another
     heading beside it (in a column) is not the slide's title.
+  - Text is above the heading or beside it where it starts above the
+    heading's last baseline, both as Typst sets them
+    (`TextBoxPlan::text_top`, `text_bottom`): a line's top edge, an inline
+    equation's reach, a display equation's ink. Not where its box starts:
+    PowerPoint's line spacing may set that well above its text. An
+    equation's number is beside its equation, whose box is there too.
   - The comparison ignores case and curly quotes (a heading's plain text
     has straight ones), and the shown text may start with the heading's
     number ("2.1 Title"). Of several hidden headings, the last is the

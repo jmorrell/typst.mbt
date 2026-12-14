@@ -257,6 +257,9 @@ priv struct Paragraph {
   text_bottom : Double
   /// Whether it is a display equation's number (`number_unit`).
   number : Bool
+  /// The tracking of its last text that shows it, which text too short
+  /// to show its own after it has.
+  tracked : Double?
   /// Whether PowerPoint ends each line but the last with a line break,
   /// rather than wrapping it, and with no empty line after it.
   forced : Array[Bool]
@@ -568,6 +571,9 @@ fn parted(
     gap[1] > leading + top_edge(lines[0], sizes) + position_tolerance {
     return [par]
   }
+  // An item too short to show its tracking has that of the text before
+  // it, in a part before too.
+  let mut tracked : Double? = None
   let parts = starts.mapi((k, start) => {
     let end = if k + 1 < starts.length() {
       starts[k + 1]
@@ -589,12 +595,14 @@ fn parted(
       },
       align,
       margin: par.plan.margin.to_double() / emu_per_pt,
+      tracked,
     }
     let paragraph = analyse(
       { ..unit, items, lines, whole: Some(whole), },
       equations,
       sizes,
     )
+    tracked = paragraph.tracked
     // Typst broke the line ending a part but the last.
     if k + 1 < starts.length() {
       end_line(paragraph.plan.pieces)
@@ -1045,7 +1053,7 @@ fn analyse(
   let pieces : Array[Piece] = []
   let mut wraps = false
   let mut slack = @double.infinity
-  let mut tracked : Double? = None
+  let mut tracked : Double? = unit.whole.bind(whole => whole.tracked)
   // A paragraph with a line a `repeat` fills keeps Typst's breaks, unless
   // an equation goes on across one: PowerPoint breaks it there itself.
   let has_fill = lines.iter().any(Line::filled)
@@ -1421,8 +1429,9 @@ fn analyse(
     filled: filled_par,
     forced,
     number: unit.items[0].ctx.number,
+    tracked,
     text_top: match ink {
-      Some((top, _)) if display => top
+      Some((top, _)) => top
       _ =>
         lines[0].y -
         top_edge(lines[0], sizes) -

@@ -674,6 +674,10 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
         #|= Identity
         #|$ x = y $
         #|#pagebreak()
+        #|#set math.equation(numbering: "(1)")
+        #|= Identity
+        #|$ x = y $
+        #|#pagebreak()
         #|#place(hide(heading[ANNUAL REPORT 2026]))
         #|#text(40pt)[ANNUAL \ REPORT] \ 2026
       ),
@@ -726,6 +730,16 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
       #|  par center spacing 26.66 as 100%
       #|    display "𝑥 = 𝑦" NewComputerModernMath 20 #000000 en
       #|slide 7
+      #|box 20,14.93 260x20 heading [title]
+      #|  par left spacing 20
+      #|    "Identity" Libertinus Serif 15.4 #000000 en bold
+      #|box 20,32.84 260x24.33
+      #|  par center spacing 26.66 as 100%
+      #|    display "𝑥 = 𝑦" NewComputerModernMath 20 #000000 en
+      #|box 254.44,31.84 25.56x27 nowrap
+      #|  par left spacing 27
+      #|    "(1)" NewComputerModernMath 20 #000000 en
+      #|slide 8
       #|box 20,21.32 260x76 [title]
       #|  par left spacing 33
       #|    "ANNUAL" Libertinus Serif 40 #000000 en
@@ -6380,6 +6394,12 @@ test "a paragraph is parted where its lines change size" {
       page +
       "#set par(leading: 2em)\n= Results\nRevenue \\\nExpenses \\\n#text(24pt)[Profit]",
     ) +
+    // Text too short to show its tracking has that of the text before
+    // it, in a part before too.
+    boxes(
+      page +
+      "#set text(font: \"DejaVu Sans Mono\", tracking: 4pt)\nREGIONS \\ #text(36pt)[US] \\ #text(36pt)[UK]",
+    ) +
     // A part's last line keeps a hyphen that Typst broke a word at.
     boxes(
       "#set page(width: 100pt, height: 150pt, margin: 10pt)\n#set text(hyphenate: true)\nExtras \\\nIncomprehensibilities #box(width: 1fr, repeat[.]) #text(18pt)[2]",
@@ -6577,6 +6597,13 @@ test "a paragraph is parted where its lines change size" {
       #|    "Expenses" Libertinus Serif 11 #000000 en
       #|  par left spacing 38 before 2
       #|    "Profit" Libertinus Serif 24 #000000 en
+      #|box 10,6.36 280x90
+      #|  par left spacing 16
+      #|    "REGIONS" DejaVu Sans Mono 11 #000000 en tracking 4
+      #|  par left spacing 35 before 4
+      #|    "US" DejaVu Sans Mono 36 #000000 en tracking 4
+      #|    <br>
+      #|    "UK" DejaVu Sans Mono 36 #000000 en tracking 4
       #|box 10,6.43 80x49 nowrap
       #|  par left spacing 14
       #|    "Extras" Libertinus Serif 11 #000000 en
