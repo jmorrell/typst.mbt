@@ -3219,3 +3219,28 @@ test "what a wrapped piece cannot show is in its row" {
     ),
   )
 }
+
+///|
+test "marks that Typst gives items of their own are written once" {
+  // Shaping raises a combining circumflex and Arabic vowel marks into
+  // items of their own, each with the text of its cluster: the cluster's
+  // text is written once, with the letter it is on.
+  inspect(
+    boxes(
+      (
+        #|#set page(width: 200pt, height: 80pt, margin: 10pt)
+        #|x̂ q̇ in Libertinus
+        #|
+        #|#text(font: "DejaVu Sans Mono", lang: "ar")[مَرْحَبًا]
+      ),
+    ),
+    content=(
+      #|box 10,6.24 180x37
+      #|  par left spacing 14
+      #|    "x̂ q̇ in Libertinus" Libertinus Serif 11 #000000 en
+      #|  par right spacing 16 before 7 rtl
+      #|    "مَرْحَبًا" DejaVu Sans Mono 11 #000000 ar
+      #|
+    ),
+  )
+}

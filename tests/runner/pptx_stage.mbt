@@ -10,8 +10,9 @@
 //   multiset, equal those the slide shows: its runs, its equations (the
 //   OMML, not the fallback for other viewers) and the numbers PowerPoint
 //   draws for its numbered paragraphs. Mathematical letters count as their
-//   plain letters. Order is not compared: reading order and drawing order
-//   differ on purpose.
+//   plain letters. Marks that Typst gives items of their own repeat the
+//   text of their clusters and add none. Order is not compared: reading
+//   order and drawing order differ on purpose.
 // - **Lint.** Shape ids are unique; every relationship a slide refers to
 //   exists; no shape has a negative size or none at all; a slide has no
 //   more pictures than the page has images; the slide size is one
@@ -218,12 +219,32 @@ fn PptxText::add(self : PptxText, text : String) -> Unit {
 }
 
 ///|
-/// The text a frame draws, and the number of images in it.
+/// The text a frame draws, and the number of images in it. Glyphs that
+/// Typst raises or lowers into an item of their own (an Arabic hamza)
+/// draw on clusters that glyphs with an advance draw: such an item's text
+/// repeats theirs and shows no letters of its own.
 fn PptxText::frame(self : PptxText, frame : @library.Frame) -> Int32 {
   let mut images = 0
+  let advancing : Set[(@syntax.Span, UInt16)] = Set([])
+  for entry in frame.items() {
+    if entry.1 is Text(text) {
+      for g in text.glyphs {
+        if g.x_advance.get() != 0.0 && !g.span.is_detached() {
+          advancing.insert((g.span, g.span_offset))
+        }
+      }
+    }
+  }
   for entry in frame.items() {
     match entry.1 {
       Group(group) => images += self.frame(group.frame)
+      Text(text) if !text.glyphs.is_empty() &&
+        text.glyphs
+        .iter()
+        .all(g => {
+          g.x_advance.get() == 0.0 &&
+          advancing.contains((g.span, g.span_offset))
+        }) => ()
       Text(text) => self.add(text.text)
       Image(_, _, _) => images += 1
       _ => ()
