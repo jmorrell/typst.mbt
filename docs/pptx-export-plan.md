@@ -372,7 +372,8 @@ XML.
     left-to-right paragraph (`Price: #text(lang: "ar")[السعر 3 USD]`),
     nor numbers in boxes joined by a colon in Arabic, nor numbers in
     boxes after an English word in Arabic (a mark does not keep that
-    word's direction from them in PowerPoint).
+    word's direction from them in PowerPoint), nor Arabic-Indic digits
+    before an English word in an English span.
     The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item

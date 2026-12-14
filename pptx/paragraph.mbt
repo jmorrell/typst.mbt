@@ -1934,7 +1934,26 @@ fn mark_runs(line : Line, next : Line?) -> Unit {
           )
         None => true
       }
-      item.lang_rtl && (before.ltr_run || !before.lang_rtl) && after
+      // Left to right before it as Typst reads it: digits after an Arabic
+      // word are Arabic numbers (rule W2), after a Latin one Latin (W7).
+      let left = {
+        let mut found : Bool? = None
+        for j = k - 1; j >= 0 && found is None; j = j - 1 {
+          let text = line.logical[j].text
+          for c in text.rev_iter() {
+            match @bidi.bidi_class(c) {
+              L => found = Some(true)
+              R | AL | AN => found = Some(false)
+              _ => ()
+            }
+            if found is Some(_) {
+              break
+            }
+          }
+        }
+        found.unwrap_or(!line.reads_rtl)
+      }
+      item.lang_rtl && (before.ltr_run || !before.lang_rtl) && left && after
     } else {
       item.lang_rtl &&
       (if line.reads_rtl { item.level % 2 == 0 } else { item.level == 0 }) &&
@@ -2319,7 +2338,9 @@ fn settle_order(
   // line, in a run that is no unit.
   let places : Array[Int32] = []
   for k, item in items {
-    if strong[k] && k > 0 {
+    // Also before the line's first: a number at the start of a
+    // right-to-left line.
+    if strong[k] && item.0 >= from {
       places.push(item.0)
     }
     let mut end = item.1
