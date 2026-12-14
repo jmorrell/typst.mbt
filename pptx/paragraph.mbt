@@ -342,7 +342,7 @@ fn inner_column(
       }
       // With the next word on it, punctuation at the line's end would not
       // hang: the line is as wide as all of its text.
-      if i + 1 < unit.lines.length() && can_break(unit.lines, i) {
+      if i + 1 < unit.lines.length() && opportunity(unit.lines, i) {
         let next = next_segment(unit, i)
         if unit.rtl {
           left_bound = @cmp.maximum(left_bound, line.x0 - next)
@@ -765,8 +765,8 @@ fn hugs(units : Array[TextUnit], column : Extent) -> Bool {
 
 ///|
 /// Whether every line that the paragraphs break where PowerPoint could
-/// break too (`can_break`) would still break there in a column as wide as
-/// `column`.
+/// break too (`opportunity`, a mandatory break too) would still break
+/// there in a column as wide as `column`.
 fn keeps_breaks(units : Array[TextUnit], column : Extent) -> Bool {
   let width = column.width()
   units
@@ -776,7 +776,7 @@ fn keeps_breaks(units : Array[TextUnit], column : Extent) -> Bool {
     (0)
     .until(lines.length() - 1)
     .all(i => {
-      !can_break(lines, i) ||
+      !opportunity(lines, i) ||
       lines[i].x1 - lines[i].x0 + next_segment(unit, i) >
       width - position_tolerance
     })
@@ -901,7 +901,8 @@ fn analyse(
   let ends = extents.map(end_of)
   let shown = lines.mapi((i, line) => {
     line.shows_break() &&
-    !(i + 1 < lines.length() && rows_apart(line, next_start(lines, i + 1)))
+    !(i + 1 < lines.length() &&
+    (rows_apart(line, next_start(lines, i + 1)) || mandatory_break(lines, i)))
   })
   let stretched = lines[:n - 1].iter().any(Line::stretched)
   let centred = if lines[0].items[0].ctx.display {
@@ -1311,7 +1312,7 @@ fn analyse(
           size
         },
       }
-      push_break(pieces, at(math[i].largest))
+      push_break(pieces, at(math[i].largest), hyphen=!mandatory_break(lines, i))
       for _ in 1..<spans[i] {
         push_break(pieces, at(empties[i]))
       }
@@ -1344,7 +1345,8 @@ fn analyse(
       slack = @cmp.minimum(slack, next - available)
     } else {
       forced[i] = true
-      push_break(pieces, last)
+      // Typst shows no soft hyphen at a mandatory break.
+      push_break(pieces, last, hyphen=!mandatory_break(lines, i))
     }
   }
   if open is Some(m) {
@@ -1591,11 +1593,61 @@ fn next_start(lines : Array[Line], i : Int32) -> ArrayView[Item] {
 }
 
 ///|
-/// Whether PowerPoint could break after line `i` where Typst did: the
-/// text shows the break, or has a break opportunity there.
-fn can_break(lines : Array[Line], i : Int32) -> Bool {
+/// Whether the text could break after line `i` by itself, by a mandatory
+/// break or not: it shows the break, or has a break opportunity there. A
+/// box is as narrow as such a break needs, so its text keeps its box where
+/// a mandatory break forces the break too.
+fn opportunity(lines : Array[Line], i : Int32) -> Bool {
   let next = next_start(lines, i + 1)
-  !rows_apart(lines[i], next) && (lines[i].shows_break() || breakable(lines, i))
+  !rows_apart(lines[i], next) &&
+  (lines[i].shows_break() || breaks_by_text(lines, i))
+}
+
+///|
+/// Whether layout broke line `i` of a paragraph by a mandatory break (a
+/// forced break, a newline or its paragraph's end, `MarkedLine::mandatory`): PowerPoint must
+/// break there too, though the next word would not have fitted either, or
+/// the text shows a break opportunity, and never wrap elsewhere instead.
+fn mandatory_break(lines : Array[Line], i : Int32) -> Bool {
+  // From the paragraph line its last item is on (an inline box's that
+  // breaks, after text before the box) to the next line's: a break inside
+  // the paragraph they share at the first level they differ, or the end of
+  // the line's paragraph where the next is another's (a stack's next
+  // child, a display equation, which is on none), or the start of a
+  // paragraph inside the one it ends on (a stack's child after a display
+  // equation). Lines read in their order: in right-to-left text, the end
+  // of a line is its left. A paragraph that goes on from the line to the
+  // next tells first, the deepest (a box that wraps beside another box
+  // whose paragraph ends, a number read after it).
+  let (above, below) = (lines[i].read_marked, lines[i + 1].read_marked)
+  let mut deepest : (Int32, Bool)? = None
+  for a in above {
+    for k, la in a {
+      let goes_on = below
+        .iter()
+        .any(b => {
+          b.get(k) is Some(lb) && lb.par == la.par && lb.index == la.index + 1
+        })
+      if goes_on && !(deepest is Some((d, _)) && d >= k) {
+        deepest = Some((k, la.mandatory))
+      }
+    }
+  }
+  if deepest is Some((_, mandatory)) {
+    return mandatory
+  }
+  let a = above.last().unwrap_or([])
+  let b = below.get(0).unwrap_or([])
+  for k in 0..<a.length() {
+    match b.get(k) {
+      Some(lb) if lb.par == a[k].par =>
+        if lb.id != a[k].id {
+          return lb.index > a[k].index && a[k].mandatory
+        }
+      _ => return a[k].mandatory
+    }
+  }
+  b.get(a.length()) is Some(inner) && inner.index == 0
 }
 
 ///|
@@ -1615,6 +1667,13 @@ fn rows_apart(line : Line, next : ArrayView[Item]) -> Bool {
 /// Typst was told to break; a display equation's rows are lines of their
 /// own.
 fn breakable(lines : Array[Line], i : Int32) -> Bool {
+  !mandatory_break(lines, i) && breaks_by_text(lines, i)
+}
+
+///|
+/// Whether the text has a break opportunity after line `i`, by a mandatory
+/// break or not (`breakable`).
+fn breaks_by_text(lines : Array[Line], i : Int32) -> Bool {
   let line = lines[i]
   let next = next_start(lines, i + 1)
   guard next is [first, ..] else { return false }
@@ -1905,8 +1964,12 @@ fn close_mark(pieces : Array[Piece], mark : Char) -> Unit {
 
 ///|
 /// Append a line break, dropping the spaces before it.
-fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
-  end_line(pieces)
+fn push_break(
+  pieces : Array[Piece],
+  style : RunStyle,
+  hyphen~ : Bool = true,
+) -> Unit {
+  end_line(pieces, hyphen~)
   pieces.push(LineBreak(style))
 }
 
@@ -1915,16 +1978,18 @@ fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
 /// or the end of a part of a paragraph (`parted`): without its trailing
 /// spaces, a soft hyphen shown, inside the mark that closes text read in
 /// another direction (`close_mark`).
-fn end_line(pieces : Array[Piece]) -> Unit {
+fn end_line(pieces : Array[Piece], hyphen~ : Bool = true) -> Unit {
   let at = match pieces.last() {
     Some(Run(text, _)) if is_mark(text) => pieces.length() - 2
     _ => pieces.length() - 1
   }
   if pieces.get(at) is Some(Run(text, run_style)) {
     let text = text.trim_end(chars=" ").to_owned()
-    // PowerPoint shows a soft hyphen only where it breaks a line itself.
+    // PowerPoint shows a soft hyphen only where it breaks a line itself:
+    // Typst's shows where it broke there (`hyphen`), not at a mandatory
+    // break.
     let text = if text.has_suffix("\u{AD}") {
-      text.trim_end(chars="\u{AD}").to_owned() + "-"
+      text.trim_end(chars="\u{AD}").to_owned() + (if hyphen { "-" } else { "" })
     } else {
       text
     }
@@ -2144,6 +2209,7 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
     rotation: normal_turn(first.angle * 180.0 / @math.PI),
     wrap,
     typst_wrapped: wraps,
+    spare: (emu(spare.left), emu(spare.right)),
     filled,
     code,
     widest,

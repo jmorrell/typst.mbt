@@ -6827,11 +6827,12 @@ test "a paragraph is parted where its lines change size" {
       #|    "Forecast" Libertinus Serif 11 #000000 en
       #|  par left spacing 14 margin 13.03 indent -13.03 number ArabicPeriod from 2
       #|    "Costs" Libertinus Serif 11 #000000 en
-      #|box 10,6.24 45x62
+      #|box 10,6.24 40x62 nowrap
       #|  par left spacing 14
       #|    "売上" Libertinus Serif 11 #000000 ja
       #|  par left spacing 14 before 20
       #|    "合計" Libertinus Serif 40 #000000 ja
+      #|    <br>
       #|    "予測" Libertinus Serif 11 #000000 ja
       #|box 24,25.79 352x148
       #|  par left spacing 33

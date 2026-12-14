@@ -754,6 +754,44 @@ fn paragraph_properties(xml : String, name : String) -> String {
 }
 
 ///|
+test "centred text seated in a card keeps its centre" {
+  // A card with more room on one side (beside an accent stripe) holds its
+  // centred, wrapped text only if the text loses as much room on both
+  // sides: else every line moves.
+  let (deck, _, errors) = export_markup(
+    (
+      #|#set page(width: 400pt, height: 300pt, margin: 20pt)
+      #|#set text(48pt)
+      #|#rect(width: 300pt, height: 200pt, radius: 32pt, fill: yellow, inset: (left: 24pt, right: 10pt, y: 32pt))[
+      #|  #align(center)[Launch event in London]
+      #|]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  inspect(errors.length(), content="0")
+  let xml = slide_xml(deck, 0)
+  let number = (text : String) => {
+    text.iter().fold(init=0, (n, c) => n * 10 + (c.to_int() - '0'.to_int()))
+  }
+  // The shape with the text: the card's, seated.
+  let xml = xml
+    .split("<p:sp>")
+    .filter(sp => sp.contains("Launch"))
+    .map(sp => sp.to_owned())
+    .collect()
+    .join("")
+  let body = between(xml, "<a:bodyPr", ">")
+  let inset = (name : String) => number(between(body, name + "=\"", "\""))
+  let off = between(xml, "<a:off x=\"", "\"")
+  let ext = between(xml, "<a:ext cx=\"", "\"")
+  let centre = number(off) + (number(ext) + inset("lIns") - inset("rIns")) / 2
+  // The text's centre is the room's in the card (20pt + 157pt), within
+  // a quarter point; both insets lose as much.
+  inspect((centre - 177 * 12700).abs() < 3175, content="true")
+  inspect(inset("lIns") - 177800 + inset("rIns"), content="0")
+}
+
+///|
 test "shapes are PowerPoint's shapes, with their text and in drawing order" {
   let (deck, warnings, errors) = export_markup(
     (
@@ -2185,9 +2223,6 @@ test "a list item is on its label's side" {
       #|rtl 1 marL 296583 none: Tip:	نص
       #|rtl 1 marL 296583 none: <lrm>Tip:<lrm>	نص
       #|rtl - marL 151308 char •: <rlm>مرحبا بالجميع! <rlm>apples and bananas
-
-
-
     ),
   )
 }
@@ -2316,6 +2351,100 @@ test "list items whose margins differ by rounding share an indent" {
     .join(" "),
     content=(
       #|-886396 -886396
+    ),
+  )
+}
+
+///|
+test "a forced break stays where the next word would not have fitted" {
+  // Layout marks the lines that a mandatory break ends: such a line is
+  // full (its box is as wide as its widest line, or the next word is
+  // larger) and its text could break there, yet PowerPoint, setting text
+  // a little wider, must not wrap it elsewhere: also a break in a box
+  // after text on its line, and a paragraph's end before the next
+  // paragraph of its box (a stack's), or the start of a paragraph after
+  // a display equation. Lines read in their order: the end of a line of
+  // Hebrew is its left, but a paragraph that goes on from a line to the
+  // next tells first (a box that wraps beside a number). A soft hyphen
+  // shows at no such break. A line that wraps in Typst keeps wrapping. A
+  // box with mandatory breaks stays as narrow as its text, and a card's
+  // text in its card, also beside an accent stripe: the room it gets
+  // beyond its lines is not text. A stack of a title's lines in the
+  // header, hidden as the heading, is the title, also in lines of
+  // different sizes.
+  let show = (markup : String) => {
+    let (deck, _, _) = export_markup(markup)
+    guard deck is Some(deck) else { return "no deck" }
+    let xml = slide_xml(deck, 0)
+    let pars = xml
+      .split("<a:p>")
+      .drop(1)
+      .map(p => {
+        let text = StringBuilder()
+        for piece in p.split("<a:t>").drop(1) {
+          let piece = piece.to_owned()
+          text.write_string(
+            between("<" + piece, "<", "</a:t>").replace_all(old="<", new=""),
+          )
+          if piece.contains("<a:br>") {
+            text.write_string("|")
+          }
+        }
+        text.to_string()
+      })
+      .filter(t => t != "")
+      .collect()
+    let wrap = between(xml, "wrap=\"", "\"")
+    let shapes = xml.split("<p:sp>").count() - 1
+    let title = if xml.contains("type=\"title\"") { " [title]" } else { "" }
+    "\{wrap}: \{pars.join(" / ")} (\{shapes})\{title}"
+  }
+  inspect(
+    [
+      "#set text(lang: \"ja\", size: 20pt)\n#box[東京都 \\ 大阪府 \\ 京都府]",
+      "#box[Alpha \\ Gamma \\ Delta]", "#align(center, text(size: 40pt)[Thank you! \\ #text(size: 0.6em)[Questions?]])",
+      "#set page(width: 200pt)\nA paragraph that wraps over more than one line by itself.",
+      "#set text(lang: \"ja\", size: 20pt)\n会場：#box[東京 \\ 大阪]", "#set text(lang: \"ja\", size: 20pt)\n#box[#stack(spacing: 4pt, [東京都], [大阪府])]",
+      "#box[co\u{ad}#linebreak()operate]", "#box[co\u{ad} \\ \\ operate]", "#set text(lang: \"he\")\n#box[מקום:] #box(width: 35pt)[תל אביב יפו חיפה]",
+      "#set text(lang: \"he\")\nמקום: #box[תל- \\ אביב]", "#box[#stack(spacing: 4pt, [?], [$ 1 + 2 = 3 $], [答])]",
+      "#set text(lang: \"he\")\n#box[2026] #box(width: 35pt)[London—Paris]", "#set text(lang: \"he\")\n2026 #box[London \\ —Paris]",
+      "#set text(24pt)\n#let card = rect(width: 160pt, fill: red, inset: (x: 4pt, y: 12pt))[Phase 1 - \\ A survey of the proposal]\n#stack(dir: ltr, card, card)",
+      "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 5pt, [研究背景], [調査結果]))\n#set page(margin: (top: 60pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(12pt)[第一部の研究背景], text(24pt)[調査結果], text(12pt)[詳細説明について]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(24pt)[市場調査レポート], text(16pt)[調査方法 \\ 調査結果]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#let t = box(stack(spacing: 4pt, [Quarterly report –], [Results~\\ Outlook]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#let t = box(stack(spacing: 4pt, [Quarterly report –], [Q4~], [~]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#let t = box(stack(spacing: 4pt, [Chapter 1], [Part 1~], [Part 2]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#let t = box[~ \\ Hello]\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#let t = box[Quarterly results~\\ Outlook]\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+      "#set text(24pt)\n#rect(width: 172pt, height: 100pt, fill: yellow, inset: (x: 10pt, y: 12pt))[#place(top + right, dx: 10pt, dy: -12pt, rect(width: 8pt, height: 100pt, fill: red))\nPhase 1 - \\ A survey of the proposal]",
+    ]
+    .map(show)
+    .join("\n"),
+    content=(
+      #|none: 東京都|大阪府|京都府 (1)
+      #|square: Alpha|Gamma|Delta (1)
+      #|square: Thank you!|Questions? (1)
+      #|square: A paragraph that wraps over more than one line by itself. (1)
+      #|none: 会場：東京|大阪 (1)
+      #|none: 東京都|大阪府 (1)
+      #|none: co|operate (1)
+      #|none: co|operate (1)
+      #|square: מקום: תל אביב יפו חיפה (1)
+      #|square: מקום: תל-|אביב (1)
+      #|none: ?|​|答 / ?|1 + 2 = 3​|答 (2)
+      #|square: London 2026—Paris (1)
+      #|square: London 2026|—Paris (1)
+      #|square: Phase 1 -|A survey of the proposal / Phase 1 -|A survey of the proposal (2)
+      #|none: 研究背景|調査結果 / Body (2) [title]
+      #|none: 第一部の研究背景 / 調査結果|詳細説明について / Body (2) [title]
+      #|none: 市場調査レポート|調査方法 / 調査結果 / Body (2) [title]
+      #|none: Quarterly report –|Results  / Outlook / Body (2) [title]
+      #|none: Quarterly report –|Q4 |  / Body (2) [title]
+      #|square: Chapter 1|Part 1 |Part 2 / Body (2) [title]
+      #|square:  |Hello / Body (2) [title]
+      #|square: Quarterly results |Outlook / Body (2) [title]
+      #|square: Phase 1 -|A survey of the proposal (2)
     ),
   )
 }

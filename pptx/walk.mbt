@@ -102,6 +102,9 @@ priv struct MarkedLine {
   index : Int32
   /// Whether its paragraph is written right to left.
   rtl : Bool
+  /// Whether a mandatory break ends it (a forced break, a newline or the
+  /// paragraph's end), not the next word's width.
+  mandatory : Bool
   /// Whether the line, in a paragraph laid out in another line (an inline
   /// box's), is where that line's item has its baseline: the first line
   /// of the first paragraph of a box whose baseline is its content's.
@@ -378,13 +381,13 @@ fn Walker::visit_frame(
       Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
       // A paragraph's lines tell which items share one; they are no block,
       // as tags may span them.
-      Mark(Start(Line(index, baseline, _, dir))) => {
+      Mark(Start(Line(index, baseline, _, dir, mandatory))) => {
         self.line_tops.push(
           (down(region, pos), down(region, { ..pos, y: pos.y + baseline, })),
         )
-        self.start_line(index, dir is RTL)
+        self.start_line(index, dir is RTL, mandatory)
       }
-      Mark(End(Line(_, _, empty, _))) => {
+      Mark(End(Line(_, _, empty, _, _))) => {
         // The mark is at the line's bottom, the start at its top.
         if (self.open_lines.pop(), self.line_tops.pop())
           is (Some(line), Some((top, baseline))) {
@@ -450,7 +453,7 @@ fn Walker::visit_frame(
                 // what is open in it.
                 EquationPiece(_) => open.each(entry => self.reopen(entry))
                 // No block (above).
-                Line(_, _, _, _) | Shift(_) => ()
+                Line(_, _, _, _, _) | Shift(_) => ()
               }
               break
             }
@@ -617,7 +620,12 @@ fn down(region : Region, pos : @library.Point) -> Double {
 /// numbers that layout adds after a column's lines). A float's or a
 /// footnote's paragraphs are their own (`visit_detached`); a box's are in
 /// one line.
-fn Walker::start_line(self : Walker, index : Int32, rtl : Bool) -> Unit {
+fn Walker::start_line(
+  self : Walker,
+  index : Int32,
+  rtl : Bool,
+  mandatory : Bool,
+) -> Unit {
   let depth = self.open_lines.length()
   while self.pars.length() <= depth {
     self.pars.push([])
@@ -644,6 +652,7 @@ fn Walker::start_line(self : Walker, index : Int32, rtl : Bool) -> Unit {
     id: self.line_count,
     index,
     rtl,
+    mandatory,
     anchor: depth > 0 && self.anchoring,
   }
   self.line_count += 1
