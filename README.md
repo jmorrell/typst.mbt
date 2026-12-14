@@ -141,5 +141,7 @@ compares frames, SVG and diagnostics with upstream:
 scripts/packages.sh            # fetch the pinned packages into .repos/typst-packages
 scripts/goldens.sh packages    # needs Rust
 moon run tests/runner --target native --release -- packages [filter] [-v]
-moonx scripts/packages_cli.mbtx  # the same through the two CLIs: stderr, PNG pixels, times
+moon build cmd --target native --release
+moonx scripts/packages_cli.mbtx  # the same through the two CLIs (needs an upstream `typst`
+                                 # in .repos/typst/target/release): stderr, PNG pixels, times
 ```

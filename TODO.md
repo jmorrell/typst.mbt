@@ -40,12 +40,13 @@ goldens with `scripts/goldens.sh <stage>` (needs Rust; builds `oracle/`).
     previous compilation like upstream (`docs/incremental-design.md`);
   - [ ] the HTTP server of `watch` (HTML export), `--open`, `--timings`,
     `completions`, `update`;
-  - [ ] wasm: no local time zone (UTC), no binary stdout, no `realpath`: paths are
-    only made absolute (`..` is left to the host), so spellings that differ
-    by symlinks (`/etc` vs. `/private/etc`) are not recognized as the same
-    root, `..` after a symlink inside an explicit `--root` is resolved
-    lexically by `VirtualPath`, and diagnostics may show `dir/../file.typ`
-    where native shows `file.typ`;
+  - [ ] wasm: no symlink detection in the synchronous platform layer (`watch`
+    does not follow links to their targets), no local time zone (UTC), no
+    binary stdout, no `realpath`: paths are only made absolute (`..` is left
+    to the host), so spellings that differ by symlinks (`/etc` vs.
+    `/private/etc`) are not recognized as the same root, `..` after a symlink
+    inside an explicit `--root` is resolved lexically by `VirtualPath`, and
+    diagnostics may show `dir/../file.typ` where native shows `file.typ`;
   - [ ] clap's "similar value/argument" tips in argument errors; colored
     greeting; `--deps` lists dependencies in first-access order (upstream:
     hash map order);
