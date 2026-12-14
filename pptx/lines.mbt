@@ -934,23 +934,32 @@ fn Line::trailing_space(self : Line) -> Double {
 
 ///|
 /// An item that is a copy, or part of a copy, of the body that `repeat`
-/// lays out to fill its room (an outline entry's dots).
+/// lays out to fill its room (an outline entry's dots), or that is next to
+/// such copies on its line.
 priv struct Fill {
-  /// The `repeat` block the item is in.
-  repeat : Block
-  /// The room after the item that layout leaves before the next copy in
-  /// reading order, in points (its gap and what justification adds), if
-  /// the item ends a copy; else 0.
+  /// The `repeat` block the item is in; `None` for an item next to its
+  /// copies.
+  repeat : Block?
+  /// The letter spacing of the item's last character, in points (as
+  /// PowerPoint keeps it, in hundredths). For an item that ends a copy,
+  /// the room up to what follows it in reading order, with what Typst
+  /// adds to its last glyph's advance (tracking): the copies keep their
+  /// pitch. Else 0, but for text read just before the copies that ends
+  /// in a space: the room from it to the copies, added to the space's.
   room : Double
+  /// What Typst adds to the advance of the last character of an item that
+  /// ends a copy (tracking), in points; part of `room`.
+  extra : Double
+  /// Whether the next item in `items` starts another copy of the same
+  /// `repeat`: there the room is the letter spacing, and no space.
+  copy_ends : Bool
 }
 
 ///|
-/// The items of the line that are copies of a `repeat`'s body, by index in
-/// `items`. The copies of one `repeat` are the same frame placed side by
-/// side, so its items on the line repeat with the period of the body's
-/// items; the room after a copy is the space up to the next one in reading
-/// order. In hundredths of a point, as PowerPoint keeps letter spacing.
-/// The last copy in reading order has none: what follows it is the line's.
+/// The items of the line that are copies of a `repeat`'s body, and the
+/// text read just before and after them, by index in `items` (`Fill`).
+/// The copies of one `repeat` are the same frame placed side by side, so
+/// its items on the line repeat with the period of the body's items.
 fn Line::fills(self : Line) -> Array[Fill?] {
   let items = self.items
   let n = items.length()
@@ -959,6 +968,26 @@ fn Line::fills(self : Line) -> Array[Fill?] {
     match items[k].ctx {
       { repeat: Some(block), equation: 0, .. } => Some(block)
       _ => None
+    }
+  }
+  // In hundredths of a point.
+  let round = (x : Double) => (x * 100.0).round() / 100.0
+  let gap = (a : Int32, b : Int32) => items[b].x - items[a].x - items[a].width
+  // What Typst adds to the advance of the item's last character.
+  let extra = (k : Int32) => {
+    let item = items[k]
+    let glyphs = item.source.glyphs
+    guard glyphs.length() > 0 else { return 0.0 }
+    let last = glyphs.fold(init=glyphs[0], (m, g) => {
+      if g.range_start > m.range_start {
+        g
+      } else {
+        m
+      }
+    })
+    match item.source.font.x_advance(last.id) {
+      Some(natural) => (last.x_advance.get() - natural.get()) * item.size
+      None => 0.0
     }
   }
   let mut start = 0
@@ -980,18 +1009,53 @@ fn Line::fills(self : Line) -> Array[Fill?] {
         start.until(end - p).all(k => items[k].text == items[k + p].text)
       })
       .unwrap_or(count)
-    let gap = (a : Int32, b : Int32) => {
-      ((items[b].x - items[a].x - items[a].width) * 100.0).round() / 100.0
-    }
+    let rtl = self.rtl[start]
     for k in start..<end {
-      fills[k] = Some({ repeat, room: 0.0, })
+      // An item ends a copy where the next copy starts after it in
+      // reading order: the last item of a copy, the first right to left.
+      let ends = if rtl {
+        (k - start) % period == 0
+      } else {
+        (k - start + 1) % period == 0
+      }
+      let copy_ends = (k - start + 1) % period == 0 && k + 1 < end
+      let extra = if ends { round(extra(k)) } else { 0.0 }
+      fills[k] = Some({ repeat: Some(repeat), room: extra, extra, copy_ends, })
+    }
+    // The room between copies, and from the last copy in reading order to
+    // text that starts with a space, follows the copy read first: the
+    // item before in `items`, or after if they are right to left.
+    let (first, last, before, after) = if rtl {
+      (end - 1, start, end, start - 1)
+    } else {
+      (start, end - 1, start - 1, end)
     }
     for c in 1..<(count / period) {
       let next = start + c * period
-      // The room between copies c - 1 and c follows the copy read first:
-      // its last item, the leftmost of copy c if they are right to left.
-      let ends = if self.rtl[next] { next } else { next - 1 }
-      fills[ends] = Some({ repeat, room: gap(next - 1, next), })
+      let ends = if rtl { next } else { next - 1 }
+      if fills[ends] is Some(fill) {
+        fills[ends] = Some({
+          ..fill,
+          room: round(fill.room + gap(next - 1, next)),
+        })
+      }
+    }
+    if after >= 0 && after < n && repeat_of(after) is None {
+      if items[after].text.has_prefix(" ") && fills[last] is Some(fill) {
+        let room = if rtl { gap(after, last) } else { gap(last, after) }
+        fills[last] = Some({ ..fill, room: round(fill.room + room), })
+      }
+    }
+    if before >= 0 && before < n && repeat_of(before) is None {
+      if items[before].text.has_suffix(" ") {
+        let room = if rtl { gap(first, before) } else { gap(before, first) }
+        fills[before] = Some({
+          repeat: None,
+          room: round(room),
+          extra: 0.0,
+          copy_ends: false,
+        })
+      }
     }
     start = end
   }
@@ -1001,7 +1065,9 @@ fn Line::fills(self : Line) -> Array[Fill?] {
 ///|
 /// Whether a `repeat` fills part of the line.
 fn Line::filled(self : Line) -> Bool {
-  self.fills().iter().any(f => f is Some(_))
+  self.items
+  .iter()
+  .any(item => item.ctx.repeat is Some(_) && item.ctx.equation == 0)
 }
 
 ///|
@@ -1022,7 +1088,8 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
     let (fa, fb) = (a.region.frame(), b.region.frame())
     // A `repeat`'s copies fill its box, so the room up to them is the
     // box's inset too, and any of it is kept.
-    let (copy_a, copy_b) = (fills[i] is Some(_), fills[i + 1] is Some(_))
+    let copy = (fill : Fill?) => fill is Some({ repeat: Some(_), .. })
+    let (copy_a, copy_b) = (copy(fills[i]), copy(fills[i + 1]))
     let right = if fb.within(fa) || copy_a {
       a.x + a.width
     } else {
@@ -1036,9 +1103,7 @@ fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
       space_gap * @cmp.maximum(a.size, b.size)
     }
     let spaced = gap > least &&
-      !(fills[i] is Some(f) &&
-      fills[i + 1] is Some(g) &&
-      physical_equal(f.repeat, g.repeat)) &&
+      !(fills[i] is Some({ copy_ends: true, .. })) &&
       !a.text.has_suffix(" ") &&
       !b.text.has_prefix(" ")
     if spaced {

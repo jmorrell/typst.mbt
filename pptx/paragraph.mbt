@@ -793,10 +793,11 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
   let mut wraps = false
   let mut slack = @double.infinity
   let mut tracked : Double? = None
+  let filled_par = lines.iter().any(Line::filled)
   for i, line in lines {
     let spaced = line.spaced()
     // The copies of a `repeat` keep the pitch Typst set them at: the room
-    // after a copy is the letter spacing of its last character.
+    // after a copy is the letter spacing of its last character (`Fill`).
     let fills = line.fills()
     let fill_of = (item : Item) => {
       match line.items.search_by(i => physical_equal(i, item)) {
@@ -840,11 +841,11 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
             )
           // As wide as Typst made it: a space between words that Typst set
           // apart, or the room of `h` or a term's separator.
-          // The room around a `repeat`'s box is no break opportunity.
+          // The room around a `repeat`'s copies is no break opportunity.
           None =>
             if spaced(before, item) is Some(width) {
-              let space = if fill_of(before) is Some(_) ||
-                fill_of(item) is Some(_) {
+              let space = if before.ctx.repeat is Some(_) ||
+                item.ctx.repeat is Some(_) {
                 '\u{A0}'
               } else {
                 ' '
@@ -884,28 +885,58 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
         }
       }
       // An item too short to show its tracking (a hyphen) has that of the
-      // text before it, not of the spaces for gaps and images.
-      let style = match (item.tracking, tracked) {
-        (None, Some(tracking)) => { ..run_style(item), tracking, }
+      // text before it, not of the spaces for gaps and images, nor a copy
+      // of a `repeat`, whose last character has its own.
+      let fill = fill_of(item)
+      let style = match (item.tracking, tracked, fill) {
+        (None, Some(tracking), None | Some({ repeat: None, .. })) =>
+          { ..run_style(item), tracking, }
         _ => run_style(item)
       }
-      tracked = Some(style.tracking)
-      let room = fill_of(item).map(fill => fill.room).unwrap_or(0.0)
-      match (equation, room) {
-        (Some(equation), _) => {
+      if item.ctx.repeat is None {
+        tracked = Some(style.tracking)
+      }
+      // A space next to the copies does not break, and that before them
+      // takes the room up to them.
+      let chars : Array[Char] = text.iter().collect()
+      let next = line.logical.get(j + 1)
+      if item.ctx.repeat is None {
+        if chars.last() is Some(' ') &&
+          next is Some({ ctx: { repeat: Some(_), .. }, .. }) {
+          chars[chars.length() - 1] = '\u{A0}'
+        }
+        if chars is [' ', ..] &&
+          j > 0 &&
+          line.logical[j - 1].ctx.repeat is Some(_) {
+          chars[0] = '\u{A0}'
+        }
+      }
+      // The copy's last character, or the space before the copies, takes
+      // the room; an image after the copy takes it as a space of its own.
+      let room = match (fill, next) {
+        (Some({ repeat: Some(_), extra, .. }), Some(next)) if image_gap(
+            unit.holes,
+            line,
+            item,
+            next,
+          )
+          is Some(_) => extra
+        (Some({ repeat: Some(_), room, .. }), _) => room
+        (Some({ repeat: None, room, .. }), _) => style.tracking + room
+        (None, _) => style.tracking
+      }
+      match equation {
+        Some(equation) => {
           equation.placed = true
           pieces.push(Math(equation, math_style(unit, item)))
         }
-        (None, 0.0) => push_run(pieces, text, style)
-        (None, room) => {
-          let chars : Array[Char] = text.iter().collect()
+        None if fill is None =>
+          push_run(pieces, String::from_array(chars), style)
+        None => {
           let last = chars.pop()
           push_run(pieces, String::from_array(chars), style)
           if last is Some(last) {
-            push_run(pieces, last.to_string(), {
-              ..style,
-              tracking: style.tracking + room,
-            })
+            push_run(pieces, last.to_string(), { ..style, tracking: room, })
           }
         }
       }
@@ -939,7 +970,11 @@ fn analyse(unit : TextUnit, equations : Array[EquationPlan?]) -> Paragraph {
       Justify => ends[i] <= tol
       Left | Center | Right => next > available - tol
     }
+    // PowerPoint sets text a little wider or narrower than Typst, and a
+    // `repeat` takes up the difference only in Typst: a paragraph with a
+    // line it fills breaks where Typst does, and its box does not wrap.
     let soft = !widened &&
+      !filled_par &&
       (shown[i] || (full && breakable(line, next_start(lines, i + 1))))
     // Layout breaks an equation after an operator; PowerPoint needs a
     // space to break there.
@@ -1072,8 +1107,11 @@ fn alignment(
 ) -> ParAlign {
   let n = starts.length()
   let tol = position_tolerance
-  let balanced = starts.iter().any(a => a > tol) &&
-    starts.iter().zip(ends.iter()).all(p => (p.0 - p.1).abs() <= 2.0 * tol)
+  // A line that a `repeat` fills reaches the column's end at any
+  // alignment: it tells nothing.
+  let telling = (0).until(n).filter(i => !filled[i]).collect()
+  let balanced = telling.iter().any(i => starts[i] > tol) &&
+    telling.iter().all(i => (starts[i] - ends[i]).abs() <= 2.0 * tol)
   // Layout stretched a line, every line but the last fills the column
   // unless a forced break ends it, and the lines after the first start at
   // the margin. A ragged line can end at the column's end too.
@@ -1097,9 +1135,8 @@ fn alignment(
     Center
   } else if justified {
     Justify
-  } else if ends.iter().all(b => b <= tol) &&
-    starts.iter().any(a => a > tol) &&
-    filled.iter().any(f => !f) {
+  } else if telling.iter().all(i => ends[i] <= tol) &&
+    telling.iter().any(i => starts[i] > tol) {
     Right
   } else {
     Left
