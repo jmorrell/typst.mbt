@@ -229,6 +229,8 @@ priv struct EquationDrawing {
 priv struct RunStyle {
   /// The face's family, as PowerPoint names it (see `Face`).
   font : String
+  /// What PowerPoint picks a substitute for the family by.
+  hints : FontHints?
   /// The size, in points.
   size : Double
   bold : Bool
