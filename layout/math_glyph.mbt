@@ -34,7 +34,7 @@ fn GlyphFragment::synthetic(
   let class = @unicode.default_math_class(c).unwrap_or(Normal)
   let math_size = @library.EquationElem::size_in(styles)
   GlyphFragment::base(
-    engine.world,
+    engine,
     styles,
     features(styles),
     c.to_string(),
@@ -53,14 +53,7 @@ fn GlyphFragment::new(
   props : @library.MathProperties,
   class : @unicode.MathClass,
 ) -> GlyphFragment? {
-  guard GlyphFragment::planned(
-      engine.world,
-      styles,
-      text,
-      class,
-      props.size,
-      stretch,
-    )
+  guard GlyphFragment::planned(engine, styles, text, class, props.size, stretch)
     is Some(planned) else {
     return None
   }
@@ -90,8 +83,51 @@ fn GlyphFragment::new(
 }
 
 ///|
+/// The store of [GlyphFragment::planned] (upstream: `#[comemo::memoize]`).
+let planned_memo : @library.StyledMemo[
+  PlannedGlyph?,
+  (String, @unicode.MathClass, @library.MathSize, @library.Stretch),
+] = @library.StyledMemo::new("math glyph plan")
+
+///|
+/// Upstream memoizes this (`#[comemo::memoize]`): its arguments are the
+/// world, the styles and plain data. A fragment that is found is a copy of
+/// the kept one.
 fn GlyphFragment::planned(
-  world : @library.TrackedWorld,
+  engine : @library.Engine,
+  styles : @library.StyleChain,
+  text : String,
+  class : @unicode.MathClass,
+  math_size : @library.MathSize,
+  stretch : @library.Stretch,
+) -> PlannedGlyph? {
+  let args = (text, class, math_size, stretch)
+  let key = @library.memo_fingerprint(state => {
+    state.write_u128(styles.memo_hash())
+    state.write_str(text)
+    state.write_u32(Hash::hash(class).reinterpret_as_uint())
+    state.write_u32(Hash::hash(math_size).reinterpret_as_uint())
+    state.write_u32(Hash::hash(stretch).reinterpret_as_uint())
+  })
+  @library.memoized_styled(
+    planned_memo,
+    engine,
+    key,
+    styles,
+    args,
+    planned => planned.map(PlannedGlyph::copy),
+    planned => planned is Some(planned) && planned.glyph.cacheable(),
+    engine => {
+      GlyphFragment::planned_impl(
+        engine, styles, text, class, math_size, stretch,
+      )
+    },
+  )
+}
+
+///|
+fn GlyphFragment::planned_impl(
+  engine : @library.Engine,
   styles : @library.StyleChain,
   text : String,
   class : @unicode.MathClass,
@@ -100,7 +136,7 @@ fn GlyphFragment::planned(
 ) -> PlannedGlyph? {
   let features = features(styles)
   let shape = (feats : Array[@shape.Feature]) => {
-    GlyphFragment::base(world, styles, feats, text, class, math_size)
+    GlyphFragment::base(engine, styles, feats, text, class, math_size)
   }
   guard shape(features) is Some(first) else { return None }
   let mut glyph = first
@@ -127,18 +163,73 @@ fn GlyphFragment::planned(
 }
 
 ///|
+/// The store of [GlyphFragment::base] (upstream: `#[comemo::memoize]`).
+let base_memo : @library.StyledMemo[
+  GlyphFragment?,
+  (Array[@shape.Feature], String, @unicode.MathClass, @library.MathSize),
+] = @library.StyledMemo::new("math glyph")
+
+///|
+/// Upstream memoizes this (`#[comemo::memoize]`), like
+/// [GlyphFragment::planned].
 fn GlyphFragment::base(
-  world : @library.TrackedWorld,
+  engine : @library.Engine,
   styles : @library.StyleChain,
   features : Array[@shape.Feature],
   text : String,
   class : @unicode.MathClass,
   math_size : @library.MathSize,
 ) -> GlyphFragment? {
-  guard math_shape(world, styles, features, text) is Some(shaped) else {
-    return None
-  }
-  Some(GlyphFragment::from_shaped(styles, text, class, math_size, shaped))
+  // The entry keeps its own features (`feat_fallback` reuses its array).
+  let args = (features.copy(), text, class, math_size)
+  let key = @library.memo_fingerprint(state => {
+    state.write_u128(styles.memo_hash())
+    state.write_usize(features.length())
+    for feature in features {
+      state.write_u32(Hash::hash(feature).reinterpret_as_uint())
+    }
+    state.write_str(text)
+    state.write_u32(Hash::hash(class).reinterpret_as_uint())
+    state.write_u32(Hash::hash(math_size).reinterpret_as_uint())
+  })
+  @library.memoized_styled(
+    base_memo,
+    engine,
+    key,
+    styles,
+    args,
+    glyph => glyph.map(GlyphFragment::copy),
+    glyph => glyph is Some(glyph) && glyph.cacheable(),
+    engine => {
+      guard math_shape(engine.world, styles, features, text) is Some(shaped) else {
+        return None
+      }
+      Some(GlyphFragment::from_shaped(styles, text, class, math_size, shaped))
+    },
+  )
+}
+
+///|
+/// A fragment that shares no object that can be written to with this one
+/// (upstream: `Clone`).
+fn GlyphFragment::copy(self : GlyphFragment) -> GlyphFragment {
+  { ..self, item: { ..self.item, glyphs: self.item.glyphs.copy(), }, }
+}
+
+///|
+/// Whether a kept fragment can be handed out again: its paints hold no
+/// host closures ([@library.paint_cacheable]).
+fn GlyphFragment::cacheable(self : GlyphFragment) -> Bool {
+  @library.paint_cacheable(self.item.fill) &&
+  (match self.item.stroke {
+    Some(stroke) => @library.paint_cacheable(stroke.paint)
+    None => true
+  })
+}
+
+///|
+fn PlannedGlyph::copy(self : PlannedGlyph) -> PlannedGlyph {
+  { ..self, glyph: self.glyph.copy(), }
 }
 
 ///|
