@@ -33,6 +33,11 @@ priv struct TextBoxPlan {
   wrap : Bool
   /// Whether Typst wrapped any of its lines.
   typst_wrapped : Bool
+  /// Whether a `repeat` fills one of its lines: PowerPoint sets text a
+  /// little wider or narrower than Typst, and only Typst's `repeat` takes
+  /// up the difference, so the box does not wrap, nor is it a table
+  /// cell's text, which PowerPoint wraps.
+  filled : Bool
   /// Whether all its text is code, whose lines PowerPoint must not wrap
   /// where Typst did not: a viewer without the code's font draws it in a
   /// wider one, and code wrapped in the middle of a line reads wrong.
@@ -265,8 +270,8 @@ priv struct Context {
   /// Whether the item is in the page's background or watermark, which
   /// can be anywhere on the page.
   backdrop : Bool
-  /// Whether the item is page furniture: a header, a footer, hidden or
-  /// repeated content.
+  /// Whether the item is page furniture: a header, a footer, hidden
+  /// content.
   artifact : Bool
   /// The innermost bullet or numbered list the item is in.
   list : ListMark?
@@ -274,6 +279,8 @@ priv struct Context {
   label : Bool
   /// The innermost link the item is in.
   link : LinkPlan?
+  /// The `repeat` the item is a copy of its body in.
+  repeat : Block?
 }
 
 ///|
@@ -462,6 +469,7 @@ fn plan_text(
     list: None,
     label: false,
     link: None,
+    repeat: None,
   }
   collector.walk(page.root, page.root, ctx)
   // The text of a cell of PowerPoint's table is on what the table draws
@@ -558,7 +566,9 @@ fn plan_text(
         let par = paragraphs[next]
         next += 1
         if group.last() is Some(prev) &&
-          !(joins(prev, par) && widens_alike(group, par)) {
+          !(joins(prev, par) &&
+          widens_alike(group, par) &&
+          wraps_alike(group, par)) {
           flush()
         }
         group.push(par)
@@ -567,6 +577,47 @@ fn plan_text(
   }
   flush()
   boxes
+}
+
+///|
+/// Whether a block is on the line of the text before it, being gathered,
+/// or of the text after it (`rest`, what follows it in its parent): its
+/// first text's baseline within half that text's size of theirs.
+fn Collector::in_line(
+  self : Collector,
+  block : Block,
+  rest : ArrayView[Child],
+) -> Bool {
+  // The baseline and size of the first text, in points on the slide.
+  fn first(self : Collector, children : ArrayView[Child]) -> (Double, Double)? {
+    for child in children {
+      match child {
+        Leaf({ item: Text(text), pos, region, .. }) => {
+          let ts = region.ts
+          let angle = @math.atan2(ts.ky.get(), ts.sx.get())
+          let (_, y) = to_box(region, pos, self.fit, angle)
+          return Some((y, text.size.to_pt() * self.fit.scale))
+        }
+        Sub(sub) =>
+          if first(self, sub.children[:]) is Some(found) {
+            return Some(found)
+          }
+        Leaf(_) => ()
+      }
+    }
+    None
+  }
+
+  guard first(self, block.children[:]) is Some((y, _)) else { return true }
+  match self.open {
+    Some({ items: [.., last], .. }) if (y - last.y).abs() <= 0.5 * last.size =>
+      return true
+    _ => ()
+  }
+  match first(self, rest) {
+    Some((after, size)) => (y - after).abs() <= 0.5 * size
+    None => self.open is None
+  }
 }
 
 ///|
@@ -696,6 +747,11 @@ fn Collector::walk(
           // paragraph has an image only in an inline box: a block image
           // would make paragraphs of the text around it.
           Inline(_) | Footnote | Code(false) | Quote(false) | Image =>
+            self.walk(sub, container, self.within(sub, ctx))
+          // A `repeat` on the line of the text before it fills that line (a
+          // leader); one of its own (a divider between a stack's children)
+          // is a block.
+          Artifact(Repeat) if self.in_line(sub, block.children[i + 1:]) =>
             self.walk(sub, container, self.within(sub, ctx))
           // Other blocks keep their text in boxes of their own. Each kind
           // is named, so a new kind needs a decision here.
@@ -923,6 +979,42 @@ fn Collector::rule(
 }
 
 ///|
+/// The number of leading elements of `sorted` that satisfy `pred`, which
+/// holds for a prefix of it.
+fn partition_point(sorted : Array[Double], pred : (Double) -> Bool) -> Int32 {
+  let mut lo = 0
+  let mut hi = sorted.length()
+  while lo < hi {
+    let mid = lo + (hi - lo) / 2
+    if pred(sorted[mid]) {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  lo
+}
+
+///|
+/// The first of `changes` with the most of them within 1e-3 of it, and how
+/// many there are. Those within that distance of one are a run of them in
+/// sorted order, as `c - change` grows with `c`: two binary searches count
+/// them, instead of a scan of the line per glyph.
+fn most_shared(changes : Array[Double]) -> (Double, Int32) {
+  let sorted = changes.copy()
+  sorted.sort()
+  let mut best = (0.0, 0)
+  for change in changes {
+    let lo = partition_point(sorted, c => c - change < -1.0e-3)
+    let hi = partition_point(sorted, c => c - change <= 1.0e-3)
+    if hi - lo > best.1 {
+      best = (change, hi - lo)
+    }
+  }
+  best
+}
+
+///|
 /// The space that tracking added after each glyph of a text item, in em.
 /// Layout adds it to every glyph's advance but the last. Kerning changes
 /// some pairs, by different amounts, and justification changes spaces and
@@ -945,14 +1037,7 @@ fn tracking_of(text : @library.TextItem) -> Double? {
     }
   }
   guard changes.length() >= 2 else { return None }
-  let mut best = (0.0, 0)
-  for change in changes {
-    let count = changes.iter().filter(c => (c - change).abs() <= 1.0e-3).count()
-    if count > best.1 {
-      best = (change, count)
-    }
-  }
-  let (change, count) = best
+  let (change, count) = most_shared(changes)
   if 3 * count >= 2 * changes.length() && change.abs() > 1.0e-3 {
     Some(change)
   } else {
@@ -1322,6 +1407,9 @@ fn Collector::within(self : Collector, block : Block, ctx : Context) -> Context 
     Code(_) => { ..ctx, code: true, }
     Artifact(Background | Watermark) =>
       { ..ctx, backdrop: true, artifact: true, }
+    // A `repeat` is an artifact to PDF readers, but its copies are part of
+    // the text: no page furniture.
+    Artifact(Repeat) => { ..ctx, repeat: Some(block), }
     Artifact(_) => { ..ctx, artifact: true, }
     List(Bullet | Numbered | Bibliography as kind) =>
       {

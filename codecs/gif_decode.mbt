@@ -32,9 +32,9 @@ priv struct GifReader {
 }
 
 ///|
-fn GifReader::byte(self : GifReader) -> Int32 raise ImageError {
+fn GifReader::byte(self : GifReader) -> Int32 raise GifError {
   if self.pos >= self.data.length() {
-    decoding_error("Gif", "Unexpected End of File")
+    raise GifError("Unexpected End of File")
   }
   let b = self.data[self.pos].to_int()
   self.pos += 1
@@ -42,9 +42,9 @@ fn GifReader::byte(self : GifReader) -> Int32 raise ImageError {
 }
 
 ///|
-fn GifReader::bytes(self : GifReader, n : Int32) -> BytesView raise ImageError {
+fn GifReader::bytes(self : GifReader, n : Int32) -> BytesView raise GifError {
   if self.pos + n > self.data.length() {
-    decoding_error("Gif", "Unexpected End of File")
+    raise GifError("Unexpected End of File")
   }
   let v = self.data[self.pos:self.pos + n]
   self.pos += n
@@ -52,10 +52,34 @@ fn GifReader::bytes(self : GifReader, n : Int32) -> BytesView raise ImageError {
 }
 
 ///|
+/// An error of the `gif` crate: the `Display` output of its `DecodingError`
+/// (the `image` crate reports it as `Format error decoding Gif: ...`).
+priv suberror GifError {
+  GifError(String)
+}
+
+///|
+/// An error of `DecodeOptions::read_info` or `Decoder::read_next_frame`: the
+/// `Display` output of the `gif` crate's `DecodingError`.
+pub(all) suberror GifDecodingError {
+  ReadInfo(String)
+  ReadNextFrame(String)
+}
+
+///|
 /// Decodes the first frame (`DecodeOptions::read_info` followed by
 /// `read_next_frame`). Returns `None` when the file has no frame.
-pub fn decode_gif_first_frame(data : BytesView) -> GifFrame? raise ImageError {
-  gif_decode_first(data, image_crate=false).frame
+pub fn decode_gif_first_frame(
+  data : BytesView,
+) -> GifFrame? raise GifDecodingError {
+  let header_end = Ref(false)
+  let first = gif_decode_first(data, image_crate=false, header_end~) catch {
+    GifError(msg) =>
+      raise if header_end.val { ReadNextFrame(msg) } else { ReadInfo(msg) }
+    // Only the `image` crate's allocation limit raises an `ImageError`.
+    _ => abort("unexpected GIF decoding error")
+  }
+  first.frame
 }
 
 ///|
@@ -75,11 +99,17 @@ priv struct GifFirst {
 /// memory limit, but with the `image` crate's default allocation limit for
 /// frames that do not span the logical screen); otherwise like
 /// `read_next_frame`.
+///
+/// `header_end` is set once `read_info` has returned (the `HeaderEnd` event
+/// of the streaming decoder), so later errors are those of `read_next_frame`.
+/// The `image` crate's allocation limit raises an `ImageError`, the `gif`
+/// crate's errors a `GifError`.
 fn gif_decode_first(
   data : BytesView,
   image_crate~ : Bool,
-) -> GifFirst raise ImageError {
-  let err = (msg : String) => decoding_error("Gif", msg)
+  header_end~ : Ref[Bool] = Ref(false),
+) -> GifFirst raise {
+  let err = (msg : String) => raise GifError(msg)
   let r = { data, pos: 0, }
   let version = r.bytes(6)
   if version != b"GIF87a" && version != b"GIF89a" {
@@ -113,6 +143,12 @@ fn gif_decode_first(
     // the stream there is an `UnexpectedEof` (in `read_info` or
     // `next_frame_info`).
     let block = r.byte()
+    if block != 0x21 {
+      // `BlockStart` emits `HeaderEnd` on the byte after the block type (the
+      // header's and an extension's last states consume the block type),
+      // except for a trailer after an extension, which is not consumed.
+      header_end.val = (block == 0x3B && has_frame) || r.pos < r.data.length()
+    }
     match block {
       0x21 => {
         has_frame = true
@@ -181,9 +217,7 @@ fn gif_decode_first(
             match global_palette {
               Some(p) => p
               None =>
-                decoding_error(
-                  "Gif", "no color table available for current frame",
-                )
+                raise GifError("no color table available for current frame")
             }
         }
         let pixel_bytes = width.to_int64() * height.to_int64() * 4L
@@ -198,8 +232,9 @@ fn gif_decode_first(
             raise ImageError("Memory limit exceeded")
           }
         } else if pixel_bytes > 50_000_000L {
-          // `check_buffer_size` against the 50 MB memory limit.
-          raise ImageError("Memory limit reached")
+          // `check_buffer_size`: `MemoryLimit::buffer_size` is `None` past
+          // the 50 MB memory limit, which is `DecodingError::OutOfMemory`.
+          raise GifError("Out of Memory")
         }
         // `fill_buffer` rejects empty buffers; an interlaced frame without
         // rows reads nothing.
@@ -244,7 +279,12 @@ fn gif_decode_first(
 pub fn decode_gif_image(
   data : BytesView,
 ) -> (ImageInfo, Bytes) raise ImageError {
-  let first = gif_decode_first(data, image_crate=true)
+  let first = gif_decode_first(data, image_crate=true) catch {
+    // `ImageError::from_decoding`.
+    GifError(msg) => decoding_error("Gif", msg)
+    ImageError(_) as err => raise err
+    _ => abort("unexpected GIF decoding error")
+  }
   guard first.frame is Some(frame) else {
     // `ParameterErrorKind::NoMoreData`.
     raise ImageError("The end of the image has been reached")
@@ -287,7 +327,7 @@ priv struct GifLzwInput {
 }
 
 ///|
-fn GifLzwInput::next_byte(self : GifLzwInput) -> Int32? raise ImageError {
+fn GifLzwInput::next_byte(self : GifLzwInput) -> Int32? raise GifError {
   while self.left == 0 {
     let len = self.r.byte()
     if len == 0 {
@@ -314,13 +354,13 @@ fn gif_decode_pixels(
   interlaced : Bool,
   palette : BytesView,
   transparent : Int32?,
-) -> Bytes raise ImageError {
+) -> Bytes raise GifError {
   let n = width * height
   let indices = FixedArray::make(n, b'\x00')
   let input = { r, left: 0, }
   let count = lzw_decode_into(input, min_code_size, indices)
   if count < n {
-    decoding_error("Gif", "image truncated")
+    raise GifError("image truncated")
   }
   let out = FixedArray::make(n * 4, b'\x00')
   let row_order = if interlaced {
@@ -378,7 +418,7 @@ fn lzw_decode_into(
   input : GifLzwInput,
   min_code_size : Int32,
   out : FixedArray[Byte],
-) -> Int32 raise ImageError {
+) -> Int32 raise GifError {
   let clear = 1 << min_code_size
   let end = clear + 1
   // Each entry: (prefix code, last byte, length).
@@ -427,10 +467,10 @@ fn lzw_decode_into(
       // KwKwK: the previous string plus its first byte.
       (prev, first_byte(prefix, suffix, prev))
     } else {
-      raise ImageError("invalid code")
+      raise GifError("invalid code in LZW stream")
     }
     if prev < 0 && code >= clear {
-      raise ImageError("invalid code")
+      raise GifError("invalid code in LZW stream")
     }
     // Write the string (in reverse into scratch).
     let len = lengths[string_code]

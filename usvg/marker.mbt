@@ -446,7 +446,7 @@ fn calc_angle(
   }
 
   fn vector_angle(vx : Float, vy : Float) -> Float {
-    let rad = libm_atan2f(vy, vx)
+    let rad = @libm.f32_atan2(vy, vx)
     if rad.is_nan() {
       0.0
     } else {

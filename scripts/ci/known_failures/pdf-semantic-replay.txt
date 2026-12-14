@@ -1,25 +1,11 @@
-# Cases of the `pdf-semantic-replay` stage that failed when CI was set up (the replay
-# exports upstream's frames decoded from the `paged` goldens, which is not
-# at parity). One `FAIL` line of the runner per line: scripts/ci/stages.mbtx
-# fails on any failure that is not listed, and names listed cases that pass.
-FAIL format/pages.typ :: format-options-single-page-range
+# Cases of the `pdf-semantic-replay` stage that fail by design. One `FAIL`
+# line of the runner per line: scripts/ci/stages.mbtx fails on any failure
+# that is not listed, and names listed cases that pass.
+#
+# Under PDF/UA-1, the parts of a link broken across lines become one
+# annotation (`pdf/link.mbt`, `join_annotations`), grouped by the link's
+# element in the tag tree. The replay exports the decoded frames untagged
+# (their tags carry only dumps of the elements), so it writes one annotation
+# per part.
 FAIL model/link.typ :: link-basic
-FAIL pdf/validation.typ :: pdf-validation-tofu-in-svg
 FAIL pdftags/grid.typ :: grid-tags-internal-grid-layout-breaking-bibliography
-FAIL visualize/image.typ :: image-decode-svg
-FAIL visualize/image.typ :: image-exif-rotation
-FAIL visualize/image.typ :: image-pixmap-luma8
-FAIL visualize/image.typ :: image-pixmap-lumaa8
-FAIL visualize/image.typ :: image-pixmap-rgb8
-FAIL visualize/image.typ :: image-pixmap-rgba8
-FAIL visualize/image.typ :: image-scaling-methods
-FAIL visualize/image.typ :: image-svg-auto-detection
-FAIL visualize/image.typ :: image-svg-foreign-object-inside-switch-svg1-1
-FAIL visualize/image.typ :: image-svg-foreign-object-inside-switch-svg2-0
-FAIL visualize/image.typ :: image-svg-foreign-object-warning
-FAIL visualize/image.typ :: image-svg-linked-jpg1
-FAIL visualize/image.typ :: image-svg-linked-jpg2
-FAIL visualize/image.typ :: image-svg-text-font
-FAIL visualize/image.typ :: image-svg-variable-font
-FAIL visualize/image.typ :: issue-2051-new-cm-svg
-FAIL visualize/image.typ :: issue-7178-svg-fallback-deadlock

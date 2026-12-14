@@ -380,6 +380,13 @@ XML.
     column's end by chance. With a margin (a hanging indent), the last line must stop short
     of the column's end, or the lines are right-aligned.
   - Right: every line ends at the column end and some start elsewhere.
+    A line with a `repeat` (an outline entry's dots) reaches the
+    column's end at any alignment, so it tells nothing about centred or
+    right-aligned text, and such a last line does not stop a paragraph
+    being justified. An
+    indented outline entry is a left-aligned paragraph set in. A
+    right-aligned line whose `repeat` has a fixed width is left-aligned
+    and set in, which looks the same.
   - Otherwise left.
   - Left and justified paragraphs take `marL` from the smallest start of
     the lines after the first, clamped at 0, and `indent` from the first
@@ -411,8 +418,33 @@ XML.
     The gap of an item in an inline box the other is not in starts at the
     box's edge, as its inset is no space. The space keeps the next run's
     font but none of its decorations.
-    Items repeated to fill a line (an outline's dots) are not spaced, as
-    the line would no longer fit; tab stops with leaders come with outlines.
+    The copies that `repeat` lays out (an outline's dots; the walker
+    keeps the `repeat` as a block) are not spaced between copies,
+    whatever their gap, and are not set apart. They keep the pitch Typst
+    set them at, gap, justification and tracking included: the room after
+    a copy is the letter spacing (`spc`, in hundredths of a point) of its
+    last character, so the line ends where Typst's does; an image in a
+    copy is a space of its own. The copies are the `repeat`'s items on
+    the line, split by the period of their texts. A space next to them
+    is a no-break space, and the one before them takes the room up to
+    them (their box's inset). PowerPoint sets text a little wider or
+    narrower than Typst, and only Typst's `repeat` takes up the
+    difference, so a paragraph with such a line breaks where Typst does
+    and its box does not wrap, nor shares one with a paragraph Typst
+    wrapped, unless an equation goes on across one of its breaks
+    (PowerPoint breaks an equation itself). Such a line tells no
+    alignment, not even alone in a card; in a table cell it stays a
+    text box over the cell, as PowerPoint wraps a cell's text. A `repeat` is never a gap that splits
+    its line into boxes; one that is not on the line of the text around
+    it (a divider between a stack's children) is a block. The room
+    before the copies goes on a space: the text's last, or else the
+    copy's first, never on a letter (Arabic joins it, a decoration would
+    grow), and an image just before them keeps it; a copy's last grapheme takes the room whole. At a break
+    PowerPoint is given, a soft hyphen becomes a hyphen and a hyphen
+    that the language repeats stays. Tracking inside a copy
+    and room between its items are kept however small. Copies that are
+    equations keep no pitch: PowerPoint places each. DrawingML's tab
+    stops have no leaders, so the dots stay text.
   - Typst wraps text against the paragraph's direction in directional
     embeddings (U+202A to U+202C), not always both in one item. They are
     dropped: runs are in reading order, and PowerPoint finds their
@@ -1106,10 +1138,17 @@ XML.
   - `Links::page` maps a position to its page; `DeckPlan::slide_of_page`
     maps a page to its slide, which page selection (`--pages`) and merged
     subslides change.
-  - Known limit: PowerPoint draws hyperlink text in the theme's hyperlink
-    colour, underlined. Keeping Typst's colour needs the
-    `ahyp:hlinkClr val="tx"` extension in `a:hlinkClick`, which office.mbt
-    cannot write yet (follow-up there).
+  - A link run keeps Typst's look. PowerPoint draws hyperlinked text in the
+    theme's hyperlink colour, underlined, whatever the run says. The colour
+    is the run's own with the Office 2019 extension
+    `ahyp:hlinkClr val="tx"` in `a:hlinkClick` (office.mbt's
+    `with_hyperlink_color(HlinkColorText)`, since `pptx@0.3.0`). The underline can't be turned
+    off: PowerPoint 16.115 ignores `u="none"` on hyperlinked text. It draws
+    that underline with the run's underline fill, though, so a link Typst
+    doesn't underline gets `<a:uFill><a:noFill/></a:uFill>`; an underlined
+    link keeps `u="sng"` and the text's colour. Measured in PowerPoint
+    through the clipboard (`terms` p3, §6.6). Someone who underlines such a
+    link in PowerPoint sees no underline until they set its colour.
 
 ### 3.5 Presentation features and assembly (`present.mbt`)
 
@@ -1417,13 +1456,15 @@ repository.
   Cambria, Arial and Verdana, display equations sat 3 to 9pt low, and
   table rows grew. Measured there, whole-point layout (§3.2), the
   equation line (§3.4) and the row rule (tables) bring it to 15 of the
-  24, and the `lines` fixture records them: 20 of 34 pages pass. The
+  24, and the `lines` fixture records them: 20 of 34 pages pass, 21 since
+  links keep Typst's look (§3.4). The
   rest are PowerPoint's own math layout and the limits of whole points;
   `tests/pptx/README.md` lists them.
   The touying decks of the corpus run through it too, in fonts PowerPoint
   has: 186 of 354 pages passed at first. They found numbered and paused
-  equations in touying falling back to text (fixed); what remains is
-  mostly the hyperlink colour of outlines and navigation (§3.4).
+  equations in touying falling back to text (fixed), and outlines and
+  navigation drawn in PowerPoint's hyperlink colour, underlined (fixed,
+  §3.4).
 - **Merged subslides:** the merged slide must match the last page of its run,
   and the plan's builds are snapshot-tested (`present_wbtest.mbt`). That
   each click shows what the matching page shows is checked by hand in a

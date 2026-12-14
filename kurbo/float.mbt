@@ -85,7 +85,7 @@ fn powi(x : Double, n : Int32) -> Double {
 ///|
 /// Rust's `f64::rem_euclid`.
 fn rem_euclid(x : Double, rhs : Double) -> Double {
-  let r = libm_fmod(x, rhs)
+  let r = @libm.f64_rem(x, rhs)
   if r < 0.0 {
     r + fabs(rhs)
   } else {
@@ -102,7 +102,7 @@ fn fceil(x : Double) -> Double {
 ///|
 /// Rust's `f64::sin_cos` (merged by LLVM into one `sincos` call).
 fn sin_cos(x : Double) -> (Double, Double) {
-  (libm_sincos_sin(x), libm_sincos_cos(x))
+  (@libm.f64_sincos_sin(x), @libm.f64_sincos_cos(x))
 }
 
 ///|

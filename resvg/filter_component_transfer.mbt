@@ -48,7 +48,7 @@ fn transfer(func : @usvg.TransferFunction, c : Int32) -> Int32 {
     Identity => c
     Table(values) => {
       let n = values.length() - 1
-      let k = f32_to_usize(@skia.floorf(c * Float::from_int(n)))
+      let k = f32_to_usize(@libm.f32_floor(c * Float::from_int(n)))
       let k = if k < n.to_int64() { k.to_int() } else { n }
       if k == n {
         values[k]
@@ -62,12 +62,12 @@ fn transfer(func : @usvg.TransferFunction, c : Int32) -> Int32 {
     }
     Discrete(values) => {
       let n = values.length()
-      let k = f32_to_usize(@skia.floorf(c * Float::from_int(n)))
+      let k = f32_to_usize(@libm.f32_floor(c * Float::from_int(n)))
       values[if k < (n - 1).to_int64() { k.to_int() } else { n - 1 }]
     }
     Linear(slope~, intercept~) => slope * c + intercept
     Gamma(amplitude~, exponent~, offset~) =>
-      amplitude * @skia.powf(c, exponent) + offset
+      amplitude * @libm.f32_powf(c, exponent) + offset
   }
   f32_to_u8(f32_bound(0.0, c, 1.0) * 255.0)
 }

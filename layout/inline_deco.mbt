@@ -465,10 +465,10 @@ fn solve_cubic(
     result.push(t1 - c2)
     result.push(-2.0 * t1 - c2)
   } else {
-    let th = libm_atan2(d.sqrt(), -de) * onethird
+    let th = @libm.f64_atan2(d.sqrt(), -de) * onethird
     // (th_cos, th_sin) is called "CubicRoot"
-    let th_sin = libm_sin(th)
-    let th_cos = libm_cos(th)
+    let th_sin = @libm.f64_sin(th)
+    let th_cos = @libm.f64_cos(th)
     // (r0, r1, r2) is called "Root"
     let r0 = th_cos
     let ss3 = th_sin * (3.0 : Double).sqrt()

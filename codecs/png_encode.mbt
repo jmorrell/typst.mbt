@@ -77,27 +77,34 @@ let png_signature : Bytes = b"\x89PNG\r\n\x1a\n"
 
 ///|
 /// Encodes 8-bit image data as a PNG (upstream: `image::codecs::png::
-/// PngEncoder::new(..).write_image(..)`).
-///
-/// The ICC profile chunk (`iCCP`) is not supported (upstream compresses it
-/// with `flate2`'s default level, see [zlib_compress]).
+/// PngEncoder::new(..)`, `set_icc_profile(icc_profile)` if given, then
+/// `write_image(..)`).
 pub fn encode_png(
   data : BytesView,
   width : Int32,
   height : Int32,
   color : PngColorType,
+  icc_profile? : BytesView,
 ) -> Bytes {
-  write_png(width, height, color, encode_image_data(data, width, height, color))
+  write_png(
+    width,
+    height,
+    color,
+    encode_image_data(data, width, height, color),
+    icc_profile?,
+  )
 }
 
 ///|
-/// Writes the PNG signature, the IHDR chunk, the compressed image data and
-/// the IEND chunk.
+/// Writes the PNG signature, the IHDR chunk, the ICC profile, the compressed
+/// image data and the IEND chunk (upstream `Writer::encode_header` with only
+/// `icc_profile` set besides the size and color, then the image data).
 fn write_png(
   width : Int32,
   height : Int32,
   color : PngColorType,
   zlib_encoded : Bytes,
+  icc_profile? : BytesView,
 ) -> Bytes {
   let w = Buffer()
   w.write_bytesview(png_signature)
@@ -111,9 +118,32 @@ fn write_png(
   ihdr[8] = b'\x08' // bit depth
   ihdr[9] = color.code().to_byte()
   write_chunk(w, b"IHDR", Bytes::makei(13, i => ihdr[i])[:])
+  // The `image` crate's `PngEncoder` sets the profile only if it is not
+  // empty.
+  if icc_profile is Some(icc) && !icc.is_empty() {
+    write_iccp_chunk(w, "_", icc)
+  }
   write_zlib_encoded_idat(w, zlib_encoded[:])
   write_chunk(w, b"IEND", b""[:])
   w.to_bytes()
+}
+
+///|
+/// Upstream `Writer::write_iccp_chunk`: the profile name (ISO 8859-1), a NUL,
+/// the compression method (0) and the profile compressed with `flate2`'s
+/// default level.
+fn write_iccp_chunk(w : Buffer, profile_name : String, icc : BytesView) -> Unit {
+  guard profile_name.length() is (1..<=79) &&
+    profile_name.iter().all(c => c.to_int() is (1..<=0xFF)) else {
+    abort("invalid ICC profile name")
+  }
+  let data = Buffer()
+  for c in profile_name {
+    data.write_byte(c.to_int().to_byte())
+  }
+  data.write_bytesview(b"\x00\x00"[:])
+  data.write_bytesview(zlib_compress(icc)[:])
+  write_chunk(w, b"iCCP", data.to_bytes()[:])
 }
 
 ///|

@@ -806,12 +806,16 @@ fn split_at_gaps(unit : TextUnit) -> Array[TextUnit] {
   let pieces = [[line.items[0]]]
   for i in 1..<line.items.length() {
     let (a, b) = (line.items[i - 1], line.items[i])
-    // A list item's label stays with its text, whatever the indent.
+    // A list item's label stays with its text, whatever the indent, and
+    // a `repeat` with its copies and what it fills between, whatever their
+    // gap (a copy that does not fit, an inset).
     // An image between them is in the text (see `image_gap`).
     let apart = line.gap(a, a.x + a.width, b, b.x) >
       gap_apart * @cmp.maximum(a.size, b.size) &&
       image_gap(unit.holes, line, a, b) is None &&
       (b.ctx.equation == 0 || b.ctx.equation != a.ctx.equation) &&
+      a.ctx.repeat is None &&
+      b.ctx.repeat is None &&
       !(a.ctx.label || b.ctx.label)
     if apart {
       pieces.push([b])
@@ -954,29 +958,239 @@ fn Line::trailing_space(self : Line) -> Double {
 }
 
 ///|
+/// An item that is a copy, or part of a copy, of the body that `repeat`
+/// lays out to fill its room (an outline entry's dots), or that is next to
+/// such copies on its line.
+priv struct Fill {
+  /// The `repeat` block the item is in; `None` for an item next to its
+  /// copies.
+  repeat : Block?
+  /// The letter spacing of the item's last character, in points (as
+  /// PowerPoint keeps it, in hundredths). For an item that ends a copy,
+  /// the room up to what follows it in reading order, with what Typst
+  /// adds to its last glyph's advance (tracking): the copies keep their
+  /// pitch. Else 0, but for text read just before the copies that ends
+  /// in a space: the room from it to the copies, with what Typst added to
+  /// the space (none at the end of its run).
+  room : Double
+  /// The letter spacing added to the item's first character: for the
+  /// copy read first, when it starts with a space and the text before
+  /// does not end in one, the room from that text to it.
+  lead : Double
+  /// What Typst adds to the advance of the last character of an item that
+  /// ends a copy (tracking), in points; part of `room`.
+  extra : Double
+  /// What Typst adds to the advance of the other characters of a copy
+  /// (tracking, which short copies do not show by themselves), in points.
+  inner : Double
+  /// Whether the next item in `items` starts another copy of the same
+  /// `repeat`: there the room is the letter spacing, and no space.
+  copy_ends : Bool
+}
+
+///|
+/// The items of the line that are copies of a `repeat`'s body, and the
+/// text read just before and after them, by index in `items` (`Fill`).
+/// The copies of one `repeat` are the same frame placed side by side, so
+/// its items on the line repeat with the period of the body's items.
+fn Line::fills(self : Line) -> Array[Fill?] {
+  let items = self.items
+  let n = items.length()
+  let fills : Array[Fill?] = Array::make(n, None)
+  let repeat_of = (k : Int32) => {
+    match items[k].ctx {
+      { repeat: Some(block), equation: 0, .. } => Some(block)
+      _ => None
+    }
+  }
+  // In hundredths of a point.
+  let round = (x : Double) => (x * 100.0).round() / 100.0
+  let gap = (a : Int32, b : Int32) => items[b].x - items[a].x - items[a].width
+  // What Typst adds to the advance of the item's last character.
+  let extra = (k : Int32) => {
+    let item = items[k]
+    let glyphs = item.source.glyphs
+    guard glyphs.length() > 0 else { return 0.0 }
+    let last = glyphs.fold(init=glyphs[0], (m, g) => {
+      if g.range_start > m.range_start {
+        g
+      } else {
+        m
+      }
+    })
+    match item.source.font.x_advance(last.id) {
+      Some(natural) => (last.x_advance.get() - natural.get()) * item.size
+      None => 0.0
+    }
+  }
+  // What Typst adds to the advance of each character of the item but its
+  // last, on average.
+  let inner = (k : Int32) => {
+    let item = items[k]
+    let glyphs = item.source.glyphs
+    guard glyphs.length() >= 2 else { return 0.0 }
+    let last = glyphs.fold(init=glyphs[0].range_start, (m, g) => {
+      if g.range_start > m {
+        g.range_start
+      } else {
+        m
+      }
+    })
+    let mut sum = 0.0
+    let mut count = 0
+    for g in glyphs {
+      if g.range_start != last &&
+        item.source.font.x_advance(g.id) is Some(natural) {
+        sum += (g.x_advance.get() - natural.get()) * item.size
+        count += 1
+      }
+    }
+    if count == 0 {
+      0.0
+    } else {
+      sum / count.to_double()
+    }
+  }
+  let mut start = 0
+  while start < n {
+    guard repeat_of(start) is Some(repeat) else {
+      start += 1
+      continue
+    }
+    let mut end = start + 1
+    while end < n && repeat_of(end) is Some(b) && physical_equal(b, repeat) {
+      end += 1
+    }
+    let count = end - start
+    // The body's items: the shortest period of the items' texts.
+    let period = (1)
+      .until(count, inclusive=true)
+      .find_first(p => {
+        count % p == 0 &&
+        start.until(end - p).all(k => items[k].text == items[k + p].text)
+      })
+      .unwrap_or(count)
+    let rtl = self.rtl[start]
+    for k in start..<end {
+      let copy_ends = (k - start + 1) % period == 0 && k + 1 < end
+      // Inside a copy, what Typst added to its items' last character
+      // (tracking, where fallback split a run into items).
+      let extra = round(extra(k))
+      fills[k] = Some({
+        repeat: Some(repeat),
+        room: extra,
+        lead: 0.0,
+        extra,
+        inner: round(inner(k)),
+        copy_ends,
+      })
+    }
+    // The room between copies, and from the last copy in reading order to
+    // text that starts with a space, follows the copy read first: the
+    // item before in `items`, or after if they are right to left.
+    let (first, last, before, after) = if rtl {
+      (end - 1, start, end, start - 1)
+    } else {
+      (start, end - 1, start - 1, end)
+    }
+    for c in 1..<(count / period) {
+      let next = start + c * period
+      let ends = if rtl { next } else { next - 1 }
+      if fills[ends] is Some(fill) {
+        fills[ends] = Some({
+          ..fill,
+          room: round(fill.room + gap(next - 1, next)),
+        })
+      }
+    }
+    // Where a space faces the room, no space stands for it
+    // (`Line::spaced`): it is letter spacing.
+    if after >= 0 && after < n && repeat_of(after) is None {
+      if (items[after].text.has_prefix(" ") || items[last].text.has_suffix(" ")) &&
+        fills[last] is Some(fill) {
+        let room = if rtl { gap(after, last) } else { gap(last, after) }
+        fills[last] = Some({ ..fill, room: round(fill.room + room), })
+      }
+    }
+    if before >= 0 && before < n && repeat_of(before) is None {
+      let room = if rtl { gap(first, before) } else { gap(before, first) }
+      if items[before].text.has_suffix(" ") {
+        let extra = extra(before)
+        fills[before] = Some({
+          repeat: None,
+          room: round(extra + room),
+          lead: 0.0,
+          extra: round(extra),
+          inner: 0.0,
+          copy_ends: false,
+        })
+      } else if items[first].text.has_prefix(" ") && fills[first] is Some(fill) {
+        // On the copy's own space, not on the text before (a letter that
+        // joins, a decoration).
+        fills[first] = Some({ ..fill, lead: round(room), })
+      }
+    }
+    start = end
+  }
+  fills
+}
+
+///|
+/// Whether a `repeat` fills part of the line, its copies text or
+/// equations (which keep no pitch: PowerPoint places each).
+fn Line::filled(self : Line) -> Bool {
+  self.items.iter().any(item => item.ctx.repeat is Some(_))
+}
+
+///|
 /// The width of the gap between two items that follow each other in
 /// reading order, if a space stands for it: they are next to each other on
 /// the line, far enough apart, and neither has a space there. The gap of
 /// an item in an inline box that the other is not in starts at the box's
-/// edge: the box's inset is no space. Items repeated to fill a line (an
-/// outline's dots) are not spaced: a space is wider than their gaps, and
-/// the line would no longer fit.
+/// edge: the box's inset is no space. The copies of a `repeat` (an
+/// outline's dots) are not spaced: the room after each is its letter
+/// spacing (`Line::fills`). The room before and after them is a space
+/// however narrow, inset included: they fill their box.
 fn Line::spaced(self : Line) -> (Item, Item) -> Double? {
   let items = self.items
   let n = items.length()
+  let fills = self.fills()
   let gaps = Array::makei(n - 1, i => {
     let (a, b) = (items[i], items[i + 1])
-    let repeated = (k : Int32) => {
-      k >= 0 && k + 1 < n && items[k].text == items[k + 1].text
-    }
     let (fa, fb) = (a.region.frame(), b.region.frame())
-    let right = if fb.within(fa) { a.x + a.width } else { a.frame_x.right }
-    let left = if fa.within(fb) { b.x } else { b.frame_x.left }
+    // A `repeat`'s copies fill its box, so the room up to them is the
+    // box's inset too, and any of it is kept.
+    let copy = (fill : Fill?) => fill is Some({ repeat: Some(_), .. })
+    let (copy_a, copy_b) = (copy(fills[i]), copy(fills[i + 1]))
+    let right = if fb.within(fa) || copy_a {
+      a.x + a.width
+    } else {
+      a.frame_x.right
+    }
+    let left = if fa.within(fb) || copy_b { b.x } else { b.frame_x.left }
     let gap = self.gap(a, right, b, left)
-    let spaced = gap > space_gap * @cmp.maximum(a.size, b.size) &&
-      !(repeated(i) && (repeated(i - 1) || repeated(i + 1))) &&
-      !a.text.has_suffix(" ") &&
-      !b.text.has_prefix(" ")
+    // Room inside a copy is kept however narrow, as at the copies' ends.
+    let least = if copy_a || copy_b {
+      position_tolerance
+    } else {
+      space_gap * @cmp.maximum(a.size, b.size)
+    }
+    // The ends of the items that face each other: the start of one that
+    // is right to left is on its right.
+    let a_space = if self.rtl[i] {
+      a.text.has_prefix(" ")
+    } else {
+      a.text.has_suffix(" ")
+    }
+    let b_space = if self.rtl[i + 1] {
+      b.text.has_suffix(" ")
+    } else {
+      b.text.has_prefix(" ")
+    }
+    let spaced = gap > least &&
+      !(fills[i] is Some({ copy_ends: true, .. })) &&
+      !a_space &&
+      !b_space
     if spaced {
       Some(gap)
     } else {

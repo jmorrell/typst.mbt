@@ -569,7 +569,7 @@ fn classify(elem : @library.Content, parent : BlockKind) -> BlockKind? {
       ),
     )
   } else if @library.RepeatElem::of(elem) is Some(_) {
-    Some(Artifact(Other))
+    Some(Artifact(Repeat))
   } else if @library.PdfPdfMarkerTag::of(elem) is Some(tag) {
     match tag.kind() {
       OutlineBody => Some(Outline)

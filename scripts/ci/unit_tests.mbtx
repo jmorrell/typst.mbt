@@ -186,16 +186,7 @@ async fn walk_packages(
     }
   }
   subdirs.sort_by(lex_compare)
-  let mut has_moon_pkg = false
-  let mut has_moon_pkg_json = false
-  for name in files {
-    if name == "moon.pkg" {
-      has_moon_pkg = true
-    } else if name == "moon.pkg.json" {
-      has_moon_pkg_json = true
-    }
-  }
-  if (has_moon_pkg || has_moon_pkg_json) && !rel.is_empty() {
+  if files.contains("moon.pkg") && !rel.is_empty() {
     let mut size = 0L
     let mut blackbox = false
     let mut whitebox = false
@@ -214,9 +205,8 @@ async fn walk_packages(
     let kinds = 1 +
       (if blackbox { 1 } else { 0 }) +
       (if whitebox { 1 } else { 0 })
-    let manifest = if has_moon_pkg { "moon.pkg" } else { "moon.pkg.json" }
     let manifest_text = @utf8.decode_lossy(
-      @fs.read_file(join_path(dir, manifest)).binary(),
+      @fs.read_file(join_path(dir, "moon.pkg")).binary(),
     )
     let deps = extract_module_deps(manifest_text)
     out[rel] = { size, deps, kinds, }
@@ -1037,22 +1027,12 @@ async fn main {
   if args.sum_dir is Some(_) {
     sum_totals(args)
   } else if args.list {
-    let (index, count) = parse_shard_spec(args.shard.unwrap_or("1/1"))
-    let indices : Array[Int32] = []
-    if args.shard is Some(_) {
-      indices.push(index)
-    } else {
-      for i in 1..<=count {
-        indices.push(i)
-      }
-    }
-    for i in indices {
-      let (names, cost, _) = compute_shard(root, i, count)
-      let joined = names.join(" ")
-      println(
-        "shard \{i}/\{count}: \{round_to_int(cost)} cost units, \{names.length()} packages: \{joined}",
-      )
-    }
+    let (i, count) = parse_shard_spec(args.shard.unwrap_or("1/1"))
+    let (names, cost, _) = compute_shard(root, i, count)
+    let joined = names.join(" ")
+    println(
+      "shard \{i}/\{count}: \{round_to_int(cost)} cost units, \{names.length()} packages: \{joined}",
+    )
   } else {
     run_tests(root, args)
   }

@@ -20,6 +20,7 @@ a difference points at it.
 | `equations.typ` | display and inline fractions; scripts and limits; matrices and vectors, inline too; cases; braces with labels; numbered and aligned equations |
 | `tables.typ` | merged cells with all borders; partial borders (`stroke` by cell, `hline`) around a 2×2 merge; rows of 10 to 24pt text |
 | `terms.typ` | a term list; `h()` gaps (absolute, `em`, `fr`); links to URLs and to a label; the label's page |
+| `outline.typ` | 1: Typst's outline, three levels, numbered; 2: entries made as touying makes them, a box of `repeat[.]` filling each line; 3: the headings |
 | `lines.typ` | 1–3: twelve-line paragraphs pitched 14.45, 15.71 and 16.55pt, which PowerPoint rounds to whole points; 4–8: `x`, `x^2`, `1/2`, `(x)` and a sum as display equations between two lines of text; 9: a table whose rows are too low for PowerPoint's lines; 10: text at the bottom and the middle of rows taller than it |
 
 The fixtures name Office fonts, which CI doesn't have, so they stay out of
@@ -89,7 +90,7 @@ The harness is not in CI: it needs PowerPoint and a logged-in user.
 
 ### Results (PowerPoint 16.115, macOS)
 
-20 of 34 pages pass (the first run passed 9 of the 24 pages it had). The
+22 of 37 pages pass (the first run passed 9 of the 24 pages it had). The
 rest differ in these ways:
 
 - **Whole points** (`lines` 1–3). PowerPoint rounds exact line spacing
@@ -129,9 +130,10 @@ rest differ in these ways:
   - A superscript in a display equation (`lines` 5) is drawn a little
     lower than the 0.15em of headroom the line model gives it: 0.6pt,
     and the line below is 1.4pt high.
-- **Links** (`terms` p3): PowerPoint draws hyperlinks underlined in the
-  theme's hyperlink colour, a known limit (§3.4). The underline of the
-  wrapped URL is an extra band.
+- **Outline leaders** (`outline` p1, p2): the dots keep Typst's pitch
+  (§3.2), but PowerPoint sets each Aptos dot about 0.055pt wider than
+  Typst does, whatever its letter spacing, so a line of 30 to 66 dots
+  ends 1.5 to 3.8pt right of Typst's.
 
 PowerPoint doesn't hyphenate, a known limit (§3.2). The fixtures leave
 hyphenation off (no justified text), so it doesn't show here.
@@ -159,12 +161,14 @@ and exit status 1. The first run (12 decks, 354 pages) passed 186 pages.
 Two causes seen on the failing pages were fixed since (the pages weren't
 counted by cause): a numbered equation in touying, which rebuilds
 equations at one call site, fell back to text, and so did every equation
-with `#pause` on its earlier subslides (`hide`, now a phantom). What
-remains:
+with `#pause` on its earlier subslides (`hide`, now a phantom). The
+largest cause left was the link colour: touying's outlines, navigation
+bars and sidebars are internal links, which PowerPoint drew blue and
+underlined. Links now keep Typst's look (§3.4): `long-generated` went
+from 2 to 57 of its 87 pages, `theme-aqua` from 14 to 15 of 21, and
+`theme-dewdrop`'s links match, though its pages still differ in the
+navigation bar's extent. What remains:
 
-- **Link colour**, the largest by far: touying's outlines, navigation bars
-  and sidebars (`long-generated`, `theme-dewdrop`, `theme-aqua`) are
-  internal links, which PowerPoint draws blue and underlined (§3.4).
 - **Outline entries:** fewer leader dots, and PowerPoint wraps the entries
   elsewhere (`long-generated` p3).
 - **Aligned equations:** rows 1–2pt closer each, as in `equations` p6.

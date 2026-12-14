@@ -72,8 +72,8 @@ pub fn Transform::from_rotate(angle : Float) -> Transform {
   // f32::to_radians: `self * (consts::PI / 180.0)`
   let v = angle * (float_pi / 180.0)
   // LLVM merges the adjacent `cos`/`sin` calls into one `sincosf`.
-  let a = libm_sincosf_cos(v)
-  let b = libm_sincosf_sin(v)
+  let a = @libm.f32_sincos_cos(v)
+  let b = @libm.f32_sincos_sin(v)
   let c = -b
   let d = a
   Transform::from_row(a, b, c, d, 0.0, 0.0)
