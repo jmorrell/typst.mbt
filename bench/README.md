@@ -1,6 +1,6 @@
 # Benchmarks
 
-Documents for comparing the MoonBit CLI (`cli/`) with upstream Typst:
+Documents for comparing the MoonBit CLI (`cmd/`) with upstream Typst:
 
 | File | Contents |
 | --- | --- |

@@ -495,7 +495,7 @@ pub fn Frame::hide(self : Frame) -> Unit {
         group.frame.hide()
         !group.frame.is_empty()
       }
-      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _)) => true
+      Tag(_) | Mark(Start(_) | End(_) | InlineEquation(_, _, _, _)) => true
       _ => false
     }
   })
@@ -531,7 +531,10 @@ fn Frame::transform_marks(self : Frame, ts : Transform) -> Unit {
   for i, entry in items {
     let (pos, item) = entry
     items[i] = match item {
-      Mark(Hidden(size, baseline) | InlineEquation(size, baseline, _) as mark) => {
+      Mark(
+        Hidden(size, baseline)
+        | InlineEquation(size, baseline, _, _) as mark,
+      ) => {
         let corners = [
           pos,
           pos + Point::with_x(size.x),
@@ -548,10 +551,17 @@ fn Frame::transform_marks(self : Frame, ts : Transform) -> Unit {
           box.y
         }
         let mark : Mark = match mark {
-          InlineEquation(_, _, after) => {
-            // Spacing runs along the x-axis.
+          InlineEquation(_, _, after, shift) => {
+            // Spacing runs along the x-axis, a shift along the y-axis.
             let scale = (ts.sx.get() * ts.sx.get() + ts.ky.get() * ts.ky.get()).sqrt()
-            InlineEquation(box, baseline, after.times(scale))
+            let vertical = (ts.kx.get() * ts.kx.get() +
+            ts.sy.get() * ts.sy.get()).sqrt()
+            InlineEquation(
+              box,
+              baseline,
+              after.times(scale),
+              shift.times(vertical),
+            )
           }
           _ => Hidden(box, baseline)
         }
@@ -803,8 +813,10 @@ pub(all) enum Mark {
   /// mark (`layout_equation_inline`): the room the equation takes there,
   /// with the spacing at its ends, which draws nothing. Then the spacing
   /// after it that layout gives the paragraph as an item of its own (after
-  /// an operator, where a line may break), which a line's end trims.
-  InlineEquation(Axes[Abs], Abs, Abs)
+  /// an operator, where a line may break), which a line's end trims. Then
+  /// how far down its glyphs are from that baseline: the text's baseline
+  /// shift (`text(baseline:)`), which each glyph takes.
+  InlineEquation(Axes[Abs], Abs, Abs, Abs)
 }
 
 ///|
@@ -819,9 +831,25 @@ pub(all) enum MarkKind {
   /// `end`, of `rows` in all, counted from zero where layout breaks the
   /// equation into rows.
   EquationPart(first~ : Int32, end~ : Int32, rows~ : Int32)
-  /// A row of a display equation broken across regions, by its index among
-  /// the equation's rows (`layout_equation_block`).
+  /// A row of a display equation, by its index among the equation's rows
+  /// (`layout_equation_block`). Its marks are on the row's baseline.
   EquationRow(Int32)
+  /// A piece of an inline equation that layout gives its line, by its
+  /// index among the equation's pieces (`layout_equation_inline`): the
+  /// paragraph may break the line between two pieces, never in one. Its
+  /// room is the `InlineEquation` mark in it.
+  EquationPiece(Int32)
+  /// A line of a paragraph, by its index among the paragraph's lines
+  /// (`commit`): the items layout set on it, in order. A paragraph laid out
+  /// in its line (an inline box's, a math text's) has lines of its own in
+  /// it; a paragraph's first line has index 0. Then how far its baseline is
+  /// below its top, and the size of its text where it draws nothing (an
+  /// empty line, which is as tall as its text's edges).
+  Line(Int32, Abs, Abs?)
+  /// The items of a text that its baseline shift (`text(baseline:)`) moves
+  /// down by this much (`ShapedText::build`, where it is not zero): what
+  /// shaping moves (a mark over a letter) is in their positions too.
+  Shift(Abs)
 }
 
 ///|

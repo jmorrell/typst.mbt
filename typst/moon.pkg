@@ -13,4 +13,5 @@ import {
   "moonbitlang/typst/codecs",
   "moonbitlang/core/debug",
   "moonbitlang/core/encoding/utf8",
+  "moonbitlang/typst/typst_assets/fonts" @assets_fonts,
 } for "wbtest"

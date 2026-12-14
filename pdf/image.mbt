@@ -173,14 +173,12 @@ fn convert_hayro_pdf_version(
 }
 
 ///|
-/// A key identifying image data.
+/// A key identifying image data: its length and 128-bit SipHash (like the
+/// hashes krilla keys its resources by).
 fn bytes_key(data : Bytes) -> String {
-  // FNV-1a over the data.
-  let mut h = 0xcbf29ce484222325UL
-  for b in data {
-    h = (h ^ b.to_uint64()) * 0x100000001b3UL
-  }
-  "\{data.length()}:\{h}"
+  let h = @library.SipHasher128::new()
+  h.write_bytes(data[:])
+  "\{data.length()}:\{h.finish128()}"
 }
 
 ///|

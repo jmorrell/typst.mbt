@@ -15,25 +15,21 @@ fn render_image(
   // For better-looking output, resize `image` to its final size before
   // painting it to `canvas`. For the math, see:
   // https://github.com/typst/typst/issues/1404#issuecomment-1598374652
-  let theta = musl_atan2f(-ts.kx, ts.sx)
+  // `typst-render` uses the `libm` crate's `atan2f`, `sinf` and `cosf`;
+  // `sincosf` gives the same sine and cosine.
+  let theta = @libm.atan2f(-ts.kx, ts.sx)
+  let (sin, cos) = @libm.sincosf(theta)
 
   // To avoid division by 0, choose the one of { sin, cos } that is
   // further from 0.
-  let prefer_sin = @skia.fabs(musl_sinf(theta)) >
-    (0.70710678118654752440 : Float)
-  let scale_x = @skia.fabs(
-    if prefer_sin {
-      ts.kx / musl_sinf(theta)
-    } else {
-      ts.sx / musl_cosf(theta)
-    },
-  )
+  let prefer_sin = @skia.fabs(sin) > (0.70710678118654752440 : Float)
+  let scale_x = @skia.fabs(if prefer_sin { ts.kx / sin } else { ts.sx / cos })
   let aspect = Float::from_double(image.width()) /
     Float::from_double(image.height())
   let w = @skia.f32_to_u32(
-    @skia.ceilf(scale_x * @skia.fmax(view_width, aspect * view_height)),
+    @libm.f32_ceil(scale_x * @skia.fmax(view_width, aspect * view_height)),
   )
-  let h = @skia.f32_to_u32(@skia.ceilf(Float::from_uint(w) / aspect))
+  let h = @skia.f32_to_u32(@libm.f32_ceil(Float::from_uint(w) / aspect))
   guard build_texture(image, w, h) is Some(pixmap) else { return }
   let paint_scale_x = view_width / Float::from_int(pixmap.width())
   let paint_scale_y = view_height / Float::from_int(pixmap.height())

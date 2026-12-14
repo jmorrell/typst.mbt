@@ -43,7 +43,7 @@ fn create_box_gauss(sigma : Float) -> FixedArray[Int32] {
     // Ideal averaging filter width
     let c12 : Float = 12.0
     let w_ideal = (c12 * sigma * sigma / n_float).sqrt() + 1.0
-    let mut wl = f32_to_i32(@skia.floorf(w_ideal))
+    let mut wl = f32_to_i32(@libm.f32_floor(w_ideal))
     if wl % 2 == 0 {
       wl -= 1
     }
@@ -58,7 +58,7 @@ fn create_box_gauss(sigma : Float) -> FixedArray[Int32] {
         c3 * n_float
       ) /
       (-c4 * wl_float - c4)
-    let m = f32_to_usize(@skia.roundf(m_ideal))
+    let m = f32_to_usize(@libm.f32_round(m_ideal))
     let sizes = FixedArray::make(box_blur_steps, 0)
     for i in 0..<box_blur_steps {
       if i.to_int64() < m {

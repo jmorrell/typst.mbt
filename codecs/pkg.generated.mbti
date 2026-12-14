@@ -8,7 +8,7 @@ import {
 // Values
 pub fn crc32(Array[BytesView]) -> UInt32
 
-pub fn decode_gif_first_frame(BytesView) -> GifFrame? raise ImageError
+pub fn decode_gif_first_frame(BytesView) -> GifFrame? raise GifDecodingError
 
 pub fn decode_gif_image(BytesView) -> (ImageInfo, Bytes) raise ImageError
 
@@ -22,7 +22,7 @@ pub fn decode_webp(BytesView) -> WebpImage raise ImageError
 
 pub fn decode_webp_image(BytesView) -> (ImageInfo, Bytes) raise ImageError
 
-pub fn encode_png(BytesView, Int32, Int32, PngColorType) -> Bytes
+pub fn encode_png(BytesView, Int32, Int32, PngColorType, icc_profile? : BytesView) -> Bytes
 
 pub fn encode_png_balanced(BytesView, Int32, Int32, PngColorType) -> Bytes
 
@@ -78,6 +78,11 @@ pub fn DecodeErrors::display(Self) -> String
 #derive(@debug.Debug)
 pub(all) suberror ExifError {
   ExifError(String)
+}
+
+pub(all) suberror GifDecodingError {
+  ReadInfo(String)
+  ReadNextFrame(String)
 }
 
 #derive(@debug.Debug)
@@ -241,6 +246,13 @@ pub fn StoredOnlyCompressor::compressed_size(Int32) -> Int32
 pub fn StoredOnlyCompressor::finish(Self) -> Bytes
 pub fn StoredOnlyCompressor::new() -> Self
 pub fn StoredOnlyCompressor::write_data(Self, BytesView) -> Unit
+
+type WebPDecoder
+pub fn WebPDecoder::dimensions(Self) -> (UInt32, UInt32)
+pub fn WebPDecoder::has_alpha(Self) -> Bool
+pub fn WebPDecoder::icc_profile(Self) -> Bytes? raise ImageError
+pub fn WebPDecoder::new(BytesView) -> Self raise ImageError
+pub fn WebPDecoder::read_image(Self) -> Bytes raise ImageError
 
 pub(all) struct WebpImage {
   width : Int32

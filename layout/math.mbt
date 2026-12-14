@@ -34,6 +34,7 @@ pub fn layout_equation_inline(
   if items.is_empty() {
     items.push(Frame(@library.Frame::soft(@library.Axes::zero_size())))
   }
+  let mut piece = 0
   for i, item in items {
     guard item is Frame(frame) else { continue }
     let slack = @library.ParElem::leading_in(styles).resolve(styles).times(0.7)
@@ -64,10 +65,23 @@ pub fn layout_equation_inline(
       }
     }
     after = after + weak_run.unwrap_or_default()
+    // Its items are the piece's, wherever the paragraph puts them: it
+    // inlines a small frame into the line.
+    let kind : @library.MarkKind = EquationPiece(piece)
+    frame.prepend(@library.Point::zero(), Mark(Start(kind)))
     frame.push(
       @library.Point::zero(),
-      Mark(InlineEquation(frame.size(), frame.baseline(), after)),
+      Mark(
+        InlineEquation(
+          frame.size(),
+          frame.baseline(),
+          after,
+          @library.TextElem::baseline_in(styles).resolve(styles),
+        ),
+      ),
     )
+    frame.push(@library.Point::with_x(frame.width()), Mark(End(kind)))
+    piece += 1
   }
   items
 }
@@ -226,19 +240,18 @@ pub fn layout_equation_block(
 }
 
 ///|
-/// Mark each row of an equation broken across regions (not upstream; see
-/// `@library.Mark`), in its own frame, before the regions' frames are built
-/// of them.
+/// Mark each row of an equation (not upstream; see `@library.Mark`), in its
+/// own frame, on its baseline, before the regions' frames are built of
+/// them.
 fn mark_equation_rows(builders : Array[MathRunFrameBuilder]) -> Unit {
-  let rows = builders.fold(init=0, (n, b) => n + b.frames.length())
-  guard builders.iter().all(b => b.frames.length() < rows) else { return }
   let mut row = 0
   for builder in builders {
     for entry in builder.frames {
       let (frame, _) = entry
       let kind : @library.MarkKind = EquationRow(row)
-      frame.prepend(@library.Point::zero(), Mark(Start(kind)))
-      frame.push(@library.Point::with_x(frame.width()), Mark(End(kind)))
+      let baseline = frame.baseline()
+      frame.prepend(@library.Point::with_y(baseline), Mark(Start(kind)))
+      frame.push(@library.Point::new(frame.width(), baseline), Mark(End(kind)))
       row += 1
     }
   }

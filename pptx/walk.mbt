@@ -40,6 +40,67 @@ priv struct PageModel {
   /// packages (touying, polylux) write: speaker notes and which logical
   /// slide the page shows.
   pdfpc : Array[@library.Value]
+  /// The paragraph lines each drawn item is on, by its place in the
+  /// drawing order, outermost first, as a paragraph in an inline box has
+  /// lines in its line. Empty for an item on none (a display equation's).
+  lines : Array[Array[MarkedLine]]
+  /// Where each paragraph line on the page is, by its paragraph and its
+  /// index (`MarkedLine`).
+  extents : Map[(Int32, Int32), LineExtent]
+  /// How far down each drawn item is, by its place in the drawing order,
+  /// along its frame's vertical, as `LineExtent` has it.
+  downs : Array[Double]
+  /// How far down a baseline shift (`@library.MarkKind::Shift`) moves each
+  /// drawn item, by its place in the drawing order, along its frame's
+  /// vertical.
+  shifts : Array[Double]
+}
+
+///|
+/// Where a paragraph line is, from the corners its marks are at, along
+/// its text's vertical (turned with it), and its text's size if it is
+/// empty (`@library.MarkKind::Line`).
+priv struct LineExtent {
+  top : Double
+  bottom : Double
+  /// Where its text is, unless raised or lowered.
+  baseline : Double
+  /// The rotation of its frame, in radians, as `Item::angle` has it.
+  angle : Double
+  empty : Double?
+}
+
+///|
+/// The extent on a slide, at the page's scale on it.
+fn LineExtent::scaled(self : LineExtent, scale : Double) -> LineExtent {
+  {
+    top: self.top * scale,
+    bottom: self.bottom * scale,
+    baseline: self.baseline * scale,
+    angle: self.angle,
+    empty: self.empty.map(size => size * scale),
+  }
+}
+
+///|
+/// How tall a line is.
+fn LineExtent::height(self : LineExtent) -> Double {
+  self.bottom - self.top
+}
+
+///|
+/// A line of a paragraph that layout marks (`@library.MarkKind::Line`).
+priv struct MarkedLine {
+  /// The line's paragraph, by its id on the page.
+  par : Int32
+  /// The line, by its id on the page.
+  id : Int32
+  /// The line's index among its paragraph's lines.
+  index : Int32
+  /// Whether the line, in a paragraph laid out in another line (an inline
+  /// box's), is where that line's item has its baseline: the first line
+  /// of the first paragraph of a box whose baseline is its content's.
+  anchor : Bool
 }
 
 ///|
@@ -73,6 +134,34 @@ priv struct Walker {
   /// number open (a numbering may hold a numbered equation): they are not
   /// the number's, and go on after it.
   beside_number : Array[Array[(@library.Location?, Block)]]
+  /// The paragraph lines open, outermost first, with where their tops and
+  /// baselines are on the page (`down`).
+  open_lines : Array[MarkedLine]
+  line_tops : Array[(Double, Double)]
+  /// The paragraphs that a next line may go on, at each depth of lines:
+  /// their ids, and their last lines' indices.
+  pars : Array[Array[(Int32, Int32)]]
+  /// Whether the next line to start is where an item of the line open has
+  /// its baseline (`MarkedLine::anchor`).
+  mut anchoring : Bool
+  /// How deep in groups the walk is in the line open: at 0, in the line's
+  /// own frame, a group is an item of the line.
+  mut groups_in_line : Int32
+  /// What `groups_in_line` was outside each line open.
+  groups_outside : Array[Int32]
+  /// How many paragraph lines and paragraphs the current page has.
+  mut line_count : Int32
+  mut par_count : Int32
+  /// The paragraph lines of each item drawn on the current page
+  /// (`PageModel::lines`).
+  lines : Array[Array[MarkedLine]]
+  /// `PageModel::extents` of the current page.
+  extents : Map[(Int32, Int32), LineExtent]
+  /// `PageModel::downs` of the current page.
+  downs : Array[Double]
+  /// `PageModel::shifts` of the current page, and the shifts open.
+  shifts : Array[Double]
+  open_shifts : Array[Double]
 }
 
 ///|
@@ -88,6 +177,19 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     pdfpc: [],
     between: Map([]),
     beside_number: [],
+    open_lines: [],
+    line_tops: [],
+    pars: [],
+    anchoring: false,
+    groups_in_line: 0,
+    groups_outside: [],
+    line_count: 0,
+    par_count: 0,
+    lines: [],
+    extents: Map([]),
+    downs: [],
+    shifts: [],
+    open_shifts: [],
   }
   let links = Links::new(document)
   let pages : Array[PageModel] = document
@@ -114,6 +216,10 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         root: walker.root,
         links: links.on(index),
         pdfpc: walker.pdfpc.copy(),
+        lines: walker.lines.copy(),
+        extents: walker.extents.copy(),
+        downs: walker.downs.copy(),
+        shifts: walker.shifts.copy(),
       }
     })
     .collect()
@@ -131,6 +237,19 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.on_page.clear()
   self.drawn = 0
   self.pdfpc.clear()
+  self.open_lines.clear()
+  self.line_tops.clear()
+  self.pars.clear()
+  self.anchoring = false
+  self.groups_in_line = 0
+  self.groups_outside.clear()
+  self.line_count = 0
+  self.par_count = 0
+  self.lines.clear()
+  self.extents.clear()
+  self.downs.clear()
+  self.shifts.clear()
+  self.open_shifts.clear()
   let open = self.stack.copy()
   self.stack.clear()
   for entry in open {
@@ -203,10 +322,19 @@ fn Walker::visit_frame(
           clip: group.clip,
           parent: Some(region),
         }
+        // An item of a line has its baseline where its frame's is: a
+        // box's is its content's first line's (in a block in it or not),
+        // unless it has none (a stack's). One line of an item is.
+        let (anchoring, before) = (self.anchoring, self.line_count)
+        let item = self.groups_in_line == 0
+        self.anchoring = (item || anchoring) && group.frame.has_baseline()
+        self.groups_in_line += 1
         match group.parent {
           Some(parent) => self.visit_detached(group.frame, inner, parent)
           None => self.visit_frame(group.frame, inner)
         }
+        self.groups_in_line -= 1
+        self.anchoring = item || (anchoring && self.line_count == before)
       }
       Tag(Start(elem, flags)) => {
         if flags.introspectable && pdfpc_mark(elem) is Some(value) {
@@ -232,6 +360,42 @@ fn Walker::visit_frame(
         }
       }
       Tag(End(loc, _, flags)) => if flags.tagged { self.close(loc) }
+      // A paragraph's lines tell which items share one; they are no block,
+      // as tags may span them.
+      Mark(Start(Line(index, baseline, _))) => {
+        self.line_tops.push(
+          (down(region, pos), down(region, { ..pos, y: pos.y + baseline, })),
+        )
+        self.start_line(index)
+      }
+      Mark(End(Line(_, _, empty))) => {
+        // The mark is at the line's bottom, the start at its top.
+        if (self.open_lines.pop(), self.line_tops.pop())
+          is (Some(line), Some((top, baseline))) {
+          let ts = region.ts
+          let scale = (ts.sx.get() * ts.sy.get() - ts.kx.get() * ts.ky.get())
+            .abs()
+            .sqrt()
+          self.extents[(line.par, line.index)] = {
+            top,
+            bottom: down(region, pos),
+            baseline,
+            angle: @math.atan2(ts.ky.get(), ts.sx.get()),
+            empty: empty.map(size => size.to_pt() * scale),
+          }
+        }
+        self.groups_in_line = self.groups_outside.pop().unwrap_or(0)
+        // A paragraph laid out in the line's own frame (a math text) is an
+        // item of it; in an item, its other lines are not where it is.
+        self.anchoring = self.groups_in_line == 0
+      }
+      // A baseline shift is no block either.
+      Mark(Start(Shift(shift))) => {
+        let ts = region.ts
+        let vertical = (ts.kx.get() * ts.kx.get() + ts.sy.get() * ts.sy.get()).sqrt()
+        self.open_shifts.push(shift.to_pt() * vertical)
+      }
+      Mark(End(Shift(_))) => self.open_shifts.pop() |> ignore
       Mark(Start(kind)) => {
         if kind is EquationNumber {
           self.beside_number.push(self.set_aside())
@@ -266,6 +430,11 @@ fn Walker::visit_frame(
                   if self.equation() is Some((_, Some(loc))) {
                     self.between[(loc, kind is EquationRow(_))] = open
                   }
+                // A piece of an inline equation is in its line, and so is
+                // what is open in it.
+                EquationPiece(_) => open.each(entry => self.reopen(entry))
+                // No block (above).
+                Line(_, _, _) | Shift(_) => ()
               }
               break
             }
@@ -274,12 +443,15 @@ fn Walker::visit_frame(
           }
         }
       // Room has no place in the drawing order.
-      Mark(Hidden(_, _) | InlineEquation(_, _, _)) =>
+      Mark(Hidden(_, _) | InlineEquation(_, _, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
       Text(_) | Shape(_, _) | Image(_, _, _) | Link(_, _) => {
         self.current().children.push(
           Leaf({ item, pos, region, order: self.drawn, }),
         )
+        self.lines.push(self.open_lines.copy())
+        self.downs.push(down(region, pos))
+        self.shifts.push(self.open_shifts.fold(init=0.0, (a, b) => a + b))
         self.drawn += 1
       }
     }
@@ -343,7 +515,12 @@ fn Walker::visit_detached(
     }
   }
   self.deferred.push([])
+  // Its paragraphs are its own.
+  let pars = self.pars.copy()
+  self.pars.clear()
   self.visit_frame(frame, region)
+  self.pars.clear()
+  self.pars.append(pars)
   // Keep what is still open for the next group with the same parent.
   if self.stack.length() > depth + 1 {
     self.unfinished[parent.location] = self.stack[depth + 1:].to_owned()
@@ -352,6 +529,63 @@ fn Walker::visit_detached(
   for loc in self.deferred.pop().unwrap_or([]) {
     self.close(loc)
   }
+}
+
+///|
+/// How far down a point of a frame in a region is on the page, along the
+/// frame's vertical, which turns with it.
+fn down(region : Region, pos : @library.Point) -> Double {
+  let ts = region.ts
+  let (x, y) = (pos.x.to_pt(), pos.y.to_pt())
+  let page_x = ts.sx.get() * x + ts.kx.get() * y + ts.tx.to_pt()
+  let page_y = ts.ky.get() * x + ts.sy.get() * y + ts.ty.to_pt()
+  let (vx, vy) = (ts.kx.get(), ts.sy.get())
+  let length = (vx * vx + vy * vy).sqrt()
+  guard length > 0.0 else { return page_y }
+  (page_x * vx + page_y * vy) / length
+}
+
+///|
+/// Start a line of a paragraph. A paragraph's first line starts it; a next
+/// line goes on with the latest paragraph at its depth whose last line is
+/// the one before it, as lines of other paragraphs may come between (line
+/// numbers that layout adds after a column's lines). A float's or a
+/// footnote's paragraphs are their own (`visit_detached`); a box's are in
+/// one line.
+fn Walker::start_line(self : Walker, index : Int32) -> Unit {
+  let depth = self.open_lines.length()
+  while self.pars.length() <= depth {
+    self.pars.push([])
+  }
+  self.pars.truncate(depth + 1)
+  let pars = self.pars[depth]
+  let mut par = -1
+  if index > 0 {
+    for k = pars.length() - 1; k >= 0; k = k - 1 {
+      if pars[k].1 == index - 1 {
+        par = pars[k].0
+        pars.remove(k) |> ignore
+        break
+      }
+    }
+  }
+  if par < 0 {
+    par = self.par_count
+    self.par_count += 1
+  }
+  pars.push((par, index))
+  let line = {
+    par,
+    id: self.line_count,
+    index,
+    anchor: depth > 0 && self.anchoring,
+  }
+  self.line_count += 1
+  self.open_lines.push(line)
+  // Its own items may have their baselines on it.
+  self.groups_outside.push(self.groups_in_line)
+  self.groups_in_line = 0
+  self.anchoring = true
 }
 
 ///|
@@ -519,7 +753,7 @@ fn classify(elem : @library.Content, parent : BlockKind) -> BlockKind? {
       ),
     )
   } else if @library.RepeatElem::of(elem) is Some(_) {
-    Some(Artifact(Other))
+    Some(Artifact(Repeat))
   } else if @library.PdfPdfMarkerTag::of(elem) is Some(tag) {
     match tag.kind() {
       OutlineBody => Some(Outline)

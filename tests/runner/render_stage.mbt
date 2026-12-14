@@ -150,7 +150,7 @@ fn harness_render(
   ) catch {
     _ => return None
   }
-  let gap = @skia.roundf(pixel_per_pt * Float::from_double(gap.to_pt()))
+  let gap = @libm.f32_round(pixel_per_pt * Float::from_double(gap.to_pt()))
   let mut y : Float = 0.0
   for page in document.pages() {
     let ts = @tiny_skia_path.Transform::from_scale(pixel_per_pt, pixel_per_pt).post_translate(
@@ -158,7 +158,7 @@ fn harness_render(
     )
     render_links(pixmap, ts, page.frame)
     y += @skia.fmax(
-        @skia.roundf(
+        @libm.f32_round(
           pixel_per_pt * Float::from_double(page.frame.height().to_pt()),
         ),
         1.0,

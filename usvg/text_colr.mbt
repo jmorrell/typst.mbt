@@ -12,18 +12,22 @@ priv struct ColrBuilder {
 
 ///|
 impl @otf.OutlineBuilder for ColrBuilder with fn move_to(self, x, y) {
-  self.buf.write_string("M \{rust_display_f32(x)} \{rust_display_f32(y)} ")
+  self.buf.write_string(
+    "M \{@rust_fmt.rust_display_f32(x)} \{@rust_fmt.rust_display_f32(y)} ",
+  )
 }
 
 ///|
 impl @otf.OutlineBuilder for ColrBuilder with fn line_to(self, x, y) {
-  self.buf.write_string("L \{rust_display_f32(x)} \{rust_display_f32(y)} ")
+  self.buf.write_string(
+    "L \{@rust_fmt.rust_display_f32(x)} \{@rust_fmt.rust_display_f32(y)} ",
+  )
 }
 
 ///|
 impl @otf.OutlineBuilder for ColrBuilder with fn quad_to(self, x1, y1, x, y) {
   self.buf.write_string(
-    "Q \{rust_display_f32(x1)} \{rust_display_f32(y1)} \{rust_display_f32(x)} \{rust_display_f32(y)} ",
+    "Q \{@rust_fmt.rust_display_f32(x1)} \{@rust_fmt.rust_display_f32(y1)} \{@rust_fmt.rust_display_f32(x)} \{@rust_fmt.rust_display_f32(y)} ",
   )
 }
 
@@ -38,7 +42,7 @@ impl @otf.OutlineBuilder for ColrBuilder with fn curve_to(
   y,
 ) {
   self.buf.write_string(
-    "C \{rust_display_f32(x1)} \{rust_display_f32(y1)} \{rust_display_f32(x2)} \{rust_display_f32(y2)} \{rust_display_f32(x)} \{rust_display_f32(y)} ",
+    "C \{@rust_fmt.rust_display_f32(x1)} \{@rust_fmt.rust_display_f32(y1)} \{@rust_fmt.rust_display_f32(x2)} \{@rust_fmt.rust_display_f32(y2)} \{@rust_fmt.rust_display_f32(x)} \{@rust_fmt.rust_display_f32(y)} ",
   )
 }
 
@@ -69,10 +73,16 @@ fn GlyphPainter::write_gradient_stops(
 ) -> Unit {
   while stops.next() is Some(stop) {
     self.svg.start_element("stop")
-    self.svg.write_attribute("offset", rust_display_f32(stop.stop_offset))
+    self.svg.write_attribute(
+      "offset",
+      @rust_fmt.rust_display_f32(stop.stop_offset),
+    )
     self.write_color_attribute("stop-color", stop.color)
     let opacity = Float::from_int(stop.color.alpha.to_int()) / 255.0
-    self.svg.write_attribute("stop-opacity", rust_display_f32(opacity))
+    self.svg.write_attribute(
+      "stop-opacity",
+      @rust_fmt.rust_display_f32(opacity),
+    )
     self.svg.end_element()
   }
 }
@@ -100,7 +110,7 @@ fn GlyphPainter::write_transform_attribute(
   }
   self.svg.write_attribute(
     name,
-    "matrix(\{rust_display_f32(ts.a)} \{rust_display_f32(ts.b)} \{rust_display_f32(ts.c)} \{rust_display_f32(ts.d)} \{rust_display_f32(ts.e)} \{rust_display_f32(ts.f)})",
+    "matrix(\{@rust_fmt.rust_display_f32(ts.a)} \{@rust_fmt.rust_display_f32(ts.b)} \{@rust_fmt.rust_display_f32(ts.c)} \{@rust_fmt.rust_display_f32(ts.d)} \{@rust_fmt.rust_display_f32(ts.e)} \{@rust_fmt.rust_display_f32(ts.f)})",
   )
 }
 
@@ -127,7 +137,7 @@ fn GlyphPainter::paint_solid(
   self.svg.start_element("path")
   self.write_color_attribute("fill", color)
   let opacity = Float::from_int(color.alpha.to_int()) / 255.0
-  self.svg.write_attribute("fill-opacity", rust_display_f32(opacity))
+  self.svg.write_attribute("fill-opacity", @rust_fmt.rust_display_f32(opacity))
   self.write_transform_attribute("transform", self.outline_transform)
   self.svg.write_attribute("d", self.path_buf.to_string())
   self.svg.end_element()
@@ -153,10 +163,10 @@ fn GlyphPainter::paint_linear_gradient(
   // we will see the actual spreadMode. We need to account for that somehow.
   self.svg.start_element("linearGradient")
   self.svg.write_attribute("id", gradient_id)
-  self.svg.write_attribute("x1", rust_display_f32(gradient.x0))
-  self.svg.write_attribute("y1", rust_display_f32(gradient.y0))
-  self.svg.write_attribute("x2", rust_display_f32(gradient.x1))
-  self.svg.write_attribute("y2", rust_display_f32(gradient.y1))
+  self.svg.write_attribute("x1", @rust_fmt.rust_display_f32(gradient.x0))
+  self.svg.write_attribute("y1", @rust_fmt.rust_display_f32(gradient.y0))
+  self.svg.write_attribute("x2", @rust_fmt.rust_display_f32(gradient.x1))
+  self.svg.write_attribute("y2", @rust_fmt.rust_display_f32(gradient.y1))
   self.svg.write_attribute("gradientUnits", "userSpaceOnUse")
   self.write_spread_method_attribute(gradient.extend_)
   self.write_transform_attribute("gradientTransform", gradient_transform)
@@ -184,12 +194,12 @@ fn GlyphPainter::paint_radial_gradient(
   )
   self.svg.start_element("radialGradient")
   self.svg.write_attribute("id", gradient_id)
-  self.svg.write_attribute("cx", rust_display_f32(gradient.x1))
-  self.svg.write_attribute("cy", rust_display_f32(gradient.y1))
-  self.svg.write_attribute("r", rust_display_f32(gradient.r1))
-  self.svg.write_attribute("fr", rust_display_f32(gradient.r0))
-  self.svg.write_attribute("fx", rust_display_f32(gradient.x0))
-  self.svg.write_attribute("fy", rust_display_f32(gradient.y0))
+  self.svg.write_attribute("cx", @rust_fmt.rust_display_f32(gradient.x1))
+  self.svg.write_attribute("cy", @rust_fmt.rust_display_f32(gradient.y1))
+  self.svg.write_attribute("r", @rust_fmt.rust_display_f32(gradient.r1))
+  self.svg.write_attribute("fr", @rust_fmt.rust_display_f32(gradient.r0))
+  self.svg.write_attribute("fx", @rust_fmt.rust_display_f32(gradient.x0))
+  self.svg.write_attribute("fy", @rust_fmt.rust_display_f32(gradient.y0))
   self.svg.write_attribute("gradientUnits", "userSpaceOnUse")
   self.write_spread_method_attribute(gradient.extend_)
   self.write_transform_attribute("gradientTransform", gradient_transform)
@@ -352,10 +362,10 @@ impl @otf.ColrPainter for GlyphPainter with fn pop_clip(self) {
 
 ///|
 impl @otf.ColrPainter for GlyphPainter with fn push_clip_box(self, clipbox) {
-  let x_min = rust_display_f32(clipbox.x_min)
-  let x_max = rust_display_f32(clipbox.x_max)
-  let y_min = rust_display_f32(clipbox.y_min)
-  let y_max = rust_display_f32(clipbox.y_max)
+  let x_min = @rust_fmt.rust_display_f32(clipbox.x_min)
+  let x_max = @rust_fmt.rust_display_f32(clipbox.x_max)
+  let y_min = @rust_fmt.rust_display_f32(clipbox.y_min)
+  let y_max = @rust_fmt.rust_display_f32(clipbox.y_max)
   let clip_path = "M \{x_min} \{y_min} L \{x_max} \{y_min} L \{x_max} \{y_max} L \{x_min} \{y_max} Z"
   self.clip_with_path(clip_path)
 }

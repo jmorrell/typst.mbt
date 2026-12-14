@@ -1,4 +1,6 @@
 import {
+  "moonbitlang/typst/libm",
+  "moonbitlang/typst/internal/rust_fmt",
   "moonbitlang/typst/syntax",
   "moonbitlang/typst/unicode",
   "moonbitlang/typst/regex",
@@ -36,7 +38,6 @@ import {
 }
 
 import {
-  "moonbitlang/core/double",
   "moonbitlang/core/env",
   "moonbitlang/x/fs",
   "moonbitlang/core/debug",

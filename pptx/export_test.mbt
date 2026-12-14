@@ -968,6 +968,86 @@ test "a link in a table's cell is a hyperlink" {
 }
 
 ///|
+test "a link keeps its colour and has no underline Typst didn't draw" {
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: 200pt, margin: 20pt)
+      #|Go to #text(fill: rgb("#1b4b8f"), link("https://typst.app")[the site]),
+      #|or #underline(link("https://typst.app")[here]).
+    ),
+  )
+  debug_inspect(warnings, content="[]")
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let site = between(xml, "<a:t>Go to </a:t>", "<a:t>the site</a:t>")
+  // The run's own colour, an underline without fill, and the colour
+  // extension in the hyperlink.
+  inspect(
+    between(site, "<a:solidFill>", "</a:solidFill>"),
+    content="<a:srgbClr val=\"1B4B8F\"/>",
+  )
+  inspect(site.contains("<a:uFill><a:noFill/></a:uFill>"), content="true")
+  inspect(
+    between(site, "<a:extLst>", "</a:extLst>"),
+    content=(
+      #|<a:ext uri="{A12FA001-AC4F-418D-AE19-62706E023703}"><ahyp:hlinkClr xmlns:ahyp="http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor" val="tx"/></a:ext>
+    ),
+  )
+  // Typst's underline is kept, so its fill is left alone.
+  let here = between(xml, "<a:t>, or </a:t>", "<a:t>here</a:t>")
+  inspect(here.contains("u=\"sng\""), content="true")
+  inspect(here.contains("uFill"), content="false")
+  inspect(here.contains("val=\"tx\""), content="true")
+  // Text that isn't a link has neither.
+  let plain = between(xml, "<a:r>", "<a:t>Go to </a:t>")
+  inspect(
+    plain.contains("uFill") || plain.contains("hlinkClr"),
+    content="false",
+  )
+}
+
+///|
+test "a paragraph that ends in a link ends without its link properties" {
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: 200pt, margin: 20pt)
+      #|See #link("https://typst.app")[the site]
+    ),
+  )
+  debug_inspect(warnings, content="[]")
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  inspect(xml.contains("<a:endParaRPr"), content="true")
+  let end = between(xml, "<a:endParaRPr", "</a:p>")
+  inspect(end.contains("uFill"), content="false")
+  inspect(end.contains("hlinkClick"), content="false")
+  // The link itself keeps both.
+  let link = between(xml, "<a:t>See </a:t>", "<a:t>the site</a:t>")
+  inspect(link.contains("<a:uFill><a:noFill/></a:uFill>"), content="true")
+  inspect(link.contains("val=\"tx\""), content="true")
+}
+
+///|
+test "a line break after a link has no link properties" {
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 300pt, height: 200pt, margin: 20pt)
+      #|See #link("https://typst.app")[the site] \
+      #|next line
+    ),
+  )
+  debug_inspect(warnings, content="[]")
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  inspect(xml.contains("<a:br>"), content="true")
+  let br = between(xml, "<a:br>", "</a:br>")
+  inspect(br.contains("uFill"), content="false")
+  inspect(br.contains("hlinkClick"), content="false")
+  // Only the link's own run refers to it.
+  inspect(xml.split("<a:hlinkClick").count() - 1, content="1")
+}
+
+///|
 test "an equation is PowerPoint's, with its text for other viewers" {
   let (deck, warnings, _) = export_markup(
     (
@@ -1445,6 +1525,143 @@ test "a display equation alone in its box is centred in it" {
       #|equation ctr
       #|text ctr
       #|text t
+    ),
+  )
+}
+
+///|
+test "an empty line's breaks are at its line's largest text" {
+  // As the empty line is set (`set_lines`): the equation before the break
+  // is smaller than the line's text.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 20pt)
+      #|A #text(size: 10pt)[$x$]\ \ B
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
+    .collect()
+  inspect(sizes.join(" "), content="2000 2000 2000 2000")
+}
+
+///|
+test "breaks after an equation alone are at its text's size" {
+  // The fraction's parts are smaller; the empty line between is set at
+  // the equation's size, as the paragraph's spacing counts it.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 20pt)
+      #|$a/b$ \ \ $c/d$
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
+    .collect()
+  inspect(
+    sizes.join(" "),
+    content=(
+      #|2000 2000 2000 2000
+    ),
+  )
+}
+
+///|
+test "an empty line's breaks are at the size it was told by" {
+  // The line's break is at its text's size, the empty line's at the size
+  // of the line below, whose top edge told it (`line_spacing`).
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 16pt)
+      #|#text(size: 12pt)[Note:] \ \ First line $x$
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
+    .collect()
+  inspect(
+    sizes.join(" "),
+    content=(
+      #|1200 1600 1200 1600
+    ),
+  )
+}
+
+///|
+test "an empty line's break is at the size layout set it at" {
+  // The empty line is at the paragraph's 16pt, the lines beside it at 24pt:
+  // layout tells its size (`@library.MarkKind::Line`).
+  let (deck, _, _) = export_markup(
+    (
+      #|#set text(size: 16pt)
+      #|Intro $x$ \ #text(size: 24pt)[Result] \ \ #text(size: 24pt)[Summary]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  let sizes = xml
+    .split("<a:br>")
+    .drop(1)
+    .map(r => {
+      between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+    })
+    .collect()
+  inspect(
+    sizes.join(" "),
+    content=(
+      #|1600 2400 1600 1600 2400 1600
+    ),
+  )
+}
+
+///|
+test "an empty line's break is at its size, turned or with other edges" {
+  // Layout tells an empty line's size (`@library.MarkKind::Line`): 16pt
+  // here, beside 24pt equations, in turned text, with its edges at its
+  // bounds.
+  let out = []
+  for
+    markup in [
+      "#set text(size: 16pt)\n#text(size: 24pt)[$x$] \\ \\ #text(size: 24pt)[$y$]",
+      "#rotate(90deg, reflow: true)[#set text(size: 16pt); Some rotated $x$ \\ \\ Next line]",
+      "#set text(size: 16pt, top-edge: \"bounds\")\nA $x$ \\ B \\ \\ C",
+    ] {
+    let (deck, _, _) = export_markup(markup)
+    guard deck is Some(deck) else { fail("no deck") }
+    let xml = slide_xml(deck, 0)
+    let sizes = xml
+      .split("<a:br>")
+      .drop(1)
+      .map(r => {
+        between(between("<" + r.to_owned(), "<", "</a:br>"), "sz=\"", "\"")
+      })
+      .collect()
+    out.push(sizes.join(" "))
+  }
+  inspect(
+    out.join("\n"),
+    content=(
+      #|2400 1600 2400 1600
+      #|1600 1600 1600 1600
+      #|1600 1600 1600 1600 1600 1600
     ),
   )
 }

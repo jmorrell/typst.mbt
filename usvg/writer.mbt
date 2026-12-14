@@ -65,8 +65,14 @@ fn writer_convert(tree : Tree, opt : WriteOptions) -> String {
     attributes_indent: opt.attributes_indent,
   })
   xml.start_svg_element(EId::Svg)
-  xml.write_svg_attribute(AId::Width, rust_display_f32(tree.size.width()))
-  xml.write_svg_attribute(AId::Height, rust_display_f32(tree.size.height()))
+  xml.write_svg_attribute(
+    AId::Width,
+    @rust_fmt.rust_display_f32(tree.size.width()),
+  )
+  xml.write_svg_attribute(
+    AId::Height,
+    @rust_fmt.rust_display_f32(tree.size.height()),
+  )
   xml.write_attribute("xmlns", "http://www.w3.org/2000/svg")
   if has_xlink(tree.root) {
     xml.write_attribute("xmlns:xlink", "http://www.w3.org/1999/xlink")
@@ -109,14 +115,20 @@ fn write_filters(
           xml.write_filter_input(AId::In, shadow.input)
           xml.write_attribute(
             AId::StdDeviation.to_str(),
-            "\{rust_display_f32(shadow.std_dev_x.get())} \{rust_display_f32(shadow.std_dev_y.get())}",
+            "\{@rust_fmt.rust_display_f32(shadow.std_dev_x.get())} \{@rust_fmt.rust_display_f32(shadow.std_dev_y.get())}",
           )
-          xml.write_svg_attribute(AId::Dx, rust_display_f32(shadow.dx))
-          xml.write_svg_attribute(AId::Dy, rust_display_f32(shadow.dy))
+          xml.write_svg_attribute(
+            AId::Dx,
+            @rust_fmt.rust_display_f32(shadow.dx),
+          )
+          xml.write_svg_attribute(
+            AId::Dy,
+            @rust_fmt.rust_display_f32(shadow.dy),
+          )
           xml.write_color(AId::FloodColor, shadow.color)
           xml.write_svg_attribute(
             AId::FloodOpacity,
-            rust_display_f32(shadow.opacity.get()),
+            @rust_fmt.rust_display_f32(shadow.opacity.get()),
           )
           xml.write_svg_attribute(AId::Result, fe.result)
           xml.end_element()
@@ -127,7 +139,7 @@ fn write_filters(
           xml.write_filter_input(AId::In, blur.input)
           xml.write_attribute(
             AId::StdDeviation.to_str(),
-            "\{rust_display_f32(blur.std_dev_x.get())} \{rust_display_f32(blur.std_dev_y.get())}",
+            "\{@rust_fmt.rust_display_f32(blur.std_dev_x.get())} \{@rust_fmt.rust_display_f32(blur.std_dev_y.get())}",
           )
           xml.write_svg_attribute(AId::Result, fe.result)
           xml.end_element()
@@ -136,8 +148,14 @@ fn write_filters(
           xml.start_svg_element(EId::FeOffset)
           xml.write_filter_primitive_attrs(filter.rect, fe)
           xml.write_filter_input(AId::In, offset.input)
-          xml.write_svg_attribute(AId::Dx, rust_display_f32(offset.dx))
-          xml.write_svg_attribute(AId::Dy, rust_display_f32(offset.dy))
+          xml.write_svg_attribute(
+            AId::Dx,
+            @rust_fmt.rust_display_f32(offset.dx),
+          )
+          xml.write_svg_attribute(
+            AId::Dy,
+            @rust_fmt.rust_display_f32(offset.dy),
+          )
           xml.write_svg_attribute(AId::Result, fe.result)
           xml.end_element()
         }
@@ -156,7 +174,7 @@ fn write_filters(
           xml.write_color(AId::FloodColor, flood.color)
           xml.write_svg_attribute(
             AId::FloodOpacity,
-            rust_display_f32(flood.opacity.get()),
+            @rust_fmt.rust_display_f32(flood.opacity.get()),
           )
           xml.write_svg_attribute(AId::Result, fe.result)
           xml.end_element()
@@ -178,10 +196,10 @@ fn write_filters(
             },
           )
           if composite.operator is Arithmetic(k1~, k2~, k3~, k4~) {
-            xml.write_svg_attribute(AId::K1, rust_display_f32(k1))
-            xml.write_svg_attribute(AId::K2, rust_display_f32(k2))
-            xml.write_svg_attribute(AId::K3, rust_display_f32(k3))
-            xml.write_svg_attribute(AId::K4, rust_display_f32(k4))
+            xml.write_svg_attribute(AId::K1, @rust_fmt.rust_display_f32(k1))
+            xml.write_svg_attribute(AId::K2, @rust_fmt.rust_display_f32(k2))
+            xml.write_svg_attribute(AId::K3, @rust_fmt.rust_display_f32(k3))
+            xml.write_svg_attribute(AId::K4, @rust_fmt.rust_display_f32(k4))
           }
           xml.write_svg_attribute(AId::Result, fe.result)
           xml.end_element()
@@ -239,12 +257,15 @@ fn write_filters(
               xml.write_svg_attribute(AId::Type, "saturate")
               xml.write_svg_attribute(
                 AId::Values,
-                rust_display_f32(value.get()),
+                @rust_fmt.rust_display_f32(value.get()),
               )
             }
             HueRotate(angle) => {
               xml.write_svg_attribute(AId::Type, "hueRotate")
-              xml.write_svg_attribute(AId::Values, rust_display_f32(angle))
+              xml.write_svg_attribute(
+                AId::Values,
+                @rust_fmt.rust_display_f32(angle),
+              )
             }
             LuminanceToAlpha =>
               xml.write_svg_attribute(AId::Type, "luminanceToAlpha")
@@ -263,9 +284,12 @@ fn write_filters(
           xml.write_numbers(AId::KernelMatrix, matrix.matrix.data)
           xml.write_svg_attribute(
             AId::Divisor,
-            rust_display_f32(matrix.divisor.get()),
+            @rust_fmt.rust_display_f32(matrix.divisor.get()),
           )
-          xml.write_svg_attribute(AId::Bias, rust_display_f32(matrix.bias))
+          xml.write_svg_attribute(
+            AId::Bias,
+            @rust_fmt.rust_display_f32(matrix.bias),
+          )
           xml.write_svg_attribute(
             AId::TargetX,
             matrix.matrix.target_x.to_string(),
@@ -306,7 +330,7 @@ fn write_filters(
           )
           xml.write_attribute(
             AId::Radius.to_str(),
-            "\{rust_display_f32(morphology.radius_x.get())} \{rust_display_f32(morphology.radius_y.get())}",
+            "\{@rust_fmt.rust_display_f32(morphology.radius_x.get())} \{@rust_fmt.rust_display_f32(morphology.radius_y.get())}",
           )
           xml.end_element()
         }
@@ -316,7 +340,10 @@ fn write_filters(
           xml.write_filter_input(AId::In, map.input1)
           xml.write_filter_input(AId::In2, map.input2)
           xml.write_svg_attribute(AId::Result, fe.result)
-          xml.write_svg_attribute(AId::Scale, rust_display_f32(map.scale))
+          xml.write_svg_attribute(
+            AId::Scale,
+            @rust_fmt.rust_display_f32(map.scale),
+          )
           let write_channel = (c : ColorChannel, aid : AId) => {
             xml.write_svg_attribute(
               aid,
@@ -338,7 +365,7 @@ fn write_filters(
           xml.write_svg_attribute(AId::Result, fe.result)
           xml.write_attribute(
             AId::BaseFrequency.to_str(),
-            "\{rust_display_f32(turbulence.base_frequency_x.get())} \{rust_display_f32(turbulence.base_frequency_y.get())}",
+            "\{@rust_fmt.rust_display_f32(turbulence.base_frequency_x.get())} \{@rust_fmt.rust_display_f32(turbulence.base_frequency_y.get())}",
           )
           xml.write_svg_attribute(
             AId::NumOctaves,
@@ -368,11 +395,11 @@ fn write_filters(
           xml.write_svg_attribute(AId::Result, fe.result)
           xml.write_svg_attribute(
             AId::SurfaceScale,
-            rust_display_f32(light.surface_scale),
+            @rust_fmt.rust_display_f32(light.surface_scale),
           )
           xml.write_svg_attribute(
             AId::DiffuseConstant,
-            rust_display_f32(light.diffuse_constant),
+            @rust_fmt.rust_display_f32(light.diffuse_constant),
           )
           xml.write_color(AId::LightingColor, light.lighting_color)
           write_light_source(light.light_source, xml)
@@ -384,15 +411,15 @@ fn write_filters(
           xml.write_svg_attribute(AId::Result, fe.result)
           xml.write_svg_attribute(
             AId::SurfaceScale,
-            rust_display_f32(light.surface_scale),
+            @rust_fmt.rust_display_f32(light.surface_scale),
           )
           xml.write_svg_attribute(
             AId::SpecularConstant,
-            rust_display_f32(light.specular_constant),
+            @rust_fmt.rust_display_f32(light.specular_constant),
           )
           xml.write_svg_attribute(
             AId::SpecularExponent,
-            rust_display_f32(light.specular_exponent),
+            @rust_fmt.rust_display_f32(light.specular_exponent),
           )
           xml.write_color(AId::LightingColor, light.lighting_color)
           write_light_source(light.light_source, xml)
@@ -415,21 +442,21 @@ fn write_defs(
   for lg in tree.linear_gradients {
     xml.start_svg_element(EId::LinearGradient)
     xml.write_id_attribute(lg.id(), opt)
-    xml.write_svg_attribute(AId::X1, rust_display_f32(lg.x1))
-    xml.write_svg_attribute(AId::Y1, rust_display_f32(lg.y1))
-    xml.write_svg_attribute(AId::X2, rust_display_f32(lg.x2))
-    xml.write_svg_attribute(AId::Y2, rust_display_f32(lg.y2))
+    xml.write_svg_attribute(AId::X1, @rust_fmt.rust_display_f32(lg.x1))
+    xml.write_svg_attribute(AId::Y1, @rust_fmt.rust_display_f32(lg.y1))
+    xml.write_svg_attribute(AId::X2, @rust_fmt.rust_display_f32(lg.x2))
+    xml.write_svg_attribute(AId::Y2, @rust_fmt.rust_display_f32(lg.y2))
     write_base_grad(lg.base, opt, xml)
     xml.end_element()
   }
   for rg in tree.radial_gradients {
     xml.start_svg_element(EId::RadialGradient)
     xml.write_id_attribute(rg.id(), opt)
-    xml.write_svg_attribute(AId::Cx, rust_display_f32(rg.cx))
-    xml.write_svg_attribute(AId::Cy, rust_display_f32(rg.cy))
-    xml.write_svg_attribute(AId::R, rust_display_f32(rg.r.get()))
-    xml.write_svg_attribute(AId::Fx, rust_display_f32(rg.fx))
-    xml.write_svg_attribute(AId::Fy, rust_display_f32(rg.fy))
+    xml.write_svg_attribute(AId::Cx, @rust_fmt.rust_display_f32(rg.cx))
+    xml.write_svg_attribute(AId::Cy, @rust_fmt.rust_display_f32(rg.cy))
+    xml.write_svg_attribute(AId::R, @rust_fmt.rust_display_f32(rg.r.get()))
+    xml.write_svg_attribute(AId::Fx, @rust_fmt.rust_display_f32(rg.fx))
+    xml.write_svg_attribute(AId::Fy, @rust_fmt.rust_display_f32(rg.fy))
     write_base_grad(rg.base, opt, xml)
     xml.end_element()
   }
@@ -576,8 +603,14 @@ fn write_element(
       if !img.id.is_empty() {
         xml.write_id_attribute(img.id, opt)
       }
-      xml.write_svg_attribute(AId::Width, rust_display_f32(img.size.width()))
-      xml.write_svg_attribute(AId::Height, rust_display_f32(img.size.height()))
+      xml.write_svg_attribute(
+        AId::Width,
+        @rust_fmt.rust_display_f32(img.size.width()),
+      )
+      xml.write_svg_attribute(
+        AId::Height,
+        @rust_fmt.rust_display_f32(img.size.height()),
+      )
       xml.write_visibility(img.visible)
       match img.rendering_mode {
         OptimizeQuality => ()
@@ -638,16 +671,16 @@ fn write_element(
             if text_path.start_offset != 0.0 {
               xml.write_svg_attribute(
                 AId::StartOffset,
-                rust_display_f32(text_path.start_offset),
+                @rust_fmt.rust_display_f32(text_path.start_offset),
               )
             }
           }
           xml.start_svg_element(EId::Tspan)
           if chunk.x is Some(x) {
-            xml.write_svg_attribute(AId::X, rust_display_f32(x))
+            xml.write_svg_attribute(AId::X, @rust_fmt.rust_display_f32(x))
           }
           if chunk.y is Some(y) {
-            xml.write_svg_attribute(AId::Y, rust_display_f32(y))
+            xml.write_svg_attribute(AId::Y, @rust_fmt.rust_display_f32(y))
           }
           match chunk.anchor {
             Start => ()
@@ -758,7 +791,10 @@ fn write_group_element(
     xml.write_svg_attribute(AId::Filter, ids.join(" "))
   }
   if g.opacity != Opacity::one() {
-    xml.write_svg_attribute(AId::Opacity, rust_display_f32(g.opacity.get()))
+    xml.write_svg_attribute(
+      AId::Opacity,
+      @rust_fmt.rust_display_f32(g.opacity.get()),
+    )
   }
   xml.write_transform(AId::Transform, g.transform, opt)
   if g.blend_mode != BlendMode::Normal || g.isolate {
@@ -892,10 +928,10 @@ fn @xmlwriter.XmlWriter::write_rect_attrs(
   self : @xmlwriter.XmlWriter,
   r : NonZeroRect,
 ) -> Unit {
-  self.write_svg_attribute(AId::X, rust_display_f32(r.x()))
-  self.write_svg_attribute(AId::Y, rust_display_f32(r.y()))
-  self.write_svg_attribute(AId::Width, rust_display_f32(r.width()))
-  self.write_svg_attribute(AId::Height, rust_display_f32(r.height()))
+  self.write_svg_attribute(AId::X, @rust_fmt.rust_display_f32(r.x()))
+  self.write_svg_attribute(AId::Y, @rust_fmt.rust_display_f32(r.y()))
+  self.write_svg_attribute(AId::Width, @rust_fmt.rust_display_f32(r.width()))
+  self.write_svg_attribute(AId::Height, @rust_fmt.rust_display_f32(r.height()))
 }
 
 ///|
@@ -904,7 +940,10 @@ fn @xmlwriter.XmlWriter::write_numbers(
   aid : AId,
   list : Array[Float],
 ) -> Unit {
-  self.write_attribute(aid.to_str(), list.map(rust_display_f32).join(" "))
+  self.write_attribute(
+    aid.to_str(),
+    list.map(@rust_fmt.rust_display_f32).join(" "),
+  )
 }
 
 ///|
@@ -930,16 +969,22 @@ fn @xmlwriter.XmlWriter::write_filter_primitive_attrs(
   fe : Primitive,
 ) -> Unit {
   if parent_rect.x() != fe.rect.x() {
-    self.write_svg_attribute(AId::X, rust_display_f32(fe.rect.x()))
+    self.write_svg_attribute(AId::X, @rust_fmt.rust_display_f32(fe.rect.x()))
   }
   if parent_rect.y() != fe.rect.y() {
-    self.write_svg_attribute(AId::Y, rust_display_f32(fe.rect.y()))
+    self.write_svg_attribute(AId::Y, @rust_fmt.rust_display_f32(fe.rect.y()))
   }
   if parent_rect.width() != fe.rect.width() {
-    self.write_svg_attribute(AId::Width, rust_display_f32(fe.rect.width()))
+    self.write_svg_attribute(
+      AId::Width,
+      @rust_fmt.rust_display_f32(fe.rect.width()),
+    )
   }
   if parent_rect.height() != fe.rect.height() {
-    self.write_svg_attribute(AId::Height, rust_display_f32(fe.rect.height()))
+    self.write_svg_attribute(
+      AId::Height,
+      @rust_fmt.rust_display_f32(fe.rect.height()),
+    )
   }
   self.write_attribute(
     AId::ColorInterpolationFilters.to_str(),
@@ -969,14 +1014,23 @@ fn @xmlwriter.XmlWriter::write_filter_transfer_function(
     }
     Linear(slope~, intercept~) => {
       self.write_svg_attribute(AId::Type, "linear")
-      self.write_svg_attribute(AId::Slope, rust_display_f32(slope))
-      self.write_svg_attribute(AId::Intercept, rust_display_f32(intercept))
+      self.write_svg_attribute(AId::Slope, @rust_fmt.rust_display_f32(slope))
+      self.write_svg_attribute(
+        AId::Intercept,
+        @rust_fmt.rust_display_f32(intercept),
+      )
     }
     Gamma(amplitude~, exponent~, offset~) => {
       self.write_svg_attribute(AId::Type, "gamma")
-      self.write_svg_attribute(AId::Amplitude, rust_display_f32(amplitude))
-      self.write_svg_attribute(AId::Exponent, rust_display_f32(exponent))
-      self.write_svg_attribute(AId::Offset, rust_display_f32(offset))
+      self.write_svg_attribute(
+        AId::Amplitude,
+        @rust_fmt.rust_display_f32(amplitude),
+      )
+      self.write_svg_attribute(
+        AId::Exponent,
+        @rust_fmt.rust_display_f32(exponent),
+      )
+      self.write_svg_attribute(AId::Offset, @rust_fmt.rust_display_f32(offset))
     }
   }
   self.end_element()
@@ -1058,12 +1112,15 @@ fn write_base_grad(
   }
   for s in g.stops {
     xml.start_svg_element(EId::Stop)
-    xml.write_svg_attribute(AId::Offset, rust_display_f32(s.offset.get()))
+    xml.write_svg_attribute(
+      AId::Offset,
+      @rust_fmt.rust_display_f32(s.offset.get()),
+    )
     xml.write_color(AId::StopColor, s.color)
     if s.opacity != Opacity::one() {
       xml.write_svg_attribute(
         AId::StopOpacity,
-        rust_display_f32(s.opacity.get()),
+        @rust_fmt.rust_display_f32(s.opacity.get()),
       )
     }
     xml.end_element()
@@ -1170,7 +1227,7 @@ fn write_fill(
     if fill.opacity != Opacity::one() {
       xml.write_svg_attribute(
         AId::FillOpacity,
-        rust_display_f32(fill.opacity.get()),
+        @rust_fmt.rust_display_f32(fill.opacity.get()),
       )
     }
     if fill.rule != FillRule::default() {
@@ -1193,25 +1250,25 @@ fn write_stroke(
     if stroke.opacity != Opacity::one() {
       xml.write_svg_attribute(
         AId::StrokeOpacity,
-        rust_display_f32(stroke.opacity.get()),
+        @rust_fmt.rust_display_f32(stroke.opacity.get()),
       )
     }
     if !approx_zero_ulps(stroke.dashoffset, 4) {
       xml.write_svg_attribute(
         AId::StrokeDashoffset,
-        rust_display_f32(stroke.dashoffset),
+        @rust_fmt.rust_display_f32(stroke.dashoffset),
       )
     }
     if stroke.miterlimit != StrokeMiterlimit::default() {
       xml.write_svg_attribute(
         AId::StrokeMiterlimit,
-        rust_display_f32(stroke.miterlimit.get()),
+        @rust_fmt.rust_display_f32(stroke.miterlimit.get()),
       )
     }
     if stroke.width.get() != 1.0 {
       xml.write_svg_attribute(
         AId::StrokeWidth,
-        rust_display_f32(stroke.width.get()),
+        @rust_fmt.rust_display_f32(stroke.width.get()),
       )
     }
     match stroke.linecap {
@@ -1256,38 +1313,47 @@ fn write_light_source(light : LightSource, xml : @xmlwriter.XmlWriter) -> Unit {
   match light {
     DistantLight(light) => {
       xml.start_svg_element(EId::FeDistantLight)
-      xml.write_svg_attribute(AId::Azimuth, rust_display_f32(light.azimuth))
-      xml.write_svg_attribute(AId::Elevation, rust_display_f32(light.elevation))
+      xml.write_svg_attribute(
+        AId::Azimuth,
+        @rust_fmt.rust_display_f32(light.azimuth),
+      )
+      xml.write_svg_attribute(
+        AId::Elevation,
+        @rust_fmt.rust_display_f32(light.elevation),
+      )
     }
     PointLight(light) => {
       xml.start_svg_element(EId::FePointLight)
-      xml.write_svg_attribute(AId::X, rust_display_f32(light.x))
-      xml.write_svg_attribute(AId::Y, rust_display_f32(light.y))
-      xml.write_svg_attribute(AId::Z, rust_display_f32(light.z))
+      xml.write_svg_attribute(AId::X, @rust_fmt.rust_display_f32(light.x))
+      xml.write_svg_attribute(AId::Y, @rust_fmt.rust_display_f32(light.y))
+      xml.write_svg_attribute(AId::Z, @rust_fmt.rust_display_f32(light.z))
     }
     SpotLight(light) => {
       xml.start_svg_element(EId::FeSpotLight)
-      xml.write_svg_attribute(AId::X, rust_display_f32(light.x))
-      xml.write_svg_attribute(AId::Y, rust_display_f32(light.y))
-      xml.write_svg_attribute(AId::Z, rust_display_f32(light.z))
+      xml.write_svg_attribute(AId::X, @rust_fmt.rust_display_f32(light.x))
+      xml.write_svg_attribute(AId::Y, @rust_fmt.rust_display_f32(light.y))
+      xml.write_svg_attribute(AId::Z, @rust_fmt.rust_display_f32(light.z))
       xml.write_svg_attribute(
         AId::PointsAtX,
-        rust_display_f32(light.points_at_x),
+        @rust_fmt.rust_display_f32(light.points_at_x),
       )
       xml.write_svg_attribute(
         AId::PointsAtY,
-        rust_display_f32(light.points_at_y),
+        @rust_fmt.rust_display_f32(light.points_at_y),
       )
       xml.write_svg_attribute(
         AId::PointsAtZ,
-        rust_display_f32(light.points_at_z),
+        @rust_fmt.rust_display_f32(light.points_at_z),
       )
       xml.write_svg_attribute(
         AId::SpecularExponent,
-        rust_display_f32(light.specular_exponent.get()),
+        @rust_fmt.rust_display_f32(light.specular_exponent.get()),
       )
       if light.limiting_cone_angle is Some(n) {
-        xml.write_svg_attribute(AId::LimitingConeAngle, rust_display_f32(n))
+        xml.write_svg_attribute(
+          AId::LimitingConeAngle,
+          @rust_fmt.rust_display_f32(n),
+        )
       }
     }
   }
@@ -1316,7 +1382,7 @@ fn write_num(num : Float, buf : StringBuilder, precision : Int32) -> Unit {
   // can be slightly different. So having a lower precision makes
   // our output and tests reproducible.
   let v = rust_round_f32(num * pow_vec[precision]) / pow_vec[precision]
-  buf.write_string(rust_display_f32(v))
+  buf.write_string(@rust_fmt.rust_display_f32(v))
 }
 
 ///|
@@ -1371,22 +1437,28 @@ fn write_span(
     }
     xml.write_svg_attribute(AId::FontStretch, name)
   }
-  xml.write_svg_attribute(AId::FontSize, rust_display_f32(span.font_size.get()))
+  xml.write_svg_attribute(
+    AId::FontSize,
+    @rust_fmt.rust_display_f32(span.font_size.get()),
+  )
   xml.write_visibility(span.visible)
   if span.letter_spacing != 0.0 {
     xml.write_svg_attribute(
       AId::LetterSpacing,
-      rust_display_f32(span.letter_spacing),
+      @rust_fmt.rust_display_f32(span.letter_spacing),
     )
   }
   if span.word_spacing != 0.0 {
     xml.write_svg_attribute(
       AId::WordSpacing,
-      rust_display_f32(span.word_spacing),
+      @rust_fmt.rust_display_f32(span.word_spacing),
     )
   }
   if span.text_length is Some(text_length) {
-    xml.write_svg_attribute(AId::TextLength, rust_display_f32(text_length))
+    xml.write_svg_attribute(
+      AId::TextLength,
+      @rust_fmt.rust_display_f32(text_length),
+    )
   }
   if span.length_adjust == SpacingAndGlyphs {
     xml.write_svg_attribute(AId::LengthAdjust, "spacingAndGlyphs")
@@ -1441,7 +1513,10 @@ fn write_span(
     match baseline_shift {
       Baseline => ()
       Number(num) =>
-        xml.write_svg_attribute(AId::BaselineShift, rust_display_f32(num))
+        xml.write_svg_attribute(
+          AId::BaselineShift,
+          @rust_fmt.rust_display_f32(num),
+        )
       Subscript => xml.write_svg_attribute(AId::BaselineShift, "sub")
       Superscript => xml.write_svg_attribute(AId::BaselineShift, "super")
     }

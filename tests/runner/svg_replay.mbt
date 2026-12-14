@@ -1,15 +1,17 @@
 // The `svg-replay` stage: tests the SVG exporter independently of layout.
 //
-// Instead of compiling the test, it decodes upstream's laid-out document from
+// Instead of laying out the test, it decodes upstream's laid-out document from
 // the `paged` goldens (`typst-frame-v1`, see `oracle/src/paged.rs`), exports
 // it with `@svg.svg_merged` like the `svg` stage and compares the result with
 // the `svg` goldens (canonicalized like the `svg` stage).
 //
 // The frame format is lossless for everything the SVG exporter reads, except
-// for raw pixel images (only the hash of their data is recorded) and PDF
-// images; documents containing them are reported as unsupported. Fonts and
+// for the data of images, of which only the hash is recorded. Fonts and
 // image files are found by the SHA-256 of their data among the test fonts and
-// the `typst-dev-assets` files.
+// the `typst-dev-assets` files. Only images that can't be decoded from those
+// (bytes made by the test, raw pixels, a profile given by the test) are taken
+// from the port's own compilation of the test, when their records agree (see
+// [FrameDecoder::image_kind]).
 
 ///|
 /// Decode a document from its `typst-frame-v1` records and export it.
@@ -28,7 +30,7 @@ fn svg_replay_report(rel : String, tc : TestCase) -> String {
     }
     records.push(fields)
   }
-  let decoder = FrameDecoder::new()
+  let decoder = FrameDecoder::new(rel, tc)
   for rec in records {
     if rec[0] is String("diagnostics") && rec[1] is String("err") {
       return "<error>\n"
@@ -85,11 +87,107 @@ priv struct FrameDecoder {
   frames : Map[String, FrameRec]
   fonts : Map[Int32, @library.FontInstance]
   images : Map[Int32, Array[Json]]
+  /// The images of the port's own document, for image resources the decoder
+  /// can't build from the asset files (see [compiled_images]).
+  compiled : () -> Map[String, @library.ImageKind]
+  /// Whether the exporter draws SVG images (PDF), so that they are parsed and
+  /// taken from the port's document (see [FrameDecoder::image_kind]).
+  svg_fonts : Bool
 }
 
 ///|
-fn FrameDecoder::new() -> FrameDecoder {
-  { frames: {}, fonts: {}, images: {}, }
+fn FrameDecoder::new(
+  rel : String,
+  tc : TestCase,
+  svg_fonts~ : Bool = false,
+) -> FrameDecoder {
+  let cell : Ref[Map[String, @library.ImageKind]?] = Ref(None)
+  let compiled = () => {
+    match cell.val {
+      Some(m) => m
+      None => {
+        let m = compiled_images(rel, tc)
+        cell.val = Some(m)
+        m
+      }
+    }
+  }
+  { frames: {}, fonts: {}, images: {}, compiled, svg_fonts, }
+}
+
+///|
+/// The images of the port's own document of a test case, by the fields of
+/// their `image-resource` record.
+///
+/// The frame format records only the hash of an image's data, so images whose
+/// data is not an asset file (bytes made by the test, raw pixels, a file
+/// edited by the test) can't be decoded from it. Those are taken from the
+/// port's document of the test, but only if their record is the same as
+/// upstream's: same kind, data hash, PDF page index, size, DPI, EXIF rotation
+/// and ICC profile hash. Everything else still comes from upstream's frames.
+fn compiled_images(
+  rel : String,
+  tc : TestCase,
+) -> Map[String, @library.ImageKind] {
+  let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
+  let library = test_library()
+  let library = match parse_features(tc.attrs) {
+    Some(f) => { ..library, features: f, }
+    None => library
+  }
+  let world : TestWorld = { main: source, library, }
+  let warned : @library.Warned[
+    Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
+  ] = @typst.compile(world)
+  guard warned.output is Ok(doc) else { return {} }
+  let enc = FrameEncoder::new(_ => "null")
+  enc.document(doc)
+  enc.image_kinds
+}
+
+///|
+/// Whether the fields of an `image-resource` record, as written by
+/// `FrameEncoder::image`, are `fields`.
+fn same_fields(key : String, fields : Json) -> Bool {
+  let parsed = @json.parse("[\{key}]") catch { _ => return false }
+  parsed == fields
+}
+
+///|
+/// Decode an image resource record, from the asset files or else from the
+/// port's document (see [compiled_images]).
+///
+/// With `svg_fonts` (the PDF exporter, which draws the SVG's tree; the SVG
+/// exporter embeds only its data), SVG images come from the port's document
+/// when it has them: text in an SVG is set in the font families of the
+/// image's style chain, which its `image-resource` record lacks, so an SVG
+/// decoded with the default families would draw its text in other fonts. The
+/// first SVG of a document stands for all with the same record (upstream's
+/// frame dump has one record for them too), so a document that places one
+/// SVG with different fonts can't be replayed.
+fn FrameDecoder::image_kind(
+  self : FrameDecoder,
+  rec : Array[Json],
+) -> @library.ImageKind raise Unsupported {
+  let fields = Json::array(rec[2:].to_owned())
+  let compiled = () => {
+    for key, kind in (self.compiled)() {
+      if same_fields(key, fields) {
+        return Some(kind)
+      }
+    }
+    None
+  }
+  if self.svg_fonts && rec[2] is String("svg") && compiled() is Some(kind) {
+    return kind
+  }
+  decode_image(rec, draws_svg=self.svg_fonts) catch {
+    Unsupported(msg) =>
+      match compiled() {
+        Some(kind) => kind
+        None => raise Unsupported(msg)
+      }
+  }
 }
 
 ///|
@@ -286,14 +384,17 @@ fn FrameDecoder::item(
         String("pixelated") => Custom(Pixelated)
         _ => Auto
       }
-      let image = @library.Image::new(decode_image(res), alt, scaling)
+      let image = @library.Image::new(self.image_kind(res), alt, scaling)
       Image(image, dec_size(rec[5]), @syntax.Span::detached())
     }
     "link" => {
       let dest : @library.Destination = match rec[5] {
         Array([String("url"), String(url)]) => Url(@library.Url(url))
-        Array([String("position"), _, p]) =>
-          Position({ ..@library.PagedPosition::origin(), point: dec_point(p), })
+        Array([String("position"), page, p]) =>
+          Position({
+            page: @library.NonZeroUSize(dec_int(page).to_int64()),
+            point: dec_point(p),
+          })
         Array([String("location"), l]) =>
           Location(
             @library.Location::new(
@@ -675,8 +776,13 @@ fn decode_svg_asset(sha : String, data : Bytes) -> @library.SvgImage? {
 }
 
 ///|
-/// Reconstruct an image from its `image-resource` record.
-fn decode_image(rec : Array[Json]) -> @library.ImageKind raise Unsupported {
+/// Reconstruct an image from its `image-resource` record. With `draws_svg`
+/// (the PDF exporter), an SVG image is parsed; otherwise only its data is
+/// kept, which is all the SVG exporter reads.
+fn decode_image(
+  rec : Array[Json],
+  draws_svg~ : Bool,
+) -> @library.ImageKind raise Unsupported {
   guard rec[2] is String(kind) && rec[3] is String(sha) else {
     raise Unsupported("image resource")
   }
@@ -692,12 +798,13 @@ fn decode_image(rec : Array[Json]) -> @library.ImageKind raise Unsupported {
       guard image_assets().get(sha) is Some(data) else {
         raise Unsupported("unknown svg image")
       }
-      // Parse the tree for exporters that draw it (PDF); the SVG exporter
-      // only embeds the data.
+      if !draws_svg {
+        return Svg(@library.SvgImage::synthetic(data, width, height))
+      }
       match decode_svg_asset(sha, data) {
         Some(svg) if svg.width() == width && svg.height() == height =>
           return Svg(svg)
-        _ => return Svg(@library.SvgImage::synthetic(data, width, height))
+        _ => raise Unsupported("svg image with another size")
       }
     }
     "pdf" => {
@@ -720,17 +827,17 @@ fn decode_image(rec : Array[Json]) -> @library.ImageKind raise Unsupported {
   guard image_assets().get(sha) is Some(data) else {
     raise Unsupported("unknown \{kind} image")
   }
-  let dpi = match rec[6] {
-    Null => None
-    d => Some(dec_f64(d))
+  // Decoded like the image element does without an `icc` argument; an image
+  // whose record differs (a profile given by the test) is not this one.
+  let raster = @library.RasterImage::new(data, Exchange(format), Auto) catch {
+    _ => raise Unsupported("invalid \{kind} image")
   }
-  Raster(
-    @library.RasterImage::synthetic(
-      data,
-      Exchange(format),
-      width=width.to_int().reinterpret_as_uint(),
-      height=height.to_int().reinterpret_as_uint(),
-      dpi?,
-    ),
-  )
+  let decoded : @library.ImageKind = Raster(raster)
+  guard same_fields(
+    image_resource_key(@library.Image::new(decoded, None, Auto)),
+    Json::array(rec[2:].to_owned()),
+  ) else {
+    raise Unsupported("\{kind} image with another record")
+  }
+  decoded
 }

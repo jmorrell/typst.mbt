@@ -29,7 +29,7 @@ fn KVec2::scale(self : KVec2, s : Double) -> KVec2 {
 ///|
 /// `Vec2::atan2`.
 fn KVec2::atan2(self : KVec2) -> Double {
-  libm_atan2(self.y, self.x)
+  @libm.f64_atan2(self.y, self.x)
 }
 
 ///|
@@ -156,11 +156,11 @@ fn KArc::to_cubic_beziers(
   let scaled_err = f64_max(self.radii.x, self.radii.y) / tolerance
   // Number of subdivisions per ellipse based on error tolerance.
   // Note: this may slightly underestimate the error for quadrants.
-  let n_err = f64_max(libm_pow(1.1163 * scaled_err, 1.0 / 6.0), 3.999_999)
+  let n_err = f64_max(@libm.f64_powf(1.1163 * scaled_err, 1.0 / 6.0), 3.999_999)
   let n = (n_err * self.sweep_angle.abs() * (1.0 / (2.0 * pi))).ceil()
   let angle_step = self.sweep_angle / n
   let n = f64_as_usize(n)
-  let arm_len = 4.0 / 3.0 * libm_tan((0.25 * angle_step).abs()) * sign
+  let arm_len = 4.0 / 3.0 * @libm.f64_tan((0.25 * angle_step).abs()) * sign
   let mut angle0 = self.start_angle
   let mut p0 = sample_ellipse(self.radii, self.x_rotation, angle0)
   for _ in 0..<n {
@@ -200,4 +200,11 @@ fn rotate_pt(pt : KVec2, angle : Double) -> KVec2 {
     x: pt.x * angle_cos - pt.y * angle_sin,
     y: pt.x * angle_sin + pt.y * angle_cos,
   }
+}
+
+///|
+/// Rust `f64::sin_cos` (LLVM merges it into one `sincos` call, which on
+/// Apple platforms is `__sincos_stret`; see `libm/sincos_stub.c`).
+fn libm_sin_cos(x : Double) -> (Double, Double) {
+  (@libm.f64_sincos_sin(x), @libm.f64_sincos_cos(x))
 }
