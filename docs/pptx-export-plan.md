@@ -351,19 +351,22 @@ XML.
     part is set at its own exact pitch, the gap between parts is space
     before, and a part of one line is spaced by the paragraph's leading
     and its top edge (`Whole::leading`). A part's first line is in no
-    gap of it, so a smaller or larger first line parts nothing, and where
-    the gap above a line is smaller than the one above the line before
-    (a smaller line after a larger), the line before goes first in the new
-    part; a line larger than its part's first starts a part, so a large
-    pitch does not set a small first line's box far above it (into a
-    heading above, which would then not be the slide's title). A part's
-    last line keeps a hyphen Typst broke a word at (`end_line`). The parts are made after the paragraph is planned whole and
+    gap of it, so a larger line is best first in its part: where the gap
+    above a line is smaller than the one above the line before (a smaller
+    line after a larger), the line before goes first in the new part, and
+    a line larger than its part's first starts a part, so that a large
+    pitch does not set a small first line's box far above it. A part's
+    last line keeps a hyphen Typst broke a word at (`end_line`). The parts
+    are made after the paragraph is planned whole and
     keep its role, column, alignment, margin, surface and list item
     (`Whole`, `ParPlan::continues`
     joins them whatever the space between, and a box of them is one
     paragraph for a slide's title), and only where every line is where
     Typst sets it (each part's lines after its first one pitch apart) and
-    they stack in one box, the box before them taking all of them or none; else the paragraph stays whole, at one pitch. Only a forced
+    they stack in one box, the box before them taking all of them or none,
+    and the first part's pitch is no more than its first line's own (no
+    check stops its box from reaching into a heading above, the slide's
+    title); else the paragraph stays whole, at one pitch. Only a forced
     break between lines of text parts a paragraph: across a soft one
     PowerPoint would no longer reflow it as one, nor justify the line
     before. Headings and titles (which stay one paragraph of their own),

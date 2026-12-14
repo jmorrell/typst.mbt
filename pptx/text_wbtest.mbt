@@ -6336,6 +6336,11 @@ test "a paragraph is parted where its lines change size" {
       page +
       "= Results\nRegional winner \\\n#text(48pt)[Alex \\ Rivera] \\\nProduct design \\\nSingapore",
     ) +
+    // Where a larger line wraps onto the first, the first part's pitch
+    // would set its box into the heading: the paragraph stays whole.
+    boxes(
+      "#set page(width: 160pt, height: 300pt, margin: 10pt)\n= Results\nRegional winner #text(48pt)[Alex \\ Rivera] \\\nProduct design \\\nSingapore",
+    ) +
     // A part's last line keeps a hyphen that Typst broke a word at.
     boxes(
       "#set page(width: 100pt, height: 150pt, margin: 10pt)\n#set text(hyphenate: true)\nExtras \\\nIncomprehensibilities #box(width: 1fr, repeat[.]) #text(18pt)[2]",
@@ -6505,6 +6510,19 @@ test "a paragraph is parted where its lines change size" {
       #|  par left spacing 39 before 7
       #|    "Alex" Libertinus Serif 48 #000000 en
       #|  par left spacing 14 before 18
+      #|    "Rivera" Libertinus Serif 48 #000000 en
+      #|    <br>
+      #|    "Product design" Libertinus Serif 11 #000000 en
+      #|    <br>
+      #|    "Singapore" Libertinus Serif 11 #000000 en
+      #|box 10,4.93 140x20 heading [title]
+      #|  par left spacing 20
+      #|    "Results" Libertinus Serif 15.4 #000000 en bold
+      #|box 10,49.54 152x70
+      #|  par left spacing 14
+      #|    "Regional winner " Libertinus Serif 11 #000000 en
+      #|    "Alex" Libertinus Serif 48 #000000 en
+      #|    <br>
       #|    "Rivera" Libertinus Serif 48 #000000 en
       #|    <br>
       #|    "Product design" Libertinus Serif 11 #000000 en

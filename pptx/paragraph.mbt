@@ -500,8 +500,9 @@ fn assign_columns(
 /// (`Whole`). Only where
 /// that sets every line where Typst does, each part's lines after its
 /// first one pitch apart (a soft break may keep lines of two sizes in a
-/// part), and where the parts stack in one box, each joining the parts
-/// before; else the paragraph stays whole, at one pitch. Not headings and
+/// part), where the parts stack in one box, each joining the parts
+/// before, and where the first part's pitch is its first line's own;
+/// else the paragraph stays whole, at one pitch. Not headings and
 /// titles, which stay one paragraph of their own, nor text in a cell of
 /// PowerPoint's table, whose rows fit one paragraph's pitch, nor lines
 /// with equations, spaced relatively (`nearest_percent`).
@@ -550,6 +551,15 @@ fn parted(
     .filter_map(marked_leading)
     .filter(leading => leading >= 0.0)
     .fold(init=@double.infinity, @cmp.minimum)
+  // The first part's pitch sets how far its box reaches above its first
+  // line, and nothing below checks what is above it (a heading, the
+  // slide's title): no further than the first line's own pitch, the
+  // leading and its top edge, would (a larger line wrapped onto it).
+  if starts[1] >= 2 &&
+    !leading.is_inf() &&
+    gap[1] > leading + top_edge(lines[0], sizes) + position_tolerance {
+    return [par]
+  }
   let parts = starts.mapi((k, start) => {
     let end = if k + 1 < starts.length() {
       starts[k + 1]
