@@ -617,7 +617,7 @@ test "right-to-left paragraphs" {
     content=(
       #|box 7.25,6.43 182.75x28
       #|  par right spacing 14 rtl
-      #|    "abc def ghi jkl mno pqr stu vwx yz abc def ghi jkl mno pqr stu" Libertinus Serif 11 #000000 he
+      #|    "abc def ghi jkl mno pqr stu vwx yz abc def ghi jkl mno pqr stu" Libertinus Serif 11 #000000 en
       #|
     ),
   )
@@ -1360,8 +1360,9 @@ test "runs against the paragraph's direction keep their reading order" {
       #|    " עולם inside." Libertinus Serif 11 #000000 en
       #|  par right spacing 14 before 6 rtl
       #|    "שלום " Libertinus Serif 11 #000000 he
-      #|    "Hello" Libertinus Serif 11 #000000 he bold
-      #|    " World סוף" Libertinus Serif 11 #000000 he
+      #|    "Hello" Libertinus Serif 11 #000000 en bold
+      #|    " World" Libertinus Serif 11 #000000 en
+      #|    " סוף" Libertinus Serif 11 #000000 he
       #|
     ),
   )
@@ -2290,10 +2291,11 @@ test "numbers on the left, right to left, or as equations stay apart" {
       #|    inline "(2)" NewComputerModernMath 11 #000000 en
       #|box 19.05,62.82 181.9x21.76
       #|  par center spacing 21.76 as 100% rtl
-      #|    display "(e¦f)" NewComputerModernMath 11 #000000 ar
+      #|    display "(e¦f)" NewComputerModernMath 11 #000000 en
       #|box 195.94,66.03 14.06x15 nowrap
       #|  par right spacing 15 rtl
-      #|    "(3)" NewComputerModernMath 11 #000000 ar
+      #|    "(" NewComputerModernMath 11 #000000 ar
+      #|    "3)" NewComputerModernMath 11 #000000 en
       #|
     ),
   )
@@ -3233,7 +3235,7 @@ test "an inline equation's spacing is its own on any line, in any direction" {
       #|box 10,6.72 200x14.39
       #|  par right spacing 14.39 as 109% rtl
       #|    "א " Libertinus Serif 11 #000000 he
-      #|    inline "𝑥 =   " NewComputerModernMath 11 #000000 he
+      #|    inline "𝑥 =   " NewComputerModernMath 11 #000000 en
       #|    "ב" Libertinus Serif 11 #000000 he
       #|box 10,27.28 19.57x31.66
       #|  par left spacing 15.04 as 100%
@@ -3705,7 +3707,8 @@ test "only a repeat's copies take its room, after each copy" {
       #|  par right spacing 14 before 6 rtl
       #|    "שלום " Libertinus Serif 11 #000000 he
       #|    "....................................." Libertinus Serif 11 #000000 he tracking 2.07
-      #|    ". 3" Libertinus Serif 11 #000000 he
+      #|    ". " Libertinus Serif 11 #000000 he
+      #|    "3" Libertinus Serif 11 #000000 en
       #|  par right spacing 31 before 3
       #|    "A" Libertinus Serif 12 #000000 en
       #|    "A" Libertinus Serif 18 #000000 en
@@ -4585,7 +4588,7 @@ test "a leader's room goes where nothing else takes it" {
       #|    "." Libertinus Serif 11 #000000 ar tracking 0.14
       #|    " ." Libertinus Serif 11 #000000 ar
       #|    " " Libertinus Serif 11 #000000 ar tracking 1.25
-      #|    "2" Libertinus Serif 11 #000000 ar
+      #|    "2" Libertinus Serif 11 #000000 en
       #|  par left spacing 14 before 6
       #|    "Title" Libertinus Serif 11 #000000 en underline
       #|    " " Libertinus Serif 11 #000000 en tracking 4

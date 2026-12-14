@@ -2197,55 +2197,56 @@ test "text reads in the order of the levels layout set it at" {
       #|ltr: Example: قيمة 1 هنا.
       #|rtl: النسخة Windows 11 الجديدة
       #|ltr: Price: السعر 3 USD اليوم.
-      #|rtl: الطول 3 km الجديد و 3‏km و 2‏π
+      #|rtl: الطول 3 km الجديد و 3‏km و 2π
       #|ltr: Translation: לפני 3 ימים in English.
       #|rtl: المسافة 3 km و 1 2
-      #|rtl: الرمز 1 ‏2
-      #|rtl: مثال 3‏km و 3 km و 2‏π اليوم
+      #|rtl: الرمز ‎1 2
+      #|rtl: مثال 3‏km و 3 km و 2π اليوم
       #|ltr: Distance: المسافة 3km هنا.
       #|ltr: See قبل 3 أيام here.
-      #|rtl: Foo سلام Bar‏π
+      #|rtl: Foo سلام Barπ
       #|rtl: الأرقام 1 2 3
       #|ltr: سلام عليكم
       #|rtl: Knuth, Donald — كتاب
       #|rtl: سلامHello world
       #|ltr: Terms: שלום ‎עולם.
       #|ltr: See 1 2 here.
-      #|rtl: مثال 1: 1 ‏2
+      #|rtl: مثال 1: 1 2
       #|ltr: ab אבef
       #|ltr: שלום עולם – hello
       #|rtl: جرّب iOS!
       #|ltr: Hello أهلاً and Hello أهلاً
-      #|rtl: 2‏f هنا و 3‏f
+      #|rtl: 2f هنا و 3f
       #|ltr: Hello قبل ا world
       #|rtl: قبل i OS بعد
       #|ltr: See قبل ‎بعد here.
       #|rtl: الرمز 12‏34
       #|rtl: النص Type مرحبا here
       #|rtl: abc def نص
-      #|rtl: اضغط Save ‏Cancel هنا
+      #|rtl: اضغط Save Cancel هنا
       #|rtl: اضغط Click Save Cancel now هنا
       #|ltr: Estimate 𝑝̂/𝑞 ≈ 0.5.
       #|ltr: Compare: قارن 12 34 هنا.
       #|rtl: المسافة 3 km السعر 5 USD
       #|rtl: عُنْوَانٌ مُقَدِّمَةٌ هنا
       #|rtl: Windows 11 99 USD
-      #|rtl: اضغط Save ‏Cancel هنا
-      #|rtl: التحديث 2 Beta ‏Android 15
-      #|rtl: الحالة Build 42 ‏Passed
+      #|rtl: اضغط Save Cancel هنا
+      #|rtl: التحديث 2 Beta Android 15
+      #|rtl: الحالة Build 42 Passed
       #|ltr: See שָׁלוֹם עוֹלָם+ x here.
       #|ltr: This is قبل مهم بعد in English.
-      #|rtl: اضغط Save، ‏Cancel هنا
-      #|rtl: مثال 1 Save ‏2 هنا
+      #|rtl: اضغط Save، Cancel هنا
+      #|rtl: مثال 1 Save 2 هنا
       #|rtl: التحديث Windows 11 Beta Android 15 هنا
-      #|rtl: اضغط هناSave ‏Cancel
+      #|rtl: اضغط هناSave Cancel
       #|rtl: اضغط هنا
       #|rtl: 12:‏10
-      #|rtl: الحالة Build 42 ‏Passed هنا
+      #|rtl: الحالة Build 42 Passed هنا
       #|rtl: الحالة Windows 11 99 USD هنا
-      #|rtl: الحالة Result 12 ‏Done
+      #|rtl: الحالة Result 12 Done
       #|rtl: 𝑎 +أول ثاني+ x
-      #|ltr: Press حفظ‎ 2026 here
+      #|ltr: Press حفظ 2026 here
+
     ),
   )
 }
@@ -2307,14 +2308,14 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
       #|ltr: Peace: |سَلَامٌ
       #|ltr: Hello: |مَرْحَبًا| |بِكُمْ
       #|ltr: Word: |سَلَامٌ|.
-      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
+      #|rtl: مرحبا| |بكم| |في| |Typst| |اليوم
       #|rtl: Latin text set right to left.
-      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
+      #|rtl: مرحبا| |بكم| |في| |Typst| |اليوم
       #|ltr: Welcome
-      #|rtl: مرحبا| |بكم| |في| Typst |اليوم
+      #|rtl: مرحبا| |بكم| |في| |Typst| |اليوم
       #|ltr: سلام| |Welcome to Typst
       #|ltr: سعر| |=| |𝑥| |+| |𝑦| |+| |100
-      #|ltr: Many English words come first here|<rlm>|مرحبا| |بكم| |في| Typst |اليوم|<rlm>
+      #|ltr: Many English words come first here|<rlm>|مرحبا| |بكم| |في| |Typst| |اليوم|<rlm>
     ),
   )
 }
@@ -2492,8 +2493,8 @@ test "a list item is on its label's side" {
       #|rtl 1 marL 296583 none: <lrm>Tip:<lrm>	نص
       #|rtl - marL 151308 char •: <rlm>مرحبا بالجميع!<rlm> apples and bananas
       #|rtl - marL 151308 char •: <rlm>مرحبا بالجميع!<rlm>   apples and bananas
-      #|rtl 1 marL 0 char •: Compute المساحة below: <rlm>
-      #|rtl 1 marL 0 char •: Compute المساحة below: <rlm>𝑥
+      #|rtl 1 marL 0 char •: Compute المساحة below: 
+      #|rtl 1 marL 0 char •: Compute المساحة below: 𝑥
       #|rtl 1 marL 1406481 none: Tip:	مثال لنص طويل هنا
       #|rtl 1 marL 0 char •: احسب 𝑥 + y الآن
       #|rtl 1 marL 1382857 none: •	Hello world.
@@ -2631,4 +2632,45 @@ test "list items whose margins differ by rounding share an indent" {
       #|-886396 -886396
     ),
   )
+}
+
+///|
+test "a run's language is the direction PowerPoint reads it in" {
+  // PowerPoint sets a run in a right-to-left language as one right-to-left
+  // unit: English words and numbers in Arabic take an English language,
+  // or the runs of a styled number would read right to left one after the
+  // other; spaces and gaps Typst reads right to left keep Arabic, or
+  // PowerPoint would set them with the English word before them. Checked
+  // in PowerPoint 16 (scripts/pptx_powerpoint.sh).
+  let (deck, _, _) = export_markup(
+    (
+      #|#set page(width: 420pt, height: auto)
+      #|#text(lang: "ar")[النسخة Windows#h(0.3em)#text(fill: red)[11] الجديدة]
+      #|
+      #|#text(lang: "ar")[السعر 5 USD و 3، 6]
+      #|
+      #|Translation: #text(lang: "ar")[بعد 3 أيام]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let lines = []
+  for paragraph in slide_xml(deck, 0).split("<a:p>").drop(1) {
+    let runs = []
+    for run in paragraph.split("<a:r>").drop(1) {
+      let run = run.to_owned()
+      runs.push(
+        between(run, "lang=\"", "\"") +
+        ":" +
+        between(run, "<a:t>", "</a:t>")
+        .replace_all(old="\u{200E}", new="<lrm>")
+        .replace_all(old="\u{200F}", new="<rlm>"),
+      )
+    }
+    lines.push(runs.join("|"))
+  }
+  inspect(lines.join("\n"), content=(
+    #|ar:النسخة|ar: |en:Windows|en: |en:11|ar: |ar:الجديدة
+    #|ar:السعر|ar: |en:5|ar: |en:USD|ar: |ar:و|ar: |en:3|ar:،|ar: |en:6
+    #|en:Translation: |ar:بعد|ar: 3 |ar:أيام
+  ))
 }

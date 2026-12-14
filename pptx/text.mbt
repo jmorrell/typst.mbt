@@ -354,6 +354,9 @@ priv struct Item {
   lang : String
   /// Whether the language is written right to left.
   lang_rtl : Bool
+  /// Whether its run takes a left-to-right language (`run_lang`), as its
+  /// line reads it.
+  mut ltr_run : Bool
   ctx : Context
   /// -1 for a subscript, 1 for a superscript: in a subscript or
   /// superscript, or a lowered or raised piece of an inline equation.
@@ -1876,6 +1879,7 @@ fn Collector::item(
     color,
     lang,
     lang_rtl: text.lang.dir() is RTL,
+    ltr_run: false,
     ctx,
     script: ctx.script,
     lift: None,

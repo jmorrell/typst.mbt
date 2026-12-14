@@ -343,19 +343,33 @@ XML.
     and `2$pi$` reads `2π`. Where they are not next to each other (digits
     of two styles in Arabic text that the bidi algorithm reversed around
     `h` between them, `12#h(0.3em)#strong[3]4`), the space is lost.
+  - PowerPoint 16 has no embeddings, and a run's language decides how it
+    reads it (found in PowerPoint renders; `settle_order`): a run of
+    letters or digits in a right-to-left language is one unit, set right
+    to left inside, of the direction of its first letter outside, which
+    the digits after it do not see; a space or punctuation beside it is of
+    its own run's language's direction; spaces and punctuation of a run in
+    a right-to-left language are right to left; other characters read as
+    the bidi algorithm has them. So a run that layout set left to right in
+    a right-to-left language takes an English language (`run_lang`), in a
+    right-to-left paragraph, or at the paragraph's level in a
+    left-to-right one: else `Windows #text(fill: red)[11]` in Arabic reads
+    `11 Windows`. A space or gap that layout reads right to left keeps the
+    right-to-left language, as a unit of its own, or PowerPoint would set
+    it with the English word before it (`5 USD و` would read `5 USDو`).
   - Layout reads an inline box (and an equation) as one neutral
-    character; PowerPoint reads the box's text, sets OMML left to right
-    and has no embeddings. After a line's text is set, the bidi algorithm
-    is run over the paragraph's text as PowerPoint would read it, and a
-    mark (LRM or RLM) goes before an item wherever it brings the most of
-    the line's items (by their letters and digits; punctuation looks the
-    same mirrored) to Typst's order, as long as one does
-    (`settle_order`): two English buttons in Arabic,
-    `اضغط #box[Save] #box[Cancel] هنا`, would else be one left-to-right
-    run with their texts on each other's backgrounds; so would numbers in
-    boxes, an equation after a number in Arabic and words that hidden
-    text parts. Boxes inside a span read against the line cannot always
-    be set so.
+    character; PowerPoint reads the box's text and sets OMML left to
+    right. After a line's text is set, it is read as PowerPoint would,
+    and a mark (LRM or RLM) goes where it brings the most of the line's
+    items (by their letters and digits; punctuation looks the same
+    mirrored) to Typst's order, as long as one does, in a run that is no
+    unit: two English buttons in Arabic, `#box[Build 42]#h(0.5em)#box[Passed]`,
+    would else read as one left-to-right run; so would numbers in boxes
+    and words that hidden text parts. Boxes inside a span read against
+    the line cannot always be set so (a `stack(dir: rtl)` of English and
+    numbers in Arabic), nor can Latin words in Arabic quoted in a
+    left-to-right paragraph (`Price: #text(lang: "ar")[السعر 3 USD]`),
+    nor numbers in boxes joined by a colon in Arabic.
     The paragraph's direction is the one
     layout set it in (`Mark::Line`): its language's or `text(dir:)`,
     whatever words in other directions it quotes (an English list item
