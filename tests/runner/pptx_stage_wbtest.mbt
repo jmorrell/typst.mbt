@@ -98,6 +98,28 @@ test "only wholly clipped text is absent from the reopened package" {
 }
 
 ///|
+test "a clipped equation is exported as one editable expression" {
+  inspect(
+    pptx_case("#block(width: 15pt, height: 20pt, clip: true)[$a + b + c$]"),
+    content="ok\n",
+  )
+}
+
+///|
+test "opposite turns between text and its clip cancel" {
+  inspect(
+    pptx_case(
+      (
+        #|#block(width: 40pt, height: 20pt, clip: true)[
+        #|  #rotate(45deg, rotate(-45deg, place(dy: 22pt)[Hidden]))
+        #|]
+      ),
+    ),
+    content="ok\n",
+  )
+}
+
+///|
 test "numbers PowerPoint draws count as the page's" {
   inspect(
     pptx_case(
