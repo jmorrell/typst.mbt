@@ -294,9 +294,10 @@ fn needs_bold_flag(
 ) -> Bool {
   // A standalone heavy face can still be Regular in its own family.
   weight >= 600 &&
-  legacy == Some(family) &&
+  legacy is Some(a) &&
+  a == family &&
   subfamily is Some(style) &&
-  style.to_lower().contains("bold")
+  style =~ re"(?i:bold|heavy|black|demi)"
 }
 
 ///|

@@ -3,6 +3,14 @@ test "static weights sharing a legacy family use the bold flag" {
   assert_true(
     needs_bold_flag(Some("PingFang SC"), "PingFang SC", 600, Some("Semibold")),
   )
+  for style in ["SemiBOLD Italic", "Heavy", "BLACK", "Demi"] {
+    assert_true(needs_bold_flag(Some("Example"), "Example", 600, Some(style)))
+  }
+  assert_false(needs_bold_flag(Some("Example"), "Example", 500, Some("Bold")))
+  assert_false(needs_bold_flag(Some("Example"), "Example", 600, None))
+  assert_false(
+    needs_bold_flag(Some("Example Black"), "Example", 900, Some("Black")),
+  )
   assert_false(
     needs_bold_flag(Some("PingFang SC"), "PingFang SC", 500, Some("Medium")),
   )
