@@ -127,12 +127,20 @@ Measure performance changes using [bench/README.md](bench/README.md); use
   Pin archives and their transitive dependencies; reduce mismatches to a
   package-free regression case rather than editing the document to pass.
 
+## CI
+
+[CI](.github/workflows/ci.yml) runs the Linux native and Wasm checks, four unit
+shards, consumer packaging, and PPTX schema validation. Its `required` job
+checks their results. The [full workflow](scripts/ci/full-workflow.yml) retains
+the macOS 26 jobs, golden generation and differential stages, and the nightly
+EDSL sweep for an environment that supports `macos-26`. Those jobs are outside
+the current MoonHub gate. Platform-specific stage differences are recorded in
+`scripts/ci/known_failures/`.
+
 ## Publishing
 
 Dependencies do not run `pre-build` steps. Ship the generated font data for
 both `typst_assets/fonts` and `doc/fonts` in the package zip. Run
 [scripts/ci/package_smoke.sh](scripts/ci/package_smoke.sh), and verify a
 release as a registry dependency on native and wasm, not just as a root
-module or workspace member. See [.github/workflows/ci.yml](.github/workflows/ci.yml)
-for the CI jobs and `scripts/ci/known_failures/` for documented platform
-differences.
+module or workspace member.
