@@ -36,12 +36,9 @@ to `scripts/pptx_powerpoint.sh` (macOS, see
 
 ## Known differences
 
-Most slides match Typst closely in PowerPoint. In 0.1.14, three do not:
-- fletcher's node labels sit below their boxes (research talk, slide 5);
-- a line break before smaller text is dropped ("Thank you! / Questions?",
-  research talk, last slide);
-- the label of a scaled quill gate slides out of its box (lecture,
-  slide 10).
+In 0.1.15 every slide matches Typst closely in PowerPoint. One small
+difference is left: in the research talk's chart (slide 8), the legend
+entry "interactive budget" wraps onto two lines.
 
 Where PowerPoint lacks a feature, the export warns and draws the nearest
 thing. Chart markers are not clipped at an axis, gentle-clues' icons stay

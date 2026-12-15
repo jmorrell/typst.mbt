@@ -10,6 +10,24 @@ the module (`library` is `moonbitlang/typst/library`).
 
 Nothing yet.
 
+## 0.1.15
+
+Since 0.1.14 (commit 57e1bdc).
+
+### Added
+
+- `library`: more export marks ([docs/export-marks.md](docs/export-marks.md)).
+  `Mark::BidiLevel` gives the bidi embedding level layout reordered a text
+  at, and where its text starts in its paragraph; `MarkKind::Column`
+  encloses a column of a page or a `columns` element, with its width. As
+  before, marks never change layout.
+
+### Changed
+
+- `library`: `MarkKind::Line` carries two more fields, the paragraph's
+  direction and whether a mandatory break (a forced break, a newline or
+  the paragraph's end) ends the line.
+
 ## 0.1.14
 
 Since 0.1.13 (commit 6d91771).
