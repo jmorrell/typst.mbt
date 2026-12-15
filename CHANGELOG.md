@@ -8,6 +8,30 @@ the module (`library` is `moonbitlang/typst/library`).
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.14
+
+Since 0.1.13 (commit 6d91771).
+
+### Added
+
+- `library`: more export marks ([docs/export-marks.md](docs/export-marks.md)).
+  `Mark::OwnText` says which part of its text an item draws itself (so a
+  glyph cluster split across items is written once) and how far the font
+  raised it; `Mark::Underline` gives the stroke layout underlines text
+  with; `MarkKind::EquationPiece` encloses a piece of an inline equation,
+  `MarkKind::Line` a line of a paragraph with its baseline, and
+  `MarkKind::Shift` text moved by `text(baseline:)`. As before, marks never
+  change layout.
+- `unicode`: `is_extended_pictographic`.
+
+### Changed
+
+- `library`: `Mark::InlineEquation` carries a fourth field, the equation's
+  glyphs' baseline shift (`text(baseline:)`).
+- The module depends on `moonbitlang/pptx` 0.4.0.
+
 ### Removed
 
 The project has no external API users, so public functions with no
@@ -23,6 +47,18 @@ callers are removed rather than deprecated.
 - `syntax`: `SyntaxKind::from_index`.
 - `eval`: `routines_eval_string` and `routines_eval_closure`; `routines`
   refers to `eval_string` and `eval_closure` directly.
+
+### Not public API
+
+- PPTX export: lines with inline math get PowerPoint's line height, and
+  lines of mixed sizes are spaced by their own text; an equation alone on
+  its line stays inline; outline leaders keep their pitch; underlines keep
+  their colour and thickness; list numbers use their own font and emoji
+  bullets are drawn; fonts carry substitution hints for PowerPoint; glyph
+  clusters (Arabic marks, stacked accents) are written once.
+- Parity: `f64` Display and Debug follow Rust's tie rule (TOML output and
+  serde's error messages), and the WebP decoder guards every output buffer
+  against overflow.
 
 ## 0.1.13
 

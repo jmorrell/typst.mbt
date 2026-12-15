@@ -131,7 +131,8 @@ fn plan_deck(
     fills[0] is Some(_) &&
     fills.iter().all(fill => fill == fills[0])
   let master_background = if shared { fills[0] } else { None }
-  let media = Media::new()
+  let fits = pages.map(page => page_fit(page.size, width, height))
+  let media = Media::new(shown_sizes(pages, fits))
   let columns = table_columns(pages)
   // What the rows of broken equations draw, on every page walked.
   let rows = rows.unwrap_or_else(() => equation_rows(pages))
@@ -141,7 +142,7 @@ fn plan_deck(
   // comes after a pause, headings too: the later subslides show its title.
   let mut slide_title = None
   let slides = pages.mapi((i, page) => {
-    let fit = page_fit(page.size, width, height)
+    let fit = fits[i]
     let geoms = plan_shapes(page, fit, warnings)
     let tables = plan_tables(page, fit, columns, geoms, warnings)
     let pictures = plan_pictures(page, fit, media, warnings)

@@ -2,7 +2,8 @@
 //
 // PNG, JPEG and GIF stay as they are. Formats PowerPoint does not read
 // (WebP, raw pixels) become PNG, in sRGB. SVG and PDF images become an
-// SVG picture with a PNG for viewers without SVG. Each image is prepared
+// SVG picture with a PNG for viewers without SVG, as sharp as the
+// largest place the deck shows the image needs. Each image is prepared
 // once per deck.
 
 ///|
@@ -20,11 +21,14 @@ priv enum MediaPlan {
 /// The deck's images, each prepared once.
 priv struct Media {
   prepared : Map[@library.Image, MediaPlan?]
+  /// The longer side of each image, in points of the slide, as large as
+  /// the deck needs it (`shown_sizes`).
+  shown : Map[@library.Image, Double]
 }
 
 ///|
-fn Media::new() -> Media {
-  { prepared: Map([]), }
+fn Media::new(shown : Map[@library.Image, Double]) -> Media {
+  { prepared: Map([]), shown, }
 }
 
 ///|
@@ -39,7 +43,7 @@ fn Media::of(
   match self.prepared.get(image) {
     Some(media) => media
     None => {
-      let media = prepare(image, span, warnings)
+      let media = prepare(image, self.shown.get(image), span, warnings)
       self.prepared[image] = media
       media
     }
@@ -49,6 +53,7 @@ fn Media::of(
 ///|
 fn prepare(
   image : @library.Image,
+  shown : Double?,
   span : @syntax.Span,
   warnings : Warnings,
 ) -> MediaPlan? {
@@ -101,12 +106,13 @@ fn prepare(
             attributes_indent: None,
           }),
         ),
+        shown,
         span,
         warnings,
       )
     Pdf(_) => {
       let web = @svg.WebImage::new(image)
-      vector(image, web.data, span, warnings)
+      vector(image, web.data, shown, span, warnings)
     }
   }
 }
@@ -116,10 +122,11 @@ fn prepare(
 fn vector(
   image : @library.Image,
   svg : Bytes,
+  shown : Double?,
   span : @syntax.Span,
   warnings : Warnings,
 ) -> MediaPlan? {
-  match fallback_png(image) {
+  match fallback_png(image, shown) {
     Some(fallback) => Some(Vector(svg~, fallback~))
     None => {
       warnings.once(
@@ -133,17 +140,38 @@ fn vector(
 }
 
 ///|
-/// The longest side, in pixels, of the PNG that stands in for an SVG
-/// image: sharp on a projector, small in the file.
+/// The most pixels on the longer side of the PNG that stands in for an
+/// SVG image: sharp on a projector, small in the file.
 let fallback_pixels : Double = 2048.0
 
 ///|
-/// The image rendered with `fallback_pixels` on its longer side, however
-/// large it is shown.
-fn fallback_png(image : @library.Image) -> Bytes? {
+/// The pixels per inch of the slide that the PNG gets where the image is
+/// shown: a 4K screen shows a 13.33 in wide slide at 288 ppi, and this
+/// leaves room to zoom.
+let fallback_ppi : Double = 384.0
+
+///|
+/// The pixels on the longer side of the PNG for an image whose longer side
+/// is `shown` points on the slide where it is largest: `fallback_pixels`
+/// when that is unknown.
+fn fallback_side(shown : Double?) -> Double {
+  match shown {
+    Some(shown) if shown > 0.0 =>
+      @cmp.minimum(
+        fallback_pixels,
+        @cmp.maximum(1.0, shown / 72.0 * fallback_ppi),
+      )
+    _ => fallback_pixels
+  }
+}
+
+///|
+/// The image rendered with `fallback_side(shown)` pixels on its longer
+/// side.
+fn fallback_png(image : @library.Image, shown : Double?) -> Bytes? {
   let (w, h) = (image.width(), image.height())
   guard w > 0.0 && h > 0.0 else { return None }
-  let ppi = fallback_pixels / @cmp.maximum(w, h) * 72.0
+  let ppi = fallback_side(shown) / @cmp.maximum(w, h) * 72.0
   let size = @library.Axes::new(@library.Abs::pt(w), @library.Abs::pt(h))
   let frame = @library.Frame::hard(size)
   frame.push(
