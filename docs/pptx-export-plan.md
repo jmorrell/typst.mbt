@@ -816,9 +816,12 @@ XML.
     not carry into the next. It is clamped at 0. In a list whose items
     Typst pitches 14.39pt apart, every few items get 1pt before them.
 - **Run properties.**
-  - The face is named by its legacy family (name ID 1) plus `b`/`i`. Static
-    weights other than regular and bold have their own legacy family (e.g.
-    "Inter SemiBold"), so they keep their weight. A variable font's `wght`
+  - The face is named by its legacy family (name ID 1) plus `b`/`i`. A
+    static face with a separate legacy family (e.g. "Inter SemiBold")
+    keeps its own bold flag. Where the legacy family matches Typst's
+    family, a weight of 600 or more with “bold” in the subfamily name
+    also sets `b` (PingFang SC Semibold).
+    A variable font's `wght`
     of 600 or more counts as bold; other weights warn.
   - A run that names its typeface (not a theme font) gives each slot's
     font the hints a viewer may pick a substitute by where it is not
