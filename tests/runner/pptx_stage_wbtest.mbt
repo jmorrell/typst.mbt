@@ -79,6 +79,25 @@ test "the export of plain documents passes" {
 }
 
 ///|
+test "only wholly clipped text is absent from the reopened package" {
+  inspect(
+    pptx_case(
+      (
+        #|#block(width: 50pt, height: 30pt, clip: true)[
+        #|  #place(top + left, box(width: 150pt)[Partly visible text])
+        #|  #place(top + left, dy: 50pt)[#text(stroke: 0.5pt + black)[Hidden]]
+        #|  #place(top + left, dx: 60pt, box(width: 50pt, height: 30pt, clip: true)[
+        #|    #place(top + left, dx: -30pt, box(width: 100pt)[Disjoint])
+        #|  ])
+        #|]
+        #|Outside
+      ),
+    ),
+    content="ok\n",
+  )
+}
+
+///|
 test "numbers PowerPoint draws count as the page's" {
   inspect(
     pptx_case(

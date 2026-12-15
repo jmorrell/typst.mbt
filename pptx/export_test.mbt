@@ -345,6 +345,83 @@ fn text_body_xml(xml : String, name : String) -> String {
 }
 
 ///|
+test "text outside nested clips is omitted in the clip's coordinates" {
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#set page(width: 420pt, height: 320pt, margin: 40pt)
+      #|#rotate(25deg, origin: top + left, block(width: 180pt, height: 40pt, clip: true)[
+      #|  #place(top + left, dy: 8pt)[Visible]
+      #|  #place(top + left, dy: 55pt, box(width: 110pt, height: 24pt, clip: true)[Hidden])
+      #|])
+      #|#block(height: 20pt, clip: true)[First \ #v(30pt) Second]
+      #|After
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  let xml = slide_xml(deck, 0)
+  for shown in ["Visible", "First", "After"] {
+    assert_true(xml.contains(shown))
+  }
+  for hidden in ["Hidden", "Second"] {
+    assert_false(xml.contains(hidden))
+  }
+  debug_inspect(warnings, content="[]")
+}
+
+///|
+test "disjoint clips, stroked words and their spaces leave no stray runs" {
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#block(width: 40pt, height: 40pt, clip: true)[
+      #|  #place(top + left, dx: 50pt, box(width: 40pt, height: 40pt, clip: true)[
+      #|    #place(top + left, dx: -20pt, box(width: 90pt)[Invisible])
+      #|  ])
+      #|  #place(top + left, dy: 60pt, box(width: 140pt)[*Hidden* *Text*])
+      #|  #place(top + left, dy: 80pt)[#text(stroke: 0.5pt + black)[Ink]]
+      #|]
+      #|#block(width: 0pt, height: 0pt, clip: true)[Empty]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  assert_false(slide_xml(deck, 0).contains("<a:t>"))
+  debug_inspect(warnings, content="[]")
+}
+
+///|
+test "a rounded corner can clip a run inside the rectangle" {
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#block(width: 100pt, height: 100pt, radius: 50pt, clip: true)[
+      #|  #place(top + left)[x]
+      #|]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  assert_true(slide_xml(deck, 0).contains("<a:t>x</a:t>"))
+  debug_inspect(warnings, content="[\"PowerPoint does not clip text\"]")
+}
+
+///|
+test "a partial clip keeps editable text and reports it once, also in strict mode" {
+  let markup =
+    #|#let cut = block(width: 30pt, height: 40pt, clip: true)[
+    #|  #place(top + left, box(width: 140pt)[Overlapping])
+    #|]
+    #|#cut
+    #|#cut
+  let (deck, warnings, _) = export_markup(markup)
+  guard deck is Some(deck) else { fail("no deck") }
+  assert_true(slide_xml(deck, 0).contains("Overlapping"))
+  debug_inspect(warnings, content="[\"PowerPoint does not clip text\"]")
+  let (strict, _, errors) = export_markup(
+    markup,
+    options=@pptx.PptxOptions::new(strict=true),
+  )
+  assert_true(strict is None)
+  assert_eq(errors, warnings)
+}
+
+///|
 test "text becomes text boxes that PowerPoint can edit" {
   let (deck, warnings, _) = export_markup(
     (

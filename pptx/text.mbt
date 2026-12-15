@@ -914,7 +914,9 @@ fn Collector::walk(
     self.note_drawn(child, ctx)
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
-        let item = self.item(text, pos, region, order, ctx)
+        guard self.item(text, pos, region, order, ctx) is Some(item) else {
+          continue
+        }
         self.draw(item)
         // Text outside paragraphs goes on while it stays in the frame it
         // started in (an inline box is in it, another block is not), or
@@ -1437,7 +1439,9 @@ fn Collector::gather(self : Collector, block : Block, ctx : Context) -> Unit {
     self.note_drawn(child, ctx)
     match child {
       Leaf({ item: Text(text), pos, region, order, }) => {
-        let item = self.item(text, pos, region, order, ctx)
+        guard self.item(text, pos, region, order, ctx) is Some(item) else {
+          continue
+        }
         self.draw(item)
         self.add(item)
       }
@@ -1898,7 +1902,99 @@ fn first_fill(block : Block) -> @library.Paint? {
 }
 
 ///|
-/// A text item in box space.
+/// The bounds in run coordinates, allowing for the stroke's joins.
+/// A separate space between styled words can still carry an underline.
+fn text_ink(text : @library.TextItem) -> Array[@library.CurveItem] {
+  let bbox = text.bbox()
+  guard bbox.min.is_finite() && bbox.max.is_finite() else {
+    return box_path(0.0, 0.0, text.width().to_pt(), 0.0, 0.0)
+  }
+  let pad = match text.stroke {
+    Some(s) =>
+      s.thickness.to_pt().abs() * @cmp.maximum(1.0, s.miter_limit.get()) / 2.0
+    None => 0.0
+  }
+  // TextItem::bbox flips the glyphs' y axis.
+  box_path(
+    bbox.min.x.to_pt() - pad,
+    bbox.max.y.to_pt() - pad,
+    bbox.max.x.to_pt() + pad,
+    bbox.min.y.to_pt() + pad,
+    0.0,
+  )
+}
+
+///|
+/// Test the run's ink in each clipping frame's own coordinates, even
+/// when the frame and text turn together. Do no glyph work without a clip.
+/// Keep partially visible runs editable and warn, as for shapes. A math
+/// run belongs to the whole equation and cannot be dropped separately.
+fn Collector::visible_text(
+  self : Collector,
+  text : @library.TextItem,
+  pos : @library.Point,
+  region : Region,
+  span : @syntax.Span,
+  equation : Bool,
+) -> Bool {
+  let mut next = Some(region)
+  let mut visible = None
+  let mut partial = false
+  while next is Some(r) {
+    next = r.parent
+    guard r.clip is Some(clip) else { continue }
+    let to_slide = Affine::of_item(r, @library.Point::zero(), self.fit)
+    guard to_slide.invert() is Some(inverse) else { continue }
+    let (from, bounds) = match visible {
+      Some(piece) => piece
+      None => (Affine::of_item(region, pos, self.fit), text_ink(text))
+    }
+    let (left, top, right, bottom) = inverse.after(from).bounds(bounds)
+    let (x0, y0, x1, y1) = path_bounds(clip.items())
+    if !equation &&
+      (
+        x0 >= x1 ||
+        y0 >= y1 ||
+        right < x0 ||
+        left > x1 ||
+        bottom < y0 ||
+        top > y1
+      ) {
+      return false
+    }
+    let outline = curve_outline(clip.items())
+    if !outline.holds(left, top, 0.5) ||
+      !outline.holds(left, bottom, 0.5) ||
+      !outline.holds(right, top, 0.5) ||
+      !outline.holds(right, bottom, 0.5) {
+      partial = true
+    }
+    // Only the surviving part can reach the next clip.
+    visible = Some(
+      (
+        to_slide,
+        box_path(
+          @cmp.maximum(left, x0),
+          @cmp.maximum(top, y0),
+          @cmp.minimum(right, x1),
+          @cmp.minimum(bottom, y1),
+          0.0,
+        ),
+      ),
+    )
+  }
+  if partial {
+    self.warnings.once(
+      span,
+      "PowerPoint does not clip text",
+      hint="text that reaches past the frame that clips it is drawn whole",
+    )
+  }
+  true
+}
+
+///|
+/// A text item in box space, unless its clips hide it.
 fn Collector::item(
   self : Collector,
   text : @library.TextItem,
@@ -1906,11 +2002,14 @@ fn Collector::item(
   region : Region,
   order : Int32,
   ctx : Context,
-) -> Item {
+) -> Item? {
   let span = if !text.glyphs.is_empty() {
     text.glyphs[0].span
   } else {
     @syntax.Span::detached()
+  }
+  guard self.visible_text(text, pos, region, span, ctx.equation != 0) else {
+    return None
   }
   let ts = region.ts
   let (sx, ky, kx, sy) = (ts.sx.get(), ts.ky.get(), ts.kx.get(), ts.sy.get())
@@ -1966,7 +2065,7 @@ fn Collector::item(
     Some(stroke) => self.underline_of(text, stroke, scale, span)
     None => (None, None)
   }
-  {
+  Some({
     text: text.text,
     face,
     size: text.size.to_pt() * scale,
@@ -1993,7 +2092,7 @@ fn Collector::item(
     offset: self.levels.get(order).unwrap_or((0, -1)).1,
     underline_color,
     underline_width,
-  }
+  })
 }
 
 ///|
