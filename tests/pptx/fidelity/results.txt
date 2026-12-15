@@ -1,6 +1,8 @@
 # Written by scripts/pptx_powerpoint.sh --update; one line per page:
 # <fixture> p<page> pass|differ bands <typst>/<powerpoint> y <worst>pt x <worst>pt
 #   [y-over <bands>] [x-over <bands>] [unmatched <bands>]
+columns p1 pass bands 11/11 y 0.2pt x 0.6pt
+columns p2 pass bands 3/3 y 0.4pt x 0.6pt
 equations p1 differ bands 6/7 y 2.2pt x 6.2pt y-over 2 x-over 4 unmatched 1
 equations p2 differ bands 3/3 y 0.9pt x 3.4pt x-over 1
 equations p3 differ bands 3/3 y 0.1pt x 0.5pt unmatched 4

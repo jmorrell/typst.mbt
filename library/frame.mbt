@@ -840,6 +840,21 @@ pub(all) enum Mark {
   /// rule replaced it). It comes before the item's `OwnText` mark, if any.
   /// `Frame::hide` drops it with its text.
   Underline(FixedStroke)
+  /// The next item of the frame is text that layout reordered at this bidi
+  /// embedding level, which is not 0 (`ShapedText::build`), and whose text
+  /// starts at this byte offset of its paragraph's. Right to left where
+  /// the level is odd: as the paragraph's direction, a span in another
+  /// (`text(lang:)`, `dir`) or the Unicode bidi algorithm resolved it (a
+  /// number in Arabic text in English is at 2), which a neutral character
+  /// alone (a bracket at the edge of such a span) does not tell. A line's
+  /// trailing whitespace is at the paragraph's (rule L1), the level of the
+  /// line's run it is in (`collect_range`). A line's items are in logical
+  /// order, as layout sorts them (`commit`), each text's glyphs in visual
+  /// order: the offsets give the reading order of the items of
+  /// right-to-left texts drawn one after another. It comes after the
+  /// item's `Underline` mark and before its `OwnText` mark, if any.
+  /// `Frame::hide` drops it with its text.
+  BidiLevel(Int32, Int32)
 }
 
 ///|
@@ -866,13 +881,23 @@ pub(all) enum MarkKind {
   /// (`commit`): the items layout set on it, in order. A paragraph laid out
   /// in its line (an inline box's, a math text's) has lines of its own in
   /// it; a paragraph's first line has index 0. Then how far its baseline is
-  /// below its top, and the size of its text where it draws nothing (an
-  /// empty line, which is as tall as its text's edges).
-  Line(Int32, Abs, Abs?)
+  /// below its top, the size of its text where it draws nothing (an
+  /// empty line, which is as tall as its text's edges), and the
+  /// paragraph's direction (`ltr` or `rtl`), from its language or `dir`,
+  /// whatever text in other directions it holds, and whether a mandatory
+  /// break ends the line: a forced break (`linebreak`), a newline, or the
+  /// paragraph's end, not where the next word did not fit.
+  Line(Int32, Abs, Abs?, Dir, Bool)
   /// The items of a text that its baseline shift (`text(baseline:)`) moves
   /// down by this much (`ShapedText::build`, where it is not zero): what
   /// shaping moves (a mark over a letter) is in their positions too.
   Shift(Abs)
+  /// A column of a page or a `columns` element that layout sets in several
+  /// (`page_contents`), with its width: its items are laid out at that
+  /// width, from where its start is. Layout pushes a column's frame into
+  /// the frame of all its columns, which is as wide as all of them, and
+  /// inlines it there (the first always, the others while small).
+  Column(Abs)
 }
 
 ///|

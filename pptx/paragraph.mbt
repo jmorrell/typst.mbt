@@ -203,8 +203,9 @@ priv struct Paragraph {
   /// The list the paragraph is in.
   list : ListMark?
   /// The list item's label, in reading order, if the paragraph is the
-  /// item's first.
+  /// item's first, and whether its own paragraph is right to left.
   label : Array[Item]
+  label_rtl : Bool
   /// The paragraph's number, in a numbered list whose labels PowerPoint
   /// can number.
   numbered : Numbered?
@@ -342,7 +343,7 @@ fn inner_column(
       }
       // With the next word on it, punctuation at the line's end would not
       // hang: the line is as wide as all of its text.
-      if i + 1 < unit.lines.length() && can_break(unit.lines, i) {
+      if i + 1 < unit.lines.length() && opportunity(unit.lines, i) {
         let next = next_segment(unit, i)
         if unit.rtl {
           left_bound = @cmp.maximum(left_bound, line.x0 - next)
@@ -396,6 +397,9 @@ priv enum Column {
   Frame(Extent)
   /// The page's column, between margins that the page's paragraphs show.
   Page
+  /// A column of a page or a `columns` element, inside an inset that its
+  /// paragraphs show.
+  InColumn(InColumn)
   /// The extent of the paragraph's lines.
   Lines
 }
@@ -419,6 +423,7 @@ fn assign_columns(
   size : @library.Size,
   fit : PageFit,
   slots : Array[CellSlot],
+  laid : Array[LaidColumn?],
 ) -> Unit {
   let frames = []
   let page_left = fit.dx
@@ -451,11 +456,16 @@ fn assign_columns(
       }
       (None, _) => Lines
       (Some(_), _) if unit.hug => Lines
-      (Some((_, angle)), Some(cell)) =>
-        match cell_frame(frames, cell, root) {
-          Some(frame) =>
+      (Some((text, angle)), Some(cell)) =>
+        match
+          (cell_frame(frames, cell, root), laid_column(unit, laid, fit, angle)) {
+          // Columns laid out in the cell: text right in one has it.
+          (_, Some(column)) if column.laid.cell is Some(c) &&
+            physical_equal(c, cell) &&
+            physical_equal(column.at, text) => InColumn(column)
+          (Some(frame), _) =>
             Frame(inset_column(of_cell(cell), column_of(frame, fit, angle)))
-          None => Lines
+          (None, _) => Lines
         }
       (Some((frame, angle)), None) =>
         match
@@ -465,8 +475,9 @@ fn assign_columns(
             angle,
             { left: page_left, right: page_right, },
             fit,
+            laid_column(unit, laid, fit, angle),
           ) {
-          Page if unit.container.kind is Placed => Lines
+          Page | InColumn(_) if unit.container.kind is Placed => Lines
           column => column
         }
     }
@@ -478,10 +489,34 @@ fn assign_columns(
     }
   }
   let page = page_column(on_page, size, fit)
+  // Each column of a page or a `columns` element, inside the inset that
+  // the paragraphs in it show, as the page's.
+  let in_columns : Array[(LaidColumn, Extent)] = []
+  for i in 0..<units.length() {
+    guard columns[i] is InColumn(column) &&
+      !in_columns.iter().any(c => physical_equal(c.0, column.laid)) else {
+      continue
+    }
+    let inside = []
+    for j, other in units {
+      if columns[j] is InColumn(c) && physical_equal(c.laid, column.laid) {
+        inside.push(other)
+      }
+    }
+    in_columns.push((column.laid, inset_column(inside, column.extent)))
+  }
   for i, unit in units {
     let (column, framed) = match columns[i] {
       Frame(column) => (column, true)
       Page => (page, true)
+      InColumn(column) => {
+        // Every column a paragraph settled in has its inset (above).
+        let found = in_columns
+          .iter()
+          .find_first(c => physical_equal(c.0, column.laid))
+        guard! found is Some((_, extent))
+        (extent, true)
+      }
       Lines =>
         match unit.cell {
           Some(cell) if !unit.hug =>
@@ -500,6 +535,54 @@ fn assign_columns(
     unit.column = column
     unit.framed = framed
   }
+}
+
+///|
+/// A column of a page or a `columns` element that layout set text in
+/// (`LaidColumn`), in the box space of text turned by `angle`, and the
+/// frame layout inlined it into, which is as wide as all the columns.
+priv struct InColumn {
+  laid : LaidColumn
+  extent : Extent
+  at : Region
+}
+
+///|
+/// The column of a page or a `columns` element that layout set all of a
+/// paragraph's text in, if it is one.
+fn laid_column(
+  unit : TextUnit,
+  laid : Array[LaidColumn?],
+  fit : PageFit,
+  angle : Double,
+) -> InColumn? {
+  let text = unit.items.filter(i => i.ctx.equation == 0 || i.ctx.display)
+  guard text is [first, ..] &&
+    laid.get(first.order) is Some(Some(column)) &&
+    text
+    .iter()
+    .all(item => {
+      laid.get(item.order) is Some(Some(c)) && physical_equal(c, column)
+    }) else {
+    return None
+  }
+  let (a, _) = to_box(
+    column.region,
+    @library.Point::with_x(column.x),
+    fit,
+    angle,
+  )
+  let (b, _) = to_box(
+    column.region,
+    @library.Point::with_x(column.x + column.width),
+    fit,
+    angle,
+  )
+  Some({
+    laid: column,
+    extent: { left: @cmp.minimum(a, b), right: @cmp.maximum(a, b), },
+    at: column.region.frame(),
+  })
 }
 
 ///|
@@ -705,9 +788,15 @@ fn settle(
   angle : Double,
   page : Extent,
   fit : PageFit,
+  laid_in : InColumn?,
 ) -> Column {
   let mut region = frame
   while !region.page {
+    // Layout inlines a column of a page or a `columns` element into a
+    // frame around all of them: there, the text's frame is the column.
+    if laid_in is Some(c) && physical_equal(region, c.at) {
+      return InColumn(c)
+    }
     let inside = units.filter(unit => {
       !unit.hug &&
       unit.cell is None &&
@@ -726,11 +815,18 @@ fn settle(
       return Frame(column)
     }
     let outer = parent.frame()
-    let wider = if outer.page { page } else { column_of(outer, fit, angle) }
+    let wider = match laid_in {
+      Some(c) if physical_equal(outer, c.at) => c.extent
+      _ if outer.page => page
+      _ => column_of(outer, fit, angle)
+    }
     guard keeps_breaks(inside, wider) else { return Frame(column) }
     region = outer
   }
-  Page
+  match laid_in {
+    Some(c) if c.at.page => InColumn(c)
+    _ => Page
+  }
 }
 
 ///|
@@ -765,8 +861,8 @@ fn hugs(units : Array[TextUnit], column : Extent) -> Bool {
 
 ///|
 /// Whether every line that the paragraphs break where PowerPoint could
-/// break too (`can_break`) would still break there in a column as wide as
-/// `column`.
+/// break too (`opportunity`, a mandatory break too) would still break
+/// there in a column as wide as `column`.
 fn keeps_breaks(units : Array[TextUnit], column : Extent) -> Bool {
   let width = column.width()
   units
@@ -776,7 +872,7 @@ fn keeps_breaks(units : Array[TextUnit], column : Extent) -> Bool {
     (0)
     .until(lines.length() - 1)
     .all(i => {
-      !can_break(lines, i) ||
+      !opportunity(lines, i) ||
       lines[i].x1 - lines[i].x0 + next_segment(unit, i) >
       width - position_tolerance
     })
@@ -901,7 +997,8 @@ fn analyse(
   let ends = extents.map(end_of)
   let shown = lines.mapi((i, line) => {
     line.shows_break() &&
-    !(i + 1 < lines.length() && rows_apart(line, next_start(lines, i + 1)))
+    !(i + 1 < lines.length() &&
+    (rows_apart(line, next_start(lines, i + 1)) || mandatory_break(lines, i)))
   })
   let stretched = lines[:n - 1].iter().any(Line::stretched)
   let centred = if lines[0].items[0].ctx.display {
@@ -1068,8 +1165,35 @@ fn analyse(
   let forced = Array::make(@cmp.maximum(n - 1, 0), false)
   // Whether PowerPoint breaks the line before this one itself.
   let mut soft_before = false
+  // PowerPoint sets what is at the ends of text read in another direction
+  // than its paragraph's (punctuation, brackets) by the paragraph's; marks
+  // of the text's direction (LRM, RLM) around each span of such lines keep
+  // it as Typst sets it. PowerPoint 16.115 shows an embedding's controls
+  // (LRE, RLE, PDF) as glyphs, and does not embed. The span's mark.
+  let mut open : Char? = None
   for i, line in lines {
+    mark_runs(line, lines.get(i + 1))
+    let mark = if line.reads_rtl { '\u{200F}' } else { '\u{200E}' }
+    // A span ends at a forced break and at the paragraph's end, and where
+    // the direction changes; it opens again after a break.
+    if open is Some(m) &&
+      (
+        line.reads_rtl == rtl ||
+        m != mark ||
+        pieces.last() is Some(LineBreak(_))
+      ) {
+      close_mark(pieces, m)
+      open = None
+    }
+    // The span's first line opens it before its first text, after the
+    // space that sets the line in; not in a display equation, which is a
+    // paragraph's one piece.
+    let mut opens = !display && line.reads_rtl != rtl && open is None
     let spaced = line.spaced()
+    // Where each item's text is in the paragraph's, for `settle_order`.
+    let line_from = piece_chars(pieces)
+    let placed : Array[(Int32, Int32, Int32, Int32)] = []
+    let adjacent = line.adjacent()
     // The copies of a `repeat` keep the pitch Typst set them at: the room
     // after a copy is the letter spacing of its last character (`Fill`).
     let fills = line.fills()
@@ -1095,24 +1219,54 @@ fn analyse(
         text = text.trim_end(chars=" ").to_owned()
       }
       // A space for a gap takes none of the decorations around it, and
-      // the link of the text on both sides.
+      // the link of the text on both sides. It is in a right-to-left
+      // language where Typst reads the two right to left, else in a
+      // left-to-right one (`settle_order`).
       let gap_style = (before : Item?) => {
-        ..run_style(item),
-        tracking: 0.0,
-        baseline: 0,
-        underline: false,
-        underline_color: None,
-        underline_width: None,
-        strike: false,
-        highlight: None,
-        link: match before {
-          Some(before) if before.ctx.link == item.ctx.link => before.ctx.link
-          _ => None
-        },
+        let lang = match before {
+          Some(before) if item.lang_rtl || before.lang_rtl =>
+            if before.x > item.x {
+              if item.lang_rtl {
+                item.lang
+              } else {
+                before.lang
+              }
+            } else {
+              "en"
+            }
+          _ => run_lang(item)
+        }
+        {
+          ..run_style(item),
+          lang,
+          tracking: 0.0,
+          baseline: 0,
+          underline: false,
+          underline_color: None,
+          underline_width: None,
+          strike: false,
+          highlight: None,
+          link: match before {
+            Some(before) if before.ctx.link == item.ctx.link => before.ctx.link
+            _ => None
+          },
+        }
       }
-      if j > 0 && !line.logical[j - 1].ctx.label {
-        let before = line.logical[j - 1]
-        match image_gap(unit.holes, line, before, item) {
+      // Items that show nothing (a ligature's empty mark) are between no
+      // others (`Line::spaced`).
+      let empty = (item : Item) => item.text.is_empty() && item.width == 0.0
+      let mut b = j - 1
+      while b >= 0 && empty(line.logical[b]) {
+        b -= 1
+      }
+      if !empty(item) && b >= 0 && !line.logical[b].ctx.label {
+        let before = line.logical[b]
+        // Measured where the two are next to each other.
+        let image = match adjacent(before, item) {
+          Some((_, l, r)) => image_gap(unit.holes, line, l, r)
+          None => None
+        }
+        match image {
           Some(width) =>
             push_run(
               pieces,
@@ -1202,6 +1356,17 @@ fn analyse(
         Some({ room, .. }) => room
         None => style.tracking
       }
+      // After the spaces that start the line (a space after a shape).
+      if opens && text.iter().any(c => c != ' ' && c != '\u{A0}') {
+        let style = match equation {
+          Some(_) => math_style(unit, item, sized(item))
+          None => style
+        }
+        pieces.push(Run(mark.to_string(), mark_style(style)))
+        open = Some(mark)
+        opens = false
+      }
+      let item_from = piece_chars(pieces)
       match equation {
         Some(equation) => {
           equation.placed = true
@@ -1247,6 +1412,21 @@ fn analyse(
           }
         }
       }
+      let item_to = piece_chars(pieces)
+      if item_to > item_from {
+        let rank = line.items
+          .search_by(x => physical_equal(x, item))
+          .unwrap_or(j)
+        placed.push((item_from, item_to, rank, item.level))
+      }
+    }
+    if !display &&
+      (
+        rtl ||
+        line.reads_rtl ||
+        line.logical.iter().any(item => item.level % 2 == 1)
+      ) {
+      settle_order(pieces, rtl, line_from, placed)
     }
     guard i < n - 1 else { break }
     // PowerPoint breaks an equation's lines itself, where the box wraps.
@@ -1280,7 +1460,7 @@ fn analyse(
           size
         },
       }
-      push_break(pieces, at(math[i].largest))
+      push_break(pieces, at(math[i].largest), hyphen=!mandatory_break(lines, i))
       for _ in 1..<spans[i] {
         push_break(pieces, at(empties[i]))
       }
@@ -1313,8 +1493,12 @@ fn analyse(
       slack = @cmp.minimum(slack, next - available)
     } else {
       forced[i] = true
-      push_break(pieces, last)
+      // Typst shows no soft hyphen at a mandatory break.
+      push_break(pieces, last, hyphen=!mandatory_break(lines, i))
     }
+  }
+  if open is Some(m) {
+    close_mark(pieces, m)
   }
   let count = if rows is [] {
     spans.fold(init=1, (sum, k) => sum + k)
@@ -1414,6 +1598,7 @@ fn analyse(
     artifact: unit.artifact,
     list: unit.list,
     label: lines[0].logical.filter(i => i.ctx.label),
+    label_rtl: lines[0].label_rtl,
     numbered: None,
     drawn: Drawn::of(unit.items),
     surface: None,
@@ -1557,11 +1742,61 @@ fn next_start(lines : Array[Line], i : Int32) -> ArrayView[Item] {
 }
 
 ///|
-/// Whether PowerPoint could break after line `i` where Typst did: the
-/// text shows the break, or has a break opportunity there.
-fn can_break(lines : Array[Line], i : Int32) -> Bool {
+/// Whether the text could break after line `i` by itself, by a mandatory
+/// break or not: it shows the break, or has a break opportunity there. A
+/// box is as narrow as such a break needs, so its text keeps its box where
+/// a mandatory break forces the break too.
+fn opportunity(lines : Array[Line], i : Int32) -> Bool {
   let next = next_start(lines, i + 1)
-  !rows_apart(lines[i], next) && (lines[i].shows_break() || breakable(lines, i))
+  !rows_apart(lines[i], next) &&
+  (lines[i].shows_break() || breaks_by_text(lines, i))
+}
+
+///|
+/// Whether layout broke line `i` of a paragraph by a mandatory break (a
+/// forced break, a newline or its paragraph's end, `MarkedLine::mandatory`): PowerPoint must
+/// break there too, though the next word would not have fitted either, or
+/// the text shows a break opportunity, and never wrap elsewhere instead.
+fn mandatory_break(lines : Array[Line], i : Int32) -> Bool {
+  // From the paragraph line its last item is on (an inline box's that
+  // breaks, after text before the box) to the next line's: a break inside
+  // the paragraph they share at the first level they differ, or the end of
+  // the line's paragraph where the next is another's (a stack's next
+  // child, a display equation, which is on none), or the start of a
+  // paragraph inside the one it ends on (a stack's child after a display
+  // equation). Lines read in their order: in right-to-left text, the end
+  // of a line is its left. A paragraph that goes on from the line to the
+  // next tells first, the deepest (a box that wraps beside another box
+  // whose paragraph ends, a number read after it).
+  let (above, below) = (lines[i].read_marked, lines[i + 1].read_marked)
+  let mut deepest : (Int32, Bool)? = None
+  for a in above {
+    for k, la in a {
+      let goes_on = below
+        .iter()
+        .any(b => {
+          b.get(k) is Some(lb) && lb.par == la.par && lb.index == la.index + 1
+        })
+      if goes_on && !(deepest is Some((d, _)) && d >= k) {
+        deepest = Some((k, la.mandatory))
+      }
+    }
+  }
+  if deepest is Some((_, mandatory)) {
+    return mandatory
+  }
+  let a = above.last().unwrap_or([])
+  let b = below.get(0).unwrap_or([])
+  for k in 0..<a.length() {
+    match b.get(k) {
+      Some(lb) if lb.par == a[k].par =>
+        if lb.id != a[k].id {
+          return lb.index > a[k].index && a[k].mandatory
+        }
+      _ => return a[k].mandatory
+    }
+  }
+  b.get(a.length()) is Some(inner) && inner.index == 0
 }
 
 ///|
@@ -1581,6 +1816,13 @@ fn rows_apart(line : Line, next : ArrayView[Item]) -> Bool {
 /// Typst was told to break; a display equation's rows are lines of their
 /// own.
 fn breakable(lines : Array[Line], i : Int32) -> Bool {
+  !mandatory_break(lines, i) && breaks_by_text(lines, i)
+}
+
+///|
+/// Whether the text has a break opportunity after line `i`, by a mandatory
+/// break or not (`breakable`).
+fn breaks_by_text(lines : Array[Line], i : Int32) -> Bool {
   let line = lines[i]
   let next = next_start(lines, i + 1)
   guard next is [first, ..] else { return false }
@@ -1788,6 +2030,93 @@ fn width_before(item : Item, end : Int32) -> Double {
 }
 
 ///|
+/// The language of an item's run. PowerPoint sets a run in a right-to-left
+/// language as one right-to-left unit (`settle_order`), so text that layout
+/// set left to right in one (Latin words and numbers in Arabic) takes a
+/// left-to-right language, as PowerPoint gives text typed so: else its
+/// runs (a word in bold) would read right to left one after the other.
+fn run_lang(item : Item) -> String {
+  if item.ltr_run {
+    "en"
+  } else {
+    item.lang
+  }
+}
+
+///|
+/// Which items of a line take a left-to-right language (`run_lang`): those
+/// with no right-to-left letters that layout set left to right in a
+/// right-to-left language, at the paragraph's level in a left-to-right
+/// one: PowerPoint has no other level than the paragraph's for a letter
+/// of that direction, but sets a run in a right-to-left language as a
+/// unit, right to left, and its letters left to right in it. A space or punctuation that layout set right to
+/// left keeps its language and so is a right-to-left unit of its own: in
+/// a run with the words before it, PowerPoint would set it at their level
+/// (a space after an English word before Arabic on the word's other side).
+/// The spaces that end a line are at the paragraph's level (rule L1), but
+/// not where PowerPoint breaks the line otherwise: they are left to right
+/// between left-to-right text before them and on the next line (its first
+/// letters or digits).
+fn mark_runs(line : Line, next : Line?) -> Unit {
+  let blank = (item : Item) => {
+    item.text.iter().all(c => @bidi.bidi_class(c) is (WS | BN | S))
+  }
+  let mut end = line.logical.length()
+  while end > 0 && blank(line.logical[end - 1]) {
+    end -= 1
+  }
+  for k, item in line.logical {
+    item.ltr_run = if k >= end && k > 0 {
+      // Between the text before it and the next line's, as it is where
+      // PowerPoint wraps elsewhere.
+      let before = line.logical[k - 1]
+      let after = match
+        next.bind(next => {
+          next.logical
+          .iter()
+          .find_first(first => {
+            first.text
+            .iter()
+            .any(c => @bidi.bidi_class(c) is (L | R | AL | EN | AN))
+          })
+        }) {
+        Some(first) =>
+          !first.lang_rtl ||
+          (
+            first.text.iter().any(c => @bidi.bidi_class(c) is (L | EN)) &&
+            !first.text.iter().any(c => @bidi.bidi_class(c) is (R | AL))
+          )
+        None => true
+      }
+      // Left to right before it as Typst reads it: digits after an Arabic
+      // word are Arabic numbers (rule W2), after a Latin one Latin (W7).
+      let left = {
+        let mut found : Bool? = None
+        for j = k - 1; j >= 0 && found is None; j = j - 1 {
+          let text = line.logical[j].text
+          for c in text.rev_iter() {
+            match @bidi.bidi_class(c) {
+              L => found = Some(true)
+              R | AL | AN => found = Some(false)
+              _ => ()
+            }
+            if found is Some(_) {
+              break
+            }
+          }
+        }
+        found.unwrap_or(!line.reads_rtl)
+      }
+      item.lang_rtl && (before.ltr_run || !before.lang_rtl) && left && after
+    } else {
+      item.lang_rtl &&
+      (if line.reads_rtl { item.level % 2 == 0 } else { item.level == 0 }) &&
+      !item.text.iter().any(c => @bidi.bidi_class(c) is (R | AL))
+    }
+  }
+}
+
+///|
 fn run_style(item : Item) -> RunStyle {
   {
     font: item.face.family,
@@ -1796,7 +2125,7 @@ fn run_style(item : Item) -> RunStyle {
     bold: item.face.bold,
     italic: item.face.italic,
     color: item.color,
-    lang: item.lang,
+    lang: run_lang(item),
     // In hundredths of a point, as DrawingML has it.
     tracking: (item.tracking.unwrap_or(0.0) *
     item.source.size.to_pt() *
@@ -1822,35 +2151,539 @@ fn run_style(item : Item) -> RunStyle {
 fn push_run(pieces : Array[Piece], text : String, style : RunStyle) -> Unit {
   guard text != "" else { return }
   match pieces.last() {
-    Some(Run(prev, prev_style)) if prev_style == style =>
-      pieces[pieces.length() - 1] = Run(prev + text, style)
+    Some(Run(prev, prev_style)) if prev_style == style &&
+      !is_mark(prev) &&
+      !is_mark(text) => pieces[pieces.length() - 1] = Run(prev + text, style)
     _ => pieces.push(Run(text, style))
   }
 }
 
 ///|
+/// The most options for marks (four a place) on a line for which
+/// `settle_order` tries two marks at once.
+let pair_options = 48
+
+///|
+/// The characters of pieces as PowerPoint reads them (`settle_order`): an
+/// equation is one neutral object, a line break a line separator.
+fn piece_text(piece : Piece) -> String {
+  match piece {
+    Run(text, _) => text
+    LineBreak(_) => "\u{2028}"
+    Math(_, _) => "\u{FFFC}"
+  }
+}
+
+///|
+/// The number of characters (code points) of pieces' text.
+fn piece_chars(pieces : Array[Piece]) -> Int32 {
+  pieces.iter().fold(init=0, (n, piece) => n + piece_text(piece).iter().count())
+}
+
+///|
+/// Whether a run's language tag (`ar`, `he-IL`) is of a language written
+/// right to left.
+fn rtl_language(tag : String) -> Bool {
+  let primary = match tag.find("-") {
+    Some(i) => tag.exact_view(start=0, end=i).to_owned()
+    None => tag
+  }
+  @library.Lang(primary).dir() is RTL
+}
+
+///|
+/// The order of marks in a line's text: by place, a mark at the end of the
+/// run before a place first (`settle_order`).
+fn mark_order(mark : (Int32, Char, Bool)) -> (Int32, Int32) {
+  (mark.0, if mark.2 { 1 } else { 0 })
+}
+
+///|
+/// How PowerPoint reads a piece of a line (`settle_order`).
+priv enum RunKind {
+  Ltr
+  Rtl
+  Atom
+  Other
+}
+
+///|
+/// Directional marks (LRM, RLM) in a line's text where PowerPoint would
+/// draw its items in another order than Typst. Each of `items` is the
+/// characters of one item's text in the pieces', from `from` on, its place
+/// from the left in Typst's line and its bidi level there. Marks go where
+/// they bring the most items to Typst's order, as long as they do: layout
+/// reads an inline box as one neutral character, which
+/// PowerPoint cannot know (two English buttons in Arabic would else be one
+/// run with each one's text on the other's background).
+///
+/// PowerPoint 16 has no embedding levels. It reads a run of letters or
+/// digits in a right-to-left language as one strong character, of the
+/// direction of its first letter (or right to left), set right to left in
+/// itself, which the digits after it do not see and a space or
+/// punctuation beside it takes as of its own run's language (a space after
+/// an English word before Arabic is the word's, set on its other side),
+/// and the characters of other runs as they are, with an equation as one
+/// neutral object (`run_lang`). A mark therefore goes into a run of the
+/// latter: after a word, or at the start or the end of the run. Items of neutrals only do not
+/// count: Typst may set a bracket in a run of the other direction,
+/// mirrored, where PowerPoint sets it outside, and an item is where its
+/// letters and digits are.
+fn settle_order(
+  pieces : Array[Piece],
+  rtl : Bool,
+  from : Int32,
+  items : Array[(Int32, Int32, Int32, Int32)],
+) -> Unit {
+  guard items.length() > 1 else { return }
+  let chars : Array[Char] = []
+  let is_strong = (c : Char) => @bidi.bidi_class(c) is (L | R | AL | EN | AN)
+  // Each piece's characters, whether it is a run of text and how PowerPoint
+  // reads it: `Ltr` and `Rtl` for runs in a language of that direction,
+  // `Atom` for such a run with letters or digits, `Other` for an equation
+  // or a line break.
+  let runs : Array[(Int32, Int32, Bool, RunKind)] = []
+  for piece in pieces {
+    let start = chars.length()
+    for c in piece_text(piece) {
+      chars.push(c)
+    }
+    let (text, kind) = match piece {
+      Run(_, style) if rtl_language(style.lang) =>
+        (
+          true,
+          if chars[start:].iter().any(is_strong) {
+            RunKind::Atom
+          } else {
+            Rtl
+          },
+        )
+      Run(_, _) => (true, Ltr)
+      _ => (false, Other)
+    }
+    runs.push((start, chars.length(), text, kind))
+  }
+  let level = if rtl { @bidi.Level::rtl() } else { @bidi.Level::ltr() }
+  let strong = items.map(item => chars[item.0:item.1].iter().any(is_strong))
+  // Each character's place inside its unit, from the left, if it is in one.
+  let inner = Array::make(chars.length(), 0)
+  for run in runs {
+    let (start, end, _, kind) = run
+    guard kind is Atom && end > from && end > start else { continue }
+    let text = String::from_array(chars[start:end].to_owned())
+    let info = @bidi.BidiInfo::new(text, Some(@bidi.Level::rtl()))
+    let levels = []
+    let mut byte = 0
+    for c in text {
+      levels.push(info.levels[byte])
+      byte += @bidi.utf8_char_len(c.to_int())
+    }
+    for v, logical in @bidi.BidiInfo::reorder_visual(levels[:]) {
+      inner[start + logical] = v
+    }
+  }
+  // The pairs of items PowerPoint draws in the other order than Typst,
+  // with marks at the given characters, each in the run of the character
+  // there (`true`) or of the one before.
+  let wrong = (marks : Array[(Int32, Char, Bool)]) => {
+    let text : Array[Char] = []
+    // How PowerPoint reads each character of the text: as its run's, or
+    // as a mark (`None`).
+    let kinds : Array[RunKind?] = []
+    // Each character's place in the text read, or its unit's.
+    let place_of = Array::make(chars.length(), -1)
+    for run in runs {
+      let (start, end, _, kind) = run
+      guard end > from && end > start else { continue }
+      if kind is Atom {
+        for k in start..<end {
+          place_of[k] = text.length()
+        }
+        // Of the direction of its first letter, its language's for digits.
+        let first = chars[start:end]
+          .iter()
+          .find_first(c => @bidi.bidi_class(c) is (L | R | AL))
+        text.push(
+          if first is Some(c) && @bidi.bidi_class(c) is L {
+            'a'
+          } else {
+            '\u{05D0}'
+          },
+        )
+        kinds.push(Some(Atom))
+        continue
+      }
+      for mark in marks {
+        if mark.0 == start && mark.2 {
+          text.push(mark.1)
+          kinds.push(None)
+        }
+      }
+      for k in start..<end {
+        for mark in marks {
+          if mark.0 == k && k > start {
+            text.push(mark.1)
+            kinds.push(None)
+          }
+        }
+        place_of[k] = text.length()
+        text.push(chars[k])
+        kinds.push(Some(kind))
+      }
+      for mark in marks {
+        if mark.0 == end && !mark.2 {
+          text.push(mark.1)
+          kinds.push(None)
+        }
+      }
+    }
+    // A unit is no letter to the digits after it: they take the direction
+    // of the letters before it (rules W2 and W7).
+    let seen : Array[Char] = text.copy()
+    // The text before rule W7: numbers join (W4, W5) before digits after
+    // letters take their direction.
+    let numbered : Array[Char] = text.copy()
+    let mut before : @bidi.BidiClass? = None
+    for k, c in text {
+      guard !(kinds[k] is Some(Atom)) else { continue }
+      match @bidi.bidi_class(c) {
+        L | R | AL as class => before = Some(class)
+        EN =>
+          match before {
+            Some(L) => seen[k] = 'a'
+            None if !rtl => seen[k] = 'a'
+            Some(AL) => {
+              seen[k] = '\u{0661}'
+              numbered[k] = '\u{0661}'
+            }
+            _ => ()
+          }
+        _ => ()
+      }
+    }
+    let info = @bidi.BidiInfo::new(String::from_array(seen), Some(level))
+    let levels = []
+    let mut byte = 0
+    for c in seen {
+      levels.push(info.levels[byte])
+      byte += @bidi.utf8_char_len(c.to_int())
+    }
+    // Spaces and punctuation between letters of one direction are in it,
+    // else in the paragraph's (rule N1), where numbers are right to left
+    // and a unit is in the direction of the neutral's run; but those of a
+    // run in a right-to-left language are right to left.
+    let is_number = (k : Int32) => {
+      k >= 0 &&
+      k < numbered.length() &&
+      @bidi.bidi_class(numbered[k]) is (EN | AN)
+    }
+    let joins = (k : Int32) => {
+      match @bidi.bidi_class(seen[k]) {
+        CS | ES => is_number(k - 1) && is_number(k + 1)
+        ET => {
+          let mut l = k
+          while l > 0 && @bidi.bidi_class(seen[l - 1]) is ET {
+            l -= 1
+          }
+          let mut r = k
+          while r + 1 < seen.length() && @bidi.bidi_class(seen[r + 1]) is ET {
+            r += 1
+          }
+          is_number(l - 1) || is_number(r + 1)
+        }
+        _ => false
+      }
+    }
+    let neutral = (k : Int32) => {
+      @bidi.bidi_class(seen[k]) is (WS | ON | CS | ES | ET | S) && !joins(k)
+    }
+    // The direction of a strong character (`true` right to left), as a
+    // neutral of the given kind sees it.
+    let side = (k : Int32, kind : RunKind) => {
+      if k < 0 || k >= seen.length() {
+        rtl
+      } else if kinds[k] is Some(Atom) {
+        !(kind is Ltr) && @bidi.bidi_class(seen[k]) is (R | AL)
+      } else {
+        !(@bidi.bidi_class(seen[k]) is L)
+      }
+    }
+    let mut k = 0
+    while k < seen.length() {
+      guard neutral(k) else {
+        k += 1
+        continue
+      }
+      let start = k
+      while k < seen.length() && neutral(k) {
+        k += 1
+      }
+      for n in start..<k {
+        guard kinds[n] is Some(kind) && !(@bidi.bidi_class(seen[n]) is NSM) else {
+          continue
+        }
+        // Beside no unit, as the bidi algorithm has it (paired brackets
+        // too, rule N0).
+        let beside = (start > 0 && kinds[start - 1] is Some(Atom)) ||
+          (k < kinds.length() && kinds[k] is Some(Atom))
+        guard kind is Rtl || beside else { continue }
+        let before = side(start - 1, kind)
+        let after = side(k, kind)
+        let dir = kind is Rtl || (if before == after { before } else { rtl })
+        levels[n] = match (dir, rtl) {
+          (false, false) => @bidi.Level::ltr()
+          (false, true) => @bidi.Level(2)
+          _ => @bidi.Level::rtl()
+        }
+      }
+    }
+    // The spaces that end the line are at the paragraph's level (rule L1).
+    let mut k = levels.length() - 1
+    while k >= 0 && @bidi.bidi_class(text[k]) is (WS | BN | S) {
+      levels[k] = level
+      k -= 1
+    }
+    let visual = @bidi.BidiInfo::reorder_visual(levels[:])
+    let place = Array::make(visual.length(), 0)
+    for v, logical in visual {
+      place[logical] = v
+    }
+    let left = items.map(item => {
+      let mut x = 1 << 30
+      for c in item.0..<item.1 {
+        if is_strong(chars[c]) && place_of[c] >= 0 {
+          x = x.min(place[place_of[c]] * 65536 + inner[c])
+        }
+      }
+      x
+    })
+    let mut count = 0
+    for a in 0..<items.length() {
+      for b in (a + 1)..<items.length() {
+        if strong[a] &&
+          strong[b] &&
+          (left[a] < left[b]) != (items[a].2 < items[b].2) {
+          count += 1
+        }
+      }
+    }
+    // An item's letters and digits read in its own direction too (a number
+    // before an English word in Arabic).
+    for k, item in items {
+      guard strong[k] else { continue }
+      let forward = item.3 % 2 == 0
+      let mut last : Int32? = None
+      for c in item.0..<item.1 {
+        guard is_strong(chars[c]) && place_of[c] >= 0 else { continue }
+        let x = place[place_of[c]] * 65536 + inner[c]
+        if last is Some(prev) && x != prev && (x > prev) != forward {
+          count += 1
+        }
+        last = Some(x)
+      }
+    }
+    count
+  }
+  let marks : Array[(Int32, Char, Bool)] = []
+  let mut now = wrong(marks)
+  guard now > 0 else { return }
+  // Where a mark can go: before an item's letters or digits, after them
+  // (before the spaces after them), and at either end of each run of the
+  // line, in a run that is no unit.
+  let places : Array[Int32] = []
+  for k, item in items {
+    // Also before the line's first: a number at the start of a
+    // right-to-left line.
+    if strong[k] && item.0 >= from {
+      places.push(item.0)
+    }
+    let mut end = item.1
+    while end > item.0 && !is_strong(chars[end - 1]) {
+      end -= 1
+    }
+    if end > item.0 && end < item.1 && !places.contains(end) {
+      places.push(end)
+    }
+  }
+  for run in runs {
+    if run.0 > from && run.0 < chars.length() && !places.contains(run.0) {
+      places.push(run.0)
+    }
+  }
+  let read = (target : Int32) => {
+    runs.search_by(run => run.0 <= target && target < run.1) is Some(p) &&
+    runs[p].3 is Ltr
+  }
+  let options : Array[(Int32, Char, Bool)] = []
+  for at in places {
+    for c in ['\u{200F}', '\u{200E}'] {
+      if read(at) {
+        options.push((at, c, true))
+      }
+      // Inside a run, both sides are one place.
+      let inside = runs.search_by(run => run.0 < at && at < run.1) is Some(_)
+      if read(at - 1) && at - 1 >= from && !(inside && read(at)) {
+        options.push((at, c, false))
+      }
+    }
+  }
+  let free = (option : (Int32, Char, Bool)) => {
+    !marks.iter().any(mark => mark.0 == option.0 && mark.2 == option.2)
+  }
+  let try_marks = (added : Array[(Int32, Char, Bool)]) => {
+    let tried = marks + added
+    tried.sort_by_key(mark_order)
+    wrong(tried)
+  }
+  while now > 0 {
+    let mut best : (Array[(Int32, Char, Bool)], Int32)? = None
+    for option in options {
+      guard free(option) else { continue }
+      let n = try_marks([option])
+      if n < now && (best is None || (best is Some((_, m)) && n < m)) {
+        best = Some(([option], n))
+      }
+    }
+    // Two marks can take what neither does alone. Only in a short line:
+    // each try reads the line.
+    if best is None && options.length() <= pair_options {
+      for a, first in options {
+        guard free(first) else { continue }
+        for second in options[a + 1:] {
+          guard free(second) && (second.0 != first.0 || second.2 != first.2) else {
+            continue
+          }
+          let n = try_marks([first, second])
+          if n < now && (best is None || (best is Some((_, m)) && n < m)) {
+            best = Some(([first, second], n))
+          }
+        }
+      }
+    }
+    guard best is Some((added, n)) else { break }
+    marks.append(added)
+    marks.sort_by_key(mark_order)
+    now = n
+  }
+  // Into the pieces, from the end, so that the places before stay.
+  marks.sort_by_key(mark_order)
+  for mark in marks.rev_iter() {
+    let (at, c, own) = mark
+    // The character whose run the mark goes into.
+    let target = if own { at } else { at - 1 }
+    guard runs.search_by(run => run.0 <= target && target < run.1) is Some(p) &&
+      pieces[p] is Run(text, run_style) else {
+      continue
+    }
+    let cut = text.offset_of_nth_char(at - runs[p].0).unwrap_or(text.length())
+    pieces[p] = Run(
+      text.exact_view(start=0, end=cut).to_owned() +
+      c.to_string() +
+      text.exact_view(start=cut, end=text.length()).to_owned(),
+      run_style,
+    )
+  }
+}
+
+///|
+/// The style of a directional mark in text of `style`: of its font and
+/// size, with nothing that would draw it or give it room (tracking, a
+/// link, decorations).
+fn mark_style(style : RunStyle) -> RunStyle {
+  {
+    ..style,
+    // In a right-to-left language, PowerPoint reads it as a unit of its own
+    // that the digits after it do not see (`settle_order`).
+    lang: if rtl_language(style.lang) {
+      "en"
+    } else {
+      style.lang
+    },
+    tracking: 0.0,
+    baseline: 0,
+    underline: false,
+    strike: false,
+    highlight: None,
+    link: None,
+  }
+}
+
+///|
+/// Whether a run is a directional mark alone (`close_mark`), which no text
+/// joins.
+fn is_mark(text : String) -> Bool {
+  text == "\u{200E}" || text == "\u{200F}"
+}
+
+///|
+/// Close a span of text read in another direction than its paragraph's
+/// with its mark: before the line breaks that end it, after the text and
+/// the hyphen that a break shows (`push_break`), in the style of the text
+/// it closes. The spaces that end it are the paragraph's (as at the end of
+/// a line, Unicode's rule L1), and so is the room of an image after it:
+/// PowerPoint would read them in the span's direction where it sets them
+/// on one line with the text after the span, and move them.
+fn close_mark(pieces : Array[Piece], mark : Char) -> Unit {
+  let mut at = pieces.length()
+  while at > 0 && pieces[at - 1] is LineBreak(_) {
+    at -= 1
+  }
+  let blank = (text : String) => {
+    text != "" && text.iter().all(c => c == ' ' || c == '\u{A0}')
+  }
+  while at > 1 && pieces[at - 1] is Run(text, _) && blank(text) {
+    at -= 1
+  }
+  if pieces.get(at - 1) is Some(Run(text, style)) &&
+    !is_mark(text) &&
+    text.trim_end(chars=" ") is kept &&
+    kept.length() < text.length() &&
+    kept != "" {
+    pieces[at - 1] = Run(kept.to_owned(), style)
+    pieces.insert(at, Run(text[kept.length():].to_owned(), style))
+  }
+  let style = match pieces.get(at - 1) {
+    Some(Run(_, style) | Math(_, style) | LineBreak(style)) => style
+    None => return
+  }
+  pieces.insert(at, Run(mark.to_string(), mark_style(style)))
+}
+
+///|
 /// Append a line break, dropping the spaces before it.
-fn push_break(pieces : Array[Piece], style : RunStyle) -> Unit {
-  end_line(pieces)
+fn push_break(
+  pieces : Array[Piece],
+  style : RunStyle,
+  hyphen~ : Bool = true,
+) -> Unit {
+  end_line(pieces, hyphen~)
   pieces.push(LineBreak(style))
 }
 
 ///|
 /// End a line where PowerPoint does not break it itself, at a line break
 /// or the end of a part of a paragraph (`parted`): without its trailing
-/// spaces, a soft hyphen shown.
-fn end_line(pieces : Array[Piece]) -> Unit {
-  if pieces.last() is Some(Run(text, run_style)) {
+/// spaces, a soft hyphen shown, inside the mark that closes text read in
+/// another direction (`close_mark`).
+fn end_line(pieces : Array[Piece], hyphen~ : Bool = true) -> Unit {
+  let at = match pieces.last() {
+    Some(Run(text, _)) if is_mark(text) => pieces.length() - 2
+    _ => pieces.length() - 1
+  }
+  if pieces.get(at) is Some(Run(text, run_style)) {
     let text = text.trim_end(chars=" ").to_owned()
-    // PowerPoint shows a soft hyphen only where it breaks a line itself.
+    // PowerPoint shows a soft hyphen only where it breaks a line itself:
+    // Typst's shows where it broke there (`hyphen`), not at a mandatory
+    // break.
     let text = if text.has_suffix("\u{AD}") {
-      text.trim_end(chars="\u{AD}").to_owned() + "-"
+      text.trim_end(chars="\u{AD}").to_owned() + (if hyphen { "-" } else { "" })
     } else {
       text
     }
-    pieces.pop() |> ignore
     if text != "" {
-      pieces.push(Run(text, run_style))
+      pieces[at] = Run(text, run_style)
+    } else {
+      pieces.remove(at) |> ignore
     }
   }
 }
@@ -2063,6 +2896,7 @@ fn box_of(paragraphs : Array[Paragraph]) -> TextBoxPlan {
     rotation: normal_turn(first.angle * 180.0 / @math.PI),
     wrap,
     typst_wrapped: wraps,
+    spare: (emu(spare.left), emu(spare.right)),
     filled,
     code,
     widest,

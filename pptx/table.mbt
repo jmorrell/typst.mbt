@@ -1216,6 +1216,15 @@ fn stack_boxes(boxes : Array[TextBoxPlan]) -> TextBoxPlan? {
     number: same(b => b.number),
     wrap: boxes.iter().any(b => b.wrap),
     typst_wrapped: boxes.iter().any(b => b.typst_wrapped),
+    // From the box's sides to the nearest text.
+    spare: (
+      boxes.fold(init=right - left, (m, b) => {
+        @cmp.minimum(m, b.x + b.spare.0 - left)
+      }),
+      boxes.fold(init=right - left, (m, b) => {
+        @cmp.minimum(m, right - (b.x + b.w - b.spare.1))
+      }),
+    ),
     filled: boxes.iter().any(b => b.filled),
     code: same(b => b.code),
     widest: boxes.fold(init=0.0, (m, b) => {

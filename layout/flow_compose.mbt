@@ -257,6 +257,9 @@ fn Composer::page_contents(
     if i == 0 && frame.has_baseline() {
       output.set_baseline(frame.baseline())
     }
+    // Not upstream: where the column is, which inlining hides ([Mark]).
+    frame.prepend(@library.Point::zero(), Mark(Start(Column(width))))
+    frame.push(@library.Point::with_x(width), Mark(End(Column(width))))
     output.push_frame(@library.Point::with_x(x), frame)
     inner = inner.next()
   }
