@@ -7,6 +7,12 @@ XML SDK, with no baseline of accepted errors
 validator. The `pptx` stage of `tests/runner` checks the export's content on
 the whole paged corpus; these probes check the package against the schema.
 
+For a quick regression check, run `moon test pptx/export_test.mbt --target native -j16`.
+These tests compile small Typst snippets, export a PPTX and reopen it to
+check editable runs and font selection. The semibold test uses a
+private copy of a bundled font to exercise both legacy naming conventions.
+It runs without PowerPoint or system fonts.
+
 ## Fidelity in PowerPoint (`fidelity/`, macOS, opt-in)
 
 `fidelity/*.typ` are small documents for what PowerPoint does with the deck

@@ -283,16 +283,41 @@ priv enum Slot {
 }
 
 ///|
+/// A face can share Regular's legacy family without being style-linked
+/// as bold (PingFang SC Semibold). A weight named by the legacy family
+/// itself, such as Inter SemiBold, already selects the right face.
+fn needs_bold_flag(
+  legacy : String?,
+  family : String,
+  weight : Int32,
+  subfamily : String?,
+) -> Bool {
+  // A standalone heavy face can still be Regular in its own family.
+  weight >= 600 &&
+  legacy == Some(family) &&
+  subfamily is Some(style) &&
+  style.to_lower().contains("bold")
+}
+
+///|
 fn face_of(font : @library.FontInstance) -> Face {
   let info = font.font().info()
   let metrics = font.metrics()
   let (family, bold, italic) = match font.ttf() {
-    Some(ttf) =>
+    Some(ttf) => {
+      let legacy = @library.find_name(ttf, @otf.name_id_family)
       (
-        @library.find_name(ttf, @otf.name_id_family).unwrap_or(info.family),
-        ttf.is_bold(),
+        legacy.unwrap_or(info.family),
+        ttf.is_bold() ||
+        needs_bold_flag(
+          legacy,
+          info.family,
+          info.variant.weight.to_number(),
+          @library.find_name(ttf, @otf.name_id_subfamily),
+        ),
         ttf.is_italic(),
       )
+    }
     None =>
       (
         info.family,

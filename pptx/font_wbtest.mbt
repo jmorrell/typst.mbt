@@ -1,4 +1,21 @@
 ///|
+test "static weights sharing a legacy family use the bold flag" {
+  assert_true(
+    needs_bold_flag(Some("PingFang SC"), "PingFang SC", 600, Some("Semibold")),
+  )
+  assert_false(
+    needs_bold_flag(Some("PingFang SC"), "PingFang SC", 500, Some("Medium")),
+  )
+  assert_false(
+    needs_bold_flag(Some("Inter SemiBold"), "Inter", 600, Some("SemiBold")),
+  )
+  assert_false(
+    needs_bold_flag(Some("Display W6"), "Display W6", 600, Some("Regular")),
+  )
+  assert_false(needs_bold_flag(None, "Display", 700, Some("Bold")))
+}
+
+///|
 test "fonts tell PowerPoint what to substitute them with" {
   // A serif, a sans serif and a monospaced font: their PANOSE digits, the
   // pitch and family GDI has for them, and the character set of each slot.

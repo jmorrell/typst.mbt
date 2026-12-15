@@ -6,9 +6,10 @@ fn export_markup(
   markup : String,
   options~ : @pptx.PptxOptions = @pptx.PptxOptions::default(),
   files~ : Map[String, Bytes] = {},
+  fonts~ : Array[Bytes] = [],
 ) -> (@presentation.Presentation?, Array[String], Array[String]) raise {
   let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
-    @doc.DocWorld::in_memory(files~),
+    @doc.DocWorld::in_memory(files~, fonts~),
   )
   guard report.errors.length() == 0 else {
     fail(report.errors.map(e => e.message).join(" | "))
@@ -315,6 +316,51 @@ test "warnings point at the content and strict errors keep the location" {
       #|]
     ),
   )
+}
+
+///|
+test "semibold uses either its named family or the bold flag, never both" {
+  // Simulate PingFang SC without requiring macOS fonts. In a private copy
+  // of the bundled Semibold face, point the Windows legacy name records
+  // (1, 2) at the typographic family and style (16, 17). Its OS/2 bold
+  // flag stays clear in both cases.
+  let font = @doc.typst_fonts()
+    .iter()
+    .find_first(f => f.post_script_name() == Some("LibertinusSerif-Semibold"))
+    .unwrap()
+  let data = font.data()
+  let shared = data.to_array()
+  let record = (n : Int32) => {
+    data.find(Bytes::from_array([0, 3, 0, 1, 4, 9, 0, n.to_byte()])).unwrap() +
+    8
+  }
+  for id in [1, 2] {
+    let legacy = record(id)
+    let typographic = record(id + 15)
+    for i in 0..<4 {
+      shared[legacy + i] = data[typographic + i]
+    }
+  }
+  let markup =
+    #|#set text(font: "Libertinus Serif")
+    #|Regular #text(weight: "semibold")[Heavy]
+  for linked in [false, true] {
+    let fonts = if linked { [Bytes::from_array(shared)] } else { [] }
+    let (deck, warnings, _) = export_markup(markup, fonts~)
+    debug_inspect(warnings, content="[]")
+    guard deck is Some(deck) else { fail("no deck") }
+    let xml = slide_xml(deck, 0)
+    let runs = xml.split("<a:r>").drop(1).map(s => s.to_owned()).collect()
+    assert_eq(runs.length(), 2)
+    assert_true(runs[0].contains("<a:t>Regular"))
+    assert_false(runs[0].contains(" b=\"1\""))
+    assert_true(runs[1].contains("<a:t>Heavy</a:t>"))
+    assert_eq(runs[1].contains(" b=\"1\""), linked)
+    assert_eq(
+      runs[1].contains("typeface=\"Libertinus Serif Semibold\""),
+      !linked,
+    )
+  }
 }
 
 ///|
