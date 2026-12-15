@@ -819,8 +819,9 @@ XML.
   - The face is named by its legacy family (name ID 1) plus `b`/`i`. A
     static face with a separate legacy family (e.g. "Inter SemiBold")
     keeps its own bold flag. Where the legacy family matches Typst's
-    family, a weight of 600 or more with “bold” in the subfamily name
-    also sets `b` (PingFang SC Semibold).
+    family, a weight of 600 or more also sets `b` if the subfamily name
+    contains “bold”, “heavy”, “black” or “demi”, ignoring case (for
+    example, PingFang SC Semibold).
     A variable font's `wght`
     of 600 or more counts as bold; other weights warn.
   - A run that names its typeface (not a theme font) gives each slot's
