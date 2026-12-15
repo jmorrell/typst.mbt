@@ -226,7 +226,8 @@ fn PptxText::add(self : PptxText, text : String) -> Unit {
 fn PptxText::frame(
   self : PptxText,
   frame : @library.Frame,
-  hidden~ : ((@library.Point, @library.Point) -> Bool)? = None,
+  hidden~ : ((Array[@library.Point]) -> Bool)? = None,
+  equations~ : Array[@library.Location] = [],
 ) -> Int32 {
   let mut images = 0
   let mut own = None
@@ -236,11 +237,17 @@ fn PptxText::frame(
     match entry.1 {
       Group(group) => {
         let mask = pptx_mask(hidden, entry.0, group)
-        images += self.frame(group.frame, hidden=mask)
+        images += self.frame(group.frame, hidden=mask, equations~)
       }
+      // A native equation is kept as a whole even if a clip cuts it.
+      Tag(Start(elem, flags)) if flags.tagged &&
+        @library.EquationElem::of(elem) is Some(_) =>
+        equations.push(elem.location().unwrap())
+      Tag(End(loc, _, flags)) if flags.tagged && equations.last() == Some(loc) =>
+        ignore(equations.pop())
       Mark(OwnText(start, end, _)) => own = Some((start, end))
       Text(text) => {
-        if hidden is Some(outside) {
+        if equations.is_empty() && hidden is Some(outside) {
           let box = text.bbox()
           let a = entry.0 + box.min
           let b = entry.0 + box.max
@@ -255,7 +262,7 @@ fn PptxText::frame(
           }
           if a.is_finite() &&
             b.is_finite() &&
-            outside(a.min(b) - pad, a.max(b) + pad) {
+            outside(pptx_corners(a.min(b) - pad, a.max(b) + pad)) {
             continue
           }
         }
@@ -274,48 +281,51 @@ fn PptxText::frame(
 }
 
 ///|
+fn pptx_corners(
+  a : @library.Point,
+  b : @library.Point,
+) -> Array[@library.Point] {
+  [a, b, @library.Point::new(a.x, b.y), @library.Point::new(b.x, a.y)]
+}
+
+///|
 /// Check ink against the frame tree independently of slide coordinates.
 /// The control points enclose the clip. Intersect with that enclosure,
 /// then transform the remaining corners into the parent's coordinates.
 fn pptx_mask(
-  parent : ((@library.Point, @library.Point) -> Bool)?,
+  parent : ((Array[@library.Point]) -> Bool)?,
   pos : @library.Point,
   group : @library.GroupItem,
-) -> ((@library.Point, @library.Point) -> Bool)? {
-  if group.clip is None && parent is None {
-    return None
+) -> ((Array[@library.Point]) -> Bool)? {
+  let map = (p : @library.Point) => pos + p.transform(group.transform)
+  // Keep all four corners through turns between clips. Taking a bounding
+  // box on every turn would enlarge the ink even if the turns cancel.
+  guard group.clip is Some(clip) else {
+    return parent.map(outside => points => outside(points.map(map)))
   }
   let mut lo = @library.Point::splat(@library.Abs::inf())
   let mut hi = @library.Point::splat(-@library.Abs::inf())
-  if group.clip is Some(clip) {
-    for item in clip.items() {
-      match item {
-        Move(p) | Line(p) => {
-          lo = lo.min(p)
-          hi = hi.max(p)
-        }
-        Cubic(a, b, p) => {
-          lo = lo.min(a).min(b).min(p)
-          hi = hi.max(a).max(b).max(p)
-        }
-        Close => ()
+  for item in clip.items() {
+    match item {
+      Move(p) | Line(p) => {
+        lo = lo.min(p)
+        hi = hi.max(p)
       }
+      Cubic(a, b, p) => {
+        lo = lo.min(a).min(b).min(p)
+        hi = hi.max(a).max(b).max(p)
+      }
+      Close => ()
     }
   }
-  Some((min, max) => {
-    let a = if group.clip is Some(_) { min.max(lo) } else { min }
-    let b = if group.clip is Some(_) { max.min(hi) } else { max }
-    if (group.clip is Some(_) && (lo.x >= hi.x || lo.y >= hi.y)) ||
-      a.x > b.x ||
-      a.y > b.y {
+  Some(points => {
+    let a = points.fold(init=points[0], (p, q) => p.min(q)).max(lo)
+    let b = points.fold(init=points[0], (p, q) => p.max(q)).min(hi)
+    if lo.x >= hi.x || lo.y >= hi.y || a.x > b.x || a.y > b.y {
       return true
     }
     guard parent is Some(outside) else { return false }
-    let map = (p : @library.Point) => pos + p.transform(group.transform)
-    let c = map(@library.Point::new(a.x, b.y))
-    let d = map(@library.Point::new(b.x, a.y))
-    let (a, b) = (map(a), map(b))
-    outside(a.min(b).min(c).min(d), a.max(b).max(c).max(d))
+    outside(pptx_corners(a, b).map(map))
   })
 }
 
