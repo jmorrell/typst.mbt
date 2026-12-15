@@ -12,8 +12,8 @@
 //   draws for its numbered paragraphs. Mathematical letters count as their
 //   plain letters. An item that shares clusters with another, or is
 //   raised apart, counts only its own text (`Mark::OwnText`). Order is not
-//   compared: reading
-//   order and drawing order differ on purpose.
+//   compared: reading order and drawing order differ on purpose. Ink
+//   entirely outside a clipping frame contributes no letters.
 // - **Lint.** Shape ids are unique; every relationship a slide refers to
 //   exists; no shape has a negative size or none at all; a slide has no
 //   more pictures than the page has images; the slide size is one
@@ -223,27 +223,100 @@ fn PptxText::add(self : PptxText, text : String) -> Unit {
 /// The text a frame draws, and the number of images in it. Of an item
 /// that shares clusters with another, or is raised apart, only its own text
 /// counts (`Mark::OwnText`).
-fn PptxText::frame(self : PptxText, frame : @library.Frame) -> Int32 {
+fn PptxText::frame(
+  self : PptxText,
+  frame : @library.Frame,
+  hidden~ : ((@library.Point, @library.Point) -> Bool)? = None,
+) -> Int32 {
   let mut images = 0
   let mut own = None
   for entry in frame.items() {
     let own_text = own
     own = None
     match entry.1 {
-      Group(group) => images += self.frame(group.frame)
+      Group(group) => {
+        let mask = pptx_mask(hidden, entry.0, group)
+        images += self.frame(group.frame, hidden=mask)
+      }
       Mark(OwnText(start, end, _)) => own = Some((start, end))
-      Text(text) =>
+      Text(text) => {
+        if hidden is Some(outside) {
+          let box = text.bbox()
+          let a = entry.0 + box.min
+          let b = entry.0 + box.max
+          let pad = match text.stroke {
+            Some(s) =>
+              @library.Point::splat(
+                s.thickness
+                .abs()
+                .times(@cmp.maximum(1.0, s.miter_limit.get()) / 2.0),
+              )
+            None => @library.Point::zero()
+          }
+          if a.is_finite() &&
+            b.is_finite() &&
+            outside(a.min(b) - pad, a.max(b) + pad) {
+            continue
+          }
+        }
         self.add(
           match own_text {
             Some((start, end)) => @syntax.utf8_slice(text.text, start, end)
             None => text.text
           },
         )
+      }
       Image(_, _, _) => images += 1
       _ => ()
     }
   }
   images
+}
+
+///|
+/// Check ink against the frame tree independently of slide coordinates.
+/// The control points enclose the clip. Intersect with that enclosure,
+/// then transform the remaining corners into the parent's coordinates.
+fn pptx_mask(
+  parent : ((@library.Point, @library.Point) -> Bool)?,
+  pos : @library.Point,
+  group : @library.GroupItem,
+) -> ((@library.Point, @library.Point) -> Bool)? {
+  if group.clip is None && parent is None {
+    return None
+  }
+  let mut lo = @library.Point::splat(@library.Abs::inf())
+  let mut hi = @library.Point::splat(-@library.Abs::inf())
+  if group.clip is Some(clip) {
+    for item in clip.items() {
+      match item {
+        Move(p) | Line(p) => {
+          lo = lo.min(p)
+          hi = hi.max(p)
+        }
+        Cubic(a, b, p) => {
+          lo = lo.min(a).min(b).min(p)
+          hi = hi.max(a).max(b).max(p)
+        }
+        Close => ()
+      }
+    }
+  }
+  Some((min, max) => {
+    let a = if group.clip is Some(_) { min.max(lo) } else { min }
+    let b = if group.clip is Some(_) { max.min(hi) } else { max }
+    if (group.clip is Some(_) && (lo.x >= hi.x || lo.y >= hi.y)) ||
+      a.x > b.x ||
+      a.y > b.y {
+      return true
+    }
+    guard parent is Some(outside) else { return false }
+    let map = (p : @library.Point) => pos + p.transform(group.transform)
+    let c = map(@library.Point::new(a.x, b.y))
+    let d = map(@library.Point::new(b.x, a.y))
+    let (a, b) = (map(a), map(b))
+    outside(a.min(b).min(c).min(d), a.max(b).max(c).max(d))
+  })
 }
 
 ///|

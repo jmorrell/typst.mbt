@@ -1201,6 +1201,10 @@ XML.
     wide photo leaves a half disc), with a warning. A clip around what
     the clips inside it leave of the image cuts nothing and is passed
     over. Pictures hidden by their clips are left out.
+  - A text run whose ink lies entirely outside a clip's bounds is omitted.
+    A run crossing those bounds stays editable and draws whole, with a
+    warning. Stroke joins expand the bounds. A run that may overlap a
+    rounded corner is kept with a warning, as are clipped equation parts.
   - Shapes are not clipped (§3.4 Shapes), with a warning.
 - **Images** (`image.mbt` places them, `media.mbt` prepares their bytes,
   once per image for the deck):
@@ -1761,7 +1765,9 @@ cannot hide anything.
   `mc:Fallback` of equations, nested or empty ones included, and phantoms
   with `m:show` off, which show nothing. Mathematical
   alphanumerics count as their plain letters. On the page side, an item
-  that shares clusters counts only its own text (`Mark::OwnText`).
+  that shares clusters counts only its own text (`Mark::OwnText`). The
+  runner independently excludes ink wholly outside a clipping frame's
+  control-point bounds, checking the glyph box in frame coordinates.
 - The lints that are implemented:
   - unique shape ids, the slide tree's own included, outside equation
     fallbacks, which repeat their shape as PowerPoint does;
