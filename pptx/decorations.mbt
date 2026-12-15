@@ -37,6 +37,7 @@ fn Decorations::draws_at(
   self : Decorations,
   children : Array[Child],
   i : Int32,
+  fit? : PageFit,
 ) -> Bool {
   guard children[i] is Leaf({ item: Shape(shape, _), pos, region, .. }) else {
     return false
@@ -61,6 +62,19 @@ fn Decorations::draws_at(
           if physical_equal(other, region) &&
             @cmp.minimum(x0, x1) >= start - tol &&
             @cmp.maximum(x0, x1) <= start + text.width().to_pt() + tol {
+            // When the text is omitted, a visible decoration must survive
+            // as its own shape. Only the shape pass supplies a page fit.
+            if fit is Some(fit) &&
+              clip_visibility(region, at, fit, () => text_ink(text)) is Hidden {
+              return clip_visibility(region, pos, fit, () => {
+                  let (l, t, r, b) = geometry_bounds(shape.geometry)
+                  let pad = shape.stroke
+                    .map(s => s.thickness.to_pt() / 2.0)
+                    .unwrap_or(0.0)
+                  (l - pad, t - pad, r + pad, b + pad)
+                })
+                is Hidden
+            }
             return true
           }
           break

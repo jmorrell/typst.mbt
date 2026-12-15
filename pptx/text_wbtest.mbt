@@ -2,6 +2,67 @@
 // paragraphs are set and how their runs are styled. Lengths are in points.
 
 ///|
+test "clip decisions use stroke extents and a font box for missing outlines" {
+  let font = @doc.typst_fonts()[0].instantiate_with(
+    @library.FontVariations::default(),
+  )
+  let face = font.ttf().unwrap()
+  let glyph : @library.Glyph = {
+    id: face.glyph_index('A').unwrap().0,
+    x_advance: @library.Em::new(0.5),
+    y_advance: @library.Em::zero(),
+    x_offset: @library.Em::zero(),
+    y_offset: @library.Em::zero(),
+    range_start: 0,
+    range_end: 1,
+    span: @syntax.Span::detached(),
+    span_offset: 0,
+  }
+  let text : @library.TextItem = {
+    font,
+    size: @library.Abs::pt(12.0),
+    fill: Solid(@library.color_black),
+    stroke: None,
+    lang: @library.Lang("en"),
+    region: None,
+    text: "A",
+    glyphs: [glyph],
+  }
+  let size = @library.Axes::splat(@library.Abs::pt(40.0))
+  let region : Region = {
+    ts: @library.Transform::identity(),
+    size,
+    page: false,
+    hard: true,
+    turned: false,
+    clip: Some(@library.Curve::rect(size)),
+    parent: None,
+  }
+  let at = (run : @library.TextItem, y : Double) => {
+    clip_visibility(region, point(5.0, y), { scale: 1.0, dx: 0.0, dy: 0.0, }, () => {
+      text_ink(run)
+    })
+  }
+  assert_true(at(text, 20.0) is Visible)
+  assert_true(at(text, 42.0) is Partial)
+  assert_true(at(text, 80.0) is Hidden)
+  let stroke = @library.FixedStroke::from_pair(
+    Solid(@library.color_black),
+    @library.Abs::pt(4.0),
+  )
+  let below = 41.0 - text_ink(text).1
+  assert_true(at(text, below) is Hidden)
+  assert_true(at({ ..text, stroke: Some(stroke), }, below) is Partial)
+  // Use an actual outline-less glyph to exercise the missing-bounds path.
+  let blank = { ..glyph, id: face.glyph_index(' ').unwrap().0, }
+  let unknown = { ..text, glyphs: [blank], }
+  assert_false(unknown.bbox().min.is_finite())
+  assert_true(at(unknown, 20.0) is Visible)
+  assert_true(at(unknown, 42.0) is Partial)
+  assert_true(at(unknown, 80.0) is Hidden)
+}
+
+///|
 fn boxes(markup : String, files? : Map[String, Bytes]) -> String raise {
   let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
     @doc.DocWorld::in_memory(files?),

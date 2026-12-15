@@ -79,8 +79,11 @@ fn collect_shapes(
         let within = within.enter(sub, links)
         collect_shapes(sub, within, links, fit, warnings, out)
       }
-      Leaf({ item: Shape(_, _), .. }) if within.deco.draws_at(block.children, i) =>
-        ()
+      Leaf({ item: Shape(_, _), .. }) if within.deco.draws_at(
+          block.children,
+          i,
+          fit~,
+        ) => ()
       Leaf({ item: Shape(shape, span), pos, region, order, }) => {
         let span = if span.is_detached() { block.span() } else { span }
         // Layout draws a table's sides as lines and its fills as cells'
