@@ -1902,95 +1902,33 @@ fn first_fill(block : Block) -> @library.Paint? {
 }
 
 ///|
-/// The bounds in run coordinates, allowing for the stroke's joins.
-/// A separate space between styled words can still carry an underline.
-fn text_ink(text : @library.TextItem) -> Array[@library.CurveItem] {
-  let bbox = text.bbox()
-  guard bbox.min.is_finite() && bbox.max.is_finite() else {
-    return box_path(0.0, 0.0, text.width().to_pt(), 0.0, 0.0)
+/// Ink bounds in run coordinates, allowing for the stroke's joins.
+/// Without an outline, use the font's vertical extent and the advance.
+fn text_ink(text : @library.TextItem) -> (Double, Double, Double, Double) {
+  let box = text.bbox()
+  let (left, top, right, bottom) = if box.min.is_finite() && box.max.is_finite() {
+    // TextItem::bbox flips the glyphs' y axis.
+    (box.min.x, box.max.y, box.max.x, box.min.y)
+  } else {
+    let m = text.font.metrics()
+    (
+      @library.Abs::zero(),
+      -m.ascender.at(text.size),
+      text.width(),
+      -m.descender.at(text.size),
+    )
   }
   let pad = match text.stroke {
     Some(s) =>
       s.thickness.to_pt().abs() * @cmp.maximum(1.0, s.miter_limit.get()) / 2.0
     None => 0.0
   }
-  // TextItem::bbox flips the glyphs' y axis.
-  box_path(
-    bbox.min.x.to_pt() - pad,
-    bbox.max.y.to_pt() - pad,
-    bbox.max.x.to_pt() + pad,
-    bbox.min.y.to_pt() + pad,
-    0.0,
+  (
+    left.to_pt() - pad,
+    top.to_pt() - pad,
+    right.to_pt() + pad,
+    bottom.to_pt() + pad,
   )
-}
-
-///|
-/// Test the run's ink in each clipping frame's own coordinates, even
-/// when the frame and text turn together. Do no glyph work without a clip.
-/// Keep partially visible runs editable and warn, as for shapes. A math
-/// run belongs to the whole equation and cannot be dropped separately.
-fn Collector::visible_text(
-  self : Collector,
-  text : @library.TextItem,
-  pos : @library.Point,
-  region : Region,
-  span : @syntax.Span,
-  equation : Bool,
-) -> Bool {
-  let mut next = Some(region)
-  let mut visible = None
-  let mut partial = false
-  while next is Some(r) {
-    next = r.parent
-    guard r.clip is Some(clip) else { continue }
-    let to_slide = Affine::of_item(r, @library.Point::zero(), self.fit)
-    guard to_slide.invert() is Some(inverse) else { continue }
-    let (from, bounds) = match visible {
-      Some(piece) => piece
-      None => (Affine::of_item(region, pos, self.fit), text_ink(text))
-    }
-    let (left, top, right, bottom) = inverse.after(from).bounds(bounds)
-    let (x0, y0, x1, y1) = path_bounds(clip.items())
-    if !equation &&
-      (
-        x0 >= x1 ||
-        y0 >= y1 ||
-        right < x0 ||
-        left > x1 ||
-        bottom < y0 ||
-        top > y1
-      ) {
-      return false
-    }
-    let outline = curve_outline(clip.items())
-    if !outline.holds(left, top, 0.5) ||
-      !outline.holds(left, bottom, 0.5) ||
-      !outline.holds(right, top, 0.5) ||
-      !outline.holds(right, bottom, 0.5) {
-      partial = true
-    }
-    // Only the surviving part can reach the next clip.
-    visible = Some(
-      (
-        to_slide,
-        box_path(
-          @cmp.maximum(left, x0),
-          @cmp.maximum(top, y0),
-          @cmp.minimum(right, x1),
-          @cmp.minimum(bottom, y1),
-          0.0,
-        ),
-      ),
-    )
-  }
-  if partial {
-    self.warnings.once(
-      span,
-      "PowerPoint does not clip text",
-      hint="text that reaches past the frame that clips it is drawn whole",
-    )
-  }
-  true
 }
 
 ///|
@@ -2008,8 +1946,20 @@ fn Collector::item(
   } else {
     @syntax.Span::detached()
   }
-  guard self.visible_text(text, pos, region, span, ctx.equation != 0) else {
-    return None
+  match clip_visibility(region, pos, self.fit, () => text_ink(text)) {
+    Visible => ()
+    Hidden if ctx.equation == 0 => return None
+    // An undecorated space has advance but no ink to clip.
+    Partial if !ctx.deco.lines &&
+      !ctx.deco.highlight &&
+      text.text.iter().all(@unicode.is_whitespace) => ()
+    // Keep equations intact and partially visible runs editable.
+    Hidden | Partial =>
+      self.warnings.once(
+        span,
+        "PowerPoint does not clip text",
+        hint="text that reaches past the frame that clips it is drawn whole",
+      )
   }
   let ts = region.ts
   let (sx, ky, kx, sy) = (ts.sx.get(), ts.ky.get(), ts.kx.get(), ts.sy.get())

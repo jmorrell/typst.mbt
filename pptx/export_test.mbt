@@ -388,6 +388,33 @@ test "disjoint clips, stroked words and their spaces leave no stray runs" {
 }
 
 ///|
+test "a visible underline survives its hidden text, but a hidden underline does not" {
+  let (deck, warnings, _) = export_markup(
+    (
+      #|#block(width: 80pt, height: 20pt, clip: true)[
+      #|  #place(dy: -14pt)[#underline(offset: 16pt, evade: false)[Text]]
+      #|  #place(dy: 40pt)[#underline(evade: false)[Hidden]]
+      #|]
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  debug_inspect(warnings, content="[]")
+  assert_false(slide_xml(deck, 0).contains("<a:t>"))
+  assert_eq(deck.slide_at(0).shapes.length(), 1)
+}
+
+///|
+test "a nonbreaking space between styled runs passes strict export" {
+  let (deck, _, errors) = export_markup(
+    "#block(clip: true)[*a*~*b*]",
+    options=@pptx.PptxOptions::new(strict=true),
+  )
+  debug_inspect(errors, content="[]")
+  guard deck is Some(deck) else { fail("no deck") }
+  assert_true(slide_xml(deck, 0).contains("\u{A0}"))
+}
+
+///|
 test "a rounded corner can clip a run inside the rectangle" {
   let (deck, warnings, _) = export_markup(
     (

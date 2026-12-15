@@ -84,6 +84,76 @@ fn Affine::axis_aligned(self : Affine) -> Bool {
 }
 
 ///|
+/// The bounds of a mapped rectangle, from its center and half-extents.
+fn Affine::map_box(
+  self : Affine,
+  box : (Double, Double, Double, Double),
+) -> (Double, Double, Double, Double) {
+  let (l, t, r, b) = box
+  let (x, y) = self.apply((l + r) / 2.0, (t + b) / 2.0)
+  let (w, h) = ((r - l).abs() / 2.0, (b - t).abs() / 2.0)
+  let dx = self.a.abs() * w + self.c.abs() * h
+  let dy = self.b.abs() * w + self.d.abs() * h
+  (x - dx, y - dy, x + dx, y + dy)
+}
+
+///|
+priv enum Visibility {
+  Hidden
+  Visible
+  Partial
+}
+
+///|
+/// Intersect only the surviving bounds, in each clip's own coordinates.
+/// Defer measuring ink until there is a clip. Partial includes uncertain
+/// intersections, such as a box reaching into a rounded corner.
+fn clip_visibility(
+  region : Region,
+  pos : @library.Point,
+  fit : PageFit,
+  ink : () -> (Double, Double, Double, Double),
+) -> Visibility {
+  let mut next = Some(region)
+  let mut piece = None
+  let mut result : Visibility = Visible
+  while next is Some(r) {
+    next = r.parent
+    guard r.clip is Some(clip) else { continue }
+    let (x0, y0, x1, y1) = path_bounds(clip.items())
+    if x0 >= x1 || y0 >= y1 {
+      return Hidden
+    }
+    let to_slide = Affine::of_item(r, @library.Point::zero(), fit)
+    guard to_slide.invert() is Some(inverse) else {
+      result = Partial
+      continue
+    }
+    let (from, bounds) = match piece {
+      Some(piece) => piece
+      None => (Affine::of_item(region, pos, fit), ink())
+    }
+    let (left, top, right, bottom) = inverse.after(from).map_box(bounds)
+    let x0 = @cmp.maximum(left, x0)
+    let y0 = @cmp.maximum(top, y0)
+    let x1 = @cmp.minimum(right, x1)
+    let y1 = @cmp.minimum(bottom, y1)
+    if x0 > x1 || y0 > y1 {
+      return Hidden
+    }
+    let outline = curve_outline(clip.items())
+    if !outline.holds(left, top, 0.5) ||
+      !outline.holds(left, bottom, 0.5) ||
+      !outline.holds(right, top, 0.5) ||
+      !outline.holds(right, bottom, 0.5) {
+      result = Partial
+    }
+    piece = Some((to_slide, (x0, y0, x1, y1)))
+  }
+  result
+}
+
+///|
 /// A path's items, mapped.
 fn Affine::map_items(
   self : Affine,

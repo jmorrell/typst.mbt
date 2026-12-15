@@ -1201,6 +1201,9 @@ XML.
     A run crossing those bounds stays editable and draws whole, with a
     warning. Stroke joins expand the bounds. A run that may overlap a
     rounded corner is kept with a warning, as are clipped equation parts.
+    If glyph bounds are unavailable, use the font's vertical extent and
+    the run's advance. A visible decoration of a hidden run stays as a
+    separate shape. Plain spaces need no partial-clip warning.
   - Shapes are not clipped (§3.4 Shapes), with a warning.
 - **Images** (`image.mbt` places them, `media.mbt` prepares their bytes,
   once per image for the deck):
