@@ -10,6 +10,32 @@ the module (`library` is `moonbitlang/typst/library`).
 
 Nothing yet.
 
+## 0.1.16
+
+Since 0.1.15 (commit a8c64a1).
+
+### Added
+
+- `library` adds `Mark::CjkSpacing(boundary, gap)`. The signed gap records
+  automatic CJK–Latin spacing and space removed at line edges or between
+  punctuation marks. Code that matches every `Mark` variant needs a new case.
+
+### Changed
+
+- `kit/watcher` now uses `moonbitlang/core/async`. The callback passed to
+  `run` and the argument to `Watcher::new` take the new `TaskGroup` type.
+  `Tasks` re-exports it in place of the former `TaskGroup[Unit]` alias.
+- The module uses `moonbitlang/x` 0.5.10 and `moonbitlang/pdflite` 0.4.5
+  and drops the separate `moonbitlang/async` dependency.
+
+### Fixed
+
+- PPTX export preserves semibold faces, automatic CJK–Latin spacing and
+  punctuation alignment, and omits text fully hidden by clipping frames.
+- Editable linear gradients retain Typst's midpoint when needed. Tight
+  table rows account for the space below the last baseline so small
+  height differences do not accumulate down the table.
+
 ## 0.1.15
 
 Since 0.1.14 (commit 57e1bdc).
