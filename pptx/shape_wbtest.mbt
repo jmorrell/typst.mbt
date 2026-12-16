@@ -293,7 +293,7 @@ test "gradients are gradients, with stops where sRGB would differ" {
       ),
     ),
     content=(
-      #|rect 10,10 50x30 fill linear 0deg [#ff4136 0%, #0074d9 100%]
+      #|rect 10,10 50x30 fill linear 0deg [#ff4136 0%, #805b87 50%, #0074d9 100%]
       #|rect 70,10 50x30 fill linear 45deg [#ffffff 0%, #aeaeae 25%, #636363 50%, #222222 75%, #060606 87.5%, #010101 93.75%, #000000 100%]
       #|ellipse 130,10 30x30 fill radial at 0.5,0.5 [#ffffff 0%, #ff4136 70.71%]
       #|ellipse 190,10 30x30 fill radial at 0.5,0.5 [#ffffff 0%, #ff4136 70.71%]
@@ -576,7 +576,7 @@ test "turns compare as PowerPoint stores them, and mirrors flip" {
     content=(
       #|rect 20,20 120x27.24 rot 57.3 fill #ffdc00
       #|  text "Turned a radian" inset 10 6.24 10 7
-      #|rect 20,100.44 60x30 flipH fill linear 90deg [#ff4136 0%, #0074d9 100%]
+      #|rect 20,100.44 60x30 flipH fill linear 90deg [#ff4136 0%, #805b87 50%, #0074d9 100%]
       #|
     ),
   )

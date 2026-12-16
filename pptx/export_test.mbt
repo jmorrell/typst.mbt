@@ -111,6 +111,48 @@ test "page fills that differ stay on their slides" {
 }
 
 ///|
+test "two-stop linear fills keep Typst's midpoint in the editable gradient" {
+  let (deck, warnings, errors) = export_markup(
+    (
+      #|#set page(width: 360pt, height: 200pt, margin: 10pt)
+      #|#let dark = gradient.linear(rgb("0c2862"), rgb("031039"), angle: 90deg)
+      #|#rect(width: 300pt, height: 40pt, fill: dark)
+      #|#rect(width: 300pt, height: 40pt, fill: gradient.linear(black, white, space: rgb))
+      #|#rect(width: 300pt, height: 40pt, fill: gradient.linear(rgb("ff000040"), rgb("0000ffbf"), space: rgb))
+    ),
+  )
+  guard deck is Some(deck) else { fail("no deck") }
+  debug_inspect(warnings, content="[]")
+  debug_inspect(errors, content="[]")
+  let xml = slide_xml(deck, 0)
+  let stops = xml
+    .split("<a:gsLst>")
+    .drop(1)
+    .map(s => between(s.to_owned(), "", "</a:gsLst>"))
+    .collect()
+  inspect(stops.length(), content="3")
+  // The Oklab midpoint differs from the arithmetic mean of the RGB bytes.
+  inspect(
+    stops[0],
+    content=(
+      #|<a:gs pos="0"><a:srgbClr val="0C2862"/></a:gs><a:gs pos="50000"><a:srgbClr val="061C4D"/></a:gs><a:gs pos="100000"><a:srgbClr val="031039"/></a:gs>
+    ),
+  )
+  inspect(
+    between(stops[1], "<a:gs pos=\"50000\">", "</a:gs>"),
+    content=(
+      #|<a:srgbClr val="808080"/>
+    ),
+  )
+  inspect(
+    between(stops[2], "<a:gs pos=\"50000\">", "</a:gs>"),
+    content=(
+      #|<a:srgbClr val="800080"><a:alpha val="50196"/></a:srgbClr>
+    ),
+  )
+}
+
+///|
 test "a gradient page fill is a gradient background, a tiling its average" {
   // Typst interpolates in Oklab and PowerPoint in sRGB: the gradient gets
   // stops between red and blue. A tiling without fills has no average and

@@ -191,6 +191,14 @@ fn gradient_stops(gradient : @library.Gradient) -> Array[StopPlan] {
   if stops.last() is Some((c, t)) {
     push(c, t.get())
   }
+  // PowerPoint for Mac 16.78 renders two-stop linear gradients in
+  // linear light in its PDF output (black to white gives 187 at halfway
+  // instead of 128). With three stops it interpolates in sRGB. If the
+  // bisection left just the endpoints, keep Typst's midpoint as well.
+  if gradient is Linear(_) && out is [a, b] && a.color != b.color {
+    let mid = gradient.sample(Ratio(@library.Ratio::new(0.5)))
+    out.insert(1, { position: 50.0, color: rgba(mid), })
+  }
   out
 }
 

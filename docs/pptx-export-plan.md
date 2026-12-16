@@ -1177,6 +1177,11 @@ XML.
     interpolating in sRGB would differ by more than 1% (the bisection of
     `svg/paint.mbt`, coarser), so a gradient in Oklab has a few stops, as
     one made by hand does.
+  - If only two distinct endpoints remain in a linear gradient, keep
+    Typst's sample at 50% too. PowerPoint for Mac 16.78 gives different
+    interpolation in its clipboard PDF for two stops and for three.
+    The extra sample keeps the midpoint in the chosen colour space and
+    leaves gradients with user-defined interior stops alone.
   - A linear gradient's angle is the angle seen (`scaled="0"`), from
     corner to corner, as Typst corrects it for the aspect ratio. A radial
     gradient radiates from `fillToRect`'s point to the farthest corner, so

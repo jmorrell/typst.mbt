@@ -19,6 +19,16 @@ signed spacing in the reopened slide XML without using installed fonts.
 `telemetry.typ` draws a panoramic chart with editable bars and two solid
 swatches matching the endpoints of the dark gradient behind the chart.
 
+`gradients.typ` puts solid endpoint colours beside each gradient. Compare
+the horizontal centre line of each strip with the direct PDF. The first
+four rows cover dark blue, identical endpoints, black to white and red to
+blue. The next two vary opacity. The last two keep an off-centre stop
+and a hard transition. On PowerPoint for Mac 16.78, the sRGB black to
+white strip rendered near 187 at the midpoint in the clipboard PDF
+with two stops and near 128 with the sampled midpoint. The schema check
+validates the package. The run in `pptx/export_test.mbt` checks the
+actual stop colours and opacity without requiring PowerPoint.
+
 ## Fidelity in PowerPoint (`fidelity/`, macOS, opt-in)
 
 `fidelity/*.typ` are small documents for what PowerPoint does with the deck
