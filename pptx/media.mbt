@@ -18,7 +18,7 @@ priv enum MediaPlan {
 }
 
 ///|
-/// The deck's images, each prepared once.
+/// Cache conversions, including failed ones, once per deck.
 priv struct Media {
   prepared : Map[@library.Image, MediaPlan?]
   /// The longer side of each image, in points of the slide, as large as
@@ -40,55 +40,40 @@ fn Media::of(
   span : @syntax.Span,
   warnings : Warnings,
 ) -> MediaPlan? {
-  match self.prepared.get(image) {
-    Some(media) => media
-    None => {
-      let media = prepare(image, self.shown.get(image), span, warnings)
-      self.prepared[image] = media
-      media
-    }
+  // Looking up an image hashes its entire payload. For a picture that
+  // PowerPoint can display unchanged, we already have the result.
+  if image.kind() is Raster(raster) &&
+    raster.format() is Exchange(Png | Jpg | Gif) &&
+    raster.exif_rotation() is (None | Some(1)) &&
+    !(image.scaling() is Custom(Pixelated)) {
+    return Some(Raster(raster.data(), turn=None))
   }
+  self.prepared.get_or_init(image, () => self.prepare(image, span, warnings))
 }
 
 ///|
-fn prepare(
+/// Convert an image after `Media::of` has handled unchanged rasters.
+fn Media::prepare(
+  self : Media,
   image : @library.Image,
-  shown : Double?,
   span : @syntax.Span,
   warnings : Warnings,
 ) -> MediaPlan? {
   match image.kind() {
     Raster(raster) => {
       let pixelated = image.scaling() is Custom(Pixelated)
-      let turn = match raster.exif_rotation() {
-        Some(1) | None => None
-        turn => turn
-      }
-      // Pixels as Typst shows them, which Typst turned by their
-      // orientation.
-      let decoded = () => {
+      // Keep a rotated JPEG's original pixels when we can clear its
+      // orientation tag and apply the rotation to the picture instead.
+      if !pixelated &&
+        raster.format() is Exchange(Jpg) &&
+        raster.exif_rotation() is Some(turn) &&
+        exif_orientation(raster.data()) is Some(tag) &&
+        tag.value == turn {
+        Some(Raster(tag.upright(raster.data()), turn=Some(turn)))
+      } else {
+        // Typst has already applied the orientation to the decoded
+        // pixels. Enlarge pixel art before PowerPoint smooths it.
         Some(Raster(png_of(raster, pixelated, span, warnings), turn=None))
-      }
-      match raster.format() {
-        // PowerPoint smooths pictures when it scales them, so pixel art is
-        // enlarged first (`png_of`).
-        _ if pixelated => decoded()
-        Exchange(Png | Gif) if turn is None =>
-          Some(Raster(raster.data(), turn=None))
-        // A JPEG's orientation is its picture's rotation (`image.mbt`):
-        // its pixels stay as they are, under a tag that says so.
-        Exchange(Jpg) =>
-          match turn {
-            None => Some(Raster(raster.data(), turn=None))
-            Some(turn) =>
-              match exif_orientation(raster.data()) {
-                Some({ value, .. } as tag) if value == turn =>
-                  Some(Raster(tag.upright(raster.data()), turn=Some(turn)))
-                // The orientation is not where we look for it.
-                _ => decoded()
-              }
-          }
-        _ => decoded()
       }
     }
     // As usvg writes it: gradients, styles and references resolved and
@@ -106,13 +91,13 @@ fn prepare(
             attributes_indent: None,
           }),
         ),
-        shown,
+        self.shown.get(image),
         span,
         warnings,
       )
     Pdf(_) => {
       let web = @svg.WebImage::new(image)
-      vector(image, web.data, shown, span, warnings)
+      vector(image, web.data, self.shown.get(image), span, warnings)
     }
   }
 }

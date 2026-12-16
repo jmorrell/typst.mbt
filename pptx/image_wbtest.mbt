@@ -81,6 +81,28 @@ fn pictures(markup : String) -> String raise {
 }
 
 ///|
+test "only images that need conversion enter the media cache" {
+  let media = Media::new(Map([]))
+  let warnings = Warnings::new()
+  let span = @syntax.Span::detached()
+  let raster = @library.RasterImage::new(halves_png, Exchange(Png), Auto)
+  let original = @library.Image::new(Raster(raster), None, Auto)
+  let pixelated = @library.Image::new(Raster(raster), None, Custom(Pixelated))
+  for _ in 0..<2 {
+    assert_true(
+      media.of(original, span, warnings) == Some(Raster(halves_png, turn=None)),
+    )
+  }
+  assert_true(media.prepared.is_empty())
+  let converted = media.of(pixelated, span, warnings)
+  guard converted is Some(Raster(bytes, turn=None)) else {
+    fail("expected PNG")
+  }
+  assert_true(bytes != halves_png)
+  assert_true(media.prepared.get(pixelated) == Some(converted))
+}
+
+///|
 test "an image or a shape in a line keeps its room in the text" {
   let files = Map::from_array([("halves.png", halves_png)])
   inspect(
