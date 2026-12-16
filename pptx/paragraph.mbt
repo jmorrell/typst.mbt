@@ -78,6 +78,26 @@ fn ParPlan::reach(self : ParPlan, pitch : Double) -> Double {
 }
 
 ///|
+/// Minimum space to allow below the last baseline when fitting a cell.
+/// On Mac 16.78 the row can grow even when the anchored text fits:
+/// the height uses the unrounded three quarters of the pitch, plus
+/// about 6.5 to 7pt at 24pt across fonts. Budget a quarter of a
+/// single-spaced line (7.2pt) there. Keep the anchor calculation
+/// separate so this allowance doesn't move text in roomier rows.
+fn ParPlan::row_reach(self : ParPlan, pitch : Double) -> Double {
+  match self.percent {
+    None =>
+      @cmp.maximum(
+        self.row_descent,
+        (1.0 - line_descent) * pitch +
+        single_line_em * self.row_descent -
+        exact_above(pitch),
+      )
+    Some(_) => self.row_descent
+  }
+}
+
+///|
 /// PowerPoint's single line spacing, in em of a line's largest text. It is
 /// the same for every font (measured in PowerPoint 16.115 with Aptos,
 /// Calibri, Avenir Next, Georgia and Times New Roman, whose own line

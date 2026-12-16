@@ -197,7 +197,7 @@ test "a cell's last baseline is Typst's, or as low as PowerPoint's row allows" {
       .filter(y => y > row_top && y < row_top + room)
       .fold(init=-@double.infinity, @cmp.maximum)
     let last_baseline = row_top + pt(seat.top) + pt(seat.text.h) - last.below
-    let floor = row_top + room - last.reach(last.line_spacing)
+    let floor = row_top + room - last.row_reach(last.line_spacing)
     // The row holds the text.
     assert_true(last_baseline <= floor + 0.01)
     let at = if (last_baseline - typst_last).abs() < 0.3 {
@@ -363,4 +363,49 @@ test "empty lines between all the lines keep Typst's baselines" {
       #|
     ),
   )
+}
+
+///|
+test "exactly spaced text fits repeated table rows including the last line's descent" {
+  // PowerPoint 16.78, Calibri at 24pt: about 6.85pt below 3/4 of
+  // the exact pitch. Measure from the unrounded line, even for two lines.
+  let (document, plan) = planned(
+    (
+      #|#set page(width: 300pt, height: 460pt, margin: 10pt)
+      #|#set text(size: 24pt)
+      #|#table(
+      #|  columns: 1fr, rows: (31pt, 52pt) * 4 + (90pt,),
+      #|  align: horizon, inset: (x: 4pt, y: 2pt),
+      #|  ..range(4).map(i => ([Single], [Two \ lines])).flatten(),
+      #|  [Room to spare],
+      #|)
+    ),
+  )
+  guard plan.slides[0].shapes is [Table(table)] else { fail("one table") }
+  inspect(table.cells.length(), content="9")
+  for cell in table.cells {
+    guard cell.text is Some(seat) && seat.text.paragraphs is [par] else {
+      fail("one paragraph")
+    }
+    assert_true(par.percent is None)
+    let lines = if cell.row % 2 == 0 { 1.0 } else { 2.0 }
+    let room = pt_of(table.rows[cell.row])
+    let minimum = pt_of(seat.top + seat.bottom) +
+      (lines - 0.25) * par.line_spacing +
+      6.85
+    assert_true(
+      minimum <= room + 0.001,
+      msg="row \{cell.row}: \{minimum} > \{room}",
+    )
+    if cell.row == 8 {
+      // The extra allowance must not move a centred line with room
+      // to spare. The anchor uses the text's original extent.
+      let above = exact_above(par.line_spacing)
+      let below = par.reach(par.line_spacing)
+      let offset = (room + pt_of(seat.top - seat.bottom) + above - below) / 2.0
+      let baseline = pt_of(cell.edges.1) + offset
+      let wanted = typst_baselines(document).last().unwrap()
+      assert_true((baseline - wanted).abs() < 0.01)
+    }
+  }
 }
