@@ -13,6 +13,12 @@ check editable runs and font selection. The semibold test uses a
 private copy of a bundled font to exercise both legacy naming conventions.
 It runs without PowerPoint or system fonts.
 
+`wayfinding.typ` combines a multilingual timetable, a heading, a notice
+and a linked list in the schema check. The CJK run tests also check the
+signed spacing in the reopened slide XML without using installed fonts.
+`telemetry.typ` draws a panoramic chart with editable bars and two solid
+swatches matching the endpoints of the dark gradient behind the chart.
+
 ## Fidelity in PowerPoint (`fidelity/`, macOS, opt-in)
 
 `fidelity/*.typ` are small documents for what PowerPoint does with the deck
@@ -22,6 +28,10 @@ a difference points at it.
 
 | Fixture | Pages |
 | --- | --- |
+| `wrap-threshold.typ` | Three boxes set one point below, exactly at and one point above the measured width of the same styled sentence, with a fixed footer. |
+| `punctuation.typ` | 1. Left, center and right anchors with a plain control. 2. Styled endings and forced breaks. 3. One punctuation pair under mainland Chinese, Taiwanese and Japanese rules, plus an ASCII control. |
+| `cjk-boundaries.typ` | 1. Paired brackets at three anchors. 2. Adjacent marks and repeated punctuation. 3. Japanese full stops and question marks in Yu Gothic. 4. Different punctuation on three lines sharing a centered box. |
+| `cjk-runs.typ` | 1. Automatic spacing, styled runs, explicit spaces and disabled spacing. 2. Change the size of the final mark independently of the sentence. |
 | `spacing.typ` | 1–7: Aptos, Calibri, Cambria, Times New Roman, Arial, Consolas and Verdana at 12, 24 and 48pt, two lines each (exact spacing); 8: leading 1em and 1.5em; 9: a paragraph PowerPoint wraps again; 10: paragraphs with inline scripts (relative spacing); 11: with inline fractions; 12: one line each with an inline fraction, binomial, matrix, a subscript and a superscript together, and a nested fraction |
 | `equations.typ` | display and inline fractions; scripts and limits; matrices and vectors, inline too; cases; braces with labels; numbered and aligned equations; an inline equation that Typst breaks across lines |
 | `tables.typ` | merged cells with all borders; partial borders (`stroke` by cell, `hline`) around a 2×2 merge; rows of 10 to 24pt text |
@@ -97,10 +107,16 @@ A page that starts to pass is reported as an improvement. Run with
 `--update` after an intended change and commit the new reference with it.
 The harness is not in CI: it needs PowerPoint and a logged-in user.
 
-### Results (PowerPoint 16.115, macOS)
+### Results (PowerPoint for Mac)
 
-30 of 48 pages pass (the first run passed 9 of the 24 pages it had). The
-rest differ in these ways:
+The reference has 42 passing pages out of 60. The original 48 were
+measured on 16.115. All 12 new punctuation, mixed-script and wrap
+threshold pages passed on 16.78. In the 28pt punctuation probe the
+centered question used to sit 7pt too far left and the right-aligned
+question 14pt too far left. The largest horizontal error across the
+nine CJK pages is now 0.1pt.
+
+The remaining pages differ in these ways:
 
 - **Whole points** (`lines` 1–3). PowerPoint rounds exact line spacing
   to whole points (§3.2), so a paragraph Typst pitches 14.45pt apart is
