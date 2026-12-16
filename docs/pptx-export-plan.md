@@ -1084,9 +1084,10 @@ XML.
     for Calibri and 7pt for PingFang SC. For exact spacing we budget
     a quarter of a single-spaced line there (7.2pt at 24pt), keeping at
     least the quarter em below the drawn baseline (`ParPlan::row_reach`).
-    This is a conservative fit estimate. Limit the sum of the margins
-    after anchoring so the estimate doesn't reposition text with room
-    to spare. Percentage spacing keeps the original quarter em.
+    This is a conservative fit estimate. Reserve the difference below
+    top-aligned text, above bottom-aligned text, or equally on each side
+    of centred text. Use the same split when choosing the pitch and
+    writing the margins. Percentage spacing keeps the original quarter em.
     With large text or a small inset that is more than Typst's room, and
     the row would grow, moving every row below (1pt by the fourth row of
     `tables` p3, 1.7pt a row in a tight table). So the text moves up as

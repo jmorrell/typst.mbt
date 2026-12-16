@@ -136,7 +136,7 @@ The reference has 44 passing pages out of 62. The original 48 were
 measured on 16.115. The 12 punctuation, mixed-script and wrap
 threshold pages and both row-height pages passed on 16.78.
 The ten-row table's last rule used to sit 3.4pt too low. It now
-matches Typst within 0.1pt, with text within 0.5pt.
+matches Typst within 0.1pt, as does the text.
 In the 28pt punctuation probe the
 centered question used to sit 7pt too far left and the right-aligned
 question 14pt too far left. The largest horizontal error across the

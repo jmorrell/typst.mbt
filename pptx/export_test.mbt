@@ -1389,7 +1389,7 @@ test "a table's cells carry PowerPoint's merges, margins, anchors and borders" {
   inspect(
     rows.collect().join("\n--\n"),
     content=(
-      #|[gridSpan="2" rowSpan="2"|marL="101600" marT="101600" marR="101600" marB="114453" anchor="ctr"|B]
+      #|[gridSpan="2" rowSpan="2"|marL="101600" marT="101600" marR="101600" marB="114452" anchor="ctr"|B]
       #|[rowSpan="2" hMerge="1"|marL="0" marT="0" marR="0" marB="0"|]
       #|[|marL="101600" marT="53823" marR="101600" marB="24917" anchor="t"|]
       #|--

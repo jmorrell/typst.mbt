@@ -114,25 +114,25 @@ test "fills, strokes and alignment are the cells'" {
       #|  cell 0,1 lines t none, r none, b #0074d9 2, l none
       #|    text "Kind" inset 5 1.24 0 2.2
       #|  cell 0,2 middle lines t none, r none, b #0074d9 2, l none
-      #|    text "Size" inset 5 1.24 0 2.2
+      #|    text "Size" inset 5 1.21 0 2.22
       #|  cell 1,0 fill #e6e6e6 lines t #0074d9 2, r none, b none, l none
       #|    text "walk.mbt" inset 5 1.24 0 2.2
       #|  cell 1,1 fill #e6e6e6 lines t #0074d9 2, r none, b none, l none
       #|    text "stage" inset 5 1.24 0 2.2
       #|  cell 1,2 fill #e6e6e6 middle lines t #0074d9 2, r none, b none, l none
-      #|    text "12" inset 0 1.24 5 2.2
+      #|    text "12" inset 0 1.21 5 2.22
       #|  cell 2,0
       #|    text "plan.mbt" inset 5 1.24 0 2.2
       #|  cell 2,1
       #|    text "stage" inset 5 1.24 0 2.2
       #|  cell 2,2 middle
-      #|    text "9" inset 5 1.24 5 2.2
+      #|    text "9" inset 5 1.21 5 2.22
       #|  cell 3,0 fill #e6e6e6
       #|    text "emit.mbt" inset 5 1.24 0 2.2
       #|  cell 3,1 fill #e6e6e6
       #|    text "stage" inset 5 1.24 0 2.2
       #|  cell 3,2 fill #e6e6e6 middle
-      #|    text "7" inset 5 1.24 5 2.2
+      #|    text "7" inset 5 1.21 5 2.22
       #|
     ),
   )
