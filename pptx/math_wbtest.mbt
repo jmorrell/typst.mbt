@@ -1046,3 +1046,13 @@ test "an inline style from outside a display equation is read" {
     ),
   )
 }
+
+///|
+test "equation numbers allow one decimal point and require an ASCII digit" {
+  for text in ["0", "00", "12.5", ".5", "1."] {
+    assert_true(is_number(text))
+  }
+  for text in ["", ".", "1..2", "-1", "1e5", " 1", "1\n", "١", "２"] {
+    assert_false(is_number(text))
+  }
+}
