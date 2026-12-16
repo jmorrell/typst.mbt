@@ -154,10 +154,10 @@ The remaining pages differ in these ways:
   above scripts happened to fit PowerPoint's growth of these lines
   better; the scripts leave no leading in PowerPoint's probes). Its lines grow as PowerPoint grows them, and
   the paragraph after it is placed from where PowerPoint ends it.
-- **A tight table** (`lines` 9): the rows' 2pt inset is less than the
-  quarter em PowerPoint keeps below a row's last baseline, so each line
-  is 2pt higher than Typst's, and the rows keep Typst's heights. They
-  grew 1.7pt each before, moving every row below.
+- **A tight table** (`lines` 9): the 2pt inset leaves too little room
+  below the last baseline. On Mac 16.78 the first seven lines sit up
+  to 2.4pt high. The last line is 1.2pt high because it shares the
+  remaining error with the bottom edge. Earlier rows keep their height.
 - **Inline fractions** (`spacing` 11, 12; `equations` 1): a line
   holding a stacked formula grows as PowerPoint grows it (§3.2: the ink
   and Cambria Math's `MathLeading` above it, then spaced), within 1pt of

@@ -1095,7 +1095,12 @@ XML.
     a line below the text's top, where Typst's may be higher (cap height
     and inset): a paragraph spaced exactly gives up whole points of its
     spacing, as few as keep its first and last baselines nearest Typst's,
-    the error balanced between them. Other text (several paragraphs, a
+    the error balanced between them. In the final row, a top-aligned
+    paragraph stays put if the row grows and no later row can move.
+    When the desired baselines cannot fit, balance the largest baseline
+    error against the estimated displacement of the bottom edge. For
+    example, a single line needing 1.7pt more room can move up 0.85pt
+    and leave 0.85pt to the edge. Other text (several paragraphs, a
     display equation) moves up as far as its top margin allows, and its
     row grows if that is not enough. No margin is negative. Boxes stacked
     in a cell are spaced from where PowerPoint ends the box above, as in

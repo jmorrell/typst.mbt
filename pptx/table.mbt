@@ -1297,6 +1297,8 @@ fn seat_in_cell(box : TextBoxPlan, slot : CellSlot, tables : Tables) -> Bool {
       // paragraph's spacing.
       let wanted = pt_of(seat.top) + exact_above(par.line_spacing)
       let span = (n - 1.0) * par.line_spacing
+      let terminal = cell.anchor is AnchorTop &&
+        cell.row + 1 == tables.plans[slot.table].rows.length()
       // The first baseline at `pitch` nearest those, and how far either is
       // off: `None` if the lines do not fit.
       let fit = (pitch : Double) => {
@@ -1304,12 +1306,22 @@ fn seat_in_cell(box : TextBoxPlan, slot : CellSlot, tables : Tables) -> Bool {
         let lo = exact_above(pitch) + shift
         let hi = room - (below - shift) - (n - 1.0) * pitch
         guard lo <= hi else { None }
-        let first = wanted + (span - (n - 1.0) * pitch) / 2.0
-        let first = @cmp.maximum(lo, @cmp.minimum(hi, first))
-        let off = @cmp.maximum(
-          (first - wanted).abs(),
-          (first + (n - 1.0) * pitch - wanted - span).abs(),
+        // The first baseline that would put the last one on target.
+        let target = wanted + span - (n - 1.0) * pitch
+        // At the foot of the table no following row can drift. For a
+        // top anchor the text stays put if the row grows. Balance the
+        // largest baseline error against the bottom edge error (first - hi)
+        // by meeting the farther target halfway. Else keep a hard limit.
+        let limit = if terminal {
+          (hi + @cmp.maximum(wanted, target)) / 2.0
+        } else {
+          hi
+        }
+        let first = @cmp.maximum(
+          lo,
+          @cmp.minimum(limit, (wanted + target) / 2.0),
         )
+        let off = @cmp.maximum((first - wanted).abs(), (first - target).abs())
         Some((first, off))
       }
       let mut best = (par.line_spacing, wanted, @double.infinity)
@@ -1333,7 +1345,11 @@ fn seat_in_cell(box : TextBoxPlan, slot : CellSlot, tables : Tables) -> Bool {
           ],
         },
         top,
-        margins,
+        if terminal {
+          @cmp.maximum(margins, top)
+        } else {
+          margins
+        },
       )
     }
     None => {
