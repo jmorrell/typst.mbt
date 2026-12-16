@@ -114,16 +114,11 @@ fn scheme_of(digits : Digits, punct : Punct) -> NumberScheme? {
 ///|
 /// The punctuation around a label's number and the number's text.
 fn split_label(label : String) -> (Punct, String) {
-  let chars = label.trim(chars=" \u{A0}").to_owned().to_array()
-  let n = chars.length()
-  let inner = (start : Int32, end : Int32) => {
-    String::from_array(chars[start:end].to_owned())
-  }
-  match chars {
-    ['(', .., ')'] if n > 2 => (ParenBoth, inner(1, n - 1))
-    [.., ')'] if n > 1 => (ParenRight, inner(0, n - 1))
-    [.., '.'] if n > 1 => (Period, inner(0, n - 1))
-    _ => (Plain, inner(0, n))
+  match label.trim(chars=" \u{A0}") {
+    ['(', .. inner, ')'] if !inner.is_empty() => (ParenBoth, inner.to_owned())
+    [.. inner, ')'] if !inner.is_empty() => (ParenRight, inner.to_owned())
+    [.. inner, '.'] if !inner.is_empty() => (Period, inner.to_owned())
+    plain => (Plain, plain.to_owned())
   }
 }
 
@@ -131,24 +126,22 @@ fn split_label(label : String) -> (Punct, String) {
 /// The value of a number written in `digits`. Letters go from `a` to `z`
 /// only: after `z`, Typst counts `aa`, `ab` and PowerPoint `aa`, `bb`.
 fn number_value(text : String, digits : Digits) -> Int32? {
-  let chars = text.to_array()
-  match digits {
-    Arabic => {
-      guard chars.length() is (1..<=9) && chars.all(c => c is ('0'..<='9')) else {
-        return None
+  match (digits, text[:]) {
+    // Only the canonical spelling: "01" would show as "1".
+    (Arabic, ['0', _, ..]) => None
+    (Arabic, view) if view.length() is (1..<=9) => {
+      let mut n = 0
+      for c in view {
+        guard c is ('0'..<='9') else { return None }
+        n = n * 10 + (c.to_int() - '0'.to_int())
       }
-      // Only the canonical spelling: "01" would show as "1".
-      guard chars[0] != '0' || chars.length() == 1 else { return None }
-      Some(chars.fold(init=0, (n, c) => n * 10 + (c.to_int() - '0'.to_int())))
+      Some(n)
     }
-    AlphaLower | AlphaUpper => {
-      let base = if digits is AlphaLower { 'a' } else { 'A' }
-      guard chars is [c] && (c.to_int() - base.to_int()) is (0..<=25) else {
-        return None
-      }
-      Some(c.to_int() - base.to_int() + 1)
-    }
-    RomanLower | RomanUpper => {
+    (AlphaLower, [c]) if c is ('a'..<='z') =>
+      Some(c.to_int() - 'a'.to_int() + 1)
+    (AlphaUpper, [c]) if c is ('A'..<='Z') =>
+      Some(c.to_int() - 'A'.to_int() + 1)
+    (RomanLower | RomanUpper, _) => {
       let value = roman_value(text.to_lower())
       // Only the canonical spelling, in the case asked for.
       guard value is Some(n) &&
@@ -162,13 +155,10 @@ fn number_value(text : String, digits : Digits) -> Int32? {
       }
       value
     }
-    Circled =>
-      // ① to ⑩: PowerPoint's scheme may stop there.
-      if chars is [c] && (c.to_int() - 0x2460) is (0..<=9) {
-        Some(c.to_int() - 0x2460 + 1)
-      } else {
-        None
-      }
+    // ① to ⑩: PowerPoint's scheme may stop there.
+    (Circled, [c]) if c is ('\u{2460}'..<='\u{2469}') =>
+      Some(c.to_int() - 0x2460 + 1)
+    _ => None
   }
 }
 
