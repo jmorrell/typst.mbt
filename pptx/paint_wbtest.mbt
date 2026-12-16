@@ -44,6 +44,24 @@ test "a radial gradient past the box is cut at its corner" {
 }
 
 ///|
+test "flat fills and a user stop away from the midpoint keep their stops" {
+  inspect(
+    shapes(
+      (
+        #|#set page(width: 300pt, height: 200pt, margin: 20pt)
+        #|#place(rect(width: 60pt, height: 40pt, fill: gradient.linear(black, black)))
+        #|#place(dx: 80pt, rect(width: 60pt, height: 40pt, fill: gradient.linear((black, 0%), (white, 30%), (blue, 100%), space: rgb)))
+      ),
+    ),
+    content=(
+      #|rect 20,20 60x40 fill linear 0deg [#000000 0%, #000000 100%]
+      #|rect 100,20 60x40 fill linear 0deg [#000000 0%, #ffffff 30%, #0074d9 100%]
+      #|
+    ),
+  )
+}
+
+///|
 test "a tiling of lines fills with its average colour" {
   inspect(
     shapes(
