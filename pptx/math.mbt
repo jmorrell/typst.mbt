@@ -1464,9 +1464,7 @@ fn text_lines(text : String) -> Array[String] {
 /// Whether text in an equation is a number, which Typst neither spaces nor
 /// sets as text: digits with at most one dot.
 fn is_number(text : String) -> Bool {
-  let digits = text.iter().filter(c => c is ('0'..<='9')).count()
-  let dots = text.iter().filter(c => c == '.').count()
-  digits > 0 && dots <= 1 && digits + dots == text.length()
+  text =~ re"^([0-9]+(\.[0-9]*)?|\.[0-9]+)$"
 }
 
 ///|
