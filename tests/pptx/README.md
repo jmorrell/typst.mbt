@@ -31,6 +31,9 @@ PowerPoint clipboard PDF at 72 dpi. Read the red channel of the black
 to white strip at y = 100 and x = 170, 300 and 430 (top left origin).
 The values below were measured with Ghostscript and PowerPoint for Mac
 16.78. The constant navy strip still differs from its solid swatches.
+The three opaque ramps with distinct endpoints were within one RGB level
+of Typst across all 520 pixels. Both ramps with varying opacity improved
+on average, but larger colour differences remain.
 
 | Source | 25% | 50% | 75% |
 | --- | ---: | ---: | ---: |
