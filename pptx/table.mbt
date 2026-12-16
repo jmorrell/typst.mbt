@@ -1281,7 +1281,7 @@ fn seat_in_cell(box : TextBoxPlan, slot : CellSlot, tables : Tables) -> Bool {
     }
     _ => None
   }
-  let (text, top, bottom) = match lines {
+  let (text, top) = match lines {
     Some((par, n)) => {
       // The first and last baselines below the cell's top, as set at the
       // paragraph's spacing.
@@ -1291,7 +1291,7 @@ fn seat_in_cell(box : TextBoxPlan, slot : CellSlot, tables : Tables) -> Bool {
       // off: `None` if the lines do not fit.
       let fit = (pitch : Double) => {
         let lo = exact_above(pitch)
-        let hi = room - par.reach(pitch) - (n - 1.0) * pitch
+        let hi = room - par.row_reach(pitch) - (n - 1.0) * pitch
         guard lo <= hi else { None }
         let first = wanted + (span - (n - 1.0) * pitch) / 2.0
         let first = @cmp.maximum(lo, @cmp.minimum(hi, first))
@@ -1311,7 +1311,6 @@ fn seat_in_cell(box : TextBoxPlan, slot : CellSlot, tables : Tables) -> Bool {
       }
       let (pitch, first, _) = best
       let top = @cmp.maximum(0.0, first - exact_above(pitch))
-      let last = top + exact_above(pitch) + (n - 1.0) * pitch
       (
         {
           ..seat.text,
@@ -1321,26 +1320,31 @@ fn seat_in_cell(box : TextBoxPlan, slot : CellSlot, tables : Tables) -> Bool {
           ],
         },
         emu(top),
-        emu(@cmp.maximum(0.0, room - last - par.reach(pitch))),
       )
     }
     None => {
-      // The last baseline, below the text's top.
-      let last = match seat.text.paragraphs.last() {
+      let height = match seat.text.paragraphs.last() {
         Some(par) =>
-          (pt_of(seat.text.h) - par.below, par.reach(par.line_spacing))
-        None => (0.0, 0.0)
+          pt_of(seat.text.h) - par.below + par.row_reach(par.line_spacing)
+        None => 0.0
       }
-      let top = @cmp.maximum(
-        0.0,
-        @cmp.minimum(pt_of(seat.top), room - last.0 - last.1),
-      )
+      let top = @cmp.maximum(0.0, @cmp.minimum(pt_of(seat.top), room - height))
+      (seat.text, emu(top))
+    }
+  }
+  // Centre and bottom anchors use the text's extent, even where the
+  // minimum row height requires more space. Bound the sum of the margins
+  // separately, after giving back any spare space around the anchor.
+  let (bottom, margins) = match text.paragraphs.last() {
+    Some(par) => {
+      let last = pt_of(text.h) - par.below
+      let spare = room - last
       (
-        seat.text,
-        emu(top),
-        emu(@cmp.maximum(0.0, room - top - last.0 - last.1)),
+        emu(@cmp.maximum(0.0, spare - pt_of(top) - par.reach(par.line_spacing))),
+        emu(@cmp.maximum(0.0, spare - par.row_reach(par.line_spacing))),
       )
     }
+    None => (emu(room) - top, emu(room))
   }
   // Where the cell is taller than its text, the margin on the side its text
   // is not aligned to is no more than Typst's inset: the text sits where it
@@ -1357,6 +1361,7 @@ fn seat_in_cell(box : TextBoxPlan, slot : CellSlot, tables : Tables) -> Bool {
       (top - k, bottom - k)
     }
   }
+  let bottom = @cmp.minimum(bottom, @cmp.maximum(0L, margins - top))
   cell.text = Some({ ..seat, text, top, bottom, })
   true
 }

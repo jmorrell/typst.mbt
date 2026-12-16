@@ -57,6 +57,7 @@ a difference points at it.
 | `spacing.typ` | 1–7: Aptos, Calibri, Cambria, Times New Roman, Arial, Consolas and Verdana at 12, 24 and 48pt, two lines each (exact spacing); 8: leading 1em and 1.5em; 9: a paragraph PowerPoint wraps again; 10: paragraphs with inline scripts (relative spacing); 11: with inline fractions; 12: one line each with an inline fraction, binomial, matrix, a subscript and a superscript together, and a nested fraction |
 | `equations.typ` | display and inline fractions; scripts and limits; matrices and vectors, inline too; cases; braces with labels; numbered and aligned equations; an inline equation that Typst breaks across lines |
 | `tables.typ` | merged cells with all borders; partial borders (`stroke` by cell, `hline`) around a 2×2 merge; rows of 10 to 24pt text |
+| `row-heights.typ` | ten ruled rows of 24pt Calibri and nine unruled rows of 16pt Arial with one and two lines per cell |
 | `terms.typ` | a term list; `h()` gaps (absolute, `em`, `fr`); links to URLs and to a label; the label's page |
 | `outline.typ` | 1: Typst's outline, three levels, numbered; 2: entries made as touying makes them, a box of `repeat[.]` filling each line; 3: the headings |
 | `lines.typ` | 1–3: twelve-line paragraphs pitched 14.45, 15.71 and 16.55pt, which PowerPoint rounds to whole points; 4–8: `x`, `x^2`, `1/2`, `(x)` and a sum as display equations between two lines of text; 9: a table whose rows are too low for PowerPoint's lines; 10: text at the bottom and the middle of rows taller than it |
@@ -131,9 +132,12 @@ The harness is not in CI: it needs PowerPoint and a logged-in user.
 
 ### Results (PowerPoint for Mac)
 
-The reference has 42 passing pages out of 60. The original 48 were
-measured on 16.115. All 12 new punctuation, mixed-script and wrap
-threshold pages passed on 16.78. In the 28pt punctuation probe the
+The reference has 44 passing pages out of 62. The original 48 were
+measured on 16.115. The 12 punctuation, mixed-script and wrap
+threshold pages and both row-height pages passed on 16.78.
+The ten-row table's last rule used to sit 3.4pt too low. It now
+matches Typst within 0.1pt, with text within 0.5pt.
+In the 28pt punctuation probe the
 centered question used to sit 7pt too far left and the right-aligned
 question 14pt too far left. The largest horizontal error across the
 nine CJK pages is now 0.1pt.

@@ -1073,14 +1073,20 @@ XML.
     cell's inside its inset, widened to hold Typst's lines (an inset in
     em is of the cell's text size, not of its largest text). The margins are the
     box's distances from the cell's sides, so its baselines stay where
-    Typst put them. PowerPoint makes a row as tall as its top margin, its
-    text down to the last baseline, a quarter em of the last line's
-    largest text below that (`row_descent`), and its bottom margin; the
-    row's own height is a minimum. Where rounding put an exact line's
-    baseline above three quarters of the line, the quarter em is below
-    that instead (`ParPlan::reach`). Measured at 16, 24 and 32pt, lines
-    21 to 40pt apart, whatever the line's own height: within 0.2pt. A
-    cell anchors its text at the bottom or the middle by the same extent.
+    Typst put them. PowerPoint treats the row height as a minimum.
+    For bottom and middle anchors, the text extends a quarter em below
+    the last baseline or three quarters of the exact pitch, whichever
+    is lower (`ParPlan::reach`, measured on PowerPoint 16.115).
+    The minimum height also has to hold both margins and the text down
+    to the last baseline. On PowerPoint for Mac 16.78 the space required
+    below the unrounded three quarters of the pitch varied by font.
+    With 24pt text and 32pt spacing it was about 6.6pt for Arial, 6.85pt
+    for Calibri and 7pt for PingFang SC. For exact spacing we budget
+    a quarter of a single-spaced line there (7.2pt at 24pt), keeping at
+    least the quarter em below the drawn baseline (`ParPlan::row_reach`).
+    This is a conservative fit estimate. Limit the sum of the margins
+    after anchoring so the estimate doesn't reposition text with room
+    to spare. Percentage spacing keeps the original quarter em.
     With large text or a small inset that is more than Typst's room, and
     the row would grow, moving every row below (1pt by the fourth row of
     `tables` p3, 1.7pt a row in a tight table). So the text moves up as
