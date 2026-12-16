@@ -409,3 +409,36 @@ test "exactly spaced text fits repeated table rows including the last line's des
     }
   }
 }
+
+///|
+test "tight table rows reserve space on the free side of each anchor" {
+  let (document, plan) = planned(
+    (
+      #|#set page(width: 300pt, height: 180pt, margin: 10pt)
+      #|#set text(size: 24pt)
+      #|#table(
+      #|  columns: 1fr, rows: 31pt, inset: 6pt,
+      #|  table.cell(align: top)[Top],
+      #|  table.cell(align: horizon)[Middle],
+      #|  table.cell(align: bottom)[Bottom],
+      #|)
+    ),
+  )
+  let wanted = typst_baselines(document)
+  guard plan.slides[0].shapes is [Table(table)] else { fail("one table") }
+  inspect(table.cells.length(), content="3")
+  for cell in table.cells {
+    guard cell.text is Some(seat) && seat.text.paragraphs is [par] else {
+      fail("one paragraph")
+    }
+    let from_top = pt_of(seat.top) + exact_above(par.line_spacing)
+    let from_bottom = 31.0 - pt_of(seat.bottom) - par.reach(par.line_spacing)
+    let offset = match cell.anchor {
+      AnchorTop => from_top
+      AnchorMiddle => (from_top + from_bottom) / 2.0
+      AnchorBottom => from_bottom
+    }
+    let error = pt_of(cell.edges.1) + offset - wanted[cell.row]
+    assert_true(error.abs() < 0.01, msg="row \{cell.row} off by \{error}")
+  }
+}
