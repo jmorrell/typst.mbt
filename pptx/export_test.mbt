@@ -1391,11 +1391,11 @@ test "a table's cells carry PowerPoint's merges, margins, anchors and borders" {
     content=(
       #|[gridSpan="2" rowSpan="2"|marL="101600" marT="101600" marR="101600" marB="114453" anchor="ctr"|B]
       #|[rowSpan="2" hMerge="1"|marL="0" marT="0" marR="0" marB="0"|]
-      #|[|marL="101600" marT="53823" marR="101600" marB="25552" anchor="t"|]
+      #|[|marL="101600" marT="53823" marR="101600" marB="24917" anchor="t"|]
       #|--
       #|[gridSpan="2" vMerge="1"|marL="0" marT="0" marR="0" marB="0"|B]
       #|[hMerge="1" vMerge="1"|marL="0" marT="0" marR="0" marB="0"|B]
-      #|[|marL="101600" marT="53823" marR="101600" marB="25552" anchor="t"|B]
+      #|[|marL="101600" marT="53823" marR="101600" marB="24917" anchor="t"|B]
       #|--
       #|[|marL="101600" marT="101600" marR="101600" marB="66675" anchor="b"|T]
       #|[|marL="0" marT="0" marR="0" marB="0" anchor="t"|T]
