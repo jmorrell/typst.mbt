@@ -749,6 +749,11 @@ pub impl Fingerprint for FrameItem with fn fingerprint(self, state) {
           state.write_usize(level)
           state.write_usize(offset)
         }
+        CjkSpacing(glyph, gap) => {
+          state.write_discriminant(7)
+          state.write_usize(glyph)
+          state.write_abs(gap)
+        }
       }
     }
   }

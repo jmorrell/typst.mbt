@@ -391,6 +391,8 @@ priv struct Item {
   width : Double
   /// The laid-out item, whose glyphs give its direction and widths.
   source : @library.TextItem
+  /// CJK-Latin gaps after glyphs of `source`, before scaling.
+  cjk : Array[(Int32, Double)]?
   /// The frame the item is in.
   region : Region
   /// Where the item's frame (`Region::frame`) starts and ends, in box
@@ -511,6 +513,7 @@ priv struct Collector {
   underlines : Array[@library.FixedStroke?]
   /// `PageModel::levels`.
   levels : Array[(Int32, Int32)]
+  cjk : Map[Int32, Array[(Int32, Double)]]
   entries : Array[Entry]
   /// The unit that receives text: the paragraph being gathered, or the
   /// text found directly in a block.
@@ -568,6 +571,7 @@ fn plan_text(
     links: page.links,
     underlines: page.underlines,
     levels: page.levels,
+    cjk: page.cjk,
     entries: [],
     open: None,
     side: None,
@@ -2035,6 +2039,7 @@ fn Collector::item(
     frame_x: column_of(region.frame(), self.fit, angle),
     tracking: tracking_of(text),
     source: text,
+    cjk: self.cjk.get(order),
     region,
     order,
     underline,

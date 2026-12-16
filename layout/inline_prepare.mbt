@@ -119,6 +119,8 @@ fn prepare(
 /// Requirements for Chinese Text Layout, Section 3.2.2 Mixed Text
 /// Composition in Horizontal Written Mode
 fn add_cjk_latin_spacing(items : Array[(Int32, Int32, InlineItem)]) -> Unit {
+  let gap = @library.Em::new(0.25)
+  let shrink = gap.times(0.5)
   // The flattened `Option<(glyph, shift)>` items as two parallel arrays (no
   // boxed tuple per glyph): `None` glyphs are the non-text items.
   let flat : Array[ShapedGlyph?] = []
@@ -159,11 +161,11 @@ fn add_cjk_latin_spacing(items : Array[(Int32, Int32, InlineItem)]) -> Unit {
         next_glyph.is_letter_or_number() &&
         shift == shifts[i + 1] {
         // The spacing defaults to 1/4 em, and can be shrunk to 1/8 em.
-        glyph.x_advance = glyph.x_advance + @library.Em::new(0.25)
+        glyph.cjk_after = gap.at(glyph.size)
+        glyph.x_advance = glyph.x_advance + gap
         glyph.adjustability = {
           ..glyph.adjustability,
-          shrink_right: glyph.adjustability.shrink_right +
-          @library.Em::new(0.125),
+          shrink_right: glyph.adjustability.shrink_right + shrink,
         }
       }
 
@@ -172,13 +174,14 @@ fn add_cjk_latin_spacing(items : Array[(Int32, Int32, InlineItem)]) -> Unit {
         prev is Some(prev_glyph) &&
         prev_glyph.is_letter_or_number() &&
         shift == prev_shift {
-        glyph.x_advance = glyph.x_advance + @library.Em::new(0.25)
-        glyph.x_offset = glyph.x_offset + @library.Em::new(0.25)
+        glyph.x_advance = glyph.x_advance + gap
+        glyph.x_offset = glyph.x_offset + gap
         glyph.adjustability = {
           ..glyph.adjustability,
-          shrink_left: glyph.adjustability.shrink_left + @library.Em::new(0.125),
+          shrink_left: glyph.adjustability.shrink_left + shrink,
         }
         prev_glyph.is_justifiable = true
+        prev_glyph.cjk_after = gap.at(glyph.size)
       }
     }
     prev = item

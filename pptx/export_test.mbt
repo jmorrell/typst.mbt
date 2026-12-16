@@ -742,6 +742,65 @@ fn between(text : String, before : String, after : String) -> String {
 }
 
 ///|
+test "CJK-Latin spacing stays on the preceding character without inserting spaces" {
+  fn runs(body : String) -> String raise {
+    let (deck, _, _) = export_markup(
+      "#set text(lang: \"zh\", size: 24pt)\n" + body,
+    )
+    slide_xml(deck.unwrap(), 0)
+    .split("<a:r>")
+    .drop(1)
+    .map(r => {
+      let run = r.to_owned()
+      let text = between(run, "<a:t>", "</a:t>")
+      let spc = between(run, " spc=\"", "\"")
+      if spc == "" {
+        text
+      } else {
+        "[\{text}+\{spc}]"
+      }
+    })
+    .join("")
+  }
+  inspect(runs("AI时代 全球10%"), content="A[I+600]时代 全[球+600]10%")
+  inspect(runs("A中B"), content="[A中+600]B")
+  inspect(runs("#set text(cjk-latin-spacing: none)\nA中B"), content="A中B")
+  inspect(runs("AI 时代 10%"), content="AI 时代 10%")
+  inspect(runs("AI #linebreak()时代"), content="AI时代")
+  inspect(runs("#block(width: 30pt)[AI时代]"), content="AI时代")
+  inspect(runs("#block(width: 30pt)[时代AI]"), content="时代AI")
+  inspect(
+    runs("#set text(tracking: 4pt, cjk-latin-spacing: none)\n全球10"),
+    content="全球10",
+  )
+  inspect(runs("#set text(tracking: 1pt)\n全球10"), content="全[球+600]10")
+  inspect(runs("#text(size: 32pt)[中]AI"), content="[中+800]AI")
+  inspect(
+    runs("#block(width: 120pt)[A中B #linebreak(justify: true)X]"),
+    content="[A中+600]BX",
+  )
+  inspect(
+    runs(
+      "#set text(cjk-latin-spacing: none)\n#block(width: 120pt)[A中B #linebreak(justify: true)X]",
+    ),
+    content="A中BX",
+  )
+  inspect(
+    runs(
+      "#set par(justify: true)\n#context block(width: measure([A中B]).width - 3pt)[A中B]",
+    ),
+    content="[A中+450]B",
+  )
+  // Breaking the styled run at a hyphenation point requires reshaping.
+  inspect(
+    runs(
+      "#set text(lang: \"en\", size: 15pt, hyphenate: true)\n#block(width: 45pt)[#text(fill: red)[different]中]",
+    ),
+    content="differ\u{AD}en[t+375]中",
+  )
+}
+
+///|
 /// The type of each slide's layout, as its part names it.
 fn layout_types(deck : @presentation.Presentation) -> Array[String] raise {
   let parts = deck.opc_package()

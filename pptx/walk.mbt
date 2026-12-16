@@ -61,6 +61,8 @@ priv struct PageModel {
   /// paragraph's text its own text starts (`@library.Mark::BidiLevel`,
   /// else 0 and -1), by its place in the drawing order.
   levels : Array[(Int32, Int32)]
+  /// Glyph indices and CJK-Latin gaps in points, by drawing order.
+  cjk : Map[Int32, Array[(Int32, Double)]]
   /// The column of a page or a `columns` element that each drawn item is
   /// in (`@library.MarkKind::Column`), by its place in the drawing order.
   columns : Array[LaidColumn?]
@@ -203,6 +205,7 @@ priv struct Walker {
   underlines : Array[@library.FixedStroke?]
   /// `PageModel::levels` of the current page.
   levels : Array[(Int32, Int32)]
+  cjk : Map[Int32, Array[(Int32, Double)]]
   /// `PageModel::columns` of the current page, and the columns open.
   columns : Array[LaidColumn?]
   open_columns : Array[LaidColumn]
@@ -238,6 +241,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
     open_shifts: [],
     underlines: [],
     levels: [],
+    cjk: {},
     columns: [],
     open_columns: [],
   }
@@ -272,6 +276,7 @@ fn walk(document : @layout.PagedDocument) -> Array[PageModel] {
         shifts: walker.shifts.copy(),
         underlines: walker.underlines.copy(),
         levels: walker.levels.copy(),
+        cjk: walker.cjk.copy(),
         columns: walker.columns.copy(),
       }
     })
@@ -307,6 +312,7 @@ fn Walker::start_page(self : Walker) -> Unit {
   self.open_shifts.clear()
   self.underlines.clear()
   self.levels.clear()
+  self.cjk.clear()
   self.columns.clear()
   self.open_columns.clear()
   let open = self.stack.copy()
@@ -532,6 +538,8 @@ fn Walker::visit_frame(
         }
       Mark(Underline(stroke)) => underline = Some(stroke)
       Mark(BidiLevel(n, offset)) => level = (n, offset)
+      Mark(CjkSpacing(k, gap)) =>
+        self.cjk.get_or_init(self.drawn, () => []).push((k, gap.to_pt()))
       // Room has no place in the drawing order.
       Mark(Hidden(_, _) | InlineEquation(_, _, _, _)) =>
         self.current().marks.push({ item, pos, region, order: self.drawn, })
@@ -543,6 +551,7 @@ fn Walker::visit_frame(
         start == end &&
         text.width().to_pt() < 0.0 &&
         self.equation() is None => {
+        self.cjk.remove(self.drawn)
         underline = None
         level = (0, -1)
       }

@@ -340,6 +340,9 @@ priv struct ShapedGlyph {
   /// The tracking `track_and_space` added to the advance. Not upstream:
   /// `own_texts` compares glyphs as the font set them.
   mut tracking : @library.Em
+  /// The CJK-Latin gap following this glyph, in the ideograph's size
+  /// whichever side it is on (not upstream, for Mark::CjkSpacing).
+  mut cjk_after : @library.Abs
 }
 
 ///|
@@ -575,6 +578,7 @@ fn ShapedText::build(
   spans : SpanMapper,
   justification_ratio : Double,
   extra_justification : @library.Abs,
+  line_end : Int32,
 ) -> @library.Frame {
   let (top, bottom) = self.measure(engine)
   let size = @library.Axes::new(self.width(), top + bottom)
@@ -628,6 +632,14 @@ fn ShapedText::build(
       let mut x_advance = @library.Em::zero()
       let mut x_offset = @library.Em::zero()
       if kept {
+        // Both sides of a break lose the gap. Only the 1/8 em shrink
+        // allowance changes it. PowerPoint justifies the rest itself.
+        if !shaped.cjk_after.is_zero() && shaped.range_end < line_end {
+          let gap = shaped.cjk_after.times(
+            1.0 + 0.5 * f64_min(0.0, justification_ratio),
+          )
+          frame.push(pos, Mark(CjkSpacing(glyphs.length(), gap)))
+        }
         let adjustability_left = if justification_ratio < 0.0 {
           shaped.adjustability.shrink_left
         } else {
@@ -973,19 +985,27 @@ fn ShapedText::reshape(
         variant: self.variant,
         glyphs: Glyphs::from_slice(glyphs),
       }
-    None =>
-      {
-        ..shape(
-          engine,
-          start,
-          text,
-          self.styles,
-          self.dir,
-          self.lang,
-          self.region,
-        ),
-        level: self.level,
+    None => {
+      let reshaped = shape(
+        engine,
+        start,
+        text,
+        self.styles,
+        self.dir,
+        self.lang,
+        self.region,
+      )
+      // When the end of a Latin run survives a break, the ideograph in
+      // the next run still carries the gap. Keep its export mark here.
+      if end == self.base + self.text.len() &&
+        self.glyphs.kept().last() is Some(last) &&
+        !last.cjk_after.is_zero() &&
+        last.is_letter_or_number() &&
+        reshaped.glyphs.to_mut().last() is Some(tail) {
+        tail.cjk_after = last.cjk_after
       }
+      { ..reshaped, level: self.level, }
+    }
   }
 }
 
@@ -1081,6 +1101,7 @@ fn ShapedText::hyphen(
           is_justifiable: false,
           script: "Common",
           tracking: @library.Em::zero(),
+          cjk_after: @library.Abs::zero(),
         },
       ]),
     })
@@ -1673,6 +1694,7 @@ fn shape_segment(
         ),
         script,
         tracking: @library.Em::zero(),
+        cjk_after: @library.Abs::zero(),
       })
     } else {
       // First, search for the end of the tofu sequence.
@@ -1851,6 +1873,7 @@ fn shape_tofus(
       ),
       script,
       tracking: @library.Em::zero(),
+      cjk_after: @library.Abs::zero(),
     })
   }
   // `text.char_indices()` (reversed for RTL) without collecting them.

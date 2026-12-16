@@ -8319,6 +8319,7 @@ pub(all) enum Mark {
   OwnText(Int32, Int32, Abs)
   Underline(FixedStroke)
   BidiLevel(Int32, Int32)
+  CjkSpacing(Int32, Abs)
 }
 
 #derive(Eq)
