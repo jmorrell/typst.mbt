@@ -23,11 +23,20 @@ swatches matching the endpoints of the dark gradient behind the chart.
 the horizontal centre line of each strip with the direct PDF. The first
 four rows cover dark blue, identical endpoints, black to white and red to
 blue. The next two vary opacity. The last two keep an off-centre stop
-and a hard transition. On PowerPoint for Mac 16.78, the sRGB black to
-white strip rendered near 187 at the midpoint in the clipboard PDF
-with two stops and near 128 with the sampled midpoint. The schema check
-validates the package. The run in `pptx/export_test.mbt` checks the
-actual stop colours and opacity without requiring PowerPoint.
+and a hard transition. The schema check validates the package. The test
+in `pptx/export_test.mbt` checks stop colours and opacity without PowerPoint.
+
+To check interpolation between stops, render the direct PDF and the
+PowerPoint clipboard PDF at 72 dpi. Read the red channel of the black
+to white strip at y = 100 and x = 170, 300 and 430 (top left origin).
+The values below were measured with Ghostscript and PowerPoint for Mac
+16.78. The constant navy strip still differs from its solid swatches.
+
+| Source | 25% | 50% | 75% |
+| --- | ---: | ---: | ---: |
+| Typst PDF | 63 | 127 | 191 |
+| PowerPoint, two stops | 106 | 187 | 236 |
+| PowerPoint, sampled midpoint | 64 | 128 | 191 |
 
 ## Fidelity in PowerPoint (`fidelity/`, macOS, opt-in)
 
