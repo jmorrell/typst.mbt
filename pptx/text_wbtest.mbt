@@ -3768,6 +3768,7 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
     links: page.links,
     underlines: page.underlines,
     levels: page.levels,
+    cjk: page.cjk,
     entries: [],
     open: None,
     side: None,

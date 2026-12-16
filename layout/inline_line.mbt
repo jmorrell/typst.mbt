@@ -27,6 +27,8 @@ priv struct Line {
   /// break, a newline or the paragraph's end, for exporters
   /// (`@library.Mark`).
   mandatory : Bool
+  /// End of the text kept on this line, for export marks.
+  kept_end : Int32
 }
 
 ///|
@@ -38,6 +40,7 @@ fn Line::empty() -> Line {
     justify: false,
     dash: None,
     mandatory: false,
+    kept_end: 0,
   }
 }
 
@@ -196,7 +199,14 @@ fn line(
   for entry in items.0 {
     width = width + entry.1.item.natural_width()
   }
-  { items, width, justify, dash, mandatory: breakpoint == Mandatory, }
+  {
+    items,
+    width,
+    justify,
+    dash,
+    mandatory: breakpoint == Mandatory,
+    kept_end: trimmed_end,
+  }
 }
 
 ///|
@@ -661,6 +671,7 @@ fn commit(
           p.spans,
           justification_ratio,
           extra_justification,
+          line.kept_end,
         )
         push(frame, idx)
       }

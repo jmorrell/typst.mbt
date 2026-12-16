@@ -855,6 +855,10 @@ pub(all) enum Mark {
   /// item's `Underline` mark and before its `OwnText` mark, if any.
   /// `Frame::hide` drops it with its text.
   BidiLevel(Int32, Int32)
+  /// The CJK-Latin gap after this glyph index in the next text item,
+  /// after line breaking and shrinking, without tracking or justification
+  /// stretch. ShapedText::build emits it before the item's other marks.
+  CjkSpacing(Int32, Abs)
 }
 
 ///|

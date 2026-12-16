@@ -23,7 +23,8 @@ the inference relies on. Only layout knows for sure, so layout states it.
   - Renderers and PDF tagging skip it.
   - `Frame::hide` keeps it, as it keeps tags, but a `Hidden` mark: what
     is hidden takes the room of the whole frame now, which `modify_frame`
-    marks; and an `OwnText` or `Underline` mark, which goes with its text. An `InlineEquation` mark stays: the piece still takes its room.
+    marks. It drops `OwnText`, `Underline`, `BidiLevel` and `CjkSpacing`
+    with their text. An `InlineEquation` mark stays with its piece.
   - A transform that layout skips on a frame with nothing else to group
     still moves its marks (`Frame::transform_marks`).
 - **Layout decides as if there were no marks.**
@@ -73,6 +74,7 @@ the inference relies on. Only layout knows for sure, so layout states it.
 | `OwnText(start, end, rise)` | `ShapedText::build`, before a text item that shares clusters with another item of the run, or that the font raised (a glyph of a cascading Nastaliq word) | the part of the next item's text, by UTF-8 offsets, that is its own: a cluster whose glyphs fall in several items (a letter and its raised accent, a base and a mark from a fallback font) is the own text of the item with the glyph of it that advances most, of those the font has (not tofu), the first of those (it may come later, right to left); empty if none of its text is its own, and the item keeps its room; all of it for a raised item that shares none. The item is drawn `rise` above its run's baseline (its glyphs' y offset, which layout puts in its position, without a synthesized sub- or superscript's shift, which raises the whole run) |
 | `Underline(stroke)` | `ShapedText::build`, before each text item of a run that an underline decorates | the next item is underlined, with the `stroke` that `decorate` draws (its paint and thickness resolved, the innermost underline's of several that draws one: not of no thickness), also where evasion leaves no piece of the line under it; no mark where no underline applies (a show rule replaced it). `Frame::hide` drops it with its text |
 | `BidiLevel(level, offset)` | `ShapedText::build`, before each text item of a run at a bidi level other than 0, after its `Underline` mark and before its `OwnText` mark | the next item is at that embedding level, right to left where it is odd, as the paragraph's direction, a span in another or the Unicode bidi algorithm resolved it (a number in Arabic text in English: 2), which a neutral character alone (a bracket at the edge of such a span) does not tell; in a line, the level of the visual run it is in (`collect_range`), so a line's trailing whitespace is at the paragraph's (rule L1). Its text starts at byte `offset` of its paragraph's text. A line's items are in logical order (`commit` sorts them so, as upstream does for introspection), but each text's glyphs and items are in visual order, and so are the pieces of one text that the line's end splits: the offsets give the reading order of right-to-left texts drawn one after another. `Frame::hide` drops it with its text |
+| `CjkSpacing(glyph, gap)` | `ShapedText::build`, before the other marks of the next text item | The CJK-Latin gap follows the zero-based glyph index in this item. Its width uses the ideograph’s size in either direction and includes the shrink applied to that gap. Tracking and justification stretch are separate. A line break removes the gap. |
 
 ## Adding a mark
 

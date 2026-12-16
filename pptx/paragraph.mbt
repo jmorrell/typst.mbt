@@ -1373,7 +1373,7 @@ fn analyse(
           pieces.push(Math(equation, math_style(unit, item, sized(item))))
         }
         None if fill is None =>
-          push_run(pieces, String::from_array(chars), style)
+          push_spaced_text(pieces, item, String::from_array(chars), style)
         None => {
           // Whole graphemes: a mark stays with its letter.
           let text = String::from_array(chars)
@@ -2144,6 +2144,44 @@ fn run_style(item : Item) -> RunStyle {
     highlight: item.ctx.highlight,
     link: item.ctx.link,
   }
+}
+
+///|
+/// DrawingML puts the gap after the preceding character. Split only at
+/// whole graphemes, without inserting a space into the editable text.
+fn push_spaced_text(
+  pieces : Array[Piece],
+  item : Item,
+  text : String,
+  style : RunStyle,
+) -> Unit {
+  guard item.cjk is Some(gaps) && item.source.text.has_prefix(text) else {
+    return push_run(pieces, text, style)
+  }
+  let mut from = 0
+  let mut end = 0
+  let mut byte = 0
+  for gap in gaps {
+    guard item.source.glyphs.get(gap.0) is Some(glyph) &&
+      glyph.range_start < glyph.range_end else {
+      continue
+    }
+    let target = glyph.range_end.to_int()
+    let mut cut = end
+    while byte < target && end < text.length() {
+      cut = end
+      end = @unicode.grapheme_end(text, end)
+      byte += @syntax.utf8_len(text[cut:end])
+    }
+    guard byte == target && cut < end else { continue }
+    push_run(pieces, text[from:cut].to_owned(), style)
+    push_run(pieces, text[cut:end].to_owned(), {
+      ..style,
+      tracking: style.tracking + gap.1 * item.scale,
+    })
+    from = end
+  }
+  push_run(pieces, text[from:].to_owned(), style)
 }
 
 ///|
