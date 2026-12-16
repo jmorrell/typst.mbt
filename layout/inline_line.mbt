@@ -452,6 +452,7 @@ fn adjust_cj_at_line_start(p : Preparation, items : Items) -> Unit {
     let glyph = shaped.glyphs.to_mut()[0]
     let shrink = glyph.adjustability.shrink_left
     glyph.shrink_left(shrink)
+    shaped.cjk_start = shrink.at(glyph.size)
   } else if p.config.cjk_latin_spacing &&
     glyph.is_cj_script() &&
     glyph.x_offset > @library.Em::zero() {
@@ -481,6 +482,7 @@ fn adjust_cj_at_line_end(p : Preparation, items : Items) -> Unit {
     let shrink = glyph.adjustability.shrink_right
     let punct = shaped.glyphs.to_mut().last().unwrap()
     punct.shrink_right(shrink)
+    punct.cjk_after = punct.cjk_after - shrink.at(punct.size)
   } else if p.config.cjk_latin_spacing &&
     glyph.is_cj_script() &&
     glyph.x_advance - glyph.x_offset > @library.Em::one() {

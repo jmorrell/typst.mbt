@@ -391,7 +391,7 @@ priv struct Item {
   width : Double
   /// The laid-out item, whose glyphs give its direction and widths.
   source : @library.TextItem
-  /// CJK-Latin gaps after glyphs of `source`, before scaling.
+  /// Signed CJK spacing at glyph boundaries of `source`, before scaling.
   cjk : Array[(Int32, Double)]?
   /// The frame the item is in.
   region : Region
@@ -1380,10 +1380,25 @@ fn most_shared(changes : Array[Double]) -> (Double, Int32) {
 /// some pairs, by different amounts, and justification changes spaces and
 /// ideographs; so tracking is the change that at least two thirds of the
 /// other glyphs share. `None` with fewer than two such glyphs.
-fn tracking_of(text : @library.TextItem) -> Double? {
+fn tracking_of(
+  text : @library.TextItem,
+  cjk : Array[(Int32, Double)]?,
+) -> Double? {
   let changes = []
   let font = text.font
+  let mut gap = 0
   for k, glyph in text.glyphs {
+    // Repeated compressed punctuation can look like uniform tracking.
+    // Leave the adjusted glyphs out of the sample.
+    if cjk is Some(gaps) {
+      while gap < gaps.length() && gaps[gap].0 < k + 1 {
+        gap += 1
+      }
+      if (k == 0 && gaps is [(0, _), ..]) ||
+        (gap < gaps.length() && gaps[gap].0 == k + 1 && gaps[gap].1 < 0.0) {
+        continue
+      }
+    }
     guard k + 1 < text.glyphs.length() &&
       font.x_advance(glyph.id) is Some(natural) else {
       continue
@@ -2037,7 +2052,7 @@ fn Collector::item(
     y,
     width: item_width(text, ctx) * scale,
     frame_x: column_of(region.frame(), self.fit, angle),
-    tracking: tracking_of(text),
+    tracking: tracking_of(text, self.cjk.get(order)),
     source: text,
     cjk: self.cjk.get(order),
     region,

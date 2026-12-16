@@ -208,6 +208,9 @@ priv struct ShapedText {
   variant : @library.FontVariant
   /// The shaped glyphs.
   glyphs : Glyphs
+  /// Room removed before the opening punctuation at a line start, for
+  /// Mark::CjkSpacing. Set only on the line's own copy (not upstream).
+  mut cjk_start : @library.Abs
 }
 
 ///|
@@ -340,8 +343,9 @@ priv struct ShapedGlyph {
   /// The tracking `track_and_space` added to the advance. Not upstream:
   /// `own_texts` compares glyphs as the font set them.
   mut tracking : @library.Em
-  /// The CJK-Latin gap following this glyph, in the ideograph's size
-  /// whichever side it is on (not upstream, for Mark::CjkSpacing).
+  /// Signed spacing after this glyph for Mark::CjkSpacing (not upstream).
+  /// A CJK-Latin gap uses the ideograph's size on either side. Punctuation
+  /// compression uses the punctuation's own size.
   mut cjk_after : @library.Abs
 }
 
@@ -622,6 +626,9 @@ fn ShapedText::build(
     }
     let pos = @library.Point::new(offset, top + shift - y_offset.at(size))
     let glyphs : Array[@library.Glyph] = []
+    if gstart == 0 && !self.cjk_start.is_zero() {
+      frame.push(pos, Mark(CjkSpacing(0, -self.cjk_start)))
+    }
     let mut frame_width = frame.size().x
     for shaped in group {
       // Whether the glyph is _not_ trimmed end-of-line whitespace.
@@ -632,13 +639,18 @@ fn ShapedText::build(
       let mut x_advance = @library.Em::zero()
       let mut x_offset = @library.Em::zero()
       if kept {
-        // Both sides of a break lose the gap. Only the 1/8 em shrink
-        // allowance changes it. PowerPoint justifies the rest itself.
-        if !shaped.cjk_after.is_zero() && shaped.range_end < line_end {
+        // Punctuation stays compressed even at a break. Only a CJK-Latin
+        // gap disappears there or shrinks further under justification.
+        if shaped.cjk_after < @library.Abs::zero() {
+          frame.push(
+            pos,
+            Mark(CjkSpacing(glyphs.length() + 1, shaped.cjk_after)),
+          )
+        } else if !shaped.cjk_after.is_zero() && shaped.range_end < line_end {
           let gap = shaped.cjk_after.times(
             1.0 + 0.5 * f64_min(0.0, justification_ratio),
           )
-          frame.push(pos, Mark(CjkSpacing(glyphs.length(), gap)))
+          frame.push(pos, Mark(CjkSpacing(glyphs.length() + 1, gap)))
         }
         let adjustability_left = if justification_ratio < 0.0 {
           shaped.adjustability.shrink_left
@@ -984,6 +996,7 @@ fn ShapedText::reshape(
         styles: self.styles,
         variant: self.variant,
         glyphs: Glyphs::from_slice(glyphs),
+        cjk_start: @library.Abs::zero(),
       }
     None => {
       let reshaped = shape(
@@ -1084,6 +1097,7 @@ fn ShapedText::hyphen(
       region: base.region,
       styles: base.styles,
       variant: base.variant,
+      cjk_start: @library.Abs::zero(),
       glyphs: Glyphs::from_vec([
         {
           font,
@@ -1326,6 +1340,7 @@ fn shape(
     styles,
     variant: ctx.variant,
     glyphs: Glyphs::from_vec(ctx.glyphs),
+    cjk_start: @library.Abs::zero(),
   }
 }
 
@@ -1961,6 +1976,10 @@ fn calculate_adjustability(
       let left_delta = em_min(glyph.adjustability.shrink_right, delta)
       glyph.shrink_right(left_delta)
       next.shrink_left(delta - left_delta)
+      // DrawingML puts both halves of this adjustment after the first
+      // character, even if layout took space from the second one.
+      glyph.cjk_after = -(left_delta.at(glyph.size) +
+        (delta - left_delta).at(next.size))
     }
   }
 }

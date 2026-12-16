@@ -61,7 +61,7 @@ priv struct PageModel {
   /// paragraph's text its own text starts (`@library.Mark::BidiLevel`,
   /// else 0 and -1), by its place in the drawing order.
   levels : Array[(Int32, Int32)]
-  /// Glyph indices and CJK-Latin gaps in points, by drawing order.
+  /// Glyph boundaries and signed CJK spacing in points, by drawing order.
   cjk : Map[Int32, Array[(Int32, Double)]]
   /// The column of a page or a `columns` element that each drawn item is
   /// in (`@library.MarkKind::Column`), by its place in the drawing order.

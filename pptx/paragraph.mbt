@@ -343,7 +343,11 @@ fn inner_column(
       }
       // With the next word on it, punctuation at the line's end would not
       // hang: the line is as wide as all of its text.
-      if i + 1 < unit.lines.length() && opportunity(unit.lines, i) {
+      // A forced break on a centred line gives no evidence for moving
+      // just one margin. That would turn its alignment into an indent.
+      if i + 1 < unit.lines.length() &&
+        opportunity(unit.lines, i) &&
+        !((a - b).abs() <= 2.0 * tol && mandatory_break(unit.lines, i)) {
         let next = next_segment(unit, i)
         if unit.rtl {
           left_bound = @cmp.maximum(left_bound, line.x0 - next)
@@ -1131,6 +1135,18 @@ fn analyse(
   }
   // Spaces that Typst shrank to justify a line; PowerPoint keeps them whole.
   let shrunk = lines.map(Line::shrink)
+  // There is no character before an opening mark to carry negative
+  // tracking. Restore its side bearing on the left of the box. Only
+  // widen an edge shared by all lines, so unrelated lines stay put.
+  let opening = (line : Line) => {
+    guard line.logical is [first, ..] && first.cjk is Some([(0, gap), ..]) else {
+      return 0.0
+    }
+    -gap * first.scale
+  }
+  let leading = lines.fold(init=@double.infinity, (m, line) => {
+    @cmp.minimum(m, opening(line))
+  })
   // The width each line leaves for its text, and how much more it needs
   // as PowerPoint sets it: whole spaces, no hanging punctuation.
   let available = (i : Int32) => {
@@ -1372,8 +1388,23 @@ fn analyse(
           equation.placed = true
           pieces.push(Math(equation, math_style(unit, item, sized(item))))
         }
-        None if fill is None =>
-          push_spaced_text(pieces, item, String::from_array(chars), style)
+        None if fill is None => {
+          // A centred line moves by half the difference between its edge
+          // adjustments. Cancel any opening compression the shared box
+          // could not take against this line's closing compression.
+          let balance = if align is Center && next is None {
+            opening(line) - leading
+          } else {
+            0.0
+          }
+          push_spaced_text(
+            pieces,
+            item,
+            String::from_array(chars),
+            style,
+            balance,
+          )
+        }
         None => {
           // Whole graphemes: a mark stays with its letter.
           let text = String::from_array(chars)
@@ -1633,9 +1664,10 @@ fn analyse(
       (Left, true) | (Right, false) => RightEdge
     },
     extra: match (align, rtl) {
-      (Center, _) => { left: need / 2.0, right: need / 2.0, }
-      (Left | Justify, false) | (Right, true) => { left: 0.0, right: need, }
-      (Left | Justify, true) | (Right, false) => { left: need, right: 0.0, }
+      (Center, _) => { left: leading + need / 2.0, right: need / 2.0, }
+      (Left | Justify, false) | (Right, true) => { left: leading, right: need, }
+      (Left | Justify, true) | (Right, false) =>
+        { left: leading + need, right: 0.0, }
     },
     slack,
   }
@@ -2154,6 +2186,7 @@ fn push_spaced_text(
   item : Item,
   text : String,
   style : RunStyle,
+  balance : Double,
 ) -> Unit {
   guard item.cjk is Some(gaps) && item.source.text.has_prefix(text) else {
     return push_run(pieces, text, style)
@@ -2162,7 +2195,8 @@ fn push_spaced_text(
   let mut end = 0
   let mut byte = 0
   for gap in gaps {
-    guard item.source.glyphs.get(gap.0) is Some(glyph) &&
+    guard gap.0 > 0 &&
+      item.source.glyphs.get(gap.0 - 1) is Some(glyph) &&
       glyph.range_start < glyph.range_end else {
       continue
     }
@@ -2174,10 +2208,16 @@ fn push_spaced_text(
       byte += @syntax.utf8_len(text[cut:end])
     }
     guard byte == target && cut < end else { continue }
+    let delta = gap.1 * item.scale
+    let spacing = if end == text.length() && delta < 0.0 {
+      @cmp.minimum(0.0, delta + balance)
+    } else {
+      delta
+    }
     push_run(pieces, text[from:cut].to_owned(), style)
     push_run(pieces, text[cut:end].to_owned(), {
       ..style,
-      tracking: style.tracking + gap.1 * item.scale,
+      tracking: style.tracking + spacing,
     })
     from = end
   }
