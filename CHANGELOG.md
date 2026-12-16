@@ -10,6 +10,19 @@ the module (`library` is `moonbitlang/typst/library`).
 
 Nothing yet.
 
+## 0.1.17
+
+Since 0.1.16 (commit 298529b).
+
+### Changed
+
+- PPTX export skips hashing PNG, JPEG and GIF images that PowerPoint can
+  display unchanged. Images that need conversion still use the cache.
+- The module uses `moonbitlang/pptx` 0.4.1 and `moonbitlang/ooxml` 0.1.6
+  to compare embedded images without copying each candidate's data.
+
+No public API changes.
+
 ## 0.1.16
 
 Since 0.1.15 (commit a8c64a1).
