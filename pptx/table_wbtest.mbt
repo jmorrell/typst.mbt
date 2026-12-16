@@ -402,9 +402,9 @@ test "large text and any inset keep text in its cell" {
       #|    text "42" inset 5 0.53 0 0.2
       #|table 10,10 cols 5.03 5.42 rows 7.24
       #|  cell 0,0 lines #000000 1
-      #|    text "a" inset 0 2.44 0 0
+      #|    text "a" inset 0 3.84 0 0
       #|  cell 0,1 lines #000000 1
-      #|    text "b" inset 0 2.44 0 0
+      #|    text "b" inset 0 3.84 0 0
       #|table 10,10 cols 54.73 55.56 rows 27.24 27.24
       #|  cell 0,0 lines #000000 1
       #|    text "Method" inset 10 6.24 0 7.2

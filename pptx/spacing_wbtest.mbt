@@ -433,6 +433,9 @@ test "tight table rows reserve space on the free side of each anchor" {
     }
     let from_top = pt_of(seat.top) + exact_above(par.line_spacing)
     let from_bottom = 31.0 - pt_of(seat.bottom) - par.reach(par.line_spacing)
+    assert_true(
+      from_top + par.row_reach(par.line_spacing) + pt_of(seat.bottom) <= 31.001,
+    )
     let offset = match cell.anchor {
       AnchorTop => from_top
       AnchorMiddle => (from_top + from_bottom) / 2.0
@@ -440,5 +443,34 @@ test "tight table rows reserve space on the free side of each anchor" {
     }
     let error = pt_of(cell.edges.1) + offset - wanted[cell.row]
     assert_true(error.abs() < 0.01, msg="row \{cell.row} off by \{error}")
+  }
+}
+
+///|
+test "a top-aligned label with too little descent only shares error with the final edge" {
+  let (document, plan) = planned(
+    (
+      #|#set page(width: 300pt, height: 180pt, margin: 10pt)
+      #|#set text(size: 24pt)
+      #|#table(columns: 1fr, inset: 5pt, align: top, [First], [Last])
+    ),
+  )
+  let wanted = typst_baselines(document)
+  guard plan.slides[0].shapes is [Table(table)] else { fail("one table") }
+  inspect(table.cells.length(), content="2")
+  for cell in table.cells {
+    guard cell.text is Some(seat) && seat.text.paragraphs is [par] else {
+      fail("one paragraph")
+    }
+    let baseline = pt_of(cell.edges.1 + seat.top) +
+      exact_above(par.line_spacing)
+    let shortfall = wanted[cell.row] - baseline
+    let edge = baseline + par.row_reach(par.line_spacing) + pt_of(seat.bottom)
+    let growth = edge - pt_of(cell.edges.3)
+    if cell.row == 0 {
+      assert_true(growth <= 0.001)
+    } else {
+      assert_true(shortfall > 0.0 && (growth - shortfall).abs() < 0.001)
+    }
   }
 }
