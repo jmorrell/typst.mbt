@@ -1,6 +1,12 @@
 # Written by scripts/pptx_powerpoint.sh --update; one line per page:
 # <fixture> p<page> pass|differ bands <typst>/<powerpoint> y <worst>pt x <worst>pt
 #   [y-over <bands>] [x-over <bands>] [unmatched <bands>]
+cjk-boundaries p1 pass bands 4/4 y 0.6pt x 0.0pt
+cjk-boundaries p2 pass bands 4/4 y 0.1pt x 0.0pt
+cjk-boundaries p3 pass bands 4/4 y 0.4pt x 0.0pt
+cjk-boundaries p4 pass bands 3/3 y 0.4pt x 0.0pt
+cjk-runs p1 pass bands 4/4 y 0.6pt x 0.1pt
+cjk-runs p2 pass bands 4/4 y 0.4pt x 0.1pt
 columns p1 pass bands 11/11 y 0.2pt x 0.6pt
 columns p2 pass bands 3/3 y 0.4pt x 0.6pt
 equations p1 differ bands 6/7 y 2.2pt x 6.2pt y-over 2 x-over 4 unmatched 1
@@ -23,6 +29,9 @@ lines p10 pass bands 6/6 y 0.8pt x 0.6pt
 outline p1 differ bands 6/6 y 0.4pt x 2.5pt x-over 3
 outline p2 differ bands 5/5 y 0.1pt x 3.8pt x-over 5
 outline p3 pass bands 5/5 y 0.4pt x 0.5pt
+punctuation p1 pass bands 4/4 y 0.6pt x 0.0pt
+punctuation p2 pass bands 4/4 y 0.4pt x 0.1pt
+punctuation p3 pass bands 4/4 y 0.6pt x 0.0pt
 raised p1 differ bands 5/5 y 1.5pt x 1.9pt y-over 1
 raised p2 differ bands 3/3 y 6.6pt x 0.2pt y-over 1
 raised p3 differ bands 6/4 y 7.1pt x 3.9pt y-over 3 x-over 1 unmatched 2
@@ -49,3 +58,6 @@ terms p1 pass bands 4/4 y 0.4pt x 0.2pt
 terms p2 pass bands 3/3 y 0.6pt x 0.2pt
 terms p3 pass bands 3/3 y 0.4pt x 0.5pt
 terms p4 pass bands 1/1 y 0.0pt x 0.0pt
+wrap-threshold p1 pass bands 3/3 y 0.1pt x 0.5pt
+wrap-threshold p2 pass bands 2/2 y 0.1pt x 0.5pt
+wrap-threshold p3 pass bands 2/2 y 0.1pt x 0.5pt
