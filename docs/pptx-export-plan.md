@@ -590,6 +590,14 @@ XML.
 - **Box settings.** Insets are 0, autofit is `none`, anchor is `top`, and the
   shape is a text box (`txBox="1"`).
 - **Alignment and indents.**
+  - Layout records CJK spacing at glyph boundaries. Compression has a
+    negative sign. PowerPoint applies it as character spacing after the
+    preceding grapheme, including a closing mark at the end of a line.
+    An opening mark has no preceding character. The box gives back the
+    room removed at its left edge that all its lines share. For centered
+    lines, any remaining opening compression offsets closing compression
+    on that same line. This keeps paired punctuation balanced when only
+    one line of a paragraph has it.
   - These are read from where lines start and end in the column, within
     0.5pt. Lines are measured without hanging punctuation: upstream's
     overhang table, applied to the last glyph that has an advance, so not

@@ -742,26 +742,64 @@ fn between(text : String, before : String, after : String) -> String {
 }
 
 ///|
+/// Editable runs with their signed spacing in hundredths of a point.
+fn cjk_runs(body : String) -> String raise {
+  let (deck, _, _) = export_markup(
+    "#set text(lang: \"zh\", size: 24pt)\n" + body,
+  )
+  slide_xml(deck.unwrap(), 0)
+  .split("<a:r>")
+  .drop(1)
+  .map(r => {
+    let run = r.to_owned()
+    let text = between(run, "<a:t>", "</a:t>")
+    let spc = between(run, " spc=\"", "\"")
+    if spc == "" {
+      text
+    } else if spc.has_prefix("-") {
+      "[\{text}\{spc}]"
+    } else {
+      "[\{text}+\{spc}]"
+    }
+  })
+  .join("")
+}
+
+///|
+test "CJK punctuation keeps the compression chosen by layout" {
+  // This bundled font's fallback advance is half an em. The shrink is
+  // half that advance, so a hard-coded half-em correction would fail.
+  inspect(cjk_runs("#align(center)[对吗？]"), content="对吗[？-600]")
+  inspect(cjk_runs("#align(right)[对吗？]"), content="对吗[？-600]")
+  inspect(cjk_runs("对吗？接着读"), content="对吗？接着读")
+  inspect(
+    cjk_runs("对吗？#linebreak()是的。"),
+    content="对吗[？-600]是的[。-600]",
+  )
+  inspect(cjk_runs("对吗#text(size: 16pt)[？]"), content="对吗[？-400]")
+  inspect(cjk_runs("真的！？"), content="真的[！？-600]")
+  inspect(cjk_runs("真的？？？"), content="真的[？？？-600]")
+  inspect(
+    cjk_runs("出发！！下一站"),
+    content="出发[！-600]！下一站",
+  )
+  inspect(
+    cjk_runs("#align(center)[起点#linebreak()（换乘站）]"),
+    content="起点（换乘站）",
+  )
+  inspect(cjk_runs("AI时代。"), content="A[I+600]时代[。-600]")
+  inspect(
+    cjk_runs("#set text(cjk-latin-spacing: none)\nAI时代。"),
+    content="AI时代[。-600]",
+  )
+  inspect(cjk_runs("#set text(region: \"TW\")\n对吗？"), content="对吗？")
+  inspect(cjk_runs("#set text(lang: \"ja\")\n東京？"), content="東京？")
+  inspect(cjk_runs("Ready?"), content="Ready?")
+}
+
+///|
 test "CJK-Latin spacing stays on the preceding character without inserting spaces" {
-  fn runs(body : String) -> String raise {
-    let (deck, _, _) = export_markup(
-      "#set text(lang: \"zh\", size: 24pt)\n" + body,
-    )
-    slide_xml(deck.unwrap(), 0)
-    .split("<a:r>")
-    .drop(1)
-    .map(r => {
-      let run = r.to_owned()
-      let text = between(run, "<a:t>", "</a:t>")
-      let spc = between(run, " spc=\"", "\"")
-      if spc == "" {
-        text
-      } else {
-        "[\{text}+\{spc}]"
-      }
-    })
-    .join("")
-  }
+  let runs = cjk_runs
   inspect(runs("AI时代 全球10%"), content="A[I+600]时代 全[球+600]10%")
   inspect(runs("A中B"), content="[A中+600]B")
   inspect(runs("#set text(cjk-latin-spacing: none)\nA中B"), content="A中B")
