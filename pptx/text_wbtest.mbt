@@ -7879,3 +7879,15 @@ test "spacing marks leave the order of a line's frames as it was" {
     ),
   )
 }
+
+///|
+test "URI escaping keeps reserved characters and escapes UTF-8 bytes once" {
+  let safe = "https://[::1]/a%20b?x=1&y=2#frag"
+  assert_eq(uri_escaped(safe), safe)
+  assert_eq(uri_escaped("\"<>\\^`{|}"), "%22%3C%3E%5C%5E%60%7B%7C%7D")
+  assert_eq(
+    uri_escaped("\u{00}\t\n\u{1F} \u{7F}\u{80}"),
+    "%00%09%0A%1F%20%7F%C2%80",
+  )
+  assert_eq(uri_escaped("a%20b/😀"), "a%20b/%F0%9F%98%80")
+}

@@ -90,27 +90,27 @@ fn Links::target(self : Links, block : Block) -> LinkPlan? {
 /// a relationship's target does not. A `%` is kept: the URL may be encoded
 /// already.
 fn uri_escaped(url : String) -> String {
+  fn safe(c : Char) -> Bool {
+    c is ('!'..<='~') &&
+    !(c is ('"' | '<' | '>' | '\\' | '^' | '`' | '{' | '|' | '}'))
+  }
+
+  if url.all(safe) {
+    return url
+  }
+  let hex = b"0123456789ABCDEF"
   let out = StringBuilder()
-  for c in url {
-    let code = c.to_int()
-    if code > 0x20 && code < 0x7F && !"\"<>\\^`{|}".contains_char(c) {
-      out.write_char(c)
+  for byte in @utf8.encode(url) {
+    if safe(byte.to_char()) {
+      out.write_char(byte.to_char())
     } else {
-      for byte in @utf8.encode(c.to_string()) {
-        out.write_string("%" + hex_byte(byte))
-      }
+      let n = byte.to_int()
+      out.write_char('%')
+      out.write_char(hex[n >> 4].to_char())
+      out.write_char(hex[n & 15].to_char())
     }
   }
   out.to_string()
-}
-
-///|
-fn hex_byte(byte : Byte) -> String {
-  let digits = "0123456789ABCDEF"
-  let b = byte.to_int()
-  [digits[b >> 4], digits[b & 15]]
-  .map(d => d.unsafe_to_char().to_string())
-  .join("")
 }
 
 ///|
