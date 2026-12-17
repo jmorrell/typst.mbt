@@ -56,7 +56,7 @@ pub fn ElemInfo::get_attr(self : ElemInfo, name : String) -> AttrInfo? {
 /// Tries to locate the index of a specific attribute in `attrs()`.
 fn ElemInfo::get_specific_attr(self : ElemInfo, name : String) -> Int32? {
   let table = attrs()
-  match self.attrs.binary_search_by(i => lex_compare(table[i].name, name)) {
+  match self.attrs.binary_search_by(i => table[i].name.lexical_compare(name)) {
     Ok(k) => Some(self.attrs[k])
     Err(_) => None
   }
@@ -67,7 +67,9 @@ fn ElemInfo::get_specific_attr(self : ElemInfo, name : String) -> Int32? {
 fn get_global_attr(name : String) -> Int32? {
   let table = attrs()
   match
-    table[0:attrs_global].binary_search_by(attr => lex_compare(attr.name, name)) {
+    table[0:attrs_global].binary_search_by(attr => {
+      attr.name.lexical_compare(name)
+    }) {
     Ok(i) => Some(i)
     Err(_) => None
   }
@@ -153,18 +155,4 @@ pub(all) enum Type {
   /// itself as a shorthand → a string containing the respective outputs
   /// separated by the char.
   List(Type, Char, Bool)
-}
-
-///|
-/// Lexicographic comparison of (ASCII) names, like Rust's `str` ordering
-/// (MoonBit's `String::compare` orders by length first).
-fn lex_compare(a : String, b : String) -> Int32 {
-  let n = if a.length() < b.length() { a.length() } else { b.length() }
-  for i in 0..<n {
-    let order = a.code_unit_at(i).compare(b.code_unit_at(i))
-    if order != 0 {
-      return order
-    }
-  }
-  a.length().compare(b.length())
 }
