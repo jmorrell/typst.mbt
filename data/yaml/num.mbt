@@ -1,6 +1,5 @@
-// Number parsing with the semantics of the Rust standard library functions
-// serde_yaml uses (`{u64,i64,u128,i128}::from_str_radix`,
-// `str::parse::<f64>()`).
+// 128-bit integer parsing and float conversion for YAML scalars (matching
+// serde_yaml's `{u64,i64,u128,i128}::from_str_radix` and Typst's `IntoValue`).
 
 ///|
 /// Rust's `char::to_digit` for ASCII code units.
@@ -30,28 +29,17 @@ priv struct Wide {
 }
 
 ///|
-/// The digits of Rust's `from_str_radix` for a 128-bit type: the sign is
-/// split off like upstream (`-` only for signed types), every remaining
-/// character must be a digit of `radix`, and the magnitude must fit into 128
-/// bits. Range checks for the concrete type happen in the callers.
-fn parse_wide(s : String, radix : Int32, signed : Bool) -> Wide? {
+/// Parses a non-empty sequence of `radix` digits into a 128-bit unsigned
+/// magnitude paired with `negative`, returning `None` on invalid digits or
+/// overflow beyond 128 bits.
+fn parse_wide(s : StringView, radix : Int32, negative : Bool) -> Wide? {
   if s.is_empty() {
     return None
-  }
-  let first = s.code_unit_at(0).to_int()
-  let (negative, start) = if (first == '+' || first == '-') && s.length() == 1 {
-    return None
-  } else if first == '+' {
-    (false, 1)
-  } else if first == '-' && signed {
-    (true, 1)
-  } else {
-    (false, 0)
   }
   let r = radix.to_uint64()
   let mut hi = 0UL
   let mut lo = 0UL
-  for i in start..<s.length() {
+  for i in 0..<s.length() {
     guard ascii_to_digit(s.code_unit_at(i).to_int(), radix) is Some(d) else {
       return None
     }
@@ -77,45 +65,6 @@ fn parse_wide(s : String, radix : Int32, signed : Bool) -> Wide? {
     }
   }
   Some({ negative, hi, lo, })
-}
-
-///|
-/// Rust's `u64::from_str_radix`.
-fn u64_from_str_radix(s : String, radix : Int32) -> UInt64? {
-  match parse_wide(s, radix, false) {
-    Some({ hi: 0, lo, .. }) => Some(lo)
-    _ => None
-  }
-}
-
-///|
-/// Rust's `i64::from_str_radix`.
-fn i64_from_str_radix(s : String, radix : Int32) -> Int64? {
-  match parse_wide(s, radix, true) {
-    Some({ negative: false, hi: 0, lo, }) if lo <= 0x7FFF_FFFF_FFFF_FFFFUL =>
-      Some(lo.reinterpret_as_int64())
-    Some({ negative: true, hi: 0, lo, }) if lo <= 0x8000_0000_0000_0000UL =>
-      Some((0UL - lo).reinterpret_as_int64())
-    _ => None
-  }
-}
-
-///|
-/// Rust's `u128::from_str_radix`.
-fn u128_from_str_radix(s : String, radix : Int32) -> Wide? {
-  parse_wide(s, radix, false)
-}
-
-///|
-/// Rust's `i128::from_str_radix`.
-fn i128_from_str_radix(s : String, radix : Int32) -> Wide? {
-  match parse_wide(s, radix, true) {
-    Some({ negative: false, hi, .. } as w) if hi <= 0x7FFF_FFFF_FFFF_FFFFUL =>
-      Some(w)
-    Some({ negative: true, hi, lo, } as w) if hi < 0x8000_0000_0000_0000UL ||
-      (hi == 0x8000_0000_0000_0000UL && lo == 0) => Some(w)
-    _ => None
-  }
 }
 
 ///|
@@ -152,72 +101,4 @@ fn Wide::into_data(self : Wide) -> @serde.Data {
     f
   }
   Float(if self.negative { -magnitude } else { magnitude })
-}
-
-///|
-/// Rust's `str::parse::<f64>()`, `None` on a syntax error.
-///
-/// Accepted are an optional sign followed by `inf`, `infinity` or `nan` (in
-/// any case), or by `digits[.digits][(e|E)[sign]digits]` where at least one
-/// digit precedes the exponent. Values too large for an `f64` become
-/// infinite, too small ones become zero (with correct rounding).
-fn rust_parse_f64(s : String) -> Double? {
-  let len = s.length()
-  let mut i = 0
-  let mut negative = false
-  if i < len && (s.code_unit_at(i) == '+' || s.code_unit_at(i) == '-') {
-    negative = s.code_unit_at(i) == '-'
-    i += 1
-  }
-  let rest = s.unsafe_substring(start=i, end=len).to_lower()
-  if rest == "inf" || rest == "infinity" {
-    return Some(if negative { @double.neg_infinity } else { @double.infinity })
-  }
-  if rest == "nan" {
-    // `f64::NAN` (MoonBit's `not_a_number` has another payload), negated
-    // after a `-` like upstream.
-    let nan = 0x7FF8000000000000L.reinterpret_as_double()
-    return Some(if negative { -nan } else { nan })
-  }
-  // Validate the grammar ourselves: MoonBit's parser also accepts `_`.
-  let is_digit = (j : Int32) => {
-    j < len && s.code_unit_at(j) >= '0' && s.code_unit_at(j) <= '9'
-  }
-  let mut digits = 0
-  while is_digit(i) {
-    i += 1
-    digits += 1
-  }
-  if i < len && s.code_unit_at(i) == '.' {
-    i += 1
-    while is_digit(i) {
-      i += 1
-      digits += 1
-    }
-  }
-  if digits == 0 {
-    return None
-  }
-  if i < len && (s.code_unit_at(i) == 'e' || s.code_unit_at(i) == 'E') {
-    i += 1
-    if i < len && (s.code_unit_at(i) == '+' || s.code_unit_at(i) == '-') {
-      i += 1
-    }
-    let exp_start = i
-    while is_digit(i) {
-      i += 1
-    }
-    if i == exp_start {
-      return None
-    }
-  }
-  if i != len {
-    return None
-  }
-  Some(
-    @string.parse_double(s) catch {
-      // The syntax is valid, so this can only be an overflow.
-      _ => if negative { @double.neg_infinity } else { @double.infinity }
-    },
-  )
 }

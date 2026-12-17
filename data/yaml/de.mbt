@@ -433,80 +433,12 @@ fn parse_bool(scalar : String) -> Bool? {
 }
 
 ///|
-/// `str::strip_prefix`.
-fn strip_prefix(s : String, prefix : String) -> String? {
-  if s.has_prefix(prefix) {
-    Some(s.unsafe_substring(start=prefix.length(), end=s.length()))
-  } else {
-    None
-  }
-}
-
-///|
-/// `s.starts_with(['+', '-'])`.
-fn starts_with_sign(s : String) -> Bool {
-  s.has_prefix("+") || s.has_prefix("-")
-}
-
-///|
-/// `serde_yaml::de::parse_unsigned_int`, generic over the radix parser.
-fn[T] parse_unsigned_int(
-  scalar : String,
-  from_str_radix : (String, Int32) -> T?,
-) -> T? {
-  let unpositive = strip_prefix(scalar, "+").unwrap_or(scalar)
-  for prefix_radix in [("0x", 16), ("0o", 8), ("0b", 2)] {
-    let (prefix, radix) = prefix_radix
-    if strip_prefix(unpositive, prefix) is Some(rest) {
-      if starts_with_sign(rest) {
-        return None
-      }
-      if from_str_radix(rest, radix) is Some(int) {
-        return Some(int)
-      }
-    }
-  }
-  if starts_with_sign(unpositive) {
-    return None
-  }
-  if digits_but_not_number(scalar) {
-    return None
-  }
-  from_str_radix(unpositive, 10)
-}
-
-///|
-/// `serde_yaml::de::parse_negative_int`, generic over the radix parser.
-fn[T] parse_negative_int(
-  scalar : String,
-  from_str_radix : (String, Int32) -> T?,
-) -> T? {
-  for prefix_radix in [("-0x", 16), ("-0o", 8), ("-0b", 2)] {
-    let (prefix, radix) = prefix_radix
-    if strip_prefix(scalar, prefix) is Some(rest) {
-      let negative = "-" + rest
-      if from_str_radix(negative, radix) is Some(int) {
-        return Some(int)
-      }
-    }
-  }
-  if digits_but_not_number(scalar) {
-    return None
-  }
-  from_str_radix(scalar, 10)
-}
-
-///|
 /// `serde_yaml::de::parse_f64`.
-fn parse_f64(scalar : String) -> Double? {
-  let unpositive = match strip_prefix(scalar, "+") {
-    Some(unpositive) => {
-      if starts_with_sign(unpositive) {
-        return None
-      }
-      unpositive
-    }
-    None => scalar
+fn parse_f64(scalar : StringView) -> Double? {
+  let unpositive = match scalar {
+    ['+', '+' | '-', ..] => return None
+    ['+', .. rest] => rest
+    _ => scalar
   }
   if unpositive is (".inf" | ".Inf" | ".INF") {
     return Some(@double.infinity)
@@ -518,7 +450,10 @@ fn parse_f64(scalar : String) -> Double? {
     // `f64::NAN`.
     return Some(0x7FF8000000000000L.reinterpret_as_double())
   }
-  if rust_parse_f64(unpositive) is Some(float) {
+  // Validate Rust's `str::parse::<f64>()` finite decimal syntax (MoonBit's
+  // `@string.parse_double` also accepts `_` and `inf`/`nan`).
+  if unpositive =~ re"^-?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+\-]?[0-9]+)?$" {
+    let float = @string.parse_double(unpositive) catch { _ => return None }
     if !float.is_inf() && !float.is_nan() {
       return Some(float)
     }
@@ -528,42 +463,37 @@ fn parse_f64(scalar : String) -> Double? {
 
 ///|
 /// `serde_yaml::de::digits_but_not_number`.
-fn digits_but_not_number(scalar : String) -> Bool {
+fn digits_but_not_number(scalar : StringView) -> Bool {
   // Leading zero(s) followed by numeric characters is a string according to
   // the YAML 1.2 spec. https://yaml.org/spec/1.2/spec.html#id2761292
-  let scalar = if starts_with_sign(scalar) {
-    scalar.unsafe_substring(start=1, end=scalar.length())
-  } else {
-    scalar
-  }
-  if scalar.length() <= 1 || !scalar.has_prefix("0") {
-    return false
-  }
-  for i in 1..<scalar.length() {
-    let c = scalar.code_unit_at(i)
-    if c < '0' || c > '9' {
-      return false
-    }
-  }
-  true
+  scalar =~ re"^[+\-]?0[0-9]+$"
 }
 
 ///|
 /// `serde_yaml::de::visit_int` with Typst's `IntoValue` conversions.
-fn visit_int(v : String) -> @serde.Data? {
-  if parse_unsigned_int(v, u64_from_str_radix) is Some(int) {
-    return Some(@serde.Data::from_u64(int))
+///
+/// Accepts `u64`, `i64`, `u128` and `i128` in decimal or with `0x`/`0o`/`0b`
+/// prefix (optional `+` or `-` before the prefix), rejecting leading-zero
+/// decimal strings like `0123`.
+fn visit_int(scalar : StringView) -> @serde.Data? {
+  let (negative, magnitude) = match scalar {
+    ['-', .. rest] => (true, rest)
+    ['+', .. rest] => (false, rest)
+    _ => (false, scalar)
   }
-  if parse_negative_int(v, i64_from_str_radix) is Some(int) {
-    return Some(Int(int))
+  let (digits, radix) = match magnitude {
+    [.. "0x", .. rest] => (rest, 16)
+    [.. "0o", .. rest] => (rest, 8)
+    [.. "0b", .. rest] => (rest, 2)
+    ['0', _, ..] => return None
+    _ => (magnitude, 10)
   }
-  if parse_unsigned_int(v, u128_from_str_radix) is Some(int) {
-    return Some(int.into_data())
+  match parse_wide(digits, radix, negative) {
+    Some(w) if !negative ||
+      w.hi < 0x8000_0000_0000_0000UL ||
+      (w.hi == 0x8000_0000_0000_0000UL && w.lo == 0) => Some(w.into_data())
+    _ => None
   }
-  if parse_negative_int(v, i128_from_str_radix) is Some(int) {
-    return Some(int.into_data())
-  }
-  None
 }
 
 ///|
