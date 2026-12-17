@@ -337,43 +337,20 @@ fn walk_raw_text(
 fn find_closing_tag(text : String, tag : @library.HtmlTag) -> String? {
   let s = tag.resolve()
   let len = s.length()
-  let mut i = 0
-  while i + 2 <= text.length() {
-    if text.code_unit_at(i) == '<' && text.code_unit_at(i + 1) == '/' {
-      let rest = i + 2
-      // Tag names are ASCII, so comparing UTF-16 code units is equivalent
-      // to upstream's byte-wise comparison (a non-ASCII character in the
-      // compared range never matches).
-      if rest + len <= text.length() {
-        let mut eq = true
-        for k in 0..<len {
-          if ascii_lower(text.code_unit_at(rest + k)) !=
-            ascii_lower(s.code_unit_at(k)) {
-            eq = false
-            break
-          }
-        }
-        if eq &&
-          rest + len < text.length() &&
-          text.code_unit_at(rest + len)
-          is ('\t' | '\n' | '\u{c}' | '\r' | ' ' | '>' | '/') {
-          return Some(text.unsafe_substring(start=i, end=rest + len))
-        }
-      }
+  let mut rest = text[:]
+  while rest.find("</") is Some(i) {
+    let start = i + 2
+    guard len < rest.length() - start else { break }
+    let end = start + len
+    // Check the ASCII delimiter first so the slice ends on a char boundary.
+    if rest.code_unit_at(end)
+      is ('\t' | '\n' | '\u{c}' | '\r' | ' ' | '>' | '/') &&
+      rest[start:end].equal_ignore_ascii_case(s) {
+      return Some(rest[i:end].to_owned())
     }
-    i += 1
+    rest = rest[start:]
   }
   None
-}
-
-///|
-/// Lowercases an ASCII code unit.
-fn ascii_lower(c : UInt16) -> UInt16 {
-  if c >= 'A' && c <= 'Z' {
-    c + 32
-  } else {
-    c
-  }
 }
 
 ///|
