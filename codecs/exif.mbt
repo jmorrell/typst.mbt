@@ -94,12 +94,11 @@ pub(all) suberror ExifError {
 /// Parses the Exif data of an image file (upstream
 /// `Reader::read_from_container`).
 pub fn read_exif_from_container(data : BytesView) -> Exif raise ExifError {
-  let buf = if starts_with(data, b"MM\x00\x2a") ||
-    starts_with(data, b"II\x2a\x00") {
+  let buf = if data.has_prefix(b"MM\x00\x2a") || data.has_prefix(b"II\x2a\x00") {
     data
-  } else if starts_with(data, b"\xff\xd8") {
+  } else if data.has_prefix(b"\xff\xd8") {
     exif_from_jpeg(data)
-  } else if starts_with(data, png_signature[:]) {
+  } else if data.has_prefix(png_signature[:]) {
     exif_from_png(data)
   } else if data.length() >= 12 && data[0:4] == b"RIFF" && data[8:12] == b"WEBP" {
     exif_from_webp(data)
@@ -154,8 +153,8 @@ fn exif_from_jpeg(data : BytesView) -> BytesView raise ExifError {
     }
     let seg = data[pos:pos + len]
     pos += len
-    if code == 0xe1 && starts_with(seg, b"Exif\x00\x00") {
-      return seg[6:]
+    if code == 0xe1 && seg.strip_prefix(b"Exif\x00\x00") is Some(payload) {
+      return payload
     }
   }
   abort("unreachable")

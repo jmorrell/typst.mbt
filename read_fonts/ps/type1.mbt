@@ -515,21 +515,8 @@ fn is_ascii_digit(b : Byte) -> Bool {
 }
 
 ///|
-fn starts_with(data : BytesView, s : String) -> Bool {
-  if data.length() < s.length() {
-    return false
-  }
-  for i in 0..<s.length() {
-    if data[i].to_int() != s[i].to_int() {
-      return false
-    }
-  }
-  true
-}
-
-///|
 fn verify_header(data : BytesView) -> Bool {
-  starts_with(data, "%!PS-AdobeFont") || starts_with(data, "%!FontType")
+  data.has_prefix(b"%!PS-AdobeFont") || data.has_prefix(b"%!FontType")
 }
 
 ///|
