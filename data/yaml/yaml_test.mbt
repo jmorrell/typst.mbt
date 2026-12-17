@@ -227,3 +227,83 @@ test "reader validates input in 16 KiB chunks" {
     ]),
   )
 }
+
+///|
+test "YAML number prefixes, signs and leading zeros" {
+  assert_eq(@yaml.parse(b"0"), Int(0))
+  assert_eq(@yaml.parse(b"+0"), Int(0))
+  assert_eq(@yaml.parse(b"-0"), Int(0))
+  assert_eq(@yaml.parse(b"0x00"), Int(0))
+  assert_eq(@yaml.parse(b"+0x00"), Int(0))
+  assert_eq(@yaml.parse(b"-0x00"), Int(0))
+  assert_eq(@yaml.parse(b"+0x1f"), Int(31))
+  assert_eq(@yaml.parse(b"-0x1F"), Int(-31))
+  assert_eq(@yaml.parse(b"+0o77"), Int(63))
+  assert_eq(@yaml.parse(b"-0o77"), Int(-63))
+  assert_eq(@yaml.parse(b"+0b101"), Int(5))
+  assert_eq(@yaml.parse(b"-0b101"), Int(-5))
+  assert_eq(@yaml.parse(b"00"), Str("00"))
+  assert_eq(@yaml.parse(b"+0123"), Str("+0123"))
+  assert_eq(@yaml.parse(b"-0123"), Str("-0123"))
+  assert_eq(@yaml.parse(b"01.5"), Float(1.5))
+  for
+    raw in [
+      "0x", "+0x", "-0x", "0x+1", "0x-1", "+0x+1", "-0x+1", "-0x-1", "0X10", "++1",
+      "+-1", "-+1", "--1", "1_000", "1_000.0", "inf", "-inf", "infinity", "nan",
+      "+.nan", "-.nan", "++.inf", "1e400", "-1e400", ".", "-.", ".e1", "1e", "1e+",
+      "1e-",
+    ] {
+    assert_eq(@yaml.parse(@utf8.encode(raw)), Str(raw))
+  }
+}
+
+///|
+test "YAML special floats and signed underflow" {
+  assert_eq(@yaml.parse(b"+.inf"), Float(@double.infinity))
+  assert_eq(@yaml.parse(b"-.inf"), Float(@double.neg_infinity))
+  assert_eq(@yaml.parse(b"1e-400"), Float(0.0))
+  guard @yaml.parse(b"-1e-400") is Float(neg_zero) else {
+    fail("expected -0.0")
+  }
+  assert_eq(neg_zero.reinterpret_as_uint64(), 0x8000_0000_0000_0000UL)
+}
+
+///|
+test "explicit integer tags enforce 128-bit bounds" {
+  assert_eq(
+    @yaml.parse(b"!!int 340282366920938463463374607431768211455"),
+    Float(340282366920938463463374607431768211455.0),
+  )
+  assert_eq(
+    show_parse(b"!!int 340282366920938463463374607431768211456"),
+    "err:invalid value: string \"340282366920938463463374607431768211456\", expected an integer at 1:1",
+  )
+  assert_eq(
+    @yaml.parse(b"!!int -0x80000000000000000000000000000000"),
+    Float(-170141183460469231731687303715884105728.0),
+  )
+  assert_eq(
+    show_parse(b"!!int -0x80000000000000000000000000000001"),
+    "err:invalid value: string \"-0x80000000000000000000000000000001\", expected an integer at 1:1",
+  )
+  assert_eq(
+    @yaml.parse(b"!!int +0x80000000000000000000000000000000"),
+    Float(170141183460469231731687303715884105728.0),
+  )
+}
+
+///|
+test "explicit numeric tags reject embedded newlines" {
+  assert_eq(
+    show_parse(b"!!float \"1.0\\n\""),
+    "err:invalid value: string \"1.0\\n\", expected a float at 1:1",
+  )
+  assert_eq(
+    show_parse(b"!!float \"\\n1.0\""),
+    "err:invalid value: string \"\\n1.0\", expected a float at 1:1",
+  )
+  assert_eq(
+    show_parse(b"!!int \"01\\n\""),
+    "err:invalid value: string \"01\\n\", expected an integer at 1:1",
+  )
+}
