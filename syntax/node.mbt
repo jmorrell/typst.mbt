@@ -202,7 +202,7 @@ pub fn utf8_len(s : StringView) -> Int32 {
   let mut n = 0
   let len = s.length()
   for i = 0; i < len; {
-    let c = s.code_unit_at(i).to_int()
+    let c = s[i].to_int()
     if c < 0x80 {
       n += 1
       continue i + 1
@@ -210,7 +210,7 @@ pub fn utf8_len(s : StringView) -> Int32 {
       n += 2
       continue i + 1
     } else if c >= 0xD800 && c <= 0xDBFF && i + 1 < len {
-      let d = s.code_unit_at(i + 1).to_int()
+      let d = s[i + 1].to_int()
       if d >= 0xDC00 && d <= 0xDFFF {
         n += 4
         continue i + 2

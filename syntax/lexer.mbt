@@ -550,7 +550,7 @@ fn fits_u64(digits : String) -> Bool {
   }
   let max = "18446744073709551615"
   let mut i = 0
-  while i < digits.length() - 1 && digits.code_unit_at(i) == '0' {
+  while i < digits.length() - 1 && digits[i] == '0' {
     i += 1
   }
   let trimmed = digits.unsafe_substring(start=i, end=digits.length())
@@ -907,13 +907,7 @@ fn Lexer::ident(self : Lexer, start : Int32) -> SyntaxKind {
   let ident = self.s.from(start)
   // Look at the (ASCII) characters before the identifier without copying.
   let text = self.s.text
-  let unit_at = (i : Int32) => {
-    if i >= 0 {
-      text.code_unit_at(i).to_int()
-    } else {
-      -1
-    }
-  }
+  let unit_at = (i : Int32) => if i >= 0 { text[i].to_int() } else { -1 }
   let p1 = unit_at(start - 1)
   let p2 = unit_at(start - 2)
   if !(p1 == '.' || p1 == '@') || (p1 == '.' && p2 == '.') {
@@ -994,7 +988,7 @@ fn parse_i64_radix(
   let r = radix.to_int64()
   let mut overflow = false
   while i < s.length() {
-    let c = s.code_unit_at(i).to_int()
+    let c = s[i].to_int()
     let d = if c >= '0' && c <= '9' {
       c - '0'
     } else if c >= 'a' && c <= 'z' {

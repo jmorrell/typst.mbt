@@ -40,12 +40,12 @@ pub fn shortest_digits(x : Double) -> (String, Int32) {
   let all = int_part + frac_part
   let mut point = int_part.length() + exp
   let mut start = 0
-  while start < all.length() - 1 && all.code_unit_at(start) == '0' {
+  while start < all.length() - 1 && all[start] == '0' {
     start += 1
     point -= 1
   }
   let mut end = all.length()
-  while end > start + 1 && all.code_unit_at(end - 1) == '0' {
+  while end > start + 1 && all[end - 1] == '0' {
     end -= 1
   }
   (all.unsafe_substring(start~, end~), point)

@@ -20,7 +20,7 @@ fn escape_str(wr : StringBuilder, v : String) -> Unit {
   // Only ASCII bytes are escaped, so UTF-16 code units work like upstream's
   // bytes.
   for i in 0..<v.length() {
-    let escaped = match v.code_unit_at(i).to_int() {
+    let escaped = match v[i].to_int() {
       '"' => "\\\""
       '\\' => "\\\\"
       0x00 => "\\u0000"

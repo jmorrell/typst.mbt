@@ -693,8 +693,8 @@ fn symbolic_name_normalize(name : String) -> String {
   let mut start = 0
   let mut starts_with_is = false
   if name.length() >= 2 {
-    let a = name.code_unit_at(0).to_int()
-    let b = name.code_unit_at(1).to_int()
+    let a = name[0].to_int()
+    let b = name[1].to_int()
     starts_with_is = (a == 'i' || a == 'I') && (b == 's' || b == 'S')
     if starts_with_is {
       start = 2
@@ -703,7 +703,7 @@ fn symbolic_name_normalize(name : String) -> String {
   let out = StringBuilder()
   let mut n = 0
   for i in start..<name.length() {
-    let b = name.code_unit_at(i).to_int()
+    let b = name[i].to_int()
     if b == ' ' || b == '_' || b == '-' {
       continue
     } else if b >= 'A' && b <= 'Z' {

@@ -138,7 +138,7 @@ pub fn Direction::from_str(s : String) -> Direction? {
   if s.is_empty() {
     return None
   }
-  match s.code_unit_at(0).to_int() {
+  match s[0].to_int() {
     'l' | 'L' => Some(LeftToRight)
     'r' | 'R' => Some(RightToLeft)
     't' | 'T' => Some(TopToBottom)

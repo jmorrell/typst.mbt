@@ -13,7 +13,7 @@ priv struct Decoder {
 
 ///|
 fn Decoder::peek(self : Decoder) -> Int32 {
-  self.s.code_unit_at(self.pos).to_int()
+  self.s[self.pos].to_int()
 }
 
 ///|

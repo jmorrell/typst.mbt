@@ -324,15 +324,14 @@ fn is_rfc3339(s : String) -> Bool {
       return false
     }
     for i in start..<(start + len) {
-      if !(s.code_unit_at(i).to_int() >= '0'.to_int() &&
-        s.code_unit_at(i).to_int() <= '9'.to_int()) {
+      if !(s[i].to_int() >= '0'.to_int() && s[i].to_int() <= '9'.to_int()) {
         return false
       }
     }
     true
   }
   let at = (i : Int32, c : Char) => {
-    i < s.length() && s.code_unit_at(i).to_int() == c.to_int()
+    i < s.length() && s[i].to_int() == c.to_int()
   }
   if !(digits(0, 4) && at(4, '-') && digits(5, 2) && at(7, '-') && digits(8, 2)) {
     return false
@@ -441,7 +440,7 @@ fn parse_rust_f64(s : String) -> Double? {
   // Rust accepts `[+-]digits[.digits][e[+-]digits]` with optional parts.
   let mut i = 0
   let n = s.length()
-  let at = (i : Int32) => if i < n { s.code_unit_at(i).to_int() } else { -1 }
+  let at = (i : Int32) => if i < n { s[i].to_int() } else { -1 }
   if at(i) == '+'.to_int() || at(i) == '-'.to_int() {
     i += 1
   }

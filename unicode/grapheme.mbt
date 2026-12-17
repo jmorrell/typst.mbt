@@ -109,9 +109,9 @@ pub struct Decoded {
 /// Decode the scalar value starting at UTF-16 index `i`. Returns the code
 /// point and the index after it. Lone surrogates decode as themselves.
 pub fn decode_at(s : StringView, i : Int32) -> Decoded {
-  let c = s.code_unit_at(i).to_int()
+  let c = s[i].to_int()
   if c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length() {
-    let d = s.code_unit_at(i + 1).to_int()
+    let d = s[i + 1].to_int()
     if d >= 0xDC00 && d <= 0xDFFF {
       return { cp: (c - 0xD800) * 0x400 + (d - 0xDC00) + 0x10000, idx: i + 2, }
     }
@@ -123,9 +123,9 @@ pub fn decode_at(s : StringView, i : Int32) -> Decoded {
 /// Decode the scalar value ending right before UTF-16 index `i`. Returns the
 /// code point and the index where it starts.
 pub fn decode_before(s : StringView, i : Int32) -> Decoded {
-  let d = s.code_unit_at(i - 1).to_int()
+  let d = s[i - 1].to_int()
   if d >= 0xDC00 && d <= 0xDFFF && i >= 2 {
-    let c = s.code_unit_at(i - 2).to_int()
+    let c = s[i - 2].to_int()
     if c >= 0xD800 && c <= 0xDBFF {
       return { cp: (c - 0xD800) * 0x400 + (d - 0xDC00) + 0x10000, idx: i - 2, }
     }

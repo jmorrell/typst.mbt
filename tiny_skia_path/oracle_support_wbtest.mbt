@@ -21,7 +21,7 @@ fn dg(s : String) -> String {
   }
   let mut h : UInt64 = 0xcbf29ce484222325UL
   for i in 0..<s.length() {
-    h = h ^ s.code_unit_at(i).to_int().to_uint64()
+    h = h ^ s[i].to_int().to_uint64()
     h = h * 0x100000001b3UL
   }
   let b = StringBuilder()

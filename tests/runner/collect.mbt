@@ -19,7 +19,7 @@ fn is_nl(c : Char) -> Bool {
 fn find_newline(text : String, i : Int32) -> Int32 {
   let mut j = i
   while j < text.length() {
-    if is_nl(Int32::unsafe_to_char(text.code_unit_at(j).to_int())) {
+    if is_nl(Int32::unsafe_to_char(text[j].to_int())) {
       return j
     }
     j += 1
@@ -33,9 +33,9 @@ fn eat_newline(text : String, i : Int32) -> Int32 {
   if i >= text.length() {
     return i
   }
-  let c = text.code_unit_at(i).to_int()
+  let c = text[i].to_int()
   if c == '\r' {
-    if i + 1 < text.length() && text.code_unit_at(i + 1) == '\n' {
+    if i + 1 < text.length() && text[i + 1] == '\n' {
       i + 2
     } else {
       i + 1
@@ -53,7 +53,7 @@ fn starts_with_at(text : String, i : Int32, prefix : String) -> Bool {
     return false
   }
   for k in 0..<prefix.length() {
-    if text.code_unit_at(i + k) != prefix.code_unit_at(k) {
+    if text[i + k] != prefix[k] {
       return false
     }
   }
@@ -104,9 +104,9 @@ fn rust_lines(text : String) -> Array[String] {
   let out = []
   let mut start = 0
   for i in 0..<text.length() {
-    if text.code_unit_at(i) == '\n' {
+    if text[i] == '\n' {
       let mut end = i
-      if end > start && text.code_unit_at(end - 1) == '\r' {
+      if end > start && text[end - 1] == '\r' {
         end -= 1
       }
       out.push(text.unsafe_substring(start~, end~))
@@ -115,7 +115,7 @@ fn rust_lines(text : String) -> Array[String] {
   }
   if start < text.length() {
     let mut end = text.length()
-    if end > start && text.code_unit_at(end - 1) == '\r' {
+    if end > start && text[end - 1] == '\r' {
       end -= 1
     }
     out.push(text.unsafe_substring(start~, end~))

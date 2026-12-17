@@ -33,8 +33,8 @@ fn executor_test_decode_hex(hex : String) -> Bytes {
         c - 'a'.to_int() + 10
       }
     }
-    let hi = digit(hex.code_unit_at(2 * i).to_int())
-    let lo = digit(hex.code_unit_at(2 * i + 1).to_int())
+    let hi = digit(hex[2 * i].to_int())
+    let lo = digit(hex[2 * i + 1].to_int())
     bytes[i] = (hi * 16 + lo).to_byte()
   }
   Bytes::from_array(bytes)

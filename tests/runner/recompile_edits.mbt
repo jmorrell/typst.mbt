@@ -45,7 +45,7 @@ fn sequence_seed(seed : Int32, document : String, sequence : Int32) -> UInt64 {
   let mix = (v : UInt64) => h = (h ^ v) * 0x100000001B3UL
   mix(seed.to_uint64())
   for i in 0..<document.length() {
-    mix(document.code_unit_at(i).to_int().to_uint64())
+    mix(document[i].to_int().to_uint64())
   }
   mix(sequence.to_uint64())
   h
@@ -257,7 +257,7 @@ fn Project::next_number(self : Project) -> Int32 {
 fn changed_number(rng : Rng, literal : String) -> String {
   let digits = []
   for i in 0..<literal.length() {
-    let c = literal.code_unit_at(i).to_int()
+    let c = literal[i].to_int()
     if c >= '0' && c <= '9' {
       digits.push(i)
     }
@@ -269,7 +269,7 @@ fn changed_number(rng : Rng, literal : String) -> String {
     return (rng.below(9) + 1).to_string()
   }
   let at = rng.pick(digits[:])
-  let old = literal.code_unit_at(at).to_int() - '0'
+  let old = literal[at].to_int() - '0'
   let new = (old + 1 + rng.below(8)) % 10
   let new = if new == 0 { 1 } else { new }
   let out = StringBuilder()

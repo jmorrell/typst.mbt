@@ -100,9 +100,9 @@ fn rust_trim_end(s : String) -> String {
   while end > 0 {
     // Step back over one char (a surrogate pair counts as one).
     let mut start = end - 1
-    let cu = s.code_unit_at(start).to_int()
+    let cu = s[start].to_int()
     if cu >= 0xDC00 && cu <= 0xDFFF && start > 0 {
-      let hi = s.code_unit_at(start - 1).to_int()
+      let hi = s[start - 1].to_int()
       if hi >= 0xD800 && hi <= 0xDBFF {
         start -= 1
       }

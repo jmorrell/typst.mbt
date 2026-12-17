@@ -104,7 +104,7 @@ pub fn ScopeSelectors::from_str(
   let selectors = []
   let mut start = 0
   for i in 0..<=s.length() {
-    if i == s.length() || s.code_unit_at(i) == ',' || s.code_unit_at(i) == '|' {
+    if i == s.length() || s[i] == ',' || s[i] == '|' {
       selectors.push(ScopeSelector::from_str(s[start:i]))
       start = i + 1
     }

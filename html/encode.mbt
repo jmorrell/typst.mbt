@@ -343,8 +343,7 @@ fn find_closing_tag(text : String, tag : @library.HtmlTag) -> String? {
     guard len < rest.length() - start else { break }
     let end = start + len
     // Check the ASCII delimiter first so the slice ends on a char boundary.
-    if rest.code_unit_at(end)
-      is ('\t' | '\n' | '\u{c}' | '\r' | ' ' | '>' | '/') &&
+    if rest[end] is ('\t' | '\n' | '\u{c}' | '\r' | ' ' | '>' | '/') &&
       rest[start:end].equal_ignore_ascii_case(s) {
       return Some(rest[i:end].to_owned())
     }
@@ -362,11 +361,11 @@ fn rust_lines(text : String) -> Array[String] {
   let n = text.length()
   while start < n {
     let mut end = start
-    while end < n && text.code_unit_at(end) != '\n' {
+    while end < n && text[end] != '\n' {
       end += 1
     }
     let mut line_end = end
-    if end < n && line_end > start && text.code_unit_at(line_end - 1) == '\r' {
+    if end < n && line_end > start && text[line_end - 1] == '\r' {
       line_end -= 1
     }
     lines.push(text.unsafe_substring(start~, end=line_end))

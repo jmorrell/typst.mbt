@@ -411,8 +411,8 @@ fn minimal(
 fn split_max_digit_suffix(s : String) -> (String, String) {
   let mut idx = s.length()
   while idx > 0 &&
-        s.code_unit_at(idx - 1).to_int() >= '0'.to_int() &&
-        s.code_unit_at(idx - 1).to_int() <= '9'.to_int() {
+        s[idx - 1].to_int() >= '0'.to_int() &&
+        s[idx - 1].to_int() <= '9'.to_int() {
     idx -= 1
   }
   (s[:idx].to_owned(), s[idx:].to_owned())

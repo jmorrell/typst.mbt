@@ -76,7 +76,7 @@ pub fn Lang::dir(self : Lang) -> Dir {
 /// Whether all characters of the string are ASCII.
 fn is_ascii_str(s : String) -> Bool {
   for i in 0..<s.length() {
-    if s.code_unit_at(i).to_int() >= 0x80 {
+    if s[i].to_int() >= 0x80 {
       return false
     }
   }
@@ -88,7 +88,7 @@ fn is_ascii_str(s : String) -> Bool {
 /// (performance: language codes are cast on every style lookup).
 fn ascii_to_lower(s : String) -> String {
   for i in 0..<s.length() {
-    let c = s.code_unit_at(i).to_int()
+    let c = s[i].to_int()
     if c >= 'A'.to_int() && c <= 'Z'.to_int() {
       return s.to_lower()
     }

@@ -67,7 +67,7 @@ async fn run_font_stage(filter : String?, verbose : Bool) -> Unit {
 fn fnv(s : String) -> UInt64 {
   let mut h : UInt64 = 0xcbf29ce484222325UL
   for i in 0..<s.length() {
-    h = h ^ s.code_unit_at(i).to_uint64()
+    h = h ^ s[i].to_uint64()
     h = h * 0x100000001b3UL
   }
   h
@@ -92,7 +92,7 @@ fn hex_pad(n : UInt64, width : Int32) -> String {
   let chars = []
   let mut v = n
   while v != 0 {
-    chars.push(digits.code_unit_at((v & 15).to_int()).unsafe_to_char())
+    chars.push(digits[(v & 15).to_int()].unsafe_to_char())
     v = v >> 4
   }
   for _ in chars.length()..<width {

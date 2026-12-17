@@ -154,7 +154,7 @@ pub fn Tag::from_bytes(bytes : Bytes) -> Tag {
 pub fn Tag::from_str(s : String) -> Tag {
   let mut n : UInt32 = 0
   for i in 0..<4 {
-    let c = if i < s.length() { s.code_unit_at(i).to_uint() & 0xFF } else { 32 }
+    let c = if i < s.length() { s[i].to_uint() & 0xFF } else { 32 }
     n = (n << 8) | c
   }
   Tag(n)

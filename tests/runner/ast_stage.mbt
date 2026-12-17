@@ -541,7 +541,7 @@ fn rust_debug_f64(v : Double) -> String {
   let mut exp = 0
   let mut i = 0
   while i < s.length() {
-    let c = s.code_unit_at(i).to_int()
+    let c = s[i].to_int()
     if c >= '0' && c <= '9' {
       digits.write_char(Int32::unsafe_to_char(c))
     } else if c == '.' {
@@ -558,12 +558,12 @@ fn rust_debug_f64(v : Double) -> String {
   let mut point = point.unwrap_or(raw.length()) + exp
   // Strip leading zeros (moving the point) and trailing zeros.
   let mut lead = 0
-  while lead < raw.length() && raw.code_unit_at(lead) == '0' {
+  while lead < raw.length() && raw[lead] == '0' {
     lead += 1
   }
   point -= lead
   let mut trail = raw.length()
-  while trail > lead && raw.code_unit_at(trail - 1) == '0' {
+  while trail > lead && raw[trail - 1] == '0' {
     trail -= 1
   }
   let digits = raw.unsafe_substring(start=lead, end=trail)

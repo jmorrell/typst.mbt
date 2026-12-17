@@ -168,7 +168,7 @@ fn TomlParser::peek(self : TomlParser) -> Int32 {
   if self.done() {
     -1
   } else {
-    self.text.code_unit_at(self.pos).to_int()
+    self.text[self.pos].to_int()
   }
 }
 
@@ -337,8 +337,7 @@ fn TomlParser::scalar(self : TomlParser) -> TomlValue raise TomlError {
       _ => raise TomlError("invalid TOML: invalid number")
     }
   }
-  if digits.contains(":") ||
-    (digits.length() >= 10 && digits.code_unit_at(4) == '-') {
+  if digits.contains(":") || (digits.length() >= 10 && digits[4] == '-') {
     return TDatetime(raw)
   }
   TFloat(@string.parse_double(digits)) catch {

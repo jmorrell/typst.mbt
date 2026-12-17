@@ -1027,10 +1027,10 @@ fn RustDecimal::from_str_exact(s : String) -> RustDecimal? {
   let big = @syntax.utf8_len(s) >= 18
   let mut i = 0
   let mut negative = false
-  if s.code_unit_at(0).to_int() == '-'.to_int() {
+  if s[0].to_int() == '-'.to_int() {
     negative = true
     i = 1
-  } else if s.code_unit_at(0).to_int() == '+'.to_int() {
+  } else if s[0].to_int() == '+'.to_int() {
     i = 1
   }
   let mut has = false
@@ -1038,7 +1038,7 @@ fn RustDecimal::from_str_exact(s : String) -> RustDecimal? {
   let mut mantissa = big_zero
   let mut scale = 0
   while i < len {
-    let b = s.code_unit_at(i).to_int()
+    let b = s[i].to_int()
     i += 1
     if b >= '0'.to_int() && b <= '9'.to_int() {
       has = true

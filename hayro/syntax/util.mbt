@@ -77,7 +77,7 @@ pub fn findr_needle(haystack : BytesView, needle : Bytes) -> Int32? {
 ///|
 /// Decode a latin-1 string (each char is a byte) into bytes.
 pub fn latin1_bytes(s : String) -> Bytes {
-  Bytes::makei(s.length(), i => s.code_unit_at(i).to_byte())
+  Bytes::makei(s.length(), i => s[i].to_byte())
 }
 
 ///|
@@ -95,7 +95,7 @@ pub fn latin1_string(b : BytesView) -> String {
 pub fn compare_latin1(a : String, b : String) -> Int32 {
   let n = if a.length() < b.length() { a.length() } else { b.length() }
   for i in 0..<n {
-    let c = a.code_unit_at(i).to_int() - b.code_unit_at(i).to_int()
+    let c = a[i].to_int() - b[i].to_int()
     if c != 0 {
       return c
     }

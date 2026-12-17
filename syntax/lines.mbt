@@ -300,7 +300,7 @@ pub fn Lines::edit(
 
   // Handle adjoining of \r and \n.
   if start_utf16 > 0 &&
-    text.code_unit_at(start_utf16 - 1) == '\r' &&
+    text[start_utf16 - 1] == '\r' &&
     replacement.has_prefix("\n") {
     lines.unsafe_pop() |> ignore
   }
@@ -339,7 +339,7 @@ fn lines_from(
     b += utf8_char_len(c)
     u = next
     if is_newline(Int32::unsafe_to_char(c)) {
-      if c == '\r' && u < text.length() && text.code_unit_at(u) == '\n' {
+      if c == '\r' && u < text.length() && text[u] == '\n' {
         b += 1
         u += 1
       }

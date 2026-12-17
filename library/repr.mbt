@@ -23,7 +23,7 @@ pub fn format_int_with_base(n : Int64, base : Int64) -> String {
   let buf = []
   while n != 0L {
     let d = (-(n % base)).to_int()
-    buf.push(digits.code_unit_at(d))
+    buf.push(digits[d])
     n = n / base
   }
   let out = StringBuilder()
@@ -225,9 +225,9 @@ pub fn rust_lines(text : String) -> Array[String] {
   let out = []
   let mut start = 0
   for i in 0..<text.length() {
-    if text.code_unit_at(i) == '\n' {
+    if text[i] == '\n' {
       let mut end = i
-      if end > start && text.code_unit_at(end - 1) == '\r' {
+      if end > start && text[end - 1] == '\r' {
         end -= 1
       }
       out.push(text.unsafe_substring(start~, end~))
@@ -236,7 +236,7 @@ pub fn rust_lines(text : String) -> Array[String] {
   }
   if start < text.length() {
     let mut end = text.length()
-    if end > start && text.code_unit_at(end - 1) == '\r' {
+    if end > start && text[end - 1] == '\r' {
       end -= 1
     }
     out.push(text.unsafe_substring(start~, end~))

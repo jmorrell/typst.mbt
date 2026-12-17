@@ -72,7 +72,7 @@ fn boundary(rng : EditRng, text : String) -> Int32 {
   let mut i = rng.below(text.length() + 1)
   // Not between the halves of a surrogate pair.
   if i > 0 && i < text.length() {
-    let c = text.code_unit_at(i).to_int()
+    let c = text[i].to_int()
     if c >= 0xDC00 && c <= 0xDFFF {
       i -= 1
     }
@@ -92,7 +92,7 @@ fn random_edit(rng : EditRng, text : String) -> String {
       end += 1
     }
     if end < text.length() {
-      let c = text.code_unit_at(end).to_int()
+      let c = text[end].to_int()
       if c >= 0xDC00 && c <= 0xDFFF {
         end += 1
       }
@@ -117,7 +117,7 @@ fn random_edit(rng : EditRng, text : String) -> String {
     // The rest of the line goes.
     _ => {
       let mut stop = at
-      while stop < text.length() && text.code_unit_at(stop) != '\n' {
+      while stop < text.length() && text[stop] != '\n' {
         stop += 1
       }
       before + text.unsafe_substring(start=stop, end=text.length())
