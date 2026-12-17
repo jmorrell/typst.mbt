@@ -91,7 +91,7 @@ fn radix_sign(s : String, signed : Bool) -> (Bool, Int32) raise IntErrorKind {
   if s.is_empty() {
     raise Empty
   }
-  let first = s.code_unit_at(0).to_int()
+  let first = s[0].to_int()
   let plus = '+'.to_int()
   let minus = '-'.to_int()
   if (first == plus || first == minus) && s.length() == 1 {
@@ -118,7 +118,7 @@ pub fn i64_from_str_radix(
   let min = @int64.MIN_VALUE
   let mut result = 0L
   for i in start..<s.length() {
-    let d = match radix_digit(s.code_unit_at(i).to_int(), radix) {
+    let d = match radix_digit(s[i].to_int(), radix) {
       Some(d) => d.to_int64()
       None => raise InvalidDigit
     }
@@ -156,7 +156,7 @@ pub fn u64_from_str_radix(
   let max = 0xFFFF_FFFF_FFFF_FFFFUL
   let mut result = 0UL
   for i in start..<s.length() {
-    let d = match radix_digit(s.code_unit_at(i).to_int(), radix) {
+    let d = match radix_digit(s[i].to_int(), radix) {
       Some(d) => d.to_uint64()
       None => raise InvalidDigit
     }

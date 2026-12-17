@@ -77,7 +77,7 @@ fn modifiers_contain(set : String, m : StringView) -> Bool {
   }
   let mut start = 0
   for i in 0..<=set.length() {
-    if i == set.length() || set.code_unit_at(i) == '.' {
+    if i == set.length() || set[i] == '.' {
       if set.exact_view(start~, end=i) == m {
         return true
       }
@@ -116,7 +116,7 @@ pub fn[T] ModifierSet::best_match_in(
     if !set.is_empty() {
       let mut start = 0
       for i in 0..<=set.length() {
-        if i == set.length() || set.code_unit_at(i) == '.' {
+        if i == set.length() || set[i] == '.' {
           if modifiers_contain(self.0, set.exact_view(start~, end=i)) {
             matching += 1
           }
@@ -149,7 +149,7 @@ pub fn ModifierSet::is_subset(self : ModifierSet, other : ModifierSet) -> Bool {
   }
   let mut start = 0
   for i in 0..<=set.length() {
-    if i == set.length() || set.code_unit_at(i) == '.' {
+    if i == set.length() || set[i] == '.' {
       if !modifiers_contain(other.0, set.exact_view(start~, end=i)) {
         return false
       }

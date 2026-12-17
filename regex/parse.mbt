@@ -90,9 +90,9 @@ fn Parser::offset(self : Parser) -> Int32 {
 
 ///|
 fn Parser::char_at(self : Parser, i : Int32) -> Int32 {
-  let c = self.pattern.code_unit_at(i).to_int()
+  let c = self.pattern[i].to_int()
   if c >= 0xD800 && c <= 0xDBFF && i + 1 < self.pattern.length() {
-    let d = self.pattern.code_unit_at(i + 1).to_int()
+    let d = self.pattern[i + 1].to_int()
     if d >= 0xDC00 && d <= 0xDFFF {
       return 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00)
     }

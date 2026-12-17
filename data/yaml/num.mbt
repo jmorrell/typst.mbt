@@ -40,9 +40,7 @@ fn parse_wide(s : StringView, radix : Int32, negative : Bool) -> Wide? {
   let mut hi = 0UL
   let mut lo = 0UL
   for i in 0..<s.length() {
-    guard ascii_to_digit(s.code_unit_at(i).to_int(), radix) is Some(d) else {
-      return None
-    }
+    guard ascii_to_digit(s[i].to_int(), radix) is Some(d) else { return None }
     // (hi, lo) = (hi, lo) * r + d, failing on overflow beyond 128 bits.
     let lo_lo = (lo & 0xFFFF_FFFFUL) * r
     let lo_hi = (lo >> 32) * r + (lo_lo >> 32)

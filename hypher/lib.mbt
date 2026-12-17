@@ -401,7 +401,7 @@ fn decode_base64(s : String) -> Bytes {
   let mut acc = 0
   let mut bits = 0
   for i in 0..<s.length() {
-    let v = value(s.code_unit_at(i).to_int())
+    let v = value(s[i].to_int())
     if v < 0 {
       continue
     }

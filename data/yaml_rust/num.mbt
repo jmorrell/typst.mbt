@@ -29,7 +29,7 @@ fn i64_from_str_radix(s : String, radix : Int32) -> Int64? {
   if len == 0 {
     return None
   }
-  let first = s.code_unit_at(0).to_int()
+  let first = s[0].to_int()
   let (negative, start) = if first == '+' {
     (false, 1)
   } else if first == '-' {
@@ -43,9 +43,7 @@ fn i64_from_str_radix(s : String, radix : Int32) -> Int64? {
   let r = radix.to_int64()
   let mut acc = 0L
   for i in start..<len {
-    guard ascii_to_digit(s.code_unit_at(i).to_int(), radix) is Some(d) else {
-      return None
-    }
+    guard ascii_to_digit(s[i].to_int(), radix) is Some(d) else { return None }
     let d = d.to_int64()
     if negative {
       // acc * r - d >= i64::MIN
@@ -71,11 +69,11 @@ fn eq_ignore_ascii_case(s : StringView, lower : String) -> Bool {
     return false
   }
   for i in 0..<s.length() {
-    let mut c = s.code_unit_at(i).to_int()
+    let mut c = s[i].to_int()
     if c >= 'A' && c <= 'Z' {
       c = c + 32
     }
-    if c != lower.code_unit_at(i).to_int() {
+    if c != lower[i].to_int() {
       return false
     }
   }
@@ -92,8 +90,8 @@ fn rust_parse_f64(s : String) -> Double? {
   let len = s.length()
   let mut i = 0
   let mut negative = false
-  if i < len && (s.code_unit_at(i) == '+' || s.code_unit_at(i) == '-') {
-    negative = s.code_unit_at(i) == '-'
+  if i < len && (s[i] == '+' || s[i] == '-') {
+    negative = s[i] == '-'
     i += 1
   }
   let rest = s.exact_view(start=i)
@@ -107,15 +105,13 @@ fn rust_parse_f64(s : String) -> Double? {
     return Some(if negative { -nan } else { nan })
   }
   // Validate the grammar ourselves: MoonBit's parser also accepts `_`.
-  let is_digit = (j : Int32) => {
-    j < len && s.code_unit_at(j) >= '0' && s.code_unit_at(j) <= '9'
-  }
+  let is_digit = (j : Int32) => j < len && s[j] >= '0' && s[j] <= '9'
   let mut digits = 0
   while is_digit(i) {
     i += 1
     digits += 1
   }
-  if i < len && s.code_unit_at(i) == '.' {
+  if i < len && s[i] == '.' {
     i += 1
     while is_digit(i) {
       i += 1
@@ -125,9 +121,9 @@ fn rust_parse_f64(s : String) -> Double? {
   if digits == 0 {
     return None
   }
-  if i < len && (s.code_unit_at(i) == 'e' || s.code_unit_at(i) == 'E') {
+  if i < len && (s[i] == 'e' || s[i] == 'E') {
     i += 1
-    if i < len && (s.code_unit_at(i) == '+' || s.code_unit_at(i) == '-') {
+    if i < len && (s[i] == '+' || s[i] == '-') {
       i += 1
     }
     let exp_start = i

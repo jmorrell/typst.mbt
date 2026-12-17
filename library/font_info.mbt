@@ -323,7 +323,7 @@ fn typographic_family(family : String) -> String {
   // Trim spacing and weird leading dots in Apple fonts.
   let family = rust_str_trim(family).to_owned()
   let mut start = 0
-  while start < family.length() && family.code_unit_at(start) == '.' {
+  while start < family.length() && family[start] == '.' {
     start += 1
   }
   let family = family.unsafe_substring(start~, end=family.length())
@@ -351,8 +351,7 @@ fn typographic_family(family : String) -> String {
     }
 
     // Strip optional separator.
-    if t.length() > 0 &&
-      separators.contains(t.code_unit_at(t.length() - 1).unsafe_to_char()) {
+    if t.length() > 0 && separators.contains(t[t.length() - 1].unsafe_to_char()) {
       let s = t.unsafe_substring(start=0, end=t.length() - 1)
       trimmed = s
       t = s
@@ -366,7 +365,7 @@ fn typographic_family(family : String) -> String {
         end=t.length() - modifiers[i].length(),
       )
       if t.length() > 0 &&
-        separators.contains(t.code_unit_at(t.length() - 1).unsafe_to_char()) {
+        separators.contains(t[t.length() - 1].unsafe_to_char()) {
         trimmed = t.unsafe_substring(start=0, end=t.length() - 1)
       }
     }
@@ -381,12 +380,10 @@ fn typographic_family(family : String) -> String {
 fn rust_str_trim(s : String) -> StringView {
   let mut start = 0
   let mut end = s.length()
-  while start < end &&
-        @unicode.is_whitespace(s.code_unit_at(start).unsafe_to_char()) {
+  while start < end && @unicode.is_whitespace(s[start].unsafe_to_char()) {
     start += 1
   }
-  while end > start &&
-        @unicode.is_whitespace(s.code_unit_at(end - 1).unsafe_to_char()) {
+  while end > start && @unicode.is_whitespace(s[end - 1].unsafe_to_char()) {
     end -= 1
   }
   s[start:end]

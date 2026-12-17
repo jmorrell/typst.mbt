@@ -147,7 +147,7 @@ pub impl FromValue for CssProperties with fn from_value(v) {
 fn css_compare_names(a : String, b : String) -> Int32 {
   let n = if a.length() < b.length() { a.length() } else { b.length() }
   for i in 0..<n {
-    let order = a.code_unit_at(i).compare(b.code_unit_at(i))
+    let order = a[i].compare(b[i])
     if order != 0 {
       return order
     }

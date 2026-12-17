@@ -356,8 +356,7 @@ fn find_url_scheme(t : Utf8Str, base : Int32) -> (Int32, Int32)? {
   guard text.find("://") is Some(end16) else { return None }
   let prefix = text.exact_view(end=end16)
   let mut start16 = prefix.length()
-  while start16 > 0 &&
-        is_valid_in_url_scheme(prefix.code_unit_at(start16 - 1).to_int()) {
+  while start16 > 0 && is_valid_in_url_scheme(prefix[start16 - 1].to_int()) {
     start16 -= 1
   }
   let start = utf8_str_len(prefix.exact_view(end=start16))

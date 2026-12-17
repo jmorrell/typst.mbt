@@ -164,7 +164,7 @@ fn pop_char(s : String) -> String {
     return s
   }
   let mut end = s.length() - 1
-  if end > 0 && s.code_unit_at(end).is_trailing_surrogate() {
+  if end > 0 && s[end].is_trailing_surrogate() {
     end -= 1
   }
   s.unsafe_substring(start=0, end~)

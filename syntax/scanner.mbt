@@ -129,7 +129,7 @@ fn Scanner::at_str(self : Scanner, s : String) -> Bool {
     return false
   }
   for i in 0..<n {
-    if self.text.code_unit_at(self.cursor + i) != s.code_unit_at(i) {
+    if self.text[self.cursor + i] != s[i] {
       return false
     }
   }

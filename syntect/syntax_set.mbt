@@ -566,8 +566,7 @@ pub fn eq_ignore_ascii_case(a : StringView, b : StringView) -> Bool {
     return false
   }
   for i in 0..<a.length() {
-    if ascii_lower(a.code_unit_at(i).to_int()) !=
-      ascii_lower(b.code_unit_at(i).to_int()) {
+    if ascii_lower(a[i].to_int()) != ascii_lower(b[i].to_int()) {
       return false
     }
   }

@@ -33,7 +33,7 @@ fn uint8_number_to_float_fast(a : Int32) -> Float {
 ///|
 fn trim_end_nul(s : String) -> String {
   let mut end = s.length()
-  while end > 0 && s.code_unit_at(end - 1) == 0 {
+  while end > 0 && s[end - 1] == 0 {
     end -= 1
   }
   s[:end].to_owned()

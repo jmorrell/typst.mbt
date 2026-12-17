@@ -29,7 +29,7 @@ pub fn AttributeOperator::matches(
       if value == v {
         true
       } else if value.has_prefix(v) {
-        value.length() > v.length() && value.code_unit_at(v.length()) == '-'
+        value.length() > v.length() && value[v.length()] == '-'
       } else {
         false
       }

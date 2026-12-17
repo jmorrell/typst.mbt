@@ -94,7 +94,7 @@ pub fn Escape::get(self : Escape) -> Char {
   if rest.has_prefix("u{") {
     i += 2
     let start = i
-    while i < text.length() && is_ascii_hexdigit(text.code_unit_at(i).to_int()) {
+    while i < text.length() && is_ascii_hexdigit(text[i].to_int()) {
       i += 1
     }
     @syntax.parse_codepoint(text.unsafe_substring(start~, end=i)).unwrap_or(

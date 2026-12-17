@@ -16,7 +16,7 @@ fn font_data(index : Int32) -> Bytes {
       if o >= len {
         break
       }
-      let c = text.code_unit_at(i).to_int()
+      let c = text[i].to_int()
       let v = if c >= 'A'.to_int() && c <= 'Z'.to_int() {
         c - 'A'.to_int()
       } else if c >= 'a'.to_int() && c <= 'z'.to_int() {

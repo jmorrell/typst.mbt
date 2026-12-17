@@ -91,7 +91,7 @@ pub fn Numeric::get(self : Numeric) -> (Double, NumericUnit) {
   let text = self.node.leaf_text()
   let mut split = text.length()
   while split > 0 {
-    let c = text.code_unit_at(split - 1).to_int()
+    let c = text[split - 1].to_int()
     guard (c >= 'a' && c <= 'z') || c == '%' else { break }
     split -= 1
   }

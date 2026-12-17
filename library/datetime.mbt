@@ -103,16 +103,12 @@ fn toml_parse_datetime(
   with_z : Bool,
 ) -> (Int32, Int32, Int32, Int32, Int32, Int32)? {
   guard toml_parse_date(s, 0) is Some(((y, mo, d), i)) else { return None }
-  guard i < s.length() && s.code_unit_at(i).to_int() == 'T'.to_int() else {
-    return None
-  }
+  guard i < s.length() && s[i].to_int() == 'T'.to_int() else { return None }
   guard toml_parse_time(s, i + 1) is Some(((h, mi, sec), i)) else {
     return None
   }
   let i = if with_z {
-    guard i < s.length() && s.code_unit_at(i).to_int() == 'Z'.to_int() else {
-      return None
-    }
+    guard i < s.length() && s[i].to_int() == 'Z'.to_int() else { return None }
     i + 1
   } else {
     i
@@ -135,7 +131,7 @@ fn toml_digits(s : String, i : Int32, n : Int32) -> Int32? {
   }
   let mut v = 0
   for j in i..<(i + n) {
-    let c = s.code_unit_at(j).to_int()
+    let c = s[j].to_int()
     if c < '0'.to_int() || c > '9'.to_int() {
       return None
     }
@@ -154,7 +150,7 @@ fn toml_parse_date(
   let mut i = start
   let mut sign = 1
   if i < s.length() {
-    let c = s.code_unit_at(i).to_int()
+    let c = s[i].to_int()
     if c == '-'.to_int() {
       sign = -1
       i += 1
@@ -164,14 +160,10 @@ fn toml_parse_date(
   }
   guard toml_digits(s, i, 4) is Some(year) else { return None }
   i += 4
-  guard i < s.length() && s.code_unit_at(i).to_int() == '-'.to_int() else {
-    return None
-  }
+  guard i < s.length() && s[i].to_int() == '-'.to_int() else { return None }
   guard toml_digits(s, i + 1, 2) is Some(month) else { return None }
   i += 3
-  guard i < s.length() && s.code_unit_at(i).to_int() == '-'.to_int() else {
-    return None
-  }
+  guard i < s.length() && s[i].to_int() == '-'.to_int() else { return None }
   guard toml_digits(s, i + 1, 2) is Some(day) else { return None }
   i += 3
   guard @time.Month::try_from_u8(month) is Some(m) else { return None }
@@ -191,14 +183,10 @@ fn toml_parse_time(
   let mut i = start
   guard toml_digits(s, i, 2) is Some(hour) else { return None }
   i += 2
-  guard i < s.length() && s.code_unit_at(i).to_int() == ':'.to_int() else {
-    return None
-  }
+  guard i < s.length() && s[i].to_int() == ':'.to_int() else { return None }
   guard toml_digits(s, i + 1, 2) is Some(minute) else { return None }
   i += 3
-  guard i < s.length() && s.code_unit_at(i).to_int() == ':'.to_int() else {
-    return None
-  }
+  guard i < s.length() && s[i].to_int() == ':'.to_int() else { return None }
   guard toml_digits(s, i + 1, 2) is Some(second) else { return None }
   i += 3
   let _ = @time.Time::from_hms(hour, minute, second) catch { _ => return None }

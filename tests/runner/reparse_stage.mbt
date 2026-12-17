@@ -81,7 +81,7 @@ impl @syntax.NodeHasher for Fnv with fn write_u64(self, v) {
 ///|
 impl @syntax.NodeHasher for Fnv with fn write_str(self, s) {
   for i in 0..<s.length() {
-    self.h = (self.h ^ s.code_unit_at(i).to_int().to_uint64()) * 0x100000001b3UL
+    self.h = (self.h ^ s[i].to_int().to_uint64()) * 0x100000001b3UL
   }
   self.write_u64(s.length().to_uint64())
 }

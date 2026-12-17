@@ -172,8 +172,8 @@ pub fn rust_parse_f64(s : String) -> Double? {
   let n = s.length()
   let mut i = 0
   let mut negative = false
-  if i < n && (s.code_unit_at(i) == '+' || s.code_unit_at(i) == '-') {
-    negative = s.code_unit_at(i) == '-'
+  if i < n && (s[i] == '+' || s[i] == '-') {
+    negative = s[i] == '-'
     i += 1
   }
   let rest = s.unsafe_substring(start=i, end=n).to_lower()
@@ -186,9 +186,7 @@ pub fn rust_parse_f64(s : String) -> Double? {
     let nan = 0x7FF8000000000000L.reinterpret_as_double()
     return Some(if negative { -nan } else { nan })
   }
-  let is_digit = (j : Int32) => {
-    j < n && s.code_unit_at(j) >= '0' && s.code_unit_at(j) <= '9'
-  }
+  let is_digit = (j : Int32) => j < n && s[j] >= '0' && s[j] <= '9'
   let int_start = i
   while is_digit(i) {
     i += 1
@@ -196,7 +194,7 @@ pub fn rust_parse_f64(s : String) -> Double? {
   let int_digits = i - int_start
   let mut frac_digits = 0
   let mut frac_start = i
-  if i < n && s.code_unit_at(i) == '.' {
+  if i < n && s[i] == '.' {
     i += 1
     frac_start = i
     while is_digit(i) {
@@ -208,10 +206,10 @@ pub fn rust_parse_f64(s : String) -> Double? {
     return None
   }
   let mut exp = ""
-  if i < n && (s.code_unit_at(i) == 'e' || s.code_unit_at(i) == 'E') {
+  if i < n && (s[i] == 'e' || s[i] == 'E') {
     i += 1
     let exp_start = i
-    if i < n && (s.code_unit_at(i) == '+' || s.code_unit_at(i) == '-') {
+    if i < n && (s[i] == '+' || s[i] == '-') {
       i += 1
     }
     let digits_start = i

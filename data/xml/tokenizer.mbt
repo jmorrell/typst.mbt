@@ -740,7 +740,7 @@ fn Stream::starts_with(self : Stream, text : String) -> Bool {
     return false
   }
   for i in 0..<n {
-    if self.text[self.pos + i].to_int() != text.code_unit_at(i).to_int() {
+    if self.text[self.pos + i].to_int() != text[i].to_int() {
       return false
     }
   }
