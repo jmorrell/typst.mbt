@@ -30,6 +30,59 @@ test "semver versions" {
     check("1..3"),
     content="unexpected character '.' while parsing minor version number",
   )
+  inspect(check(""), content="empty string, expected a semver version")
+  inspect(check("0.0.0"), content="ok")
+  inspect(
+    check("099999999999999999999999.0.0"),
+    content="invalid leading zero in major version number",
+  )
+  inspect(
+    check("\n1.2.3"),
+    content="unexpected character '\\n' while parsing major version number",
+  )
+  inspect(
+    check("1.2.3-\na"),
+    content="empty identifier segment in pre-release identifier",
+  )
+  inspect(
+    check("1.2.3-a\nb"),
+    content="unexpected character '\\n' after pre-release identifier",
+  )
+  inspect(check("1.2.3-0"), content="ok")
+  inspect(check("1.2.3-01-a"), content="ok")
+  inspect(
+    check("1.2.3-a.01"),
+    content="invalid leading zero in pre-release identifier",
+  )
+  inspect(
+    check("1.2.3-01_x"),
+    content="invalid leading zero in pre-release identifier",
+  )
+  inspect(
+    check("1.2.3-.a"),
+    content="empty identifier segment in pre-release identifier",
+  )
+  inspect(
+    check("1.2.3-a."),
+    content="empty identifier segment in pre-release identifier",
+  )
+  inspect(
+    check("1.2.3-+build"),
+    content="empty identifier segment in pre-release identifier",
+  )
+  inspect(check("1.2.3+"), content="empty identifier segment in build metadata")
+  inspect(
+    check("1.2.3+a+b"),
+    content="unexpected character '+' after build metadata",
+  )
+  inspect(
+    check("1.2.3😀"),
+    content="unexpected character '😀' after patch version number",
+  )
+  inspect(
+    check("1."),
+    content="unexpected end of input while parsing minor version number",
+  )
 }
 
 ///|
