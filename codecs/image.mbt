@@ -96,17 +96,3 @@ fn u32_le(data : BytesView, i : Int32) -> UInt32 {
   (data[i + 2].to_uint() << 16) |
   (data[i + 3].to_uint() << 24)
 }
-
-///|
-/// Whether `data` starts with `prefix`.
-fn starts_with(data : BytesView, prefix : BytesView) -> Bool {
-  if data.length() < prefix.length() {
-    return false
-  }
-  for i in 0..<prefix.length() {
-    if data[i] != prefix[i] {
-      return false
-    }
-  }
-  true
-}

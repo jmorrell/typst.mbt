@@ -82,26 +82,13 @@ pub fn Image::new(
   data : BytesView,
   settings : DecodeSettings,
 ) -> Image raise DecodeError {
-  if starts_with(data, jp2_magic) {
+  if data.has_prefix(jp2_magic) {
     jp2_parse(data, settings)
-  } else if starts_with(data, codestream_magic) {
+  } else if data.has_prefix(codestream_magic) {
     j2c_parse(data, settings)
   } else {
     raise Format(InvalidSignature)
   }
-}
-
-///|
-fn starts_with(data : BytesView, prefix : Bytes) -> Bool {
-  if data.length() < prefix.length() {
-    return false
-  }
-  for i in 0..<prefix.length() {
-    if data[i] != prefix[i] {
-      return false
-    }
-  }
-  true
 }
 
 ///|
