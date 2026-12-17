@@ -44,25 +44,12 @@ pub fn is_word_character(c : Int32) -> Bool {
 }
 
 ///|
-/// Lexicographic comparison of ASCII strings (Rust `str` ordering).
-fn lex_compare(a : String, b : String) -> Int32 {
-  let n = if a.length() < b.length() { a.length() } else { b.length() }
-  for i in 0..<n {
-    let o = a.code_unit_at(i).compare(b.code_unit_at(i))
-    if o != 0 {
-      return o
-    }
-  }
-  a.length().compare(b.length())
-}
-
-///|
 /// Binary search a sorted `[key, value, key, value, ...]` table.
 fn lookup_pairs(table : ReadOnlyArray[String], key : String) -> String? {
   let n = table.length() / 2
   for lo = 0, hi = n; lo < hi; {
     let mid = lo + (hi - lo) / 2
-    let o = lex_compare(key, table[2 * mid])
+    let o = key.lexical_compare(table[2 * mid])
     if o < 0 {
       continue lo, mid
     } else if o > 0 {
