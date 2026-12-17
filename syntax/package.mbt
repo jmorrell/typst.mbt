@@ -291,20 +291,18 @@ pub fn PackageSpec::versionless(self : PackageSpec) -> VersionlessPackageSpec {
 ///|
 /// Parse a package specification like `@preview/example:0.1.0`.
 pub fn PackageSpec::from_str(s : String) -> Result[PackageSpec, String] {
-  let s = PkgScanner::{ text: s, cursor: 0, }
-  let namespace_ = match parse_namespace(s) {
+  let (namespace_, name, version) = match parse_package_head(s) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  let name = match parse_name(s) {
-    Ok(v) => v
-    Err(e) => return Err(e)
+  guard version is Some(version) && !version.is_empty() else {
+    return Err("package specification is missing version")
   }
-  let version = match parse_version(s) {
-    Ok(v) => v
-    Err(e) => return Err(e)
+  match parse_package_version(version) {
+    Ok(version) =>
+      Ok({ namespace_: namespace_.to_owned(), name: name.to_owned(), version, })
+    Err(e) => Err(e)
   }
-  Ok({ namespace_, name, version, })
 }
 
 ///|
@@ -346,19 +344,14 @@ pub fn VersionlessPackageSpec::at(
 pub fn VersionlessPackageSpec::from_str(
   s : String,
 ) -> Result[VersionlessPackageSpec, String] {
-  let s = PkgScanner::{ text: s, cursor: 0, }
-  let namespace_ = match parse_namespace(s) {
+  let (namespace_, name, version) = match parse_package_head(s) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  let name = match parse_name(s) {
-    Ok(v) => v
-    Err(e) => return Err(e)
-  }
-  if !s.done() {
+  if version is Some(_) {
     return Err("unexpected version in versionless package specification")
   }
-  Ok({ namespace_, name, })
+  Ok({ namespace_: namespace_.to_owned(), name: name.to_owned(), })
 }
 
 ///|
@@ -377,79 +370,33 @@ pub impl Show for VersionlessPackageSpec with fn output(self, logger) {
 pub extend VersionlessPackageSpec with Show::{to_string, output}
 
 ///|
-/// A minimal string scanner (the parts of `unscanny::Scanner` used here).
-priv struct PkgScanner {
-  text : String
-  mut cursor : Int32
-}
-
-///|
-fn PkgScanner::done(self : PkgScanner) -> Bool {
-  self.cursor >= self.text.length()
-}
-
-///|
-fn PkgScanner::eat_if(self : PkgScanner, c : Char) -> Bool {
-  if self.cursor < self.text.length() &&
-    self.text.code_unit_at(self.cursor).to_int() == c.to_int() {
-    self.cursor += 1
-    true
-  } else {
-    false
-  }
-}
-
-///|
-fn PkgScanner::eat_until(self : PkgScanner, c : Char) -> String {
-  let start = self.cursor
-  while self.cursor < self.text.length() &&
-        self.text.code_unit_at(self.cursor).to_int() != c.to_int() {
-    self.cursor += 1
-  }
-  self.text.unsafe_substring(start~, end=self.cursor)
-}
-
-///|
-fn PkgScanner::after(self : PkgScanner) -> String {
-  self.text.unsafe_substring(start=self.cursor, end=self.text.length())
-}
-
-///|
-fn parse_namespace(s : PkgScanner) -> Result[String, String] {
-  if !s.eat_if('@') {
+/// Parse the `@namespace/name` prefix of a package specification, returning
+/// any `:version` tail (excluding the `:`) if a colon was present.
+fn parse_package_head(
+  s : StringView,
+) -> Result[(StringView, StringView, StringView?), String] {
+  guard s is ['@', .. rest] else {
     return Err("package specification must start with '@'")
   }
-  let namespace_ = s.eat_until('/')
+  let (namespace_, after_ns) = match rest.split_once("/") {
+    Some(pair) => pair
+    None => (rest, ""[:])
+  }
   if namespace_.is_empty() {
-    Err("package specification is missing namespace")
+    return Err("package specification is missing namespace")
   } else if !is_ident(namespace_) {
-    Err("`\{namespace_}` is not a valid package namespace")
-  } else {
-    Ok(namespace_)
+    return Err("`\{namespace_}` is not a valid package namespace")
   }
-}
-
-///|
-fn parse_name(s : PkgScanner) -> Result[String, String] {
-  s.eat_if('/') |> ignore
-  let name = s.eat_until(':')
+  let (name, version) = match after_ns.split_once(":") {
+    Some((name, ver)) => (name, Some(ver))
+    None => (after_ns, None)
+  }
   if name.is_empty() {
-    Err("package specification is missing name")
+    return Err("package specification is missing name")
   } else if !is_ident(name) {
-    Err("`\{name}` is not a valid package name")
-  } else {
-    Ok(name)
+    return Err("`\{name}` is not a valid package name")
   }
-}
-
-///|
-fn parse_version(s : PkgScanner) -> Result[PackageVersion, String] {
-  s.eat_if(':') |> ignore
-  let version = s.after()
-  if version.is_empty() {
-    return Err("package specification is missing version")
-  }
-  PackageVersion::from_str(version)
+  Ok((namespace_, name, version))
 }
 
 ///|
@@ -554,7 +501,12 @@ pub fn PackageVersion::matches_le(
 ///|
 /// Parse a version like `0.1.0`.
 pub fn PackageVersion::from_str(s : String) -> Result[PackageVersion, String] {
-  let parts = s.split(".").map(p => p.to_owned())
+  parse_package_version(s)
+}
+
+///|
+fn parse_package_version(s : StringView) -> Result[PackageVersion, String] {
+  let parts = s.split(".")
   fn next(kind : String) -> Result[UInt32, String] {
     match parts.next() {
       Some(part) if !part.is_empty() =>
@@ -614,7 +566,7 @@ pub(all) struct VersionBound {
 ///|
 /// Parse a version bound like `0`, `0.1` or `0.1.0`.
 pub fn VersionBound::from_str(s : String) -> Result[VersionBound, String] {
-  let parts = s.split(".").map(p => p.to_owned())
+  let parts = s.split(".")
   fn next(kind : String) -> Result[UInt32?, String] {
     match parts.next() {
       Some(part) =>
@@ -669,23 +621,11 @@ pub extend VersionBound with Show::{to_string, output}
 ///|
 /// Parse an unsigned 32-bit integer like Rust's `u32::from_str`: decimal
 /// digits with an optional leading `+`.
-fn parse_u32(s : String) -> UInt32? {
-  let mut i = 0
-  if s.has_prefix("+") {
-    i = 1
+fn parse_u32(s : StringView) -> UInt32? {
+  let digits = s.strip_prefix("+").unwrap_or(s)
+  // The core parser also permits separators between digits.
+  guard digits =~ re"^[0-9]+$" else { return None }
+  Some(@string.parse_uint(digits, radix=10)) catch {
+    _ => None
   }
-  if i >= s.length() {
-    return None
-  }
-  let mut v = 0UL
-  while i < s.length() {
-    let c = s.code_unit_at(i).to_int()
-    guard c >= '0' && c <= '9' else { return None }
-    v = v * 10UL + (c - '0').to_uint64()
-    if v > 0xFFFFFFFFUL {
-      return None
-    }
-    i += 1
-  }
-  Some(v.to_uint())
 }

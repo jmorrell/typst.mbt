@@ -89,6 +89,42 @@ test "package spec parsing" {
     show(@syntax.PackageSpec::from_str("@preview/foo:1.2.4294967296")),
     content="Err(`4294967296` is not a valid patch version)",
   )
+  inspect(
+    show(@syntax.PackageSpec::from_str("@preview/foo:0.0.4294967295")),
+    content="Ok(@preview/foo:0.0.4294967295)",
+  )
+  inspect(
+    show(@syntax.PackageSpec::from_str("@preview/foo:+.0.0")),
+    content="Err(`+` is not a valid major version)",
+  )
+  inspect(
+    show(@syntax.PackageSpec::from_str("@preview/foo:1_0.0.0")),
+    content="Err(`1_0` is not a valid major version)",
+  )
+  inspect(
+    show(@syntax.PackageSpec::from_str("@")),
+    content="Err(package specification is missing namespace)",
+  )
+  inspect(
+    show(@syntax.PackageSpec::from_str("@preview:1.0.0")),
+    content="Err(`preview:1.0.0` is not a valid package namespace)",
+  )
+  inspect(
+    show(@syntax.PackageSpec::from_str("@preview/")),
+    content="Err(package specification is missing name)",
+  )
+  inspect(
+    show(@syntax.PackageSpec::from_str("@preview/:0.1.0")),
+    content="Err(package specification is missing name)",
+  )
+  inspect(
+    show(@syntax.PackageSpec::from_str("@preview/foo:")),
+    content="Err(package specification is missing version)",
+  )
+  inspect(
+    show(@syntax.PackageSpec::from_str("@preview/foo:0.1.0:extra")),
+    content="Err(`0:extra` is not a valid patch version)",
+  )
   let versionless = (s : String) => {
     match @syntax.VersionlessPackageSpec::from_str(s) {
       Ok(spec) => "Ok(\{spec})"
@@ -98,6 +134,10 @@ test "package spec parsing" {
   inspect(versionless("@preview/foo"), content="Ok(@preview/foo)")
   inspect(
     versionless("@preview/foo:0.1.0"),
+    content="Err(unexpected version in versionless package specification)",
+  )
+  inspect(
+    versionless("@preview/foo:"),
     content="Err(unexpected version in versionless package specification)",
   )
 }
