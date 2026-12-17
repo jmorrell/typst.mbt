@@ -240,29 +240,16 @@ pub fn parse_u32(s : StringView) -> Int64? {
 ///|
 /// Rust's `str::split` on a string pattern, as owned strings.
 pub fn split(s : StringView, sep : StringView) -> Array[String] {
-  let out = []
   if sep.is_empty() {
-    out.push("")
+    // Rust includes the empty fields on both sides of the characters.
+    let out = [""]
     for c in s {
       out.push(c.to_string())
     }
     out.push("")
     return out
   }
-  let mut rest = s
-  while true {
-    match rest.find(sep) {
-      Some(i) => {
-        out.push(rest[:i].to_owned())
-        rest = rest[i + sep.length():]
-      }
-      None => {
-        out.push(rest.to_owned())
-        break
-      }
-    }
-  }
-  out
+  s.split(sep).map(part => part.to_owned()).collect()
 }
 
 ///|
