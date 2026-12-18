@@ -114,20 +114,7 @@ fn DeckPlan::map_slide(
   )
   for shape in slide.shapes {
     match shape {
-      Geom(geom) => {
-        let span = geom.origin.0
-        let pad = geom.stroke
-          .map(s => s.width.to_double() / emu_per_pt / 2.0)
-          .unwrap_or(0.0)
-        if geom.outline.0 is Some(stroke) &&
-          stroke != span &&
-          !stroke.is_detached() {
-          map.add_box(target, span, geom.at.bounds())
-          map.add_box(target, stroke, geom.at.bounds(pad~))
-        } else {
-          map.add_box(target, span, geom.at.bounds(pad~))
-        }
-      }
+      Geom(geom) => geom.map_regions(map, target)
       Picture(picture) =>
         map.add_box(target, picture.origin.0, picture.at.bounds())
       Table(table) => map.add_box(target, table.origin.0, table.at().bounds())
