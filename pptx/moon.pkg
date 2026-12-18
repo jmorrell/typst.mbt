@@ -1,6 +1,8 @@
 import {
   "moonbitlang/typst/library",
   "moonbitlang/typst/layout",
+  "moonbitlang/typst/sourcemap",
+  "moonbitlang/typst/sourcemap/export" @mapping,
   "moonbitlang/typst/syntax",
   "moonbitlang/typst/otf",
   "moonbitlang/typst/linebreak",
@@ -19,6 +21,7 @@ import {
   "moonbitlang/pptx/theme",
   "moonbitlang/pptx/slide_master",
   "moonbitlang/ooxml/xml",
+  "moonbitlang/ooxml/opc",
   "moonbitlang/core/cmp",
   "moonbitlang/core/math",
   "moonbitlang/core/double",

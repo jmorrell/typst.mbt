@@ -512,18 +512,19 @@ fn[T, U] CompileReport::failed(self : CompileReport[T]) -> ExportReport[U] {
 }
 
 ///|
-/// Export to PDF. Explicit options override the document's settings.
-pub fn CompileReport::pdf(
+fn[T] CompileReport::export_paged(
   self : CompileReport[@layout.PagedDocument],
-  options~ : @pdf.PdfOptions = @pdf.PdfOptions::default(),
-) -> ExportReport[Bytes] {
+  run : (@layout.PagedDocument) -> @library.Warned[
+    Result[T, Array[@library.SourceDiagnostic]],
+  ],
+) -> ExportReport[T] {
   guard self.output is Some(document) else { return self.failed() }
-  let warned = @pdf.pdf(document, options)
+  let warned = run(document)
   let warnings = self.warnings.copy()
   warnings.append(self.resolver.diagnostics(warned.warnings))
   match warned.output {
-    Ok(bytes) =>
-      { output: Some(bytes), errors: [], warnings, origins: self.origins, }
+    Ok(output) =>
+      { output: Some(output), errors: [], warnings, origins: self.origins, }
     Err(errors) =>
       {
         output: None,
@@ -535,26 +536,136 @@ pub fn CompileReport::pdf(
 }
 
 ///|
+/// Export to PDF. Explicit options override the document's settings.
+pub fn CompileReport::pdf(
+  self : CompileReport[@layout.PagedDocument],
+  options~ : @pdf.PdfOptions = @pdf.PdfOptions::default(),
+) -> ExportReport[Bytes] {
+  self.export_paged(document => @pdf.pdf(document, options))
+}
+
+///|
 /// Export to an editable PowerPoint deck, one slide per page.
 pub fn CompileReport::pptx(
   self : CompileReport[@layout.PagedDocument],
   options~ : @pptx.PptxOptions = @pptx.PptxOptions::default(),
 ) -> ExportReport[Bytes] {
-  guard self.output is Some(document) else { return self.failed() }
-  let warned = @pptx.pptx(document, options)
-  let warnings = self.warnings.copy()
-  warnings.append(self.resolver.diagnostics(warned.warnings))
-  match warned.output {
-    Ok(bytes) =>
-      { output: Some(bytes), errors: [], warnings, origins: self.origins, }
-    Err(errors) =>
-      {
-        output: None,
-        errors: self.resolver.diagnostics(errors),
-        warnings,
-        origins: self.origins,
-      }
+  self.export_paged(document => @pptx.pptx(document, options))
+}
+
+///|
+priv struct SourceSnapshot {
+  path : String
+  lines : @syntax.Lines
+  widths : Array[Int32]
+}
+
+///|
+fn SourceSnapshot::new(path : String, text : String) -> SourceSnapshot? {
+  let lines = @syntax.Lines::new(text)
+  // MoonBit columns exclude line terminators, but Lines includes them.
+  // Skip snapshots where Typst recognizes additional line breaks.
+  let widths = text
+    .split("\n")
+    .map(line => line.strip_suffix("\r").unwrap_or(line).char_length())
+    .collect()
+  guard widths.length() == lines.len_lines() else { return None }
+  Some({ path, lines, widths, })
+}
+
+///|
+fn SourceSnapshot::byte(
+  self : SourceSnapshot,
+  line : Int32,
+  column : Int32,
+) -> Int32? {
+  guard line > 0 &&
+    column > 0 &&
+    self.widths.get(line - 1) is Some(width) &&
+    column - 1 <= width else {
+    return None
   }
+  self.lines.line_column_to_byte(line - 1, column - 1)
+}
+
+///|
+fn Resolver::source_map(
+  self : Resolver,
+  mode : @sourcemap.Mode,
+  sources : (String, String) -> (String, String)?,
+) -> @mapping.Request {
+  let files : Map[(String, String), SourceSnapshot?] = Map([])
+  fn locate(o : Origin) -> @mapping.Origin? {
+    let file = files.get_or_init((o.file, o.module_name), () => {
+      guard sources(o.file, o.module_name) is Some((path, text)) else {
+        return None
+      }
+      SourceSnapshot::new(path, text)
+    })
+    guard file is Some(file) else { return None }
+    guard file.byte(o.start_line, o.start_column) is Some(start) else {
+      return None
+    }
+    guard file.byte(o.end_line, o.end_column) is Some(end) && start < end else {
+      return None
+    }
+    Some({ path: file.path, text: file.lines.text(), start, end, })
+  }
+  // A snippet's offsets are in decoded markup. Resolve its enclosing call
+  // just once, without parsing the snippet again to locate every glyph.
+  let snippets : Map[@syntax.FileId, Int32] = Map([])
+  for snippet in self.origins.snippets {
+    snippets[snippet.id] = snippet.entry
+  }
+  let calls : Map[Int32, @mapping.Origin?] = Map([])
+  @mapping.Request::new(self.world, mode, origin=span => {
+    guard span.id() is Some(id) else { return None }
+    if id == self.origins.file {
+      return self.origins.resolve(span).bind(locate)
+    }
+    guard snippets.get(id) is Some(entry) else { return None }
+    calls.get_or_init(entry, () => {
+      locate(self.origins.origin_of(entry, None, None))
+    })
+  })
+}
+
+///|
+/// Export PDF with an embedded or separate source map. As for `review_text`,
+/// `sources(file, module_name)` looks up the compiler's source location.
+/// Return `(project_relative_path, source_text)` from the compilation snapshot
+/// or `None` to omit this file. The map does not include the source text.
+pub fn CompileReport::pdf_with_source_map(
+  self : CompileReport[@layout.PagedDocument],
+  mode : @sourcemap.Mode,
+  sources~ : (String, String) -> (String, String)?,
+  options~ : @pdf.PdfOptions = @pdf.PdfOptions::default(),
+) -> ExportReport[@sourcemap.Output] {
+  self.export_paged(document => {
+    @pdf.pdf_with_source_map(
+      document,
+      options,
+      self.resolver.source_map(mode, sources),
+    )
+  })
+}
+
+///|
+/// Export PowerPoint with an embedded or separate source map.
+/// `sources(file, module_name)` follows `pdf_with_source_map`.
+pub fn CompileReport::pptx_with_source_map(
+  self : CompileReport[@layout.PagedDocument],
+  mode : @sourcemap.Mode,
+  sources~ : (String, String) -> (String, String)?,
+  options~ : @pptx.PptxOptions = @pptx.PptxOptions::default(),
+) -> ExportReport[@sourcemap.Output] {
+  self.export_paged(document => {
+    @pptx.pptx_with_source_map(
+      document,
+      options,
+      self.resolver.source_map(mode, sources),
+    )
+  })
 }
 
 ///|

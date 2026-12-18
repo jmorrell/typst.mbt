@@ -24,6 +24,12 @@ async fn compile(args : CompileArgs) -> Unit raise HintedFailure {
 }
 
 ///|
+priv enum SourceMapTarget {
+  Embed
+  Sidecar(String)
+}
+
+///|
 /// A preprocessed `CompileCommand`.
 priv struct CompileConfig {
   /// Static warnings to emit after compilation.
@@ -34,10 +40,11 @@ priv struct CompileConfig {
   fullscreen : Bool
   /// Path to input Typst file or stdin.
   input : Input
-  /// Path to output file (PDF, PNG, SVG, or HTML).
+  /// Primary output, also the target of `--open`.
   output : Output
   /// The format of the output file.
   output_format : OutputFormat
+  source_map : SourceMapTarget?
   /// Whether to make the serialized document pretty.
   pretty : Bool?
   /// Which pages to export.
@@ -252,6 +259,24 @@ fn CompileConfig::new_impl(
       ),
     )
   }
+  let source_map : SourceMapTarget? = match args.source_map {
+    None => None
+    Some(_) if !(output_format is (Pdf | Pptx)) =>
+      raise bail("`--source-map` is only supported for PDF and PPTX output")
+    Some(Embed) => Some(Embed)
+    Some(Sidecar) => {
+      guard output is Path(document) else {
+        raise bail("`--source-map=sidecar` requires an output file, not stdout")
+      }
+      let path = document + ".sourcemap.json"
+      if deps is Some(Path(dest)) && same_output_path(path, dest) {
+        raise bail(
+          "cannot write dependencies and source map to the same file `\{path}`",
+        )
+      }
+      Some(Sidecar(path))
+    }
+  }
   match (output, deps, watch) {
     (Stdout, _, Some(_)) =>
       raise bail("cannot write document to stdout in watch mode")
@@ -299,6 +324,7 @@ fn CompileConfig::new_impl(
     input,
     output,
     output_format,
+    source_map,
     pretty: args.pretty,
     pages,
     pdf_standards,
@@ -312,6 +338,12 @@ fn CompileConfig::new_impl(
     deps_format,
     fullscreen,
   }
+}
+
+///|
+fn same_output_path(a : String, b : String) -> Bool {
+  @platform.absolutize(a) == @platform.absolutize(b) ||
+  (@platform.is_same_file(a, b) catch { _ => false })
 }
 
 ///|
@@ -416,7 +448,7 @@ fn compile_and_export(
       let compiled : @library.Warned[
         Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
       ] = @typst.compile(world)
-      and_then(compiled, document => export_paged(document, config))
+      and_then(compiled, document => export_paged(world, document, config))
     }
     Html => {
       let compiled : @library.Warned[
@@ -460,16 +492,54 @@ fn export_html(
 ///|
 /// Export to a paged target format.
 fn export_paged(
+  world : SystemWorld,
   document : @layout.PagedDocument,
   config : CompileConfig,
 ) -> @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]] {
   match config.output_format {
-    Pdf => {
-      let exported = export_pdf(document, config)
-      {
-        output: exported.output.map(_ => [config.output]),
-        warnings: exported.warnings,
+    Pdf | Pptx => {
+      // A derived sidecar path can itself be a file read by the document.
+      // Check every generation before writing either output, including in watch.
+      if config.source_map is Some(Sidecar(path)) &&
+        (
+          (config.output is Path(out) && same_output_path(path, out)) ||
+          world.dependencies().any(dep => same_output_path(path, dep))
+        ) {
+        return plain(
+          Err(
+            detached_error(
+              "source map `\{path}` would overwrite an input or output file",
+            ),
+          ),
+        )
       }
+      let request = config.source_map.map(target => {
+        @mapping.Request::new(
+          world,
+          match target {
+            Embed => Embed
+            Sidecar(_) => Sidecar
+          },
+        )
+      })
+      let pdf = config.output_format == Pdf
+      let exported = if pdf {
+        let options = pdf_options(config)
+        match request {
+          Some(req) => @pdf.pdf_with_source_map(document, options, req)
+          None => plain_document(@pdf.pdf(document, options))
+        }
+      } else {
+        let options = pptx_options(config)
+        match request {
+          Some(req) => @pptx.pptx_with_source_map(document, options, req)
+          None => plain_document(@pptx.pptx(document, options))
+        }
+      }
+      and_then(exported, data => {
+        let format = if pdf { "PDF" } else { "PPTX" }
+        plain(write_document(config, format, data))
+      })
     }
     Png =>
       plain(
@@ -483,68 +553,54 @@ fn export_paged(
           @kit.StrError(msg) => Err(detached_error(msg))
         },
       )
-    Pptx => {
-      let exported = export_pptx(document, config)
-      {
-        output: exported.output.map(_ => [config.output]),
-        warnings: exported.warnings,
-      }
-    }
     Html | Bundle => panic()
   }
 }
 
 ///|
-/// Export to an editable PowerPoint deck: every page, or the `--pages`, is
-/// a slide.
-fn export_pptx(
-  document : @layout.PagedDocument,
-  config : CompileConfig,
-) -> @library.Warned[Result[Unit, Array[@library.SourceDiagnostic]]] {
+fn pptx_options(config : CompileConfig) -> @pptx.PptxOptions {
   let timestamp = creation_time(config).bind(time => {
     match time {
       (datetime, None) => Some(@pptx.Timestamp::new_utc(datetime))
       (datetime, Some(minutes)) => @pptx.Timestamp::new_local(datetime, minutes)
     }
   })
-  let options = @pptx.PptxOptions::new(timestamp?, pages?=config.pages)
-  let result = @pptx.pptx(document, options)
-  match result.output {
-    Ok(bytes) => {
-      let output : Result[Unit, Array[@library.SourceDiagnostic]] = try
-        config.output.write(bytes)
-      catch {
-        err => Err(detached_error("failed to write PPTX file (\{err})"))
-      } noraise {
-        _ => Ok(())
-      }
-      { output, warnings: result.warnings, }
-    }
-    Err(errors) => { output: Err(errors), warnings: result.warnings, }
+  @pptx.PptxOptions::new(timestamp?, pages?=config.pages)
+}
+
+///|
+fn plain_document(
+  result : @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]],
+) -> @library.Warned[
+  Result[@sourcemap.Output, Array[@library.SourceDiagnostic]],
+] {
+  {
+    output: result.output.map(@sourcemap.Output::plain),
+    warnings: result.warnings,
   }
 }
 
 ///|
-/// Export to a PDF.
-fn export_pdf(
-  document : @layout.PagedDocument,
+fn write_document(
   config : CompileConfig,
-) -> @library.Warned[Result[Unit, Array[@library.SourceDiagnostic]]] {
-  let options = pdf_options(config)
-  let result = @pdf.pdf(document, options)
-  match result.output {
-    Ok(buffer) => {
-      let output : Result[Unit, Array[@library.SourceDiagnostic]] = try
-        config.output.write(buffer)
-      catch {
-        err => Err(detached_error("failed to write PDF file (\{err})"))
-      } noraise {
-        _ => Ok(())
-      }
-      { output, warnings: result.warnings, }
-    }
-    Err(errors) => { output: Err(errors), warnings: result.warnings, }
+  format : String,
+  data : @sourcemap.Output,
+) -> Result[Array[Output], Array[@library.SourceDiagnostic]] {
+  config.output.write(data.document) catch {
+    err => return Err(detached_error("failed to write \{format} file (\{err})"))
   }
+  let outputs = [config.output]
+  if config.source_map is Some(Sidecar(path)) && data.sidecar is Some(bytes) {
+    let sidecar = Output::Path(path)
+    sidecar.write(bytes) catch {
+      err =>
+        return Err(
+          detached_error("failed to write source map `\{path}` (\{err})"),
+        )
+    }
+    outputs.push(sidecar)
+  }
+  Ok(outputs)
 }
 
 ///|

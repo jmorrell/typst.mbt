@@ -4,10 +4,14 @@ package "moonbitlang/typst/pptx"
 import {
   "moonbitlang/typst/layout",
   "moonbitlang/typst/library",
+  "moonbitlang/typst/sourcemap",
+  "moonbitlang/typst/sourcemap/export",
 }
 
 // Values
 pub fn pptx(@layout.PagedDocument, PptxOptions) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]]
+
+pub fn pptx_with_source_map(@layout.PagedDocument, PptxOptions, @export.Request) -> @library.Warned[Result[@sourcemap.Output, Array[@library.SourceDiagnostic]]]
 
 // Errors
 

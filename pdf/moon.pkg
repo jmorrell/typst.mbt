@@ -1,6 +1,8 @@
 import {
   "moonbitlang/typst/library",
   "moonbitlang/typst/layout",
+  "moonbitlang/typst/sourcemap",
+  "moonbitlang/typst/sourcemap/export" @mapping,
   "moonbitlang/typst/syntax",
   "moonbitlang/typst/svg",
   "moonbitlang/typst/otf",

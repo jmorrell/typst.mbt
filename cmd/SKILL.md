@@ -15,6 +15,12 @@ moonx moonbitlang/typst/cmd -- --help
 moonx moonbitlang/typst/cmd -- <command> --help
 ```
 
+For a PDF or PPTX preview with source navigation, use `compile --root <workspace>
+--source-map embed <input> <output>`. This shares relative file paths and
+source digests, not source text. Use `--source-map sidecar` instead if the
+PDF profile forbids attachments or the map should stay separate. Keep
+`<output>.sourcemap.json` alongside the unchanged output file.
+
 ## Limits not explained by the upstream help
 
 - `--open`, `--timings`, `update` and `completions` are not implemented.

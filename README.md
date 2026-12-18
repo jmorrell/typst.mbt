@@ -42,7 +42,7 @@ moon run cmd --target native --release -- watch input.typ output.pdf
 
 Supported: `compile`/`c` (PDF, PNG, SVG, PPTX, HTML, bundle; `--root`, `--input`,
 `--font-path`, `--ignore-system-fonts`, `--ignore-embedded-fonts`,
-`--pages`, `--ppi`, `--pretty`, `--pdf-standard`, `--pdf-tagged`,
+`--pages`, `--ppi`, `--pretty`, `--pdf-standard`, `--pdf-tagged`, `--source-map`,
 `--creation-timestamp`/`SOURCE_DATE_EPOCH`, `--features`, `--deps`,
 `--diagnostic-format`, `-` for stdin/stdout), `watch`/`w` (native and wasm;
 `--no-fullscreen`), `eval`, `query`, `fonts`,
@@ -61,6 +61,12 @@ is UTC and only text can be written to stdout.
 
 [examples/pptx](examples/pptx) has slide decks that use real packages, to
 show what the PPTX export gives PowerPoint.
+
+For source navigation after reopening a PDF or PPTX, pass `--source-map embed`
+to `compile` or `watch`. Use `--source-map sidecar` to write a separate
+`<output>.sourcemap.json` instead. Both expose project-relative file names
+and source digests, not source text. See [document source maps](docs/sourcemap.md)
+for the wire format, library APIs and viewer queries.
 
 `watch` recompiles when a file that the last compilation read changes
 (sources, imported and included files, data files, images, package files),

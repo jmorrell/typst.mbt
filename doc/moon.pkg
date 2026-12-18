@@ -8,6 +8,8 @@ import {
   "moonbitlang/typst/render",
   "moonbitlang/typst/pdf",
   "moonbitlang/typst/pptx",
+  "moonbitlang/typst/sourcemap",
+  "moonbitlang/typst/sourcemap/export" @mapping,
   "moonbitlang/typst/kurbo",
   "moonbitlang/typst/unicode",
   "moonbitlang/typst/typst_assets/fonts" @assets_fonts,

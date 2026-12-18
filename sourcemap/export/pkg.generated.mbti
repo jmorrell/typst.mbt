@@ -1,0 +1,41 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/typst/sourcemap/export"
+
+import {
+  "moonbitlang/typst/library",
+  "moonbitlang/typst/sourcemap",
+  "moonbitlang/typst/syntax",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct Collector {
+  // private fields
+}
+pub fn Collector::add_box(Self, @sourcemap.PageBuilder, @syntax.Span, (Double, Double, Double, Double)) -> Unit
+pub fn Collector::add_text(Self, @sourcemap.PageBuilder, @library.TextItem, @library.Transform, clip? : @library.Rect) -> Unit
+pub fn Collector::begin_page(Self, Double, Double) -> @sourcemap.PageBuilder
+pub fn Collector::embedded(Self) -> Bytes?
+pub fn Collector::finish(Self, Bytes) -> @sourcemap.Output
+pub fn Collector::new(Request) -> Self
+pub fn Collector::page(Self, @library.Frame, Double, Double, dx? : Double, dy? : Double) -> Unit
+
+pub(all) struct Origin {
+  path : String
+  text : String
+  start : Int32
+  end : Int32
+}
+
+pub struct Request {
+  mode : @sourcemap.Mode
+  // private fields
+}
+pub fn Request::new(&@library.World, @sourcemap.Mode, origin? : (@syntax.Span) -> Origin?) -> Self
+
+// Type aliases
+
+// Traits

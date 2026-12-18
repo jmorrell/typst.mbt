@@ -9,6 +9,7 @@ import {
   "moonbitlang/typst/library",
   "moonbitlang/typst/pdf",
   "moonbitlang/typst/pptx",
+  "moonbitlang/typst/sourcemap",
   "moonbitlang/typst/svg",
   "moonbitlang/typst/syntax",
 }
@@ -246,8 +247,10 @@ pub fn CompileReport::jump_from_click(Self[@layout.PagedDocument], Int32, Double
 pub fn CompileReport::origin_at(Self[@layout.PagedDocument], Int32, Double, Double) -> Origin?
 pub fn[T] CompileReport::output(Self[T]) -> T?
 pub fn CompileReport::pdf(Self[@layout.PagedDocument], options? : @pdf.PdfOptions) -> ExportReport[Bytes]
+pub fn CompileReport::pdf_with_source_map(Self[@layout.PagedDocument], @sourcemap.Mode, sources~ : (String, String) -> (String, String)?, options? : @pdf.PdfOptions) -> ExportReport[@sourcemap.Output]
 pub fn CompileReport::png_pages(Self[@layout.PagedDocument], ppi? : Double) -> ExportReport[Array[Bytes]]
 pub fn CompileReport::pptx(Self[@layout.PagedDocument], options? : @pptx.PptxOptions) -> ExportReport[Bytes]
+pub fn CompileReport::pptx_with_source_map(Self[@layout.PagedDocument], @sourcemap.Mode, sources~ : (String, String) -> (String, String)?, options? : @pptx.PptxOptions) -> ExportReport[@sourcemap.Output]
 pub fn CompileReport::review_html(Self[@layout.PagedDocument], title? : String, sources? : (String, String) -> String?) -> ExportReport[String]
 pub fn CompileReport::review_text(Self[@layout.PagedDocument], title? : String, sources? : (String, String) -> String?) -> ReviewText raise DocError
 pub fn CompileReport::svg_pages(Self[@layout.PagedDocument], options? : @svg.SvgOptions) -> ExportReport[Array[String]]

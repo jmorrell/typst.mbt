@@ -133,13 +133,11 @@ fn Within::enter(self : Within, block : Block, links : Links) -> Within {
 }
 
 ///|
-/// Whether a shape reaches past the box of a clip around it.
-fn Placement::outside_clips(
+/// The box around the turned shape, in points on the slide.
+fn Placement::bounds(
   self : Placement,
-  region : Region,
-  fit : PageFit,
-) -> Bool {
-  // The box around the turned shape, in points on the slide.
+  pad~ : Double = 0.0,
+) -> (Double, Double, Double, Double) {
   let w = self.w.to_double() / emu_per_pt
   let h = self.h.to_double() / emu_per_pt
   let angle = self.rotation * @math.PI / 180.0
@@ -147,6 +145,17 @@ fn Placement::outside_clips(
   let (half_w, half_h) = ((w * c + h * s) / 2.0, (w * s + h * c) / 2.0)
   let cx = self.x.to_double() / emu_per_pt + w / 2.0
   let cy = self.y.to_double() / emu_per_pt + h / 2.0
+  (cx - half_w - pad, cy - half_h - pad, cx + half_w + pad, cy + half_h + pad)
+}
+
+///|
+/// Whether a shape reaches past the box of a clip around it.
+fn Placement::outside_clips(
+  self : Placement,
+  region : Region,
+  fit : PageFit,
+) -> Bool {
+  let (left, top, right, bottom) = self.bounds()
   let tol = 0.5
   let mut next = Some(region)
   while next is Some(r) {
@@ -155,10 +164,10 @@ fn Placement::outside_clips(
     let (x0, y0, x1, y1) = Affine::of_item(r, @library.Point::zero(), fit).bounds(
       clip.items(),
     )
-    if cx - half_w < x0 - tol ||
-      cx + half_w > x1 + tol ||
-      cy - half_h < y0 - tol ||
-      cy + half_h > y1 + tol {
+    if left < x0 - tol ||
+      right > x1 + tol ||
+      top < y0 - tol ||
+      bottom > y1 + tol {
       return true
     }
   }

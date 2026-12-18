@@ -7,8 +7,11 @@ fn convert(
   anchors : Array[(@library.Location, String)],
   link_resolver : @library.LateLinkResolver?,
   warnings : Array[@library.SourceDiagnostic],
+  collector? : @mapping.Collector,
 ) -> Result[Bytes, Array[@library.SourceDiagnostic]] {
-  convert_impl(typst_document, options, anchors, link_resolver, warnings) catch {
+  convert_impl(
+    typst_document, options, anchors, link_resolver, warnings, collector,
+  ) catch {
     @library.SourceError(diags) => Err(diags)
   }
 }
@@ -20,6 +23,7 @@ fn convert_impl(
   anchors : Array[(@library.Location, String)],
   link_resolver : @library.LateLinkResolver?,
   warnings : Array[@library.SourceDiagnostic],
+  collector : @mapping.Collector?,
 ) -> Result[Bytes, Array[@library.SourceDiagnostic]] raise @library.SourceError {
   let options = options.resolve(
     PdfFormatOptions::get(typst_document.options()),
@@ -53,8 +57,8 @@ fn convert_impl(
     typst_document, options, link_resolver, named_destinations, page_index_converter,
     tags, fonts_backward,
   )
-  convert_pages(gc, document)
-  attach_files(gc, document)
+  convert_pages(gc, document, collector)
+  attach_files(gc, document, collector)
   let (doc_lang, tree) = tags_resolve(gc)
   document.set_outline(build_outline(gc))
   document.set_metadata(build_metadata(gc, doc_lang))
@@ -66,6 +70,7 @@ fn convert_impl(
 fn convert_pages(
   gc : GlobalContext,
   document : @export.Document,
+  collector : @mapping.Collector?,
 ) -> Unit raise @library.SourceError {
   for i, typst_page in gc.document.pages() {
     if gc.page_index_converter.pdf_page_index(i) is None {
@@ -89,6 +94,15 @@ fn convert_pages(
           "internal error: invalid page size (occurred at \{source_location()})",
         ),
       ])
+    }
+    if collector is Some(map) {
+      map.page(
+        typst_page.frame,
+        settings.surface_size.width,
+        settings.surface_size.height,
+        dx=bleed.left.to_pt(),
+        dy=bleed.top.to_pt(),
+      )
     }
     let mut settings = settings
     if !bleed.is_zero() {
@@ -701,8 +715,14 @@ fn convert_validation_error(
         ])
       }
     }
+    // Only the exporter-generated source map has no attachment location.
+    EmbeddedFile(Existence, None) =>
+      diag(
+        gc.options.format.standard.span,
+        "\{prefix} cannot embed a source map in this PDF standard",
+        ["use `--source-map sidecar` to write the source map separately"],
+      )
     EmbeddedFile(e, s) => {
-      // We always set the span for attached files, so it cannot be detached.
       let span = to_span(s)
       match e {
         Existence =>
