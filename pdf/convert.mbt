@@ -104,7 +104,7 @@ fn convert_pages(
         ),
         typst_page.frame,
         @library.Transform::translate(bleed.left, bleed.top),
-        [],
+        [page_clip(settings.surface_size.width, settings.surface_size.height)],
       )
     }
     let mut settings = settings

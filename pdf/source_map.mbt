@@ -26,7 +26,7 @@ fn collect_frame(
         }
       }
       Text(text) =>
-        if clips.is_empty() {
+        if clips.length() == 1 && ts.kx.get() == 0.0 && ts.ky.get() == 0.0 {
           map.add_text(page, text, ts)
         } else {
           map.add_text(page, text, ts, project=rect => {

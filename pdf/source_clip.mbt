@@ -11,6 +11,16 @@ priv struct MapEdge {
 }
 
 ///|
+/// The page is the outermost clip, even without a clipping group. A hollow
+/// outline can surround the entire page without painting anything on it.
+fn page_clip(width : Double, height : Double) -> Array[MapEdge] {
+  [
+    { layer: 0, delta: -1, top: 0.0, bottom: height, x0: 0.0, x1: 0.0, },
+    { layer: 0, delta: 1, top: 0.0, bottom: height, x0: width, x1: width, },
+  ]
+}
+
+///|
 fn MapEdge::x(self : MapEdge, y : Double) -> Double {
   self.x0 + (self.x1 - self.x0) * ((y - self.top) / (self.bottom - self.top))
 }
@@ -110,7 +120,11 @@ fn map_bounds(
   guard path.compute_tight_bounds() is Some(r) && !r.is_empty() else {
     return None
   }
-  if clips.is_empty() {
+  if clips is [[_, { x0: width, bottom: height, .. }]] &&
+    r.left() >= 0.0 &&
+    r.top() >= 0.0 &&
+    r.right().to_double() <= width &&
+    r.bottom().to_double() <= height {
     return @export.Rect::from_ltrb(
       r.left().to_double(),
       r.top().to_double(),
