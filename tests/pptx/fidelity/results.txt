@@ -7,6 +7,7 @@ cjk-boundaries p3 pass bands 4/4 y 0.4pt x 0.0pt
 cjk-boundaries p4 pass bands 3/3 y 0.4pt x 0.0pt
 cjk-runs p1 pass bands 4/4 y 0.6pt x 0.1pt
 cjk-runs p2 pass bands 4/4 y 0.4pt x 0.1pt
+cjk-runs p3 pass bands 3/3 y 0.2pt x 0.9pt
 columns p1 pass bands 11/11 y 0.2pt x 0.6pt
 columns p2 pass bands 3/3 y 0.4pt x 0.6pt
 equations p1 differ bands 6/7 y 2.2pt x 6.2pt y-over 2 x-over 4 unmatched 1
