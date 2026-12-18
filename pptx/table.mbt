@@ -15,6 +15,7 @@
 /// A table on a slide.
 #derive(Eq)
 priv struct TablePlan {
+  origin : Origin[@syntax.Span]
   /// The top left corner, in EMU.
   x : Int64
   y : Int64
@@ -736,6 +737,7 @@ fn grid_of(
     header: all_of(first, cell => cell.block.cell_kind() is Some(Header(_, _))),
     footer: all_of(last, cell => cell.block.cell_kind() is Some(Footer)),
     order: first_order(table).unwrap_or(0),
+    origin: Origin(table.span()),
   })
 }
 

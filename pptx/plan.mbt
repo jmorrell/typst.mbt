@@ -35,6 +35,15 @@ priv struct DeckPlan {
 }
 
 ///|
+/// Provenance is not part of the visual equality used to merge subslides.
+priv struct Origin[T](T)
+
+///|
+impl[T] Eq for Origin[T] with fn equal(_, _) {
+  true
+}
+
+///|
 priv struct SlidePlan {
   /// The slide's own background; `None` shows the master's.
   background : FillPlan?
@@ -124,6 +133,7 @@ fn plan_deck(
   options : PptxOptions,
   warnings : Warnings,
   rows? : EquationRows,
+  mapping~ : Bool = false,
 ) -> DeckPlan {
   let (width, height) = plan_sizes(pages, warnings)
   let fills = plan_fills(pages, warnings)
@@ -146,7 +156,15 @@ fn plan_deck(
     let geoms = plan_shapes(page, fit, warnings)
     let tables = plan_tables(page, fit, columns, geoms, warnings)
     let pictures = plan_pictures(page, fit, media, warnings)
-    let boxes = plan_text(page, fit, geoms, tables.slots, rows, warnings)
+    let boxes = plan_text(
+      page,
+      fit,
+      geoms,
+      tables.slots,
+      rows,
+      warnings,
+      mapping,
+    )
     let seated = seat_cells(boxes, tables, geoms, pictures)
     let later = continues(marks, i)
     let hidden = if later {

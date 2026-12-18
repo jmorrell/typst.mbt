@@ -6,6 +6,9 @@
 #derive(Eq)
 priv struct GeomPlan {
   kind : GeomKind
+  origin : Origin[@syntax.Span]
+  /// A stroke merged from a separate drawing of the same outline.
+  outline : Origin[@syntax.Span?]
   at : Placement
   fill : FillPlan?
   stroke : StrokePlan?
@@ -218,6 +221,8 @@ fn plan_shape(
     let half = stroke.width / 2L
     return Some({
       kind,
+      origin: Origin(span),
+      outline: Origin(None),
       at: {
         ..at,
         x: at.x - half,
@@ -235,6 +240,8 @@ fn plan_shape(
   }
   let plan = {
     kind,
+    origin: Origin(span),
+    outline: Origin(None),
     at,
     fill,
     stroke,
@@ -298,7 +305,11 @@ fn merge_outlines(shapes : Array[GeomPlan]) -> Array[GeomPlan] {
         shape.fill is None &&
         prev.kind == shape.kind &&
         prev.at.same(shape.at) =>
-        out[out.length() - 1] = { ..prev, stroke: shape.stroke, }
+        out[out.length() - 1] = {
+          ..prev,
+          stroke: shape.stroke,
+          outline: Origin(Some(shape.origin.0)),
+        }
       _ => out.push(shape)
     }
   }

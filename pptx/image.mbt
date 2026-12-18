@@ -5,6 +5,7 @@
 /// A picture on a slide.
 #derive(Eq)
 priv struct PicturePlan {
+  origin : Origin[@syntax.Span]
   media : MediaPlan
   /// Where the picture's visible part is: its kind is a rectangle, or a
   /// rounded rectangle or an ellipse when a clip rounds it.
@@ -146,7 +147,15 @@ fn collect_pictures(
             warnings,
           )
           is Some((kind, at, crop)) {
-          out.push({ media: bytes, kind, at, crop, order, link: within.link, })
+          out.push({
+            origin: Origin(span),
+            media: bytes,
+            kind,
+            at,
+            crop,
+            order,
+            link: within.link,
+          })
         }
       }
       Leaf(_) => ()

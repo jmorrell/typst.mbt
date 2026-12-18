@@ -157,6 +157,27 @@ priv struct ParPlan {
   /// Whether it is a part of the paragraph before, one paragraph of Typst
   /// (`parted`).
   continues : Bool
+  origins : Origin[Array[TextOrigin]?]
+}
+
+///|
+priv struct TextOrigin {
+  text : @library.TextItem
+  transform : @library.Transform
+}
+
+///|
+/// Keep the placed baseline, but only the rotation and uniform scale
+/// supported by PowerPoint, as chosen by `Collector::item`.
+fn Item::origin(self : Item, fit : PageFit) -> TextOrigin {
+  let scale = @library.Ratio::new(self.scale)
+  let transform = @library.Transform::translate(
+      @library.Abs::pt(fit.dx + fit.scale * self.at.0),
+      @library.Abs::pt(fit.dy + fit.scale * self.at.1),
+    )
+    .pre_concat(@library.Transform::rotate(@library.Angle::rad(self.angle)))
+    .pre_concat(@library.Transform::scale(scale, scale))
+  { text: self.source, transform, }
 }
 
 ///|
@@ -563,6 +584,7 @@ fn plan_text(
   slots : Array[CellSlot],
   rows : EquationRows,
   warnings : Warnings,
+  mapping : Bool,
 ) -> Array[TextBoxPlan] {
   let collector = {
     fit,
@@ -796,16 +818,18 @@ fn plan_text(
   let surfaces = units.map(unit => surface(unit, shapes, floor(unit)))
   fit_to_surfaces(units, surfaces, shapes)
   // Each unit's paragraph, in parts where its lines change size.
+  let map_fit = if mapping { Some(fit) } else { None }
   let parts = units.mapi((i, unit) => {
     parted(
       unit,
       {
-        ..analyse(unit, collector.equations, sizes),
+        ..analyse(unit, collector.equations, sizes, map_fit),
         surface: surfaces[i].map(k => shapes[k].order),
         slot: units[i].slot,
       },
       collector.equations,
       sizes,
+      map_fit,
     )
   })
   let paragraphs = []
