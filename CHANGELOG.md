@@ -10,6 +10,17 @@ the module (`library` is `moonbitlang/typst/library`).
 
 Nothing yet.
 
+## 0.1.18
+
+Since 0.1.17 (commit 408df83).
+
+### Changed
+
+- The Typst skill now covers slide authoring and includes commands for
+  compiling a presentation to PPTX and PDF.
+
+No public API changes.
+
 ## 0.1.17
 
 Since 0.1.16 (commit 298529b).
