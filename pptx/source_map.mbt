@@ -85,6 +85,78 @@ fn GeomPlan::map_regions(
         }
       }
     }
+    // `place` lowers a sheared rectangle to a closed four-edge freeform.
+    // Use its rounded EMU vertices rather than the original frame transform.
+    CustomGeom(
+      [MoveOp(ax, ay), LineOp(bx, by), LineOp(cx, cy), LineOp(dx, dy), CloseOp],
+    ) if separate => {
+      let vertex = (x : Int64, y : Int64) => ts.apply(pt_of(x), pt_of(y))
+      let corners = [
+        vertex(ax, ay),
+        vertex(bx, by),
+        vertex(cx, cy),
+        vertex(dx, dy),
+      ]
+      let (mx, my) = ts.apply(w / 2.0, h / 2.0)
+      for i, (x, y) in corners {
+        let (u, v) = corners[(i + 1) % 4]
+        let (px, py) = corners[(i + 3) % 4]
+        let len = @math.hypot(u - x, v - y)
+        guard len > 0.0 else { continue }
+        let (tx, ty) = ((u - x) / len, (v - y) / len)
+        let (nx, ny) = (ty.abs() * half, tx.abs() * half)
+        fn side(a : Double, b : Double) -> Unit {
+          let (x0, y0) = (x + a * tx, y + a * ty)
+          let (x1, y1) = (x + b * tx, y + b * ty)
+          map.add_box(
+            page,
+            outline,
+            (
+              Double::min(x0, x1) - nx,
+              Double::min(y0, y1) - ny,
+              Double::max(x0, x1) + nx,
+              Double::max(y0, y1) + ny,
+            ),
+          )
+        }
+        // The centre's projection need not bisect a sheared side.
+        let cut = (mx - x) * tx + (my - y) * ty
+        if cut > 0.0 && cut < len && tx != 0.0 && ty != 0.0 {
+          side(0.0, cut)
+          side(cut, len)
+        } else {
+          side(0.0, len)
+        }
+        let prev = @math.hypot(x - px, y - py)
+        guard prev > 0.0 else { continue }
+        let (sx, sy) = ((x - px) / prev, (y - py) / prev)
+        let sign = if sx * ty - sy * tx > 0.0 { half } else { -half }
+        if stroke.join is Round {
+          map.add_box(page, outline, (x - half, y - half, x + half, y + half))
+          continue
+        }
+        let a = point(sign * sy, -sign * sx)
+        let b = point(sign * ty, -sign * tx)
+        // Intersect the two outward offsets. Beyond the miter limit the
+        // bevel only needs the vertex and the two ends of the offsets.
+        let denom = 1.0 + sx * tx + sy * ty
+        let tip = if stroke.join is Miter &&
+          denom > 0.0 &&
+          2.0 <= denom * stroke.miter_limit * stroke.miter_limit {
+          (a + b).div_by(denom)
+        } else {
+          @library.Point::zero()
+        }
+        let origin = point(x, y)
+        let min = origin + @library.Point::zero().min(a).min(b).min(tip)
+        let max = origin + @library.Point::zero().max(a).max(b).max(tip)
+        map.add_box(
+          page,
+          outline,
+          (min.x.to_pt(), min.y.to_pt(), max.x.to_pt(), max.y.to_pt()),
+        )
+      }
+    }
     LineGeom | CustomGeom(_) => {
       let path = @tiny_skia_path.PathBuilder::new()
       let f = (value : Int64) => Float::from_double(pt_of(value))
