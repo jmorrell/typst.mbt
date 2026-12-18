@@ -53,6 +53,7 @@ pub struct PageBuilder {
   // private fields
 }
 pub fn PageBuilder::add(Self, Int32, Double, Double, Double, Double) -> Unit
+pub fn PageBuilder::add_path(Self, Int32, ArrayView[Trapezoid]) -> Unit
 
 #derive(@json.FromJson, @json.ToJson)
 pub struct Region {
@@ -61,6 +62,7 @@ pub struct Region {
   y : Double
   width : Double
   height : Double
+  trapezoids : ArrayView[Trapezoid]?
 }
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
@@ -79,6 +81,10 @@ pub struct SourceMap {
 pub fn SourceMap::point(Self, Int32, Double, Double) -> Array[Region]
 pub fn SourceMap::rectangle(Self, Int32, Double, Double, Double, Double) -> Array[Region]
 pub fn SourceMap::reverse(Self, String, Int32, end? : Int32) -> Array[(Int32, Region)]
+
+pub(all) struct Trapezoid(Double, Double, Double, Double, Double, Double)
+pub impl @json.FromJson for Trapezoid
+pub impl @json.ToJson for Trapezoid
 
 // Type aliases
 

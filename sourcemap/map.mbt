@@ -55,6 +55,57 @@ pub struct Source {
 }
 
 ///|
+/// A horizontal slice: top, bottom, then the left and right X at each end.
+/// The two sloping edges are linear between the ends.
+pub(all) struct Trapezoid(Double, Double, Double, Double, Double, Double)
+
+///|
+pub impl ToJson for Trapezoid with fn to_json(self) {
+  let Trapezoid(top, bottom, a, b, c, d) = self
+  Json((top, bottom, a, b, c, d))
+}
+
+///|
+pub impl @json.FromJson for Trapezoid with fn from_json(json, path) {
+  let (top, bottom, a, b, c, d) = @json.FromJson::from_json(json, path)
+  Trapezoid(top, bottom, a, b, c, d)
+}
+
+///|
+fn Trapezoid::edges(self : Trapezoid, y : Double) -> (Double, Double) {
+  let Trapezoid(top, bottom, a, b, c, d) = self
+  if y == bottom {
+    return (c, d)
+  }
+  let t = (y - top) / (bottom - top)
+  (a + t * (c - a), b + t * (d - b))
+}
+
+///|
+fn Trapezoid::contains(self : Trapezoid, x : Double, y : Double) -> Bool {
+  guard self.0 <= y && y < self.1 else { return false }
+  let (l, r) = self.edges(y)
+  l <= x && x < r
+}
+
+///|
+fn Trapezoid::overlaps(
+  self : Trapezoid,
+  x : Double,
+  y : Double,
+  right : Double,
+  bottom : Double,
+) -> Bool {
+  let lo = Double::max(self.0, y)
+  let hi = Double::min(self.1, bottom)
+  guard lo < hi else { return false }
+  // The projection of this convex slice onto X is a single interval.
+  let (a, b) = self.edges(lo)
+  let (c, d) = self.edges(hi)
+  Double::min(a, c) < right && x < Double::max(b, d)
+}
+
+///|
 /// Top-left origin, in output points. `source` indexes the source table.
 #derive(ToJson, FromJson)
 pub struct Region {
@@ -63,6 +114,7 @@ pub struct Region {
   y : Double
   width : Double
   height : Double
+  trapezoids : ArrayView[Trapezoid]?
 }
 
 ///|
@@ -140,6 +192,14 @@ pub fn decode(data : Bytes, document? : Bytes) -> SourceMap? {
         r.height <= page.height - r.y else {
         return None
       }
+      if r.trapezoids is Some(parts) {
+        guard region_from_parts(r.source, parts, page.width, page.height)
+          is Some(bounds) &&
+          (bounds.x, bounds.y, bounds.width, bounds.height) ==
+          (r.x, r.y, r.width, r.height) else {
+          return None
+        }
+      }
       let file = files[sources[r.source].file]
       by_file[file.path].push((i, r))
     }
@@ -163,7 +223,16 @@ pub fn SourceMap::point(
   guard self.pages.get(page) is Some(p) else { return [] }
   p.regions
   .rev_iter()
-  .filter(r => r.x <= x && x < r.x + r.width && r.y <= y && y < r.y + r.height)
+  .filter(r => {
+    r.x <= x &&
+    x < r.x + r.width &&
+    r.y <= y &&
+    y < r.y + r.height &&
+    (match r.trapezoids {
+      None => true
+      Some(parts) => parts.any(t => t.contains(x, y))
+    })
+  })
   .collect()
 }
 
@@ -180,11 +249,16 @@ pub fn SourceMap::rectangle(
   guard self.pages.get(page) is Some(p) && positive(width) && positive(height) else {
     return []
   }
+  let (right, bottom) = (x + width, y + height)
   p.regions.filter(r => {
-    r.x < x + width &&
+    r.x < right &&
     x < r.x + r.width &&
-    r.y < y + height &&
-    y < r.y + r.height
+    r.y < bottom &&
+    y < r.y + r.height &&
+    (match r.trapezoids {
+      None => true
+      Some(parts) => parts.any(t => t.overlaps(x, y, right, bottom))
+    })
   })
 }
 

@@ -95,18 +95,6 @@ fn convert_pages(
         ),
       ])
     }
-    if collector is Some(map) {
-      collect_frame(
-        map,
-        map.begin_page(
-          settings.surface_size.width,
-          settings.surface_size.height,
-        ),
-        typst_page.frame,
-        @library.Transform::translate(bleed.left, bleed.top),
-        [page_clip(settings.surface_size.width, settings.surface_size.height)],
-      )
-    }
     let mut settings = settings
     if !bleed.is_zero() {
       if @export.Rect::from_ltrb(
@@ -143,6 +131,13 @@ fn convert_pages(
     let fc = FrameContext::new(
       page_idx,
       typst_page.frame.size().add_size(bleed.sum_by_axis()),
+      mapping?=collector.map(map => PageMap::{
+        page: map.begin_page(
+          settings.surface_size.width,
+          settings.surface_size.height,
+        ),
+        clips: @mapping.Clips::new(),
+      }),
     )
     tags_page(gc, surface, () => {
       handle_frame(
@@ -222,6 +217,7 @@ priv struct FrameContext {
   /// The logical page index. This might be `None` if the page isn't
   /// exported, or if the context has been built to convert a pattern.
   page_idx : Int32?
+  mut mapping : PageMap?
   states : Array[State]
   /// The states that were popped, for [FrameContext::push] to use again
   /// (not upstream: every item of a frame pushes a state and pops it, and
@@ -235,8 +231,15 @@ priv struct FrameContext {
 fn FrameContext::new(
   page_idx : Int32?,
   size : @library.Axes[@library.Abs],
+  mapping? : PageMap,
 ) -> FrameContext {
-  { page_idx, states: [State::new(size)], spare: [], link_annotations: [], }
+  {
+    page_idx,
+    mapping,
+    states: [State::new(size)],
+    spare: [],
+    link_annotations: [],
+  }
 }
 
 ///|
@@ -423,8 +426,15 @@ fn handle_frame(
       Group(g) => handle_group(fc, g, surface, gc)
       Text(t) => handle_text(fc, t, surface, gc)
       Shape(s, span) => handle_shape(fc, s, surface, gc, span, Auto)
-      Image(image, size, span) =>
+      Image(image, size, span) => {
         handle_image(gc, fc, image, size, surface, span)
+        if fc.mapping is Some(map) &&
+          to_export_size(size) is Some(_) &&
+          visible_image(image) {
+          let rect = @library.Rect::from_pos_size(@library.Point::zero(), size)
+          map.page.add_rect(span, rect, fc.state().transform, map.clips)
+        }
+      }
       Link(dest, size) => handle_link(fc, gc, dest, size)
       Tag(Start(_, flags)) =>
         if flags.tagged {
@@ -455,8 +465,15 @@ fn handle_group(
     let clip_path = group.clip
       .bind(p => convert_geometry(Curve(p)))
       .map(path => path.transform(to_export_transform(fc.state().transform)))
+    let mapping = fc.mapping
     if clip_path is Some(clip_path) {
       surface.push_clip_path(clip_path, NonZero)
+      if mapping is Some(map) {
+        fc.mapping = map_path(clip_path).map(path => {
+          ..map,
+          clips: map.clips.intersect(path),
+        })
+      }
     }
     handle_frame(
       fc,
@@ -467,6 +484,7 @@ fn handle_group(
       gc,
     )
     if clip_path is Some(_) {
+      fc.mapping = mapping
       surface.pop()
     }
   })

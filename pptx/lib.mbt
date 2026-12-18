@@ -114,17 +114,16 @@ fn DeckPlan::map_slide(
   )
   for shape in slide.shapes {
     match shape {
-      Geom(geom) => geom.map_regions(map, target)
-      Picture(picture) =>
-        map.add_box(target, picture.origin.0, picture.at.bounds())
-      Table(table) => map.add_box(target, table.origin.0, table.at().bounds())
+      Geom(geom) => geom.map_regions(target)
+      Picture(picture) => target.add_box(picture.origin.0, picture.at.bounds())
+      Table(table) => target.add_box(table.origin.0, table.at().bounds())
       TextBox(_) => ()
     }
     for box in shape.texts() {
       for paragraph in box.paragraphs {
         guard paragraph.origins.0 is Some(runs) else { continue }
         for run in runs {
-          map.add_text(target, run.text, run.transform)
+          target.add_text(run.text, run.transform)
         }
       }
     }

@@ -11,6 +11,23 @@ priv struct MapEdge {
 }
 
 ///|
+/// Clip paths are in output coordinates. Layer zero is reserved for the page.
+pub struct Clips {
+  priv layers : Array[Array[MapEdge]]
+}
+
+///|
+pub fn Clips::new() -> Clips {
+  { layers: [], }
+}
+
+///|
+pub fn Clips::intersect(self : Clips, path : @tiny_skia_path.Path) -> Clips {
+  let edges = map_edges(path, self.layers.length() + 1, NonZero)
+  { layers: [..self.layers, edges], }
+}
+
+///|
 /// The page is the outermost clip, even without a clipping group. A hollow
 /// outline can surround the entire page without painting anything on it.
 fn page_clip(width : Double, height : Double) -> Array[MapEdge] {
@@ -112,28 +129,21 @@ fn map_edges(
 }
 
 ///|
-fn map_bounds(
+fn Clips::paint(
+  self : Clips,
+  page : Canvas,
+  sink : Sink,
   path : @tiny_skia_path.Path,
   rule : @library.FillRule,
-  clips : Array[Array[MapEdge]],
-) -> @export.Rect? {
-  guard path.compute_tight_bounds() is Some(r) && !r.is_empty() else {
-    return None
+) -> Unit {
+  let r = path.bounds()
+  guard !r.is_empty() && r.right() > 0.0 && r.left().to_double() < page.width else {
+    return
   }
-  if clips is [[_, { x0: width, bottom: height, .. }]] &&
-    r.left() >= 0.0 &&
-    r.top() >= 0.0 &&
-    r.right().to_double() <= width &&
-    r.bottom().to_double() <= height {
-    return @export.Rect::from_ltrb(
-      r.left().to_double(),
-      r.top().to_double(),
-      r.right().to_double(),
-      r.bottom().to_double(),
-    )
-  }
-  let edges = map_edges(path, clips.length(), rule)
-  for clip in clips {
+  let layers = self.layers.length() + 2
+  let edges = map_edges(path, layers - 1, rule)
+  edges.append(page_clip(page.width, page.height))
+  for clip in self.layers {
     for edge in clip {
       if edge.top < r.bottom().to_double() && edge.bottom > r.top().to_double() {
         edges.push(edge)
@@ -141,17 +151,20 @@ fn map_bounds(
     }
   }
   edges.sort_by((a, b) => a.top.compare(b.top))
-  let mut result : @export.Rect? = None
+  let parts : Array[@sourcemap.Trapezoid] = []
   let mut active : Array[MapEdge] = []
   let mut i = 0
-  let mut y = r.top().to_double()
-  while y < r.bottom().to_double() {
+  let mut y = Double::max(0.0, r.top().to_double())
+  let limit = Double::min(page.height, r.bottom().to_double())
+  while y < limit {
     active = active.filter(e => e.bottom > y)
     while i < edges.length() && edges[i].top <= y {
-      active.push(edges[i])
+      if edges[i].bottom > y {
+        active.push(edges[i])
+      }
       i += 1
     }
-    let mut end = r.bottom().to_double()
+    let mut end = limit
     if i < edges.length() {
       end = Double::min(end, edges[i].top)
     }
@@ -160,7 +173,7 @@ fn map_bounds(
     }
     // Between consecutive vertices and crossings, edge order is constant.
     // Every visible interval therefore sweeps out a trapezoid.
-    if active.length() >= 2 * (clips.length() + 1) {
+    if active.length() >= 2 * layers {
       let cuts = [y, end]
       // Each inversion between the two orders is one crossing. Avoid
       // testing all pairs of disjoint edges (e.g. a long dashed line).
@@ -187,9 +200,10 @@ fn map_bounds(
         guard top < bottom else { continue }
         let mid = (top + bottom) / 2.0
         active.sort_by((a, b) => a.x(mid).compare(b.x(mid)))
-        let winding = Array::make(clips.length() + 1, 0)
+        let winding = Array::make(layers, 0)
         let mut inside = 0
-        for index, edge in active {
+        let mut left : MapEdge? = None
+        for edge in active {
           let before = winding[edge.layer]
           let after = if edge.delta == 0 {
             1 - before
@@ -199,31 +213,34 @@ fn map_bounds(
           winding[edge.layer] = after
           if before == 0 {
             inside += 1
-          }
-          if after == 0 {
-            inside -= 1
-          }
-          guard inside == winding.length() && index + 1 < active.length() else {
+            if inside == layers {
+              left = Some(edge)
+            }
             continue
           }
-          let right = active[index + 1]
-          guard edge.x(mid) < right.x(mid) else { continue }
-          let bounds : @export.Rect = {
-            left: Double::min(edge.x(top), edge.x(bottom)),
-            right: Double::max(right.x(top), right.x(bottom)),
-            top,
-            bottom,
+          guard after == 0 else { continue }
+          inside -= 1
+          guard left is Some(start) else { continue }
+          left = None
+          guard start.x(mid) < edge.x(mid) else { continue }
+          // At a crossing the two endpoints can differ by a few ulps.
+          let a = start.x(top).clamp(min=0.0, max=page.width)
+          let b = edge.x(top).clamp(min=a, max=page.width)
+          let c = start.x(bottom).clamp(min=0.0, max=page.width)
+          let d = edge.x(bottom).clamp(min=c, max=page.width)
+          if a < b || c < d {
+            if sink is Cell {
+              page.visible = true
+              return
+            }
+            parts.push(@sourcemap.Trapezoid(top, bottom, a, b, c, d))
           }
-          result = Some(
-            match result {
-              None => bounds
-              Some(r) => r.union(bounds)
-            },
-          )
         }
       }
     }
     y = end
   }
-  result
+  if sink is Region(builder, source) {
+    builder.add_path(source, parts[:])
+  }
 }

@@ -14,6 +14,13 @@ path, including the extension. Use it for PDF profiles that forbid JSON
 attachments. Both formats reveal file names, content hashes and offsets, but
 neither stores source text or compiler-local identifiers.
 
+In sidecar mode the CLI checks the document, map and any `--deps` file against
+one another and the inputs on every compilation. Use distinct regular files,
+not symbolic links. Each file is published separately by renaming a temporary
+file in the same directory (mode `0600` on POSIX, including replacements).
+Existing outputs assume one writer. An interrupted
+update can leave an older sidecar; always check the document digest.
+
 ## Finding and reading a map
 
 - PDF: look up `typst.sourcemap.json` in the embedded files (PDF.js
@@ -52,6 +59,16 @@ placements of shapes, cropped pictures and tables. Partially clipped text is
 kept whole as in the exported slide. Text boxes approximate the original runs,
 not PowerPoint's subsequent reflow. Only files and ranges referenced by an
 output region are serialized.
+
+A region without `trapezoids` is a rectangle. Otherwise its rectangle is the
+bounding box of the **union** of its trapezoids, not the hit area. Each entry
+is `[top, bottom, leftTop, rightTop, leftBottom, rightBottom]` in page points.
+Interpolate both edges linearly from top to bottom. Top and left are inclusive,
+bottom and right exclusive. A stroke can surround a hole, and the fill and
+stroke can refer to different sources. Curves are flattened at export time;
+text and images use run and placement regions, not a per-pixel mask.
+PDF skips fully transparent bitmaps. A tiling with visible cell content maps
+as a single paint on its host, not a separate source per repeated tile.
 
 The `moonbitlang/typst/sourcemap` package has no compiler dependency. Call
 `@sourcemap.decode(bytes)` for an attachment or

@@ -137,10 +137,7 @@ fn Within::enter(self : Within, block : Block, links : Links) -> Within {
 
 ///|
 /// The box around the turned shape, in points on the slide.
-fn Placement::bounds(
-  self : Placement,
-  pad~ : Double = 0.0,
-) -> (Double, Double, Double, Double) {
+fn Placement::bounds(self : Placement) -> (Double, Double, Double, Double) {
   let w = self.w.to_double() / emu_per_pt
   let h = self.h.to_double() / emu_per_pt
   let angle = self.rotation * @math.PI / 180.0
@@ -148,7 +145,7 @@ fn Placement::bounds(
   let (half_w, half_h) = ((w * c + h * s) / 2.0, (w * s + h * c) / 2.0)
   let cx = self.x.to_double() / emu_per_pt + w / 2.0
   let cy = self.y.to_double() / emu_per_pt + h / 2.0
-  (cx - half_w - pad, cy - half_h - pad, cx + half_w + pad, cy + half_h + pad)
+  (cx - half_w, cy - half_h, cx + half_w, cy + half_h)
 }
 
 ///|

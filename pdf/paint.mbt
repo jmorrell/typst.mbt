@@ -8,9 +8,9 @@ fn convert_fill(
   fill_rule_ : @library.FillRule,
   on_text : Bool,
   surface : @export.Surface,
-  state : State,
+  fc : FrameContext,
   shape : @library.Shape?,
-) -> @export.Fill raise @library.SourceError {
+) -> (@export.Fill, Bool) raise @library.SourceError {
   // (Not upstream: the fill of a solid colour is a function of the colour
   // and the rule alone, and the text items of a paragraph, each of which
   // is filled, have one colour object. So the last one is kept, by the
@@ -19,7 +19,7 @@ fn convert_fill(
     if gc.last_solid_fill is Some(last) &&
       physical_equal(last.color, color) &&
       last.rule == fill_rule_ {
-      return last.fill
+      return (last.fill, last.fill.opacity > 0.0)
     }
     let (c, opacity) = convert_solid(color)
     let fill : @export.Fill = {
@@ -28,16 +28,19 @@ fn convert_fill(
       opacity: f32(opacity.to_double() / 255.0),
     }
     gc.last_solid_fill = Some({ color, rule: fill_rule_, fill, })
-    return fill
+    return (fill, opacity > 0)
   }
-  let (paint, opacity) = convert_paint(
-    gc, paint_, on_text, surface, state, shape, false,
+  let (paint, opacity, visible) = convert_paint(
+    gc, paint_, on_text, surface, fc, shape, false,
   )
-  {
-    paint,
-    rule: to_export_fill_rule(fill_rule_),
-    opacity: f32(opacity.to_double() / 255.0),
-  }
+  (
+    {
+      paint,
+      rule: to_export_fill_rule(fill_rule_),
+      opacity: f32(opacity.to_double() / 255.0),
+    },
+    visible,
+  )
 }
 
 ///|
@@ -55,48 +58,58 @@ fn convert_stroke(
   stroke : @library.FixedStroke,
   on_text : Bool,
   surface : @export.Surface,
-  state : State,
+  fc : FrameContext,
   shape : @library.Shape?,
-) -> @export.Stroke raise @library.SourceError {
-  let (paint, opacity) = convert_paint(
+) -> (@export.Stroke, Bool) raise @library.SourceError {
+  let (paint, opacity, visible) = convert_paint(
     gc,
     stroke.paint,
     on_text,
     surface,
-    state,
+    fc,
     shape,
     true,
   )
-  {
-    paint,
-    width: to_f32(stroke.thickness),
-    miter_limit: f32(stroke.miter_limit.get()),
-    line_join: to_export_line_join(stroke.join),
-    line_cap: to_export_line_cap(stroke.cap),
-    opacity: f32(opacity.to_double() / 255.0),
-    dash: match stroke.dash {
-      Some(dash) => Some(convert_dash(dash))
-      None => None
+  let width = to_f32(stroke.thickness)
+  (
+    {
+      paint,
+      width,
+      miter_limit: f32(stroke.miter_limit.get()),
+      line_join: to_export_line_join(stroke.join),
+      line_cap: to_export_line_cap(stroke.cap),
+      opacity: f32(opacity.to_double() / 255.0),
+      dash: match stroke.dash {
+        Some(dash) => Some(convert_dash(dash))
+        None => None
+      },
     },
-  }
+    visible && width > 0.0,
+  )
 }
 
 ///|
+/// Pattern opacity alone says nothing about whether the cell painted anything.
 fn convert_paint(
   gc : GlobalContext,
   paint : @library.Paint,
   on_text : Bool,
   surface : @export.Surface,
-  state : State,
+  fc : FrameContext,
   shape : @library.Shape?,
   include_stroke_in_bbox : Bool,
-) -> (@export.Paint, Int32) raise @library.SourceError {
+) -> (@export.Paint, Int32, Bool) raise @library.SourceError {
+  let state = fc.state()
   // (Upstream computes the offset and the size first, for every paint. A
   // solid colour, which most paints are, needs neither, and the bounding
   // box of a shape is not free: the lines of every table are strokes.)
-  if paint is Solid(c) {
-    let (c, a) = convert_solid(c)
-    return (Color(c), a)
+  let gradient = match paint {
+    Solid(c) => {
+      let (c, a) = convert_solid(c)
+      return (Color(c), a, a > 0)
+    }
+    Tiling(p) => return convert_pattern(gc, p, on_text, surface, fc)
+    Gradient(g) => g
   }
   let (offset, size) = match shape {
     Some(s) => {
@@ -130,14 +143,14 @@ fn convert_paint(
   if size.y.is_zero() {
     size = { ..size, y: @library.Abs::pt(1.0), }
   }
-  match paint {
-    Solid(c) => {
-      let (c, a) = convert_solid(c)
-      (Color(c), a)
-    }
-    Gradient(g) => (convert_gradient(g, on_text, state, size, offset), 255)
-    Tiling(p) => convert_pattern(gc, p, on_text, surface, state)
+  let paint = convert_gradient(gradient, on_text, state, size, offset)
+  let visible = match paint {
+    LinearGradient({ stops, .. })
+    | RadialGradient({ stops, .. })
+    | SweepGradient({ stops, .. }) => stops.any(stop => stop.opacity > 0.0)
+    _ => true
   }
+  (paint, 255, visible)
 }
 
 ///|
@@ -194,14 +207,21 @@ fn convert_pattern(
   pattern : @library.Tiling,
   on_text : Bool,
   surface : @export.Surface,
-  state : State,
-) -> (@export.Paint, Int32) raise @library.SourceError {
-  let transform = correct_transform(state, pattern.unwrap_relative(on_text)).pre_concat(
-    tiling_transform(pattern),
-  )
+  parent : FrameContext,
+) -> (@export.Paint, Int32, Bool) raise @library.SourceError {
+  let transform = correct_transform(
+    parent.state(),
+    pattern.unwrap_relative(on_text),
+  ).pre_concat(tiling_transform(pattern))
   let sub = surface.stream_surface()
+  let width = f32((pattern.size.x + pattern.spacing.x).to_pt())
+  let height = f32((pattern.size.y + pattern.spacing.y).to_pt())
+  let mapping = parent.mapping.map(_ => PageMap::{
+    page: @mapping.Canvas::cell(width, height),
+    clips: @mapping.Clips::new(),
+  })
   tags_tiling(gc, sub, pattern.size, () => {
-    let fc = FrameContext::new(None, pattern.frame.size())
+    let fc = FrameContext::new(None, pattern.frame.size(), mapping?)
     handle_frame(
       fc,
       pattern.frame,
@@ -215,10 +235,10 @@ fn convert_pattern(
   let pattern : @export.Pattern = {
     stream,
     transform: to_export_transform(transform),
-    width: f32((pattern.size.x + pattern.spacing.x).to_pt()),
-    height: f32((pattern.size.y + pattern.spacing.y).to_pt()),
+    width,
+    height,
   }
-  (Pattern(pattern), 255)
+  (Pattern(pattern), 255, mapping is Some(map) && map.page.cell_painted())
 }
 
 ///|

@@ -1647,7 +1647,11 @@ fn analyse(
       pieces,
       continues: false,
       origins: Origin(
-        map_fit.map(fit => unit.items.map(item => item.origin(fit))),
+        map_fit.map(fit => {
+          [
+            for item in unit.items if item.color.a > 0 => item.origin(fit)
+          ]
+        }),
       ),
     },
     container: unit.container,

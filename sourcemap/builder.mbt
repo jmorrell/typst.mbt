@@ -109,7 +109,67 @@ pub fn PageBuilder::add(
   let x = Double::max(x, 0.0)
   let y = Double::max(y, 0.0)
   guard right > x && bottom > y else { return }
-  self.regions.push({ source, x, y, width: right - x, height: bottom - y, })
+  self.regions.push({
+    source,
+    x,
+    y,
+    width: right - x,
+    height: bottom - y,
+    trapezoids: None,
+  })
+}
+
+///|
+/// One hit per painted path, not one per scan band. The exporter clips
+/// the path before decomposition, so no piece may leave the page.
+pub fn PageBuilder::add_path(
+  self : PageBuilder,
+  source : Int32,
+  parts : ArrayView[Trapezoid],
+) -> Unit {
+  guard source >= 0 &&
+    source < self.sources.length() &&
+    region_from_parts(source, parts, self.width, self.height) is Some(region) else {
+    return
+  }
+  self.regions.push(region)
+}
+
+///|
+fn region_from_parts(
+  source : Int32,
+  parts : ArrayView[Trapezoid],
+  width : Double,
+  height : Double,
+) -> Region? {
+  guard !parts.is_empty() else { return None }
+  let mut x = width
+  let mut y = height
+  let mut right = 0.0
+  let mut bottom = 0.0
+  for Trapezoid(top, base, a, b, c, d) in parts {
+    guard 0.0 <= top &&
+      top < base &&
+      base <= height &&
+      0.0 <= a &&
+      a <= b &&
+      b <= width &&
+      0.0 <= c &&
+      c <= d &&
+      d <= width &&
+      (a < b || c < d) else {
+      return None
+    }
+    x = Double::min(x, Double::min(a, c))
+    y = Double::min(y, top)
+    right = Double::max(right, Double::max(b, d))
+    bottom = Double::max(bottom, base)
+  }
+  let trapezoids = match parts {
+    [Trapezoid(_, _, a, b, c, d)] if a == c && b == d => None
+    _ => Some(parts)
+  }
+  Some({ source, x, y, width: right - x, height: bottom - y, trapezoids, })
 }
 
 ///|

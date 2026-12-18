@@ -9,18 +9,28 @@ fn handle_text(
 ) -> Unit raise @library.SourceError {
   let started = tags_text(gc, fc, surface, t)
   let font = convert_font(gc, t.font)
-  let fill = convert_fill(gc, t.fill, NonZero, true, surface, fc.state(), None)
+  let (fill, painted) = convert_fill(
+    gc,
+    t.fill,
+    NonZero,
+    true,
+    surface,
+    fc,
+    None,
+  )
   let stroke = match t.stroke {
-    Some(stroke) =>
-      Some(convert_stroke(gc, stroke, true, surface, fc.state(), None))
+    Some(stroke) => Some(convert_stroke(gc, stroke, true, surface, fc, None))
     None => None
+  }
+  if fc.mapping is Some(map) && (painted || stroke is Some((_, true))) {
+    map.page.add_text(t, fc.state().transform, clips=map.clips)
   }
   let size = t.size
   let glyphs = gc.glyphs
   convert_glyphs(t, glyphs)
   surface.push_transform(to_export_transform(fc.state().transform))
   surface.set_fill(Some(fill))
-  surface.set_stroke(stroke)
+  surface.set_stroke(stroke.map(s => s.0))
   surface.draw_glyphs(
     @export.Point::from_xy(0.0, 0.0),
     glyphs[:],
