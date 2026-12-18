@@ -1,0 +1,56 @@
+name: macOS compatibility
+
+# Run this on GitHub to exercise the Apple system-font cases and native unit
+# tests against the macOS oracle. The main CI workflow uses Ubuntu throughout.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  goldens:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/goldens
+        with:
+          cache-platform: macos26-arm64
+
+  stages:
+    needs: goldens
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/stages
+
+  unit:
+    name: unit tests (macos-26, ${{ matrix.shard }}/4)
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/unit-shard
+        with:
+          shard: ${{ matrix.shard }}
+
+  unit-total:
+    name: unit tests
+    if: always()
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-moon
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: unit-totals-*
+          path: totals
+      - name: Totals
+        run: moonx scripts/ci/unit_tests.mbtx --sum totals --shards 4

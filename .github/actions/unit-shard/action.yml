@@ -1,0 +1,35 @@
+name: Unit test shard
+description: Run one native test shard and report its totals.
+inputs:
+  shard:
+    description: Shard number, from 1 to 4.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-moon
+    - uses: ./.github/actions/test-data
+    - name: Unit tests
+      # One build job at a time on macOS: a test executable of the upper
+      # packages needs more than 3 GB to build, the runner has 7 GB.
+      shell: bash
+      env:
+        SHARD: ${{ inputs.shard }}
+      run: |
+        args=()
+        if [ "$RUNNER_OS" = macOS ]; then args+=(--jobs 1); fi
+        moonx scripts/ci/unit_tests.mbtx --shard "$SHARD/4" "${args[@]}"
+    - name: Upload the totals
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: unit-totals-${{ inputs.shard }}
+        path: _build/ci/unit/totals.json
+        retention-days: 3
+    - name: Upload the log
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: unit-tests-${{ inputs.shard }}
+        path: _build/ci/unit
+        retention-days: 14
