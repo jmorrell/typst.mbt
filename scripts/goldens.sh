@@ -112,11 +112,36 @@ for stage in "${stages[@]}"; do
   if [ "$stage" = wasm-spec ]; then
     # The WebAssembly spec test suite (WASM_TESTSUITE, default
     # .repos/wasm-testsuite) run with the real wasmi 1.0.9
-    # (oracle/src/bin/gen_wasmi_spec.rs).
+    # (oracle/wasm-spec/src/main.rs).
     scripts/wasm_spec_extract.sh
     rm -rf tests/golden/wasm-spec/expected
-    (cd oracle && cargo run --release -q --bin gen_wasmi_spec -- \
-      ../tests/golden/wasm-spec/corpus ../tests/golden/wasm-spec/expected)
+    # The port reproduces AArch64 NaN propagation on every host. Run the
+    # reference binary on AArch64 even when producing the rest on x86-64.
+    (
+      cd oracle/wasm-spec
+      corpus=../../tests/golden/wasm-spec/corpus
+      expected=../../tests/golden/wasm-spec/expected
+      case "$(uname -sm)" in
+        "Darwin arm64"|"Linux aarch64")
+          cargo run --locked --release -q -- "$corpus" "$expected"
+          ;;
+        "Linux x86_64")
+          target=aarch64-unknown-linux-musl
+          command -v qemu-aarch64 > /dev/null || {
+            echo "goldens.sh: install qemu-user to run the AArch64 wasmi oracle" >&2
+            exit 1
+          }
+          rustup target add "$target"
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld \
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUNNER=qemu-aarch64 \
+            cargo run --locked --release -q --target "$target" -- "$corpus" "$expected"
+          ;;
+        *)
+          echo "goldens.sh: no AArch64 wasmi oracle for $(uname -sm)" >&2
+          exit 1
+          ;;
+      esac
+    )
     continue
   fi
   if [ "$stage" = fonts ]; then

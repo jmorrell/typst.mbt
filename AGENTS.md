@@ -139,6 +139,9 @@ Measure performance changes using [bench/README.md](bench/README.md); use
 Rust oracle generates the differential goldens on Ubuntu 24.04 x64, where
 `stages` and the EDSL sweep consume them. The cache key includes the runner
 platform because oracle output can vary across operating systems and CPUs.
+The Wasm spec oracle runs on AArch64 under QEMU on Ubuntu x64. This keeps
+its NaN results bit-exact with the port, which implements AArch64 NaN
+propagation on every backend.
 
 Run [macOS compatibility](.github/workflows/macos-ci.yml) manually on GitHub
 for the macOS native tests and differential stages. It generates its own

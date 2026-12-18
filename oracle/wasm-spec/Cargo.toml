@@ -1,0 +1,12 @@
+[package]
+name = "gen_wasmi_spec"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Records AArch64 wasmi outputs for the WebAssembly spec suite"
+
+[dependencies]
+# Match the main oracle's libm features, including the AArch64 sqrt instructions.
+libm = "=0.2.16"
+serde_json = "1"
+wasmi = { version = "=1.0.9", default-features = false, features = ["simd"] }

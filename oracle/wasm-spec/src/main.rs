@@ -361,6 +361,11 @@ fn run_file(json_path: &Path, wasm_dir: &Path) -> String {
 }
 
 fn main() {
+    assert_eq!(
+        std::env::consts::ARCH,
+        "aarch64",
+        "wasmi goldens require AArch64 NaN propagation"
+    );
     let args: Vec<String> = std::env::args().collect();
     let corpus = PathBuf::from(&args[1]);
     let out_dir = PathBuf::from(&args[2]);

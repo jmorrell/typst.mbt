@@ -108,7 +108,7 @@ kurbo = "=0.13.1"
 unicode-width = "=0.1.14"
 
 # The WebAssembly runtime typst-library uses for plugins, pinned to upstream's
-# lock (gen_wasmi_spec, gen_wasmparser_tests).
+# lock (gen_wasmparser_tests and gen_wasmi_core_tests).
 wasmi = { version = "=1.0.9", default-features = false, features = ["simd"] }
 wasmparser = { version = "=0.228.0", default-features = false, features = ["validate", "features", "simd"] }
 wasmi_core = { version = "=1.0.9", default-features = false, features = ["simd"] }
