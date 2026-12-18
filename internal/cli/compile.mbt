@@ -379,6 +379,19 @@ fn same_output_path(
 }
 
 ///|
+fn sidecar_deps_error(path : String, deps : Output?) -> String? {
+  guard deps is Some(Path(dest)) else { return None }
+  let same = same_output_path(path, dest) catch {
+    err => return Some("failed to check source map `\{path}` (\{err})")
+  }
+  if same {
+    Some("cannot write dependencies and source map to the same file `\{path}`")
+  } else {
+    None
+  }
+}
+
+///|
 fn sidecar_error(world : SystemWorld, config : CompileConfig) -> String? {
   guard config.source_map is Some(Sidecar(path)) else { return None }
   try {
@@ -387,10 +400,8 @@ fn sidecar_error(world : SystemWorld, config : CompileConfig) -> String? {
       Some(Symlink) => return Some("source map `\{path}` is a symbolic link")
       _ => return Some("source map `\{path}` is not a regular file")
     }
-    if config.deps is Some(Path(dest)) && same_output_path(path, dest) {
-      return Some(
-        "cannot write dependencies and source map to the same file `\{path}`",
-      )
+    if sidecar_deps_error(path, config.deps) is Some(message) {
+      return Some(message)
     }
     if (config.output is Path(out) && same_output_path(path, out)) ||
       world.dependencies().any(dep => same_output_path(path, dep)) {
@@ -540,6 +551,16 @@ fn compile_and_export(
       ] = @typst.compile(world)
       and_then(compiled, bundle => export_bundle(bundle, config))
     }
+  }
+  // Only the filesystem knows which Unicode spellings name the same entry.
+  // When both paths were missing, repeat the check with the new file's identity.
+  if config.source_map is Some(Sidecar(path)) &&
+    sidecar_deps_error(path, config.deps) is Some(message) {
+    let errors = detached_error(message)
+    if warned.output is Err(more) {
+      errors.append(more)
+    }
+    return ({ ..warned, output: Err(errors), }, None)
   }
   (warned, config.deps)
 }
