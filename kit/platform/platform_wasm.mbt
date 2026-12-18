@@ -74,14 +74,6 @@ fn fs_error(message : String, path : String) -> IoError {
 }
 
 ///|
-/// Like Rust's file system APIs, rejects paths with embedded NULs.
-fn check_path(path : String) -> Unit raise IoError {
-  if path.contains_char('\u{0}') {
-    raise IoError(InvalidInput, "file name contained an unexpected NUL byte")
-  }
-}
-
-///|
 /// Reads a whole file.
 pub fn read_file(path : String) -> Bytes raise IoError {
   match stat_kind(path) {
@@ -111,13 +103,6 @@ pub fn stat_kind(path : String) -> FileKind raise IoError {
   } else {
     Other
   }
-}
-
-///|
-/// The kind of the entry at `path`, not following symlinks.
-pub fn lstat_kind(path : String) -> FileKind raise IoError {
-  check_path(path)
-  fs_lstat_kind(path)
 }
 
 ///|
@@ -267,15 +252,6 @@ pub fn stderr_is_terminal() -> Bool {
 /// UTC).
 pub fn local_offset(_timestamp : Int64) -> Int32 {
   0
-}
-
-///|
-/// Whether two paths refer to the same file (the `same-file` crate's
-/// `is_same_file`), following symlinks.
-pub fn is_same_file(path1 : String, path2 : String) -> Bool raise IoError {
-  check_path(path1)
-  check_path(path2)
-  fs_same_file(path1, path2)
 }
 
 ///|

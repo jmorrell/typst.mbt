@@ -15,6 +15,7 @@ extern "C" fn ffi_read_file(path : Bytes) -> Bytes = "typst_platform_read_file"
 extern "C" fn ffi_stat_kind(path : Bytes) -> Int32 = "typst_platform_stat_kind"
 
 ///|
+#cfg(not(platform="windows"))
 #borrow(path)
 extern "C" fn ffi_lstat_kind(path : Bytes) -> Int32 = "typst_platform_lstat_kind"
 
@@ -57,9 +58,7 @@ extern "C" fn ffi_os() -> Int32 = "typst_platform_os"
 /// A path as a NUL-terminated C string. Like Rust's file system APIs,
 /// paths with embedded NULs are rejected.
 fn c_path(path : String) -> Bytes raise IoError {
-  if path.contains_char('\u{0}') {
-    raise IoError(InvalidInput, "file name contained an unexpected NUL byte")
-  }
+  check_path(path)
   @utf8.encode(path)
 }
 
@@ -107,10 +106,8 @@ pub fn stat_kind(path : String) -> FileKind raise IoError {
 ///|
 /// The kind of the entry at `path`, not following symlinks
 /// (`fs::symlink_metadata`).
+#cfg(not(platform="windows"))
 pub fn lstat_kind(path : String) -> FileKind raise IoError {
-  if os() == Windows {
-    return fs_lstat_kind(path)
-  }
   file_kind(ffi_lstat_kind(c_path(path)))
 }
 
@@ -277,6 +274,7 @@ pub fn local_offset(timestamp : Int64) -> Int32 {
 }
 
 ///|
+#cfg(not(platform="windows"))
 #borrow(path1, path2)
 extern "C" fn ffi_same_file(path1 : Bytes, path2 : Bytes) -> Int32 = "typst_platform_same_file"
 
@@ -284,11 +282,11 @@ extern "C" fn ffi_same_file(path1 : Bytes, path2 : Bytes) -> Int32 = "typst_plat
 /// Whether two paths refer to the same file: to the same device and inode
 /// (the `same-file` crate's `is_same_file`), so also through symlinks and
 /// hard links. An error if one of them cannot be opened.
+#cfg(not(platform="windows"))
 pub fn is_same_file(path1 : String, path2 : String) -> Bool raise IoError {
   match ffi_same_file(c_path(path1), c_path(path2)) {
     1 => true
     0 => false
-    -2 => fs_same_file(path1, path2)
     _ => raise os_error(ffi_last_error())
   }
 }
