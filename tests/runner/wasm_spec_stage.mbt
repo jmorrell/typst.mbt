@@ -2,7 +2,7 @@
 // by `scripts/wasm_spec_extract.sh` into `tests/golden/wasm-spec/corpus`)
 // with the wasmi port and compares every command's outcome with what the
 // real wasmi 1.0.9 did (`tests/golden/wasm-spec/expected/<dir>/<name>.tsv`,
-// made by `oracle/wasm-spec/src/main.rs`; see `scripts/goldens.sh`):
+// made by `oracle/src/bin/gen_wasmi_spec.rs`; see `scripts/goldens.sh`):
 // module load/instantiation outcomes with their exact error texts, results
 // as raw bits and trap messages.
 

@@ -31,13 +31,13 @@ runs:
           curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
         fi
-    - name: Install the AArch64 userspace emulator
+    - name: Install the AArch64 cross toolchain and emulator
       if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
       shell: bash
       run: |
-        if ! command -v qemu-aarch64 > /dev/null; then
+        if ! command -v qemu-aarch64 > /dev/null || ! command -v aarch64-linux-gnu-gcc > /dev/null; then
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-user
+          sudo apt-get install -y -q --no-install-recommends qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross
         fi
     - name: Generate the goldens
       shell: bash

@@ -53,8 +53,40 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Build from inside oracle/ so that its rust-toolchain.toml applies.
-(cd oracle && cargo build --release -q)
+(cd oracle && cargo build --locked --release -q --bin typst-oracle)
 ORACLE=oracle/target/release/typst-oracle
+
+# The port emulates AArch64 NaN propagation and the AArch64 raster kernels
+# even on other hosts. Run the corresponding reference stages on that CPU.
+run_arm_oracle() {
+  local bin=$1 target=aarch64-unknown-linux-gnu
+  shift
+  case "$(uname -sm)" in
+    "Darwin arm64"|"Linux aarch64")
+      (cd oracle && cargo build --locked --release -q --bin "$bin")
+      "oracle/target/release/$bin" "$@"
+      ;;
+    "Linux x86_64")
+      if ! command -v qemu-aarch64 > /dev/null || ! command -v aarch64-linux-gnu-gcc > /dev/null; then
+        echo "goldens.sh: install qemu-user, gcc-aarch64-linux-gnu and libc6-dev-arm64-cross" >&2
+        return 1
+      fi
+      (
+        cd oracle
+        rustup target add "$target"
+        CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+        CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc \
+          cargo build --locked --release -q --target "$target" --bin "$bin"
+      )
+      qemu-aarch64 -cpu max -L /usr/aarch64-linux-gnu "oracle/target/$target/release/$bin" "$@"
+      ;;
+    *)
+      echo "goldens.sh: no AArch64 oracle for $(uname -sm)" >&2
+      return 1
+      ;;
+  esac
+}
+
 SUITE=.repos/typst/tests/suite
 stages=("$@")
 [ ${#stages[@]} -eq 0 ] && stages=(syntax ast reparse eval html bundle realize fonts font paged svg render pdf-semantic pdftags shape shape-hb break usvg usvg-images resvg packages)
@@ -112,36 +144,10 @@ for stage in "${stages[@]}"; do
   if [ "$stage" = wasm-spec ]; then
     # The WebAssembly spec test suite (WASM_TESTSUITE, default
     # .repos/wasm-testsuite) run with the real wasmi 1.0.9
-    # (oracle/wasm-spec/src/main.rs).
+    # (oracle/src/bin/gen_wasmi_spec.rs).
     scripts/wasm_spec_extract.sh
     rm -rf tests/golden/wasm-spec/expected
-    # The port reproduces AArch64 NaN propagation on every host. Run the
-    # reference binary on AArch64 even when producing the rest on x86-64.
-    (
-      cd oracle/wasm-spec
-      corpus=../../tests/golden/wasm-spec/corpus
-      expected=../../tests/golden/wasm-spec/expected
-      case "$(uname -sm)" in
-        "Darwin arm64"|"Linux aarch64")
-          cargo run --locked --release -q -- "$corpus" "$expected"
-          ;;
-        "Linux x86_64")
-          target=aarch64-unknown-linux-musl
-          command -v qemu-aarch64 > /dev/null || {
-            echo "goldens.sh: install qemu-user to run the AArch64 wasmi oracle" >&2
-            exit 1
-          }
-          rustup target add "$target"
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld \
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUNNER=qemu-aarch64 \
-            cargo run --locked --release -q --target "$target" -- "$corpus" "$expected"
-          ;;
-        *)
-          echo "goldens.sh: no AArch64 wasmi oracle for $(uname -sm)" >&2
-          exit 1
-          ;;
-      esac
-    )
+    run_arm_oracle gen_wasmi_spec tests/golden/wasm-spec/corpus tests/golden/wasm-spec/expected
     continue
   fi
   if [ "$stage" = fonts ]; then
@@ -149,5 +155,9 @@ for stage in "${stages[@]}"; do
     continue
   fi
   rm -rf "tests/golden/$stage"
-  "$ORACLE" "$stage" "$SUITE" "tests/golden/$stage"
+  if [ "$stage" = render ]; then
+    run_arm_oracle typst-oracle "$stage" "$SUITE" "tests/golden/$stage"
+  else
+    "$ORACLE" "$stage" "$SUITE" "tests/golden/$stage"
+  fi
 done
