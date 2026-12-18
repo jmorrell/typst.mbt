@@ -335,91 +335,10 @@ fn CompileConfig::new_impl(
 }
 
 ///|
-fn entry_kind(path : String) -> @platform.FileKind? raise @platform.IoError {
-  Some(@platform.lstat_kind(path)) catch {
-    @platform.IoError(NotFound, _) => None
-    err => raise err
-  }
-}
-
-///|
-// A missing file has no identity yet. Compare its directory entry instead,
-// letting the host resolve symlinks and `..` in the parent, in that order.
-fn same_output_path(
-  path : String,
-  other : String,
-) -> Bool raise @platform.IoError {
-  let a = @platform.absolutize(path)
-  let b = @platform.absolutize(other)
-  if a == b {
-    return true
-  }
-  try @platform.is_same_file(path, other) catch {
-    @platform.IoError(NotFound, _) => ()
-    err => raise err
-  } noraise {
-    same => return same
-  }
-  // A dangling output link could create the missing sidecar under any name.
-  if entry_kind(other) is Some(Symlink) {
-    @platform.stat_kind(other) |> ignore
-  }
-  guard @platform.file_name(a) is Some(x) &&
-    @platform.file_name(b) is Some(y) &&
-    (x == y || (@platform.os() != Linux && x.to_lower() == y.to_lower())) else {
-    return false
-  }
-  @platform.is_same_file(
-    a[:a.length() - x.length()].to_owned(),
-    b[:b.length() - y.length()].to_owned(),
-  ) catch {
-    @platform.IoError(NotFound, _) => false
-    err => raise err
-  }
-}
-
-///|
-fn sidecar_deps_error(path : String, deps : Output?) -> String? {
-  guard deps is Some(Path(dest)) else { return None }
-  let same = same_output_path(path, dest) catch {
-    err => return Some("failed to check source map `\{path}` (\{err})")
-  }
-  if same {
-    Some("cannot write dependencies and source map to the same file `\{path}`")
-  } else {
-    None
-  }
-}
-
-///|
-fn sidecar_error(world : SystemWorld, config : CompileConfig) -> String? {
-  guard config.source_map is Some(Sidecar(path)) else { return None }
-  try {
-    match entry_kind(path) {
-      None | Some(File) => ()
-      Some(Symlink) => return Some("source map `\{path}` is a symbolic link")
-      _ => return Some("source map `\{path}` is not a regular file")
-    }
-    if sidecar_deps_error(path, config.deps) is Some(message) {
-      return Some(message)
-    }
-    if (config.output is Path(out) && same_output_path(path, out)) ||
-      world.dependencies().any(dep => same_output_path(path, dep)) {
-      return Some(
-        "source map `\{path}` would overwrite an input or output file",
-      )
-    }
-    None
-  } catch {
-    err => Some("failed to check source map `\{path}` (\{err})")
-  }
-}
-
-///|
 /// Compile a single time.
 ///
 /// Returns whether it compiled without errors.
-fn compile_once(
+async fn compile_once(
   world : SystemWorld,
   config : CompileConfig,
 ) -> Unit raise HintedFailure {
@@ -477,12 +396,10 @@ fn compile_once(
 
 ///|
 /// `Warned::and_then`: chains a computation, collecting warnings.
-fn[T] and_then(
+fn[T, U] and_then(
   warned : @library.Warned[Result[T, Array[@library.SourceDiagnostic]]],
-  f : (T) -> @library.Warned[
-    Result[Array[Output], Array[@library.SourceDiagnostic]],
-  ],
-) -> @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]] {
+  f : (T) -> @library.Warned[Result[U, Array[@library.SourceDiagnostic]]],
+) -> @library.Warned[Result[U, Array[@library.SourceDiagnostic]]] {
   match warned.output {
     Ok(value) => {
       let next = f(value)
@@ -508,28 +425,51 @@ fn detached_error(message : String) -> Array[@library.SourceDiagnostic] {
 
 ///|
 /// Compile and then export the document.
-fn compile_and_export(
+async fn compile_and_export(
   world : SystemWorld,
   config : CompileConfig,
 ) -> (
   @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]],
-  Output?,
-) {
+  Destination?,
+) noraise {
   let warned = match config.output_format {
     Pdf | Png | Svg | Pptx => {
       let compiled : @library.Warned[
         Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
       ] = @typst.compile(world)
-      // Check after collecting this generation's inputs, even on failure:
-      // watch needs those inputs, and a failed compilation still writes deps.
-      if sidecar_error(world, config) is Some(message) {
-        let errors = detached_error(message)
-        if compiled.output is Err(more) {
-          errors.append(more)
+      if config.output_format is (Pdf | Pptx) {
+        let exported = and_then(compiled, doc => {
+          export_document(world, doc, config)
+        })
+        // Export can read sources too. Check this generation's complete input
+        // set even on failure, when JSON and Zero still write dependencies.
+        let targets = Destinations::prepare(world, config) catch {
+          @kit.StrError(message) => {
+            let errors = detached_error(message)
+            if exported.output is Err(more) {
+              errors.append(more)
+            }
+            return ({ output: Err(errors), warnings: exported.warnings, }, None)
+          }
         }
-        return ({ output: Err(errors), warnings: compiled.warnings, }, None)
+        let output = match exported.output {
+          Ok(data) => write_document(config, targets, data)
+          Err(errors) => Err(errors)
+        }
+        return ({ output, warnings: exported.warnings, }, targets.deps)
       }
-      and_then(compiled, document => export_paged(world, document, config))
+      let fmt : ImageExportFormat = if config.output_format == Png {
+        Png
+      } else {
+        Svg
+      }
+      and_then(compiled, document => {
+        plain(
+          export_image(document, config, fmt) catch {
+            @kit.StrError(msg) => Err(detached_error(msg))
+          },
+        )
+      })
     }
     Html => {
       let compiled : @library.Warned[
@@ -552,17 +492,7 @@ fn compile_and_export(
       and_then(compiled, bundle => export_bundle(bundle, config))
     }
   }
-  // Only the filesystem knows which Unicode spellings name the same entry.
-  // When both paths were missing, repeat the check with the new file's identity.
-  if config.source_map is Some(Sidecar(path)) &&
-    sidecar_deps_error(path, config.deps) is Some(message) {
-    let errors = detached_error(message)
-    if warned.output is Err(more) {
-      errors.append(more)
-    }
-    return ({ ..warned, output: Err(errors), }, None)
-  }
-  (warned, config.deps)
+  (warned, config.deps.map(dest => Direct(dest)))
 }
 
 ///|
@@ -582,55 +512,34 @@ fn export_html(
 }
 
 ///|
-/// Export to a paged target format.
-fn export_paged(
+fn export_document(
   world : SystemWorld,
   document : @layout.PagedDocument,
   config : CompileConfig,
-) -> @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]] {
-  match config.output_format {
-    Pdf | Pptx => {
-      let request = config.source_map.map(target => {
-        @mapping.Request::new(
-          world,
-          match target {
-            Embed => Embed
-            Sidecar(_) => Sidecar
-          },
-        )
-      })
-      let pdf = config.output_format == Pdf
-      let exported = if pdf {
-        let options = pdf_options(config)
-        match request {
-          Some(req) => @pdf.pdf_with_source_map(document, options, req)
-          None => plain_document(@pdf.pdf(document, options))
-        }
-      } else {
-        let options = pptx_options(config)
-        match request {
-          Some(req) => @pptx.pptx_with_source_map(document, options, req)
-          None => plain_document(@pptx.pptx(document, options))
-        }
-      }
-      and_then(exported, data => {
-        let format = if pdf { "PDF" } else { "PPTX" }
-        plain(write_document(config, format, data))
-      })
+) -> @library.Warned[
+  Result[@sourcemap.Output, Array[@library.SourceDiagnostic]],
+] {
+  let request = config.source_map.map(target => {
+    @mapping.Request::new(
+      world,
+      match target {
+        Embed => Embed
+        Sidecar(_) => Sidecar
+      },
+    )
+  })
+  if config.output_format == Pdf {
+    let options = pdf_options(config)
+    match request {
+      Some(req) => @pdf.pdf_with_source_map(document, options, req)
+      None => plain_document(@pdf.pdf(document, options))
     }
-    Png =>
-      plain(
-        export_image(document, config, Png) catch {
-          @kit.StrError(msg) => Err(detached_error(msg))
-        },
-      )
-    Svg =>
-      plain(
-        export_image(document, config, Svg) catch {
-          @kit.StrError(msg) => Err(detached_error(msg))
-        },
-      )
-    Html | Bundle => panic()
+  } else {
+    let options = pptx_options(config)
+    match request {
+      Some(req) => @pptx.pptx_with_source_map(document, options, req)
+      None => plain_document(@pptx.pptx(document, options))
+    }
   }
 }
 
@@ -658,24 +567,25 @@ fn plain_document(
 }
 
 ///|
-fn write_document(
+async fn write_document(
   config : CompileConfig,
-  format : String,
+  targets : Destinations,
   data : @sourcemap.Output,
-) -> Result[Array[Output], Array[@library.SourceDiagnostic]] {
-  config.output.write(data.document) catch {
+) -> Result[Array[Output], Array[@library.SourceDiagnostic]] noraise {
+  let format = if config.output_format == Pdf { "PDF" } else { "PPTX" }
+  targets.document.write(data.document) catch {
     err => return Err(detached_error("failed to write \{format} file (\{err})"))
   }
   let outputs = [config.output]
-  if config.source_map is Some(Sidecar(path)) && data.sidecar is Some(bytes) {
-    let sidecar = Output::Path(path)
+  if targets.sidecar is Some(Atomic(path, ..) as sidecar) &&
+    data.sidecar is Some(bytes) {
     sidecar.write(bytes) catch {
       err =>
         return Err(
           detached_error("failed to write source map `\{path}` (\{err})"),
         )
     }
-    outputs.push(sidecar)
+    outputs.push(Path(path))
   }
   Ok(outputs)
 }
