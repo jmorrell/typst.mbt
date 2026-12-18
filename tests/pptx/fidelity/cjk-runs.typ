@@ -21,3 +21,13 @@
 #text(16pt)[预计10分钟后到达]#text(32pt)[。]
 
 #text(32pt)[预计10分钟后到达]#text(16pt)[。]
+
+#pagebreak()
+// Font fallback must keep the Latin and Chinese runs on one baseline.
+// The descender in "g" makes a lowered Latin run visible in the ink band.
+#set text(font: ("Arial", "Microsoft YaHei"), size: 42pt, weight: "bold")
+AI 时代的软件需求
+
+开发 Agent 工具
+
+版本更新 V2

@@ -808,6 +808,31 @@ fn cjk_runs(body : String) -> String raise {
 }
 
 ///|
+test "a mixed-font title keeps Latin and Chinese on one baseline" {
+  // Force the font change with bundled faces. Separate text boxes would
+  // let PowerPoint position each run according to its own font metrics.
+  let (deck, _, _) = export_markup(
+    (
+      #|#set page(width: 540pt, height: 160pt, margin: 24pt)
+      #|#set text(size: 42pt, weight: "bold", lang: "zh")
+      #|#align(center)[#text(font: "DejaVu Sans Mono")[AI ]时代的软件需求]
+    ),
+  )
+  guard deck.unwrap().slide_at(0).shapes
+    is [AutoShape({ text_body: Some({ paragraphs: [p], .. }), .. })] else {
+    fail("expected a single title paragraph")
+  }
+  guard p.content is [RunContent(latin), RunContent(han)] else {
+    fail("expected two editable runs")
+  }
+  assert_eq(p.plain_text(), "AI 时代的软件需求")
+  assert_true(latin.properties.latin != han.properties.latin)
+  assert_true(
+    latin.properties.baseline is None && han.properties.baseline is None,
+  )
+}
+
+///|
 test "CJK punctuation keeps the compression chosen by layout" {
   // This bundled font's fallback advance is half an em. The shrink is
   // half that advance, so a hard-coded half-em correction would fail.
