@@ -41,6 +41,10 @@ The wire format is UTF-8 JSON. Example of an embedded map for a file
 All indices are zero-based. Paths use `/`. Hashes are lowercase SHA-256 hex.
 `[start, end)` counts UTF-8 bytes in the original file, including any BOM
 and original line endings. A source can have several regions on several pages.
+For literal Typst text, a wrapped run can reference just its part of the
+source span when the glyph offsets and bytes match the source. Generated or
+rewritten text can still reference the whole span.
+
 Pages are in output order; regions are in drawing order. Coordinates are in
 points from the top left, right and down. PDF includes bleed. A merged slide
 uses its final build, scaled and centered in the deck. PPTX uses the planned
@@ -72,7 +76,9 @@ compilation world to `@mapping.Request::new(world, Embed)` or use `Sidecar`.
 Call `@pdf.pdf_with_source_map(document, options, request)` or
 `@pptx.pptx_with_source_map(document, options, request)` while the same
 source snapshots are available. The successful result has `document : Bytes`
-and `sidecar : Bytes?`. Package and virtual files are omitted.
+and `sidecar : Bytes?`. Package files and `FileId::unique` inputs such as
+stdin are omitted. For virtual inputs with ordinary interned paths, pass
+`is_virtual` to the request so unresolved origins do not fall back to disk.
 
 For a MoonBit EDSL `CompileReport`, supply the sources used to build the
 program. For example, with a snapshot table keyed by compiler file and module:

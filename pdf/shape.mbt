@@ -28,12 +28,12 @@ fn handle_shape(
         )
       None => None
     }
-    let stroke = match shape.stroke {
-      Some(stroke) if to_f32(stroke.thickness) > 0.0 =>
+    let stroke = match painted_stroke(shape) {
+      Some(stroke) =>
         Some(
           convert_stroke(gc, stroke, false, surface, fc.state(), Some(shape)),
         )
-      _ => None
+      None => None
     }
     // Otherwise, the exporter will by default fill with a black paint.
     if fill is Some(_) || stroke is Some(_) {
@@ -47,6 +47,11 @@ fn handle_shape(
   if started {
     surface.end_tagged()
   }
+}
+
+///|
+fn painted_stroke(shape : @library.Shape) -> @library.FixedStroke? {
+  shape.stroke.filter(stroke => to_f32(stroke.thickness) > 0.0)
 }
 
 ///|

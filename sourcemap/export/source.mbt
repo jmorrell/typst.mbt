@@ -2,18 +2,25 @@
 priv struct ProjectFile {
   path : String
   bytes : Bytes
-  mut ranges : Map[@syntax.Span, (Int32, Int32)]?
+  mut ranges : Map[@syntax.Span, NodeRange]?
+}
+
+///|
+priv struct NodeRange {
+  start : Int32
+  end : Int32
+  literal : Bool
 }
 
 ///|
 fn Collector::load(self : Collector, id : @syntax.FileId) -> ProjectFile? {
-  guard id.root() is Project else { return None }
-  let path = id.vpath()
-  guard path.file_name() is Some(name) else { return None }
-  // CLI pseudo-files and the EDSL's origin listing and markup fragments.
-  if name.has_prefix("<") && name.has_suffix(">") {
+  // FileId::unique (e.g. stdin) is not addressable by its display path.
+  guard id.root() is Project &&
+    !(self.request.is_virtual)(id) &&
+    id.get().intern() == id else {
     return None
   }
+  let path = id.vpath()
   let bytes = self.request.world.file(id) catch { _ => return None }
   Some({ path: path.get_without_slash(), bytes, ranges: None, })
 }
@@ -25,8 +32,8 @@ fn ProjectFile::index(
   self : ProjectFile,
   world : &@library.World,
   id : @syntax.FileId,
-) -> Map[@syntax.Span, (Int32, Int32)] {
-  let ranges : Map[@syntax.Span, (Int32, Int32)] = Map([])
+) -> Map[@syntax.Span, NodeRange] {
+  let ranges : Map[@syntax.Span, NodeRange] = Map([])
   let source = world.source(id) catch { _ => return ranges }
   guard source.id() == id else { return ranges }
   // FileStore strips a leading BOM. A custom world may have retained it.
@@ -40,7 +47,11 @@ fn ProjectFile::index(
     return ranges
   }
   fn visit(node : @syntax.SyntaxNode, start : Int32) -> Unit {
-    ranges[node.span()] = (start, start + node.len())
+    ranges[node.span()] = {
+      start,
+      end: start + node.len(),
+      literal: node.kind() is (Text | MathText),
+    }
     let mut at = start
     for child in node.children() {
       visit(child, at)
@@ -86,11 +97,59 @@ fn Collector::resolve_uncached(self : Collector, span : @syntax.Span) -> Int32? 
         }
       }
       guard ranges.get(span) is Some(range) else { return None }
-      range
+      (range.start, range.end)
     }
   }
   guard self.builder.file(file.path, file.bytes) is Some(index) else {
     return None
   }
   self.builder.source(index, start, end)
+}
+
+///|
+/// Only literal text has the byte correspondence used by Typst IDE's
+/// jump_from_click. A show rule can change even that text. Keep the whole
+/// origin for generated content, saturated offsets and rewritten glyphs.
+fn Collector::glyph_source(
+  self : Collector,
+  glyphs : ArrayView[@library.Glyph],
+  text : Bytes,
+  whole : Int32,
+) -> Int32 {
+  let span = glyphs[0].span
+  guard span.id() is Some(id) &&
+    self.files.get(id) is Some(Some(file)) &&
+    file.ranges is Some(ranges) &&
+    ranges.get(span) is Some({ literal: true, start, end, }) &&
+    end - start <= 65535 else {
+    return whole
+  }
+  let mut left = end
+  let mut right = start
+  for glyph in glyphs {
+    let (a, b) = glyph.range()
+    let offset = glyph.span_offset.to_int()
+    guard glyph.span == span &&
+      a < b &&
+      b <= text.length() &&
+      offset + (b - a) <= end - start else {
+      return whole
+    }
+    let from = start + offset
+    let to = from + (b - a)
+    guard file.bytes[from:to] == text[a:b] else { return whole }
+    if from < left {
+      left = from
+    }
+    if to > right {
+      right = to
+    }
+  }
+  if left == start && right == end {
+    return whole
+  }
+  guard self.builder.file(file.path, file.bytes) is Some(index) else {
+    return whole
+  }
+  self.builder.source(index, left, right).unwrap_or(whole)
 }

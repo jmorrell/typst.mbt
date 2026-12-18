@@ -15,6 +15,7 @@ pub struct Request {
   priv world : &@library.World
   mode : @sourcemap.Mode
   priv origin : ((@syntax.Span) -> Origin?)?
+  priv is_virtual : (@syntax.FileId) -> Bool
 }
 
 ///|
@@ -22,8 +23,9 @@ pub fn Request::new(
   world : &@library.World,
   mode : @sourcemap.Mode,
   origin? : (@syntax.Span) -> Origin?,
+  is_virtual~ : (@syntax.FileId) -> Bool = _ => false,
 ) -> Request {
-  { world, mode, origin, }
+  { world, mode, origin, is_virtual, }
 }
 
 ///|

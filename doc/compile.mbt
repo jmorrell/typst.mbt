@@ -556,21 +556,31 @@ pub fn CompileReport::pptx(
 ///|
 priv struct SourceSnapshot {
   path : String
-  lines : @syntax.Lines
-  widths : Array[Int32]
+  text : String
+  lines : Array[Array[Int32]]
 }
 
 ///|
-fn SourceSnapshot::new(path : String, text : String) -> SourceSnapshot? {
-  let lines = @syntax.Lines::new(text)
-  // MoonBit columns exclude line terminators, but Lines includes them.
-  // Skip snapshots where Typst recognizes additional line breaks.
-  let widths = text
-    .split("\n")
-    .map(line => line.strip_suffix("\r").unwrap_or(line).char_length())
-    .collect()
-  guard widths.length() == lines.len_lines() else { return None }
-  Some({ path, lines, widths, })
+fn SourceSnapshot::new(path : String, text : String) -> SourceSnapshot {
+  // MoonBit columns count Unicode scalars. Unlike Typst, only LF starts a
+  // new line; a literal U+2028 in a string still occupies one column.
+  let bytes = @utf8.encode(text)
+  let lines = []
+  let mut columns = []
+  for i, byte in bytes {
+    if byte == b'\n' {
+      if i == 0 || bytes[i - 1] != b'\r' {
+        columns.push(i)
+      }
+      lines.push(columns)
+      columns = []
+    } else if (byte & b'\xc0') != b'\x80' {
+      columns.push(i)
+    }
+  }
+  columns.push(bytes.length())
+  lines.push(columns)
+  { path, text, lines, }
 }
 
 ///|
@@ -579,13 +589,8 @@ fn SourceSnapshot::byte(
   line : Int32,
   column : Int32,
 ) -> Int32? {
-  guard line > 0 &&
-    column > 0 &&
-    self.widths.get(line - 1) is Some(width) &&
-    column - 1 <= width else {
-    return None
-  }
-  self.lines.line_column_to_byte(line - 1, column - 1)
+  guard line > 0 && column > 0 else { return None }
+  self.lines.get(line - 1).bind(columns => columns.get(column - 1))
 }
 
 ///|
@@ -600,7 +605,7 @@ fn Resolver::source_map(
       guard sources(o.file, o.module_name) is Some((path, text)) else {
         return None
       }
-      SourceSnapshot::new(path, text)
+      Some(SourceSnapshot::new(path, text))
     })
     guard file is Some(file) else { return None }
     guard file.byte(o.start_line, o.start_column) is Some(start) else {
@@ -609,7 +614,7 @@ fn Resolver::source_map(
     guard file.byte(o.end_line, o.end_column) is Some(end) && start < end else {
       return None
     }
-    Some({ path: file.path, text: file.lines.text(), start, end, })
+    Some({ path: file.path, text: file.text, start, end, })
   }
   // A snippet's offsets are in decoded markup. Resolve its enclosing call
   // just once, without parsing the snippet again to locate every glyph.
@@ -618,16 +623,21 @@ fn Resolver::source_map(
     snippets[snippet.id] = snippet.entry
   }
   let calls : Map[Int32, @mapping.Origin?] = Map([])
-  @mapping.Request::new(self.world, mode, origin=span => {
-    guard span.id() is Some(id) else { return None }
-    if id == self.origins.file {
-      return self.origins.resolve(span).bind(locate)
-    }
-    guard snippets.get(id) is Some(entry) else { return None }
-    calls.get_or_init(entry, () => {
-      locate(self.origins.origin_of(entry, None, None))
-    })
-  })
+  @mapping.Request::new(
+    self.world,
+    mode,
+    is_virtual=id => id == self.origins.file || snippets.contains(id),
+    origin=span => {
+      guard span.id() is Some(id) else { return None }
+      if id == self.origins.file {
+        return self.origins.resolve(span).bind(locate)
+      }
+      guard snippets.get(id) is Some(entry) else { return None }
+      calls.get_or_init(entry, () => {
+        locate(self.origins.origin_of(entry, None, None))
+      })
+    },
+  )
 }
 
 ///|

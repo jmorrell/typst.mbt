@@ -96,12 +96,15 @@ fn convert_pages(
       ])
     }
     if collector is Some(map) {
-      map.page(
+      collect_frame(
+        map,
+        map.begin_page(
+          settings.surface_size.width,
+          settings.surface_size.height,
+        ),
         typst_page.frame,
-        settings.surface_size.width,
-        settings.surface_size.height,
-        dx=bleed.left.to_pt(),
-        dy=bleed.top.to_pt(),
+        @library.Transform::translate(bleed.left, bleed.top),
+        [],
       )
     }
     let mut settings = settings
@@ -449,18 +452,9 @@ fn handle_group(
   fc.push()
   fc.state().pre_concat(group.transform)
   tags_group(gc, fc, surface, group.parent, () => {
-    let clip_path = match group.clip {
-      Some(p) => {
-        let builder = @export.PathBuilder::new()
-        convert_path(p, builder)
-        match builder.finish() {
-          Some(path) =>
-            Some(path.transform(to_export_transform(fc.state().transform)))
-          None => None
-        }
-      }
-      None => None
-    }
+    let clip_path = group.clip
+      .bind(p => convert_geometry(Curve(p)))
+      .map(path => path.transform(to_export_transform(fc.state().transform)))
     if clip_path is Some(clip_path) {
       surface.push_clip_path(clip_path, NonZero)
     }
