@@ -1,6 +1,10 @@
 ---
 name: typst
-description: Compile Typst documents and inspect their contents using the MoonBit port of Typst through moonx.
+description: >-
+  Author and compile Typst documents and presentations (including .pptx and PDF
+  slide decks) and inspect their contents using the MoonBit port of Typst
+  through moonx. Use this skill to create new slides/PPTX or revise
+  presentations whenever .typ source is available.
 ---
 
 # typst.mbt
@@ -13,6 +17,8 @@ Read the CLI help for commands, arguments and examples:
 ```sh
 moonx moonbitlang/typst/cmd -- --help
 moonx moonbitlang/typst/cmd -- <command> --help
+moonx moonbitlang/typst/cmd -- compile deck.typ deck.pptx
+moonx moonbitlang/typst/cmd -- compile deck.typ deck.pdf
 ```
 
 ## Limits not explained by the upstream help
