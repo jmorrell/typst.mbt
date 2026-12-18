@@ -54,6 +54,38 @@ pub(all) enum FileKind {
 }
 
 ///|
+// x/fs stat errors end in the numeric OS error, even on localized hosts.
+fn stat_error(message : String) -> IoError {
+  let missing = message.has_suffix(" (2)") ||
+    (os() == Windows && message.has_suffix(" (3)"))
+  IoError(if missing { NotFound } else { Other }, message)
+}
+
+///|
+fn fs_lstat_kind(path : String) -> FileKind raise IoError {
+  let kind = @fs.kind(path, follow_symlink=false) catch {
+    @fs.IOError(message) => raise stat_error(message)
+  }
+  match kind {
+    Regular => File
+    Directory => Dir
+    SymLink => Symlink
+    _ => Other
+  }
+}
+
+///|
+fn fs_same_file(a : String, b : String) -> Bool raise IoError {
+  let ids = (@fs.identity(a), @fs.identity(b)) catch {
+    @fs.IOError(message) => raise stat_error(message)
+  }
+  guard ids is (Some(first), Some(second)) else {
+    raise IoError(Unsupported, "file identity unavailable")
+  }
+  first == second
+}
+
+///|
 /// An entry of a directory (`fs::DirEntry`): its name and, if the listing of
 /// the directory told it, its kind (`DirEntry::file_type`, which does not
 /// follow symlinks and asks the system only if the listing did not tell: ask

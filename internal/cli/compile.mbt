@@ -268,13 +268,7 @@ fn CompileConfig::new_impl(
       guard output is Path(document) else {
         raise bail("`--source-map=sidecar` requires an output file, not stdout")
       }
-      let path = document + ".sourcemap.json"
-      if deps is Some(Path(dest)) && same_output_path(path, dest) {
-        raise bail(
-          "cannot write dependencies and source map to the same file `\{path}`",
-        )
-      }
-      Some(Sidecar(path))
+      Some(Sidecar(document + ".sourcemap.json"))
     }
   }
   match (output, deps, watch) {
@@ -341,9 +335,73 @@ fn CompileConfig::new_impl(
 }
 
 ///|
-fn same_output_path(a : String, b : String) -> Bool {
-  @platform.absolutize(a) == @platform.absolutize(b) ||
-  (@platform.is_same_file(a, b) catch { _ => false })
+fn entry_kind(path : String) -> @platform.FileKind? raise @platform.IoError {
+  Some(@platform.lstat_kind(path)) catch {
+    @platform.IoError(NotFound, _) => None
+    err => raise err
+  }
+}
+
+///|
+// A missing file has no identity yet. Compare its directory entry instead,
+// letting the host resolve symlinks and `..` in the parent, in that order.
+fn same_output_path(
+  path : String,
+  other : String,
+) -> Bool raise @platform.IoError {
+  let a = @platform.absolutize(path)
+  let b = @platform.absolutize(other)
+  if a == b {
+    return true
+  }
+  try @platform.is_same_file(path, other) catch {
+    @platform.IoError(NotFound, _) => ()
+    err => raise err
+  } noraise {
+    same => return same
+  }
+  // A dangling output link could create the missing sidecar under any name.
+  if entry_kind(other) is Some(Symlink) {
+    @platform.stat_kind(other) |> ignore
+  }
+  guard @platform.file_name(a) is Some(x) &&
+    @platform.file_name(b) is Some(y) &&
+    (x == y || (@platform.os() != Linux && x.to_lower() == y.to_lower())) else {
+    return false
+  }
+  @platform.is_same_file(
+    a[:a.length() - x.length()].to_owned(),
+    b[:b.length() - y.length()].to_owned(),
+  ) catch {
+    @platform.IoError(NotFound, _) => false
+    err => raise err
+  }
+}
+
+///|
+fn sidecar_error(world : SystemWorld, config : CompileConfig) -> String? {
+  guard config.source_map is Some(Sidecar(path)) else { return None }
+  try {
+    match entry_kind(path) {
+      None | Some(File) => ()
+      Some(Symlink) => return Some("source map `\{path}` is a symbolic link")
+      _ => return Some("source map `\{path}` is not a regular file")
+    }
+    if config.deps is Some(Path(dest)) && same_output_path(path, dest) {
+      return Some(
+        "cannot write dependencies and source map to the same file `\{path}`",
+      )
+    }
+    if (config.output is Path(out) && same_output_path(path, out)) ||
+      world.dependencies().any(dep => same_output_path(path, dep)) {
+      return Some(
+        "source map `\{path}` would overwrite an input or output file",
+      )
+    }
+    None
+  } catch {
+    err => Some("failed to check source map `\{path}` (\{err})")
+  }
 }
 
 ///|
@@ -358,7 +416,7 @@ fn compile_once(
   if config.watching {
     Status::Compiling.print(config)
   }
-  let warned = compile_and_export(world, config)
+  let (warned, deps) = compile_and_export(world, config)
   let warnings : Array[@library.SourceDiagnostic] = warned.warnings.copy()
 
   // Add static warnings (for deprecated CLI flags and such).
@@ -395,7 +453,7 @@ fn compile_once(
       }
     }
   }
-  if config.deps is Some(dest) {
+  if deps is Some(dest) {
     let outputs = match warned.output {
       Ok(outputs) => Some(outputs)
       Err(_) => None
@@ -442,12 +500,24 @@ fn detached_error(message : String) -> Array[@library.SourceDiagnostic] {
 fn compile_and_export(
   world : SystemWorld,
   config : CompileConfig,
-) -> @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]] {
-  match config.output_format {
+) -> (
+  @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]],
+  Output?,
+) {
+  let warned = match config.output_format {
     Pdf | Png | Svg | Pptx => {
       let compiled : @library.Warned[
         Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
       ] = @typst.compile(world)
+      // Check after collecting this generation's inputs, even on failure:
+      // watch needs those inputs, and a failed compilation still writes deps.
+      if sidecar_error(world, config) is Some(message) {
+        let errors = detached_error(message)
+        if compiled.output is Err(more) {
+          errors.append(more)
+        }
+        return ({ output: Err(errors), warnings: compiled.warnings, }, None)
+      }
       and_then(compiled, document => export_paged(world, document, config))
     }
     Html => {
@@ -471,6 +541,7 @@ fn compile_and_export(
       and_then(compiled, bundle => export_bundle(bundle, config))
     }
   }
+  (warned, config.deps)
 }
 
 ///|
@@ -498,21 +569,6 @@ fn export_paged(
 ) -> @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]] {
   match config.output_format {
     Pdf | Pptx => {
-      // A derived sidecar path can itself be a file read by the document.
-      // Check every generation before writing either output, including in watch.
-      if config.source_map is Some(Sidecar(path)) &&
-        (
-          (config.output is Path(out) && same_output_path(path, out)) ||
-          world.dependencies().any(dep => same_output_path(path, dep))
-        ) {
-        return plain(
-          Err(
-            detached_error(
-              "source map `\{path}` would overwrite an input or output file",
-            ),
-          ),
-        )
-      }
       let request = config.source_map.map(target => {
         @mapping.Request::new(
           world,

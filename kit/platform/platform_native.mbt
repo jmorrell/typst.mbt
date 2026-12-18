@@ -108,6 +108,9 @@ pub fn stat_kind(path : String) -> FileKind raise IoError {
 /// The kind of the entry at `path`, not following symlinks
 /// (`fs::symlink_metadata`).
 pub fn lstat_kind(path : String) -> FileKind raise IoError {
+  if os() == Windows {
+    return fs_lstat_kind(path)
+  }
   file_kind(ffi_lstat_kind(c_path(path)))
 }
 
@@ -285,8 +288,7 @@ pub fn is_same_file(path1 : String, path2 : String) -> Bool raise IoError {
   match ffi_same_file(c_path(path1), c_path(path2)) {
     1 => true
     0 => false
-    // (Windows: the canonical paths are compared.)
-    -2 => canonicalize(path1) == canonicalize(path2)
+    -2 => fs_same_file(path1, path2)
     _ => raise os_error(ffi_last_error())
   }
 }

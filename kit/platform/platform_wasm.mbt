@@ -3,7 +3,7 @@
 // `__moonbit_io_unstable` (stdin, character output) and
 // `__moonbit_sys_unstable` (`is_windows`).
 //
-// Limitations compared to the native backend: no symlink detection or real
+// Limitations compared to the native backend: no real
 // canonicalization (paths are normalized lexically), no binary stdout (only
 // UTF-8 text can be written), no terminal detection and no local time zone
 // (UTC is assumed).
@@ -114,10 +114,10 @@ pub fn stat_kind(path : String) -> FileKind raise IoError {
 }
 
 ///|
-/// The kind of the entry at `path`, not following symlinks. Symlinks
-/// cannot be detected here, so this is `stat_kind`.
+/// The kind of the entry at `path`, not following symlinks.
 pub fn lstat_kind(path : String) -> FileKind raise IoError {
-  stat_kind(path)
+  check_path(path)
+  fs_lstat_kind(path)
 }
 
 ///|
@@ -271,11 +271,11 @@ pub fn local_offset(_timestamp : Int64) -> Int32 {
 
 ///|
 /// Whether two paths refer to the same file (the `same-file` crate's
-/// `is_same_file`). The host does not tell devices and inodes, so the
-/// paths are compared after `canonicalize`: links to one file are told
-/// apart here. An error if one of them does not exist.
+/// `is_same_file`), following symlinks.
 pub fn is_same_file(path1 : String, path2 : String) -> Bool raise IoError {
-  canonicalize(path1) == canonicalize(path2)
+  check_path(path1)
+  check_path(path2)
+  fs_same_file(path1, path2)
 }
 
 ///|
