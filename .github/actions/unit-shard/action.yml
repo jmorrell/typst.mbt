@@ -1,5 +1,5 @@
 name: Unit test shard
-description: Run one native test shard and report its totals.
+description: Run one wasm test shard and report its totals.
 inputs:
   shard:
     description: Shard number, from 1 to 4.
