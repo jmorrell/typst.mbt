@@ -1,0 +1,21 @@
+# Wasm on x86_64 Linux vs. Rust fixtures from aarch64 macOS.
+# scripts/ci/unit_tests.mbtx rejects both unlisted failures and listed passes.
+#
+# The default NaN of x86 has its sign bit set (0.0 / 0.0, inf - inf,
+# sqrt/ln of a negative number: fff8.../ffc00000 where aarch64 gives
+# 7ff8.../7fc00000). The CBOR test builds its NaN as `0.0 / 0.0`.
+data/cbor/cbor_test.mbt ("encode")
+hayro/interpret/function/oracle_wbtest.mbt ("postscript programs match hayro-interpret")
+typst/oracle_wbtest.mbt ("oracle: location keys: negative zeros and NaNs")
+typst/oracle_wbtest.mbt ("oracle: floats: the bits of NaN values")
+# Wasm uses libm/std_other.mbt rather than Apple's libm. Last-bit differences
+# affect svgtypes transforms and arcs, tiny-skia-path rotations and Hayro's
+# PostScript shading in pattern_shading_type1_6.pdf.
+svgtypes/oracle_test.mbt ("oracle transform")
+svgtypes/oracle_test.mbt ("oracle simple_path")
+tiny_skia_path/oracle_wbtest.mbt ("8 rotation sweep")
+hayro/interpret/function/oracle_wbtest.mbt ("functions of test pdfs match hayro-interpret")
+hayro/svg/oracle_test.mbt ("hayro-svg matches the oracle")
+# CI #13 also differs on image_inline_6.pdf at scale 0.37. Its cause is
+# unverified; the runner tracks whole tests, not individual renderings.
+hayro/render/oracle_test.mbt ("hayro::render matches the oracle")

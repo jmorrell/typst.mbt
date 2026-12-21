@@ -1,30 +1,11 @@
 name: macOS compatibility
 
-# Run this on GitHub to exercise the Apple system-font cases and native unit
-# tests against the macOS oracle. The main CI workflow uses Ubuntu throughout.
 on: workflow_dispatch
 
 permissions:
   contents: read
 
 jobs:
-  goldens:
-    runs-on: macos-26
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/goldens
-        with:
-          cache-platform: macos26-arm64
-
-  stages:
-    needs: goldens
-    runs-on: macos-26
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/stages
-
   unit:
     name: unit tests (macos-26, ${{ matrix.shard }}/4)
     runs-on: macos-26

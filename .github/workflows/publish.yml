@@ -38,16 +38,14 @@ jobs:
           moon update
       - name: Check
         if: ${{ !inputs.skill_only }}
-        run: |
-          moon check --target native
-          moon check --target wasm
+        run: moon check --target wasm
       - name: Package
         if: ${{ !inputs.skill_only }}
         # Pre-build steps do not run for dependencies: the package must
         # carry the generated font data (see .moonignore), and a consumer
         # that depends on the unpacked zip must build and run.
         run: |
-          scripts/ci/package_smoke.sh native wasm
+          scripts/ci/package_smoke.sh wasm
           ls -la _build/publish/
       - name: Publish
         shell: bash

@@ -135,18 +135,10 @@ Measure performance changes using [bench/README.md](bench/README.md); use
 
 ## CI
 
-[CI](.github/workflows/ci.yml) runs the required checks on Ubuntu. The
-Rust oracle generates the differential goldens on Ubuntu 24.04 x64, where
-`stages` and the EDSL sweep consume them. The cache key includes the runner
-platform because oracle output can vary across operating systems and CPUs.
-The raster and Wasm spec oracles run on AArch64 under QEMU on Ubuntu x64.
-This keeps the references aligned with the port's AArch64 raster kernels
-and NaN propagation on every backend.
-
-Run [macOS compatibility](.github/workflows/macos-ci.yml) manually on GitHub
-for the macOS native tests and differential stages. It generates its own
-macOS goldens and runs the 121 upstream `shape-hb` cases that use Apple system
-fonts. Ubuntu runs the 2,129 cases that use the bundled test fonts.
+[Ubuntu CI](.github/workflows/ci.yml) and the manual
+[macOS workflow](.github/workflows/macos-ci.yml) target wasm. Run native
+checks, differential stages and the EDSL sweep locally. The PPTX probes
+use the wasm CLI, which assumes UTC rather than the host's time zone.
 
 ## Publishing
 

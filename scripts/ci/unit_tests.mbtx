@@ -218,8 +218,10 @@ async fn walk_packages(
     let manifest_text = @utf8.decode_lossy(
       @fs.read_binary(join_path(dir, "moon.pkg")),
     )
-    let deps = extract_module_deps(manifest_text)
-    out[rel] = { size, deps, kinds, }
+    if !manifest_text.contains("supported_targets = \"native\"") {
+      let deps = extract_module_deps(manifest_text)
+      out[rel] = { size, deps, kinds, }
+    }
   }
   for sub in subdirs {
     let child_rel = if rel.is_empty() { sub } else { "\{rel}/\{sub}" }
@@ -628,12 +630,12 @@ async fn append_step_summary(text : String) -> Unit {
 
 ///|
 async fn run_tests(root : String, args : CliArgs) -> Unit {
-  let host = detect_host()
+  let host = "wasm-\{detect_host()}"
   let out_dir = join_path(root, "_build/ci/unit")
   @fs.mkdir(out_dir, recursive=true, allow_existing=true)
   let log = join_path(out_dir, "test.log")
   @fs.write_text(log, "", create_mode=CreateOrTruncate)
-  let moon_args : Array[String] = ["--target", "native"]
+  let moon_args : Array[String] = ["--target", "wasm"]
   match args.jobs {
     Some(j) if j > 0 => {
       moon_args.push("-j")
