@@ -17,8 +17,7 @@
 //   moment (`LINGER`) to report what it already knows. Hence `watch` only
 //   records the path, and `commit` starts the watchers.
 // - notify follows a symbolic link to the file. Here a link is watched
-//   where it is and, on the targets that can tell a link, where its file
-//   is (`sites`).
+//   where it is and where its file is (`sites`).
 // - `@fs.Watcher` follows names: when an entry is removed and created
 //   again (or replaced by a rename, as editors that write a temporary file
 //   do), it follows the new file. notify's inotify backend follows the
@@ -396,14 +395,13 @@ fn split_path(path : String) -> (String, String)? {
 ///
 /// A symbolic link is watched in two places: where it is (it can be
 /// removed, or made to point elsewhere) and where its file is (which can
-/// be replaced; notify watches the file a link points to). The wasm
-/// targets cannot tell a link and only watch it where it is.
-fn sites(path : String) -> Array[(String, String)] {
+/// be replaced; notify watches the file a link points to).
+async fn sites(path : String) -> Array[(String, String)] noraise {
   guard split_path(path) is Some(site) else { return [] }
   let sites = [site]
   let is_link = (@platform.lstat_kind(path) catch { _ => File }) is Symlink
   if is_link {
-    let target = @platform.canonicalize(path) catch { _ => path }
+    let target = @fs.realpath(path) catch { _ => return sites }
     if split_path(target) is Some(target) && target != site {
       sites.push(target)
     }

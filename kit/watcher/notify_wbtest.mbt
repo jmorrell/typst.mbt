@@ -134,7 +134,7 @@ test "resolve_names_in" {
 }
 
 ///|
-test "sites" {
+async test "sites" {
   @debug.debug_inspect(
     sites("no/such/file.typ"),
     content=(
@@ -294,10 +294,6 @@ async test "a link is watched where it is and where its file is" {
     let link = "\{dir}/table.csv"
     write(file, "1")
     @fs.symlink(target="data/table.csv", link)
-    guard @platform.lstat_kind(link) is Symlink else {
-      // This target cannot tell a link.
-      return
-    }
     inspect(sites(link).length(), content="2")
     let (watcher, rx) = RecommendedWatcher::new(group)
     watcher.watch(link)
