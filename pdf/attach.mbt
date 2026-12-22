@@ -4,6 +4,7 @@
 fn attach_files(
   gc : GlobalContext,
   document : @export.Document,
+  collector : @mapping.Collector?,
 ) -> Unit raise @library.SourceError {
   let elements = gc.document
     .introspector()
@@ -53,6 +54,29 @@ fn attach_files(
         @library.SourceDiagnostic::error_at(
           span,
           "attempted to attach file \{derived_path} twice",
+        ),
+      ])
+    }
+  }
+  if collector is Some(map) && map.embedded() is Some(data) {
+    let path = @sourcemap.attachment_name
+    let file : @export.EmbeddedFile = {
+      path,
+      mime_type: Some("application/json"),
+      description: Some("Typst source map"),
+      association_kind: Data,
+      data,
+      compress: None,
+      location: None,
+      modification_date: creation_date(gc),
+    }
+    if document.embed_file(file) is None {
+      raise @library.SourceError([
+        @library.SourceDiagnostic::error_at(
+          @syntax.Span::detached(),
+          "cannot embed source map: an attachment named \{path} already exists",
+        ).with_hint(
+          "use `--source-map sidecar` to write the source map separately",
         ),
       ])
     }

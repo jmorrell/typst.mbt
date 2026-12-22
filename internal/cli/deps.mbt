@@ -2,29 +2,25 @@
 
 ///|
 /// Writes dependencies in the given format.
-fn write_deps(
+async fn write_deps(
   world : SystemWorld,
-  dest : Output,
+  dest : Destination,
   format : DepsFormat,
   outputs : Array[Output]?,
 ) -> Unit raise @platform.IoError {
-  match format {
-    Json => write_deps_json(world, dest, outputs)
-    Zero => write_deps_zero(world, dest)
-    Make =>
-      if outputs is Some(outputs) {
-        write_deps_make(world, dest, outputs)
-      }
+  let text = match format {
+    Json => deps_json(world, outputs)
+    Zero => deps_zero(world)
+    Make => {
+      guard outputs is Some(outputs) else { return }
+      deps_make(world, outputs)
+    }
   }
+  dest.write(@utf8.encode(text))
 }
 
 ///|
-/// Writes dependencies in JSON format.
-fn write_deps_json(
-  world : SystemWorld,
-  dest : Output,
-  outputs : Array[Output]?,
-) -> Unit raise @platform.IoError {
+fn deps_json(world : SystemWorld, outputs : Array[Output]?) -> String {
   let inputs : Array[Json] = relative_dependencies(world).map(dep => {
     Json::string(dep)
   })
@@ -43,7 +39,7 @@ fn write_deps_json(
     None => Json::null()
   }
   let deps : Json = { "inputs": Json::array(inputs), "outputs": outputs }
-  dest.write(@utf8.encode(json_compact(deps)))
+  json_compact(deps)
 }
 
 ///|
@@ -53,26 +49,20 @@ fn json_compact(json : Json) -> String {
 }
 
 ///|
-/// Writes dependencies in the Zero / Text0 format.
-fn write_deps_zero(
-  world : SystemWorld,
-  dest : Output,
-) -> Unit raise @platform.IoError {
+fn deps_zero(world : SystemWorld) -> String {
   let buf = StringBuilder()
   for dep in relative_dependencies(world) {
     buf.write_string(dep)
     buf.write_char('\u{0}')
   }
-  dest.write(@utf8.encode(buf.to_string()))
+  buf.to_string()
 }
 
 ///|
-/// Writes dependencies in the Make format.
-fn write_deps_make(
+fn deps_make(
   world : SystemWorld,
-  dest : Output,
   outputs : Array[Output],
-) -> Unit raise @platform.IoError {
+) -> String raise @platform.IoError {
   let buffer = StringBuilder()
   for i, output in outputs {
     let path = match output {
@@ -96,7 +86,7 @@ fn write_deps_make(
     buffer.write_string(munge(dep))
   }
   buffer.write_char('\n')
-  dest.write(@utf8.encode(buffer.to_string()))
+  buffer.to_string()
 }
 
 ///|

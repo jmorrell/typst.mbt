@@ -17,6 +17,23 @@ pub fn pdf(
 }
 
 ///|
+/// Export a PDF with an embedded or separate source map.
+pub fn pdf_with_source_map(
+  document : @layout.PagedDocument,
+  options : PdfOptions,
+  request : @mapping.Request,
+) -> @library.Warned[
+  Result[@sourcemap.Output, Array[@library.SourceDiagnostic]],
+] {
+  let collector = @mapping.Collector::new(request)
+  let warnings = []
+  let output = convert(document, options, [], None, warnings, collector~).map(bytes => {
+    collector.finish(bytes)
+  })
+  { output, warnings, }
+}
+
+///|
 /// Export a document into a PDF file as part of a bundle.
 ///
 /// Takes additional `anchor` locations that will be serialized as named

@@ -22,7 +22,7 @@ fn handle_shape(
             shape.fill_rule,
             false,
             surface,
-            fc.state(),
+            fc,
             Some(shape),
           ),
         )
@@ -30,16 +30,26 @@ fn handle_shape(
     }
     let stroke = match shape.stroke {
       Some(stroke) if to_f32(stroke.thickness) > 0.0 =>
-        Some(
-          convert_stroke(gc, stroke, false, surface, fc.state(), Some(shape)),
-        )
+        Some(convert_stroke(gc, stroke, false, surface, fc, Some(shape)))
       _ => None
     }
     // Otherwise, the exporter will by default fill with a black paint.
     if fill is Some(_) || stroke is Some(_) {
-      surface.set_fill(fill)
-      surface.set_stroke(stroke)
+      surface.set_fill(fill.map(f => f.0))
+      surface.set_stroke(stroke.map(s => s.0))
       surface.draw_path(path)
+      if fc.mapping is Some(map) {
+        let rule = if fill is Some((_, true)) {
+          Some(shape.fill_rule)
+        } else {
+          None
+        }
+        let outline = match stroke {
+          Some((s, true)) => Some(s)
+          _ => None
+        }
+        map.draw(span, fc.state().transform, path, rule, outline)
+      }
     }
   }
   surface.pop()

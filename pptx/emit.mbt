@@ -1,7 +1,10 @@
 // Stage 3: the slide model as a PPTX file, through office.mbt.
 
 ///|
-fn emit(plan : DeckPlan) -> Bytes raise @presentation.PptxError {
+fn emit(
+  plan : DeckPlan,
+  attachment : Bytes?,
+) -> Bytes raise @presentation.PptxError {
   let deck = @presentation.Presentation::new()
   deck.set_slide_size_mut(Custom(Emu(plan.width), Emu(plan.height)))
   if plan.master_background is Some(fill) {
@@ -66,7 +69,39 @@ fn emit(plan : DeckPlan) -> Bytes raise @presentation.PptxError {
     )
   }
   deck.set_core_properties_mut(core_properties(plan.properties))
+  if attachment is Some(bytes) {
+    embed_source_map(deck.opc_package(), bytes) catch {
+      error => raise @presentation.PptxError::OpcFailure(error.to_string())
+    }
+  }
   Bytes::from_array(deck.save())
+}
+
+///|
+fn embed_source_map(
+  pkg : @opc.Package,
+  bytes : Bytes,
+) -> Unit raise @opc.OpcError {
+  let name = "/ppt/" + @sourcemap.attachment_name
+  let mime = "application/vnd.typst.sourcemap+json"
+  pkg.add_part(@opc.Part::new(name, mime, bytes.to_fixedarray()))
+  pkg.set_content_types(pkg.content_types().with_override(name, mime))
+  pkg.regenerate_content_types_part()
+  let source = "/ppt/presentation.xml"
+  let rels = pkg
+    .relationships_for(source)
+    .with_relationship({
+      id: "rIdTypstSourceMap",
+      rel_type: "https://typst.app/relationships/sourcemap",
+      target: @sourcemap.attachment_name,
+      target_mode: Internal,
+    })
+  let part = @opc.Part::new(
+    @opc.rels_path_for(source),
+    @opc.rels_content_type,
+    rels.serialize(),
+  )
+  guard! pkg.replace_part(part)
 }
 
 ///|

@@ -286,19 +286,22 @@ fn CommandSpec::required_usage(
 fn help_text(key : String, long : Bool) -> String? {
   for entry in help_texts[:] {
     if entry.0 == key && entry.1 == long {
-      return Some(port_help(entry.2) + "\n")
+      return Some(port_help(entry.2, long) + "\n")
     }
   }
   None
 }
 
 ///|
-/// Upstream's help with this port's own output formats: PPTX, which
-/// upstream has no exporter for. `help_gen.mbt` stays upstream's text.
-fn port_help(text : String) -> String {
+let source_map_help : String = "Embed a PDF or PPTX source map or write <output>.sourcemap.json"
+
+///|
+/// Keep `help_gen.mbt` upstream's text and add this port's export options.
+fn port_help(text : String, long : Bool) -> String {
+  let gap = if long { "\n" } else { "" }
   text.replace_all(
     old="[possible values: pdf, png, svg, html, bundle]",
-    new="[possible values: pdf, png, svg, pptx, html, bundle]",
+    new="[possible values: pdf, png, svg, pptx, html, bundle]\n\{gap}      --source-map <MODE>\n          \{source_map_help}\n\{gap}          [possible values: embed, sidecar]",
   )
 }
 

@@ -9,6 +9,8 @@ import {
   "moonbitlang/typst/render",
   "moonbitlang/typst/pdf",
   "moonbitlang/typst/pptx",
+  "moonbitlang/typst/sourcemap",
+  "moonbitlang/typst/sourcemap/export" @mapping,
   "moonbitlang/typst/bundle",
   "moonbitlang/typst/data/serde",
   "moonbitlang/typst/data/json" @tjson,
@@ -16,6 +18,8 @@ import {
   "moonbitlang/typst/kit",
   "moonbitlang/typst/kit/platform",
   "moonbitlang/typst/kit/watcher",
+  "moonbitlang/typst/unicode",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string",
 }

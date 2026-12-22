@@ -1,0 +1,56 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/typst/sourcemap/export"
+
+import {
+  "moonbitlang/typst/library",
+  "moonbitlang/typst/sourcemap",
+  "moonbitlang/typst/syntax",
+  "moonbitlang/typst/tiny_skia_path",
+}
+
+// Values
+pub fn path_transform(@library.Transform) -> @tiny_skia_path.Transform
+
+// Errors
+
+// Types and methods
+pub struct Canvas {
+  // private fields
+}
+pub fn Canvas::add_box(Self, @syntax.Span, (Double, Double, Double, Double)) -> Unit
+pub fn Canvas::add_path(Self, @syntax.Span, @tiny_skia_path.Path, rule? : @library.FillRule, transform? : @tiny_skia_path.Transform, stroke? : @tiny_skia_path.Stroke, clips? : Clips) -> Unit
+pub fn Canvas::add_rect(Self, @syntax.Span, @library.Rect, @library.Transform, Clips) -> Unit
+pub fn Canvas::add_text(Self, @library.TextItem, @library.Transform, clips? : Clips) -> Unit
+pub fn Canvas::cell(Double, Double) -> Self
+pub fn Canvas::cell_painted(Self) -> Bool
+
+pub struct Clips {
+  // private fields
+}
+pub fn Clips::intersect(Self, @tiny_skia_path.Path) -> Self
+pub fn Clips::new() -> Self
+
+pub struct Collector {
+  // private fields
+}
+pub fn Collector::begin_page(Self, Double, Double) -> Canvas
+pub fn Collector::embedded(Self) -> Bytes?
+pub fn Collector::finish(Self, Bytes) -> @sourcemap.Output
+pub fn Collector::new(Request) -> Self
+
+pub(all) struct Origin {
+  path : String
+  text : String
+  start : Int32
+  end : Int32
+}
+
+pub struct Request {
+  mode : @sourcemap.Mode
+  // private fields
+}
+pub fn Request::new(&@library.World, @sourcemap.Mode, origin? : (@syntax.Span) -> Origin?, is_virtual? : (@syntax.FileId) -> Bool) -> Self
+
+// Type aliases
+
+// Traits

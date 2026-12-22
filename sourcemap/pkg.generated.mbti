@@ -1,0 +1,91 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitlang/typst/sourcemap"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub let attachment_name : String
+
+pub fn decode(Bytes, document? : Bytes) -> SourceMap?
+
+// Errors
+
+// Types and methods
+pub struct Builder {
+  // private fields
+}
+pub fn Builder::encode(Self, document? : Bytes) -> Bytes
+pub fn Builder::file(Self, String, Bytes) -> Int32?
+pub fn Builder::new() -> Self
+pub fn Builder::page(Self, Double, Double) -> PageBuilder
+pub fn Builder::sidecar(Self, Bytes) -> Output
+pub fn Builder::source(Self, Int32, Int32, Int32) -> Int32?
+
+#derive(@json.FromJson, @json.ToJson)
+pub struct File {
+  path : String
+  sha256 : String
+}
+pub fn File::matches(Self, Bytes) -> Bool
+
+#derive(Eq)
+pub(all) enum Mode {
+  Embed
+  Sidecar
+}
+
+pub struct Output {
+  document : Bytes
+  sidecar : Bytes?
+}
+pub fn Output::plain(Bytes) -> Self
+
+#derive(@json.FromJson, @json.ToJson)
+pub struct Page {
+  width : Double
+  height : Double
+  regions : ArrayView[Region]
+}
+
+pub struct PageBuilder {
+  // private fields
+}
+pub fn PageBuilder::add(Self, Int32, Double, Double, Double, Double) -> Unit
+pub fn PageBuilder::add_path(Self, Int32, ArrayView[Trapezoid]) -> Unit
+
+#derive(@json.FromJson, @json.ToJson)
+pub struct Region {
+  source : Int32
+  x : Double
+  y : Double
+  width : Double
+  height : Double
+  trapezoids : ArrayView[Trapezoid]?
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub struct Source {
+  file : Int32
+  start : Int32
+  end : Int32
+}
+
+pub struct SourceMap {
+  files : ArrayView[File]
+  sources : ArrayView[Source]
+  pages : ArrayView[Page]
+  // private fields
+}
+pub fn SourceMap::point(Self, Int32, Double, Double) -> Array[Region]
+pub fn SourceMap::rectangle(Self, Int32, Double, Double, Double, Double) -> Array[Region]
+pub fn SourceMap::reverse(Self, String, Int32, end? : Int32) -> Array[(Int32, Region)]
+
+pub(all) struct Trapezoid(Double, Double, Double, Double, Double, Double)
+pub impl @json.FromJson for Trapezoid
+pub impl @json.ToJson for Trapezoid
+
+// Type aliases
+
+// Traits

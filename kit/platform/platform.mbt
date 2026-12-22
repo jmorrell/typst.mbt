@@ -54,6 +54,48 @@ pub(all) enum FileKind {
 }
 
 ///|
+// Keep x/fs stat out of POSIX builds: x/fs and core/async/fs declare
+// moonbit_rt_make_statx_job with incompatible C buffer pointer types.
+// x/fs stat errors end in the numeric OS error, even on localized hosts.
+#cfg(any(platform="windows", target="wasm", target="wasm-gc"))
+fn stat_error(message : String) -> IoError {
+  let missing = message.has_suffix(" (2)") ||
+    (os() == Windows && message.has_suffix(" (3)"))
+  IoError(if missing { NotFound } else { Other }, message)
+}
+
+///|
+/// The kind of the entry at `path`, without following symlinks.
+#cfg(any(platform="windows", target="wasm", target="wasm-gc"))
+pub fn lstat_kind(path : String) -> FileKind raise IoError {
+  check_path(path)
+  let kind = @fs.kind(path, follow_symlink=false) catch {
+    @fs.IOError(message) => raise stat_error(message)
+  }
+  match kind {
+    Regular => File
+    Directory => Dir
+    SymLink => Symlink
+    _ => Other
+  }
+}
+
+///|
+/// Compare device and file identifiers after following symlinks.
+#cfg(any(platform="windows", target="wasm", target="wasm-gc"))
+pub fn is_same_file(path1 : String, path2 : String) -> Bool raise IoError {
+  check_path(path1)
+  check_path(path2)
+  let ids = (@fs.identity(path1), @fs.identity(path2)) catch {
+    @fs.IOError(message) => raise stat_error(message)
+  }
+  guard ids is (Some(first), Some(second)) else {
+    raise IoError(Unsupported, "file identity unavailable")
+  }
+  first == second
+}
+
+///|
 /// An entry of a directory (`fs::DirEntry`): its name and, if the listing of
 /// the directory told it, its kind (`DirEntry::file_type`, which does not
 /// follow symlinks and asks the system only if the listing did not tell: ask
@@ -61,6 +103,14 @@ pub(all) enum FileKind {
 pub(all) struct DirEntry {
   name : String
   kind : FileKind?
+}
+
+///|
+/// Like Rust's file system APIs, reject paths with embedded NULs.
+fn check_path(path : String) -> Unit raise IoError {
+  if path.contains_char('\u{0}') {
+    raise IoError(InvalidInput, "file name contained an unexpected NUL byte")
+  }
 }
 
 ///|

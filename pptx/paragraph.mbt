@@ -629,6 +629,7 @@ fn parted(
   par : Paragraph,
   equations : Array[EquationPlan?],
   sizes : Map[Int32, Double],
+  map_fit : PageFit?,
 ) -> Array[Paragraph] {
   let lines = unit.lines
   guard par.role == Body &&
@@ -708,6 +709,7 @@ fn parted(
       { ..unit, items, lines, whole: Some(whole), },
       equations,
       sizes,
+      map_fit,
     )
     tracked = paragraph.tracked
     // Typst broke the line ending a part but the last.
@@ -957,6 +959,7 @@ fn analyse(
   unit : TextUnit,
   equations : Array[EquationPlan?],
   sizes : Map[Int32, Double],
+  map_fit : PageFit?,
 ) -> Paragraph {
   let lines = unit.lines
   let n = lines.length()
@@ -1643,6 +1646,13 @@ fn analyse(
       marker: None,
       pieces,
       continues: false,
+      origins: Origin(
+        map_fit.map(fit => {
+          [
+            for item in unit.items if item.color.a > 0 => item.origin(fit)
+          ]
+        }),
+      ),
     },
     container: unit.container,
     role: unit.role,

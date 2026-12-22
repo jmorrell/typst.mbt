@@ -161,6 +161,7 @@ priv struct CompileArgs {
   input : Input
   output : Output?
   format : OutputFormat?
+  source_map : @sourcemap.Mode?
   world : WorldArgs
   pretty : Bool?
   pages : Array[@library.PageRange]?
@@ -563,6 +564,12 @@ fn compile_spec(path : String, about : String, watch : Bool) -> CommandSpec {
       short='f',
       possible=["pdf", "png", "svg", "pptx", "html", "bundle"],
       help="The format of the output file, inferred from the extension by default",
+    ),
+    opt(
+      "source-map",
+      "MODE",
+      possible=["embed", "sidecar"],
+      help=source_map_help,
     ),
     ..world_specs(),
     opt_optional(
@@ -1160,6 +1167,11 @@ fn compile_args(spec : CommandSpec, m : Matches) -> CompileArgs raise CliError {
     input,
     output,
     format,
+    source_map: match m.value("source-map") {
+      Some("embed") => Some(Embed)
+      Some("sidecar") => Some(Sidecar)
+      _ => None
+    },
     world: world_args(m),
     pretty: match m.value("pretty") {
       Some(v) => Some(parse_bool(v, "pretty"))

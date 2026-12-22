@@ -7,8 +7,11 @@ fn convert(
   anchors : Array[(@library.Location, String)],
   link_resolver : @library.LateLinkResolver?,
   warnings : Array[@library.SourceDiagnostic],
+  collector? : @mapping.Collector,
 ) -> Result[Bytes, Array[@library.SourceDiagnostic]] {
-  convert_impl(typst_document, options, anchors, link_resolver, warnings) catch {
+  convert_impl(
+    typst_document, options, anchors, link_resolver, warnings, collector,
+  ) catch {
     @library.SourceError(diags) => Err(diags)
   }
 }
@@ -20,6 +23,7 @@ fn convert_impl(
   anchors : Array[(@library.Location, String)],
   link_resolver : @library.LateLinkResolver?,
   warnings : Array[@library.SourceDiagnostic],
+  collector : @mapping.Collector?,
 ) -> Result[Bytes, Array[@library.SourceDiagnostic]] raise @library.SourceError {
   let options = options.resolve(
     PdfFormatOptions::get(typst_document.options()),
@@ -53,8 +57,8 @@ fn convert_impl(
     typst_document, options, link_resolver, named_destinations, page_index_converter,
     tags, fonts_backward,
   )
-  convert_pages(gc, document)
-  attach_files(gc, document)
+  convert_pages(gc, document, collector)
+  attach_files(gc, document, collector)
   let (doc_lang, tree) = tags_resolve(gc)
   document.set_outline(build_outline(gc))
   document.set_metadata(build_metadata(gc, doc_lang))
@@ -66,6 +70,7 @@ fn convert_impl(
 fn convert_pages(
   gc : GlobalContext,
   document : @export.Document,
+  collector : @mapping.Collector?,
 ) -> Unit raise @library.SourceError {
   for i, typst_page in gc.document.pages() {
     if gc.page_index_converter.pdf_page_index(i) is None {
@@ -126,6 +131,13 @@ fn convert_pages(
     let fc = FrameContext::new(
       page_idx,
       typst_page.frame.size().add_size(bleed.sum_by_axis()),
+      mapping?=collector.map(map => PageMap::{
+        page: map.begin_page(
+          settings.surface_size.width,
+          settings.surface_size.height,
+        ),
+        clips: @mapping.Clips::new(),
+      }),
     )
     tags_page(gc, surface, () => {
       handle_frame(
@@ -205,6 +217,7 @@ priv struct FrameContext {
   /// The logical page index. This might be `None` if the page isn't
   /// exported, or if the context has been built to convert a pattern.
   page_idx : Int32?
+  mut mapping : PageMap?
   states : Array[State]
   /// The states that were popped, for [FrameContext::push] to use again
   /// (not upstream: every item of a frame pushes a state and pops it, and
@@ -218,8 +231,15 @@ priv struct FrameContext {
 fn FrameContext::new(
   page_idx : Int32?,
   size : @library.Axes[@library.Abs],
+  mapping? : PageMap,
 ) -> FrameContext {
-  { page_idx, states: [State::new(size)], spare: [], link_annotations: [], }
+  {
+    page_idx,
+    mapping,
+    states: [State::new(size)],
+    spare: [],
+    link_annotations: [],
+  }
 }
 
 ///|
@@ -406,8 +426,15 @@ fn handle_frame(
       Group(g) => handle_group(fc, g, surface, gc)
       Text(t) => handle_text(fc, t, surface, gc)
       Shape(s, span) => handle_shape(fc, s, surface, gc, span, Auto)
-      Image(image, size, span) =>
+      Image(image, size, span) => {
         handle_image(gc, fc, image, size, surface, span)
+        if fc.mapping is Some(map) &&
+          to_export_size(size) is Some(_) &&
+          visible_image(image) {
+          let rect = @library.Rect::from_pos_size(@library.Point::zero(), size)
+          map.page.add_rect(span, rect, fc.state().transform, map.clips)
+        }
+      }
       Link(dest, size) => handle_link(fc, gc, dest, size)
       Tag(Start(_, flags)) =>
         if flags.tagged {
@@ -435,20 +462,18 @@ fn handle_group(
   fc.push()
   fc.state().pre_concat(group.transform)
   tags_group(gc, fc, surface, group.parent, () => {
-    let clip_path = match group.clip {
-      Some(p) => {
-        let builder = @export.PathBuilder::new()
-        convert_path(p, builder)
-        match builder.finish() {
-          Some(path) =>
-            Some(path.transform(to_export_transform(fc.state().transform)))
-          None => None
-        }
-      }
-      None => None
-    }
+    let clip_path = group.clip
+      .bind(p => convert_geometry(Curve(p)))
+      .map(path => path.transform(to_export_transform(fc.state().transform)))
+    let mapping = fc.mapping
     if clip_path is Some(clip_path) {
       surface.push_clip_path(clip_path, NonZero)
+      if mapping is Some(map) {
+        fc.mapping = map_path(clip_path).map(path => {
+          ..map,
+          clips: map.clips.intersect(path),
+        })
+      }
     }
     handle_frame(
       fc,
@@ -459,6 +484,7 @@ fn handle_group(
       gc,
     )
     if clip_path is Some(_) {
+      fc.mapping = mapping
       surface.pop()
     }
   })
@@ -701,8 +727,14 @@ fn convert_validation_error(
         ])
       }
     }
+    // Only the exporter-generated source map has no attachment location.
+    EmbeddedFile(Existence, None) =>
+      diag(
+        gc.options.format.standard.span,
+        "\{prefix} cannot embed a source map in this PDF standard",
+        ["use `--source-map sidecar` to write the source map separately"],
+      )
     EmbeddedFile(e, s) => {
-      // We always set the span for attached files, so it cannot be detached.
       let span = to_span(s)
       match e {
         Existence =>
