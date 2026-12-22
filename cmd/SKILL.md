@@ -21,11 +21,16 @@ moonx moonbitlang/typst/cmd -- compile deck.typ deck.pptx
 moonx moonbitlang/typst/cmd -- compile deck.typ deck.pdf
 ```
 
-For a PDF or PPTX preview with source navigation, use `compile --root <workspace>
---source-map embed <input> <output>`. This shares relative file paths and
-source digests, not source text. Use `--source-map sidecar` instead if the
-PDF profile forbids attachments or the map should stay separate. Keep
+For source navigation in a PDF or PPTX, pass `--source-map embed` to `compile`
+or `watch`. Set `--root` to the workspace directory. Maps share project-relative
+paths and source digests, not source text. If the PDF profile forbids attachments
+or the map should stay separate, use `--source-map sidecar` and keep
 `<output>.sourcemap.json` alongside the unchanged output file.
+
+```sh
+moonx moonbitlang/typst/cmd -- compile --root . --source-map embed main.typ main.pdf
+moonx moonbitlang/typst/cmd -- watch --root . --source-map sidecar deck.typ deck.pptx
+```
 
 ## Limits not explained by the upstream help
 
@@ -36,5 +41,4 @@ PDF profile forbids attachments or the map should stay separate. Keep
 - HTML watching requires `--no-serve`; the built-in HTTP server is unavailable.
 - `moonx` runs this CLI on Wasm, where stdout supports text only. Write PDF,
   PNG and PPTX output to files.
-- On Wasm, the local time zone is UTC, and file watching cannot detect
-  replacement of a symlink's target.
+- On Wasm, the local time zone is UTC.

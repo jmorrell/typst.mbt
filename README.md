@@ -60,8 +60,7 @@ not supported; `--jobs` is accepted for compatibility and has no effect
 (Libertinus Serif,
 New Computer Modern, DejaVu Sans Mono). Font discovery uses `async/fs` on
 both backends, reading only the relevant tables of large fonts. On wasm,
-the synchronous platform layer cannot detect symlinks, the local time zone
-is UTC and only text can be written to stdout.
+the local time zone is UTC and only text can be written to stdout.
 
 [examples/pptx](examples/pptx) has slide decks that use real packages, to
 show what the PPTX export gives PowerPoint.
@@ -84,9 +83,8 @@ on the CLI's async event loop, which also runs font discovery. On macOS a watche
 limit, the wasm build runs with the limit of the shell (`ulimit -n`). On
 Linux every directory with watched files takes an inotify instance
 (`fs.inotify.max_user_instances`). The directory of a watched file must be
-readable. The wasm build cannot tell a symbolic link: it does not notice
-when the file that a link points to is replaced (written in place, it
-does).
+readable. Both backends watch a symbolic link and its target. On Linux,
+changing where the link points may go unnoticed until the next compilation.
 
 ## Documents as MoonBit code (experimental)
 

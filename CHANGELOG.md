@@ -10,6 +10,23 @@ the module (`library` is `moonbitlang/typst/library`).
 
 Nothing yet.
 
+## 0.1.19
+
+Since 0.1.18 (commit c895d33).
+
+### Added
+
+- `compile` and `watch` accept `--source-map embed` or `--source-map sidecar`
+  for PDF and PPTX. Viewers can navigate between a reopened document and its
+  source without a running compiler. Maps include project-relative paths and
+  source digests, not source text. See [document source maps](docs/sourcemap.md).
+- `sourcemap` builds and decodes maps without a compiler dependency.
+  `SourceMap::point` and `SourceMap::rectangle` find source regions on a page;
+  `SourceMap::reverse` finds regions for a UTF-8 byte range in a source file.
+- `sourcemap/export` provides `Request` and `Collector` for exporters.
+  `pdf` adds `pdf_with_source_map` and `pptx` adds `pptx_with_source_map`.
+  `doc` exposes both as methods on `CompileReport` for paged documents.
+
 ## 0.1.18
 
 Since 0.1.17 (commit 408df83).
