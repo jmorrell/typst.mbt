@@ -57,6 +57,7 @@ priv struct CompileConfig {
   /// Opens the output file with the default viewer or a specific program
   /// after compilation.
   open : String??
+  pdf_creator : @library.Smart[String?]
   /// A list of standards the PDF should conform to.
   pdf_standards : @library.PdfStandards?
   /// Whether to write PDF (accessibility) tags.
@@ -321,6 +322,7 @@ fn CompileConfig::new_impl(
     source_map,
     pretty: args.pretty,
     pages,
+    pdf_creator: args.pdf_creator,
     pdf_standards,
     tagged,
     creation_timestamp,
@@ -865,7 +867,7 @@ fn pdf_options_with(
 ) -> @pdf.PdfOptions {
   {
     ident: Auto,
-    creator: Auto,
+    creator: config.pdf_creator,
     timestamp,
     format: {
       pages: config.pages.map(p => Some(p)),

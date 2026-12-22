@@ -165,6 +165,7 @@ priv struct CompileArgs {
   world : WorldArgs
   pretty : Bool?
   pages : Array[@library.PageRange]?
+  pdf_creator : @library.Smart[String?]
   pdf_standard : Array[@library.PdfStandard]
   no_pdf_tags : Bool
   pdf_tagged : Bool?
@@ -588,6 +589,7 @@ fn compile_spec(path : String, about : String, watch : Bool) -> CommandSpec {
       multiple=true,
       help="Which pages to export. When unspecified, all pages are exported",
     ),
+    opt("pdf-creator", "NAME", empty=Pass, help=pdf_creator_help),
     opt(
       "pdf-standard",
       "PDF_STANDARD",
@@ -1178,6 +1180,11 @@ fn compile_args(spec : CommandSpec, m : Matches) -> CompileArgs raise CliError {
       None => None
     },
     pages,
+    pdf_creator: match m.value("pdf-creator") {
+      None => Auto
+      Some("") => Custom(None)
+      Some(name) => Custom(Some(name))
+    },
     pdf_standard,
     no_pdf_tags: m.flag("no-pdf-tags"),
     pdf_tagged: match m.value("pdf-tagged") {

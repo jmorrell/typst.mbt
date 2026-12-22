@@ -296,12 +296,20 @@ fn help_text(key : String, long : Bool) -> String? {
 let source_map_help : String = "Embed a PDF or PPTX source map or write <output>.sourcemap.json"
 
 ///|
+let pdf_creator_help : String = "Set the PDF /Creator field (pass an empty string to omit it)"
+
+///|
 /// Keep `help_gen.mbt` upstream's text and add this port's export options.
 fn port_help(text : String, long : Bool) -> String {
   let gap = if long { "\n" } else { "" }
-  text.replace_all(
+  text
+  .replace_all(
     old="[possible values: pdf, png, svg, html, bundle]",
     new="[possible values: pdf, png, svg, pptx, html, bundle]\n\{gap}      --source-map <MODE>\n          \{source_map_help}\n\{gap}          [possible values: embed, sidecar]",
+  )
+  .replace_all(
+    old="      --pdf-standard <PDF_STANDARD>",
+    new="      --pdf-creator <NAME>\n          \{pdf_creator_help}\n\{gap}      --pdf-standard <PDF_STANDARD>",
   )
 }
 
