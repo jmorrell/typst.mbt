@@ -84,7 +84,8 @@ limit, the wasm build runs with the limit of the shell (`ulimit -n`). On
 Linux every directory with watched files takes an inotify instance
 (`fs.inotify.max_user_instances`). The directory of a watched file must be
 readable. Both backends watch a symbolic link and its target. On Linux,
-changing where the link points may go unnoticed until the next compilation.
+changing where the link points may go unnoticed, and the watcher may
+continue watching the old target.
 
 ## Documents as MoonBit code (experimental)
 
