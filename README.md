@@ -56,36 +56,18 @@ data (`@local`, …) and cache directories; downloading packages from Typst
 Universe, `update`, `completions`, `--open`, `--timings` and the HTTP
 server of `watch` for HTML export (pass `--no-serve`) are
 not supported; `--jobs` is accepted for compatibility and has no effect
-(compilation is single-threaded). The embedded fonts are those of upstream
-(Libertinus Serif,
-New Computer Modern, DejaVu Sans Mono). Font discovery uses `async/fs` on
-both backends, reading only the relevant tables of large fonts. On wasm,
-the local time zone is UTC and only text can be written to stdout.
+(compilation is single-threaded).
+
+The embedded fonts are those of upstream (Libertinus Serif, New Computer Modern, DejaVu Sans Mono). Font discovery uses `async/fs` on both backends, reading only the relevant tables of large fonts. On wasm, the local time zone is UTC and only text can be written to stdout.
 
 [examples/pptx](examples/pptx) has slide decks that use real packages, to
 show what the PPTX export gives PowerPoint.
 
-For source navigation after reopening a PDF or PPTX, pass `--source-map embed`
-to `compile` or `watch`. Use `--source-map sidecar` to write a separate
-`<output>.sourcemap.json` instead. Both expose project-relative file names
-and source digests, not source text. See [document source maps](docs/sourcemap.md)
-for the wire format, library APIs and viewer queries.
+For source navigation after reopening a PDF or PPTX, pass `--source-map embed` to `compile` or `watch`. Use `--source-map sidecar` to write a separate `<output>.sourcemap.json` instead. Both expose project-relative file names and source digests, not source text. See [document source maps](docs/sourcemap.md) for the wire format, library APIs and viewer queries.
 
-`watch` recompiles when a file that the last compilation read changes
-(sources, imported and included files, data files, images, package files),
-is replaced, removed or created, like upstream's, and prints the same
-status. Like upstream, a recompilation reuses what the previous one
-computed where its inputs did not change (`docs/incremental-design.md`).
-It watches files through
-[`moonbitlang/core/async`](https://github.com/moonbitlang/core/tree/main/async),
-on the CLI's async event loop, which also runs font discovery. On macOS a watched file is an open file
-(kqueue): the native build raises its limit of open files to the hard
-limit, the wasm build runs with the limit of the shell (`ulimit -n`). On
-Linux every directory with watched files takes an inotify instance
-(`fs.inotify.max_user_instances`). The directory of a watched file must be
-readable. Both backends watch a symbolic link and its target. On Linux,
-changing where the link points may go unnoticed, and the watcher may
-continue watching the old target.
+`watch` recompiles when a file that the last compilation read changes (sources, imported and included files, data files, images, package files), is replaced, removed or created, like upstream's, and prints the same status. Like upstream, a recompilation reuses what the previous one computed where its inputs did not change (`docs/incremental-design.md`). It watches files through [`moonbitlang/core/async`](https://github.com/moonbitlang/core/tree/main/async), on the CLI's async event loop, which also runs font discovery.
+
+On macOS a watched file is an open file (kqueue): the native build raises its limit of open files to the hard limit, the wasm build runs with the limit of the shell (`ulimit -n`). On Linux every directory with watched files takes an inotify instance (`fs.inotify.max_user_instances`). The directory of a watched file must be readable. Both backends watch a symbolic link and its target. On Linux, changing where the link points may go unnoticed, and the watcher may continue watching the old target.
 
 ## Documents as MoonBit code (experimental)
 

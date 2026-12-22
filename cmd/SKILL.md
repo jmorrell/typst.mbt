@@ -21,11 +21,7 @@ moonx moonbitlang/typst/cmd -- compile deck.typ deck.pptx
 moonx moonbitlang/typst/cmd -- compile deck.typ deck.pdf
 ```
 
-For source navigation in a PDF or PPTX, pass `--source-map embed` to `compile`
-or `watch`. Set `--root` to the workspace directory. Maps share project-relative
-paths and source digests, not source text. If the PDF profile forbids attachments
-or the map should stay separate, use `--source-map sidecar` and keep
-`<output>.sourcemap.json` alongside the unchanged output file.
+For source navigation in a PDF or PPTX, pass `--source-map embed` to `compile` or `watch`. Set `--root` to the workspace directory. Maps share project-relative paths and source digests, not source text. If the PDF profile forbids attachments or the map should stay separate, use `--source-map sidecar` and keep `<output>.sourcemap.json` alongside the unchanged output file.
 
 ```sh
 moonx moonbitlang/typst/cmd -- compile --root . --source-map embed main.typ main.pdf
