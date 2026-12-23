@@ -244,8 +244,8 @@ let compilation_depth : Ref[Int32] = { val: 0, }
 /// stores are not emptied: `f` finds what earlier compilations left, if it
 /// is valid for its world, and what ends with a compilation ends when the
 /// outermost one does ([end_compilation_entries]).
-pub fn[T] with_layout_memo(
-  f : () -> T raise SourceError,
+pub async fn[T] with_layout_memo(
+  f : async () -> T raise SourceError,
 ) -> T raise SourceError {
   let outer = memo_generation.val
   memo_counter.val += 1
@@ -440,13 +440,13 @@ fn compilation_finds(bound : Int32) -> Bool {
 /// (no depth check, no `Route::contains`, in `f` or in a memoized call
 /// inside it): that is noticed, as for a closure call, and a result that
 /// asked is not kept. Then a result is found on every route, as upstream.
-fn[T, I : Eq] memoize(
+async fn[T, I : Eq] memoize(
   store : MemoStore[T, I],
   engine : Engine,
   key : MemoKey,
   input : I,
   copy : (T) -> T,
-  f : (Engine) -> T raise SourceError,
+  f : async (Engine) -> T raise SourceError,
   cacheable~ : (T) -> Bool = _ => true,
   // What the recording check calls the call (a function of the input, so
   // that passing it allocates nothing).
@@ -458,104 +458,158 @@ fn[T, I : Eq] memoize(
     return f(engine)
   }
   let compilation = key.compilation()
-  // The traced span is not one per compilation (an evaluated string runs
-  // without): a result computed there replays no traced values.
-  let key = match engine.traced.0 {
-    None => key.hash
-    Some(span) => {
-      let state = SipHasher128::new()
-      state.write_u128(key.hash)
-      state.write(span)
-      state.finish128()
-    }
-  }
-  let parent = engine.introspector.recorder
-  let introspector = engine.introspector.serial
+  let key = key.traced_hash(engine)
   if store.entries.get(key) is Some(entries) {
     for entry in entries {
-      if compilation_finds(entry.compilation) &&
-        entry.input == input &&
-        physical_equal(entry.library, engine.library) &&
-        (
-          entry.introspector == introspector ||
-          (!entry.reads.lossy && entry.reads.validate(engine.introspector))
-        ) &&
-        // Last: this makes the world reads that the scope has no answer
-        // for and notes them for the calls around this one.
-        world.validate(entry.world) {
-        // A hit makes the entry young (comemo: `lookup` stores age 0).
-        entry.age = 0
-        if parent is Some(parent) {
-          entry.reads.merge_into(parent)
-        }
-        if entry.sink is Some(kept) {
-          engine.sink.extend_from_kept(kept)
-        }
-        // The key holds the whole route: for a closure call around this
-        // one, the result is that of this depth only. (An entry that
-        // tracks its route asked nothing of it.)
-        if !tracks_route {
-          note_route_shift(0, 0)
-        }
-        return copy(entry.output)
+      if entry.matches(engine, input) && world.validate(entry.world) {
+        return entry.replay(engine, copy, tracks_route)
       }
     }
   }
-  let reads = IntrospectionRecorder::new()
-  let sink = Sink::new()
-  let inner = {
-    ..engine,
-    introspector: engine.introspector.track_with(reads),
-    sink,
-  }
-  let finish = () => {
-    if parent is Some(parent) {
-      reads.merge_into(parent)
-    }
-    engine.sink.extend_from_sink(sink)
-  }
-  let route_mark = if tracks_route { Some(RouteMark::begin()) } else { None }
-  let mark = world.reads_begin()
+  let call = MemoCall::begin(engine, tracks_route)
   let output = {
-    errdefer {
-      world.reads_abort(mark)
-      if route_mark is Some(route_mark) {
-        route_mark.end() |> ignore
-      }
-      finish()
-    }
-    f(inner)
+    errdefer call.abort_read(engine)
+    f(call.inner)
   }
-  let world_reads = world.reads_end(mark)
-  let asked_route = route_mark is Some(route_mark) && route_mark.end()
-  finish()
-  // A call that read a file that changes during the scope is not kept, nor
-  // one that asked a route its key does not hold.
-  if world_reads.is_volatile() || asked_route || !cacheable(output) {
+  guard call.finish(engine) is Some(world_reads) && cacheable(output) else {
     return output
   }
-  if memo_check_enabled() {
-    if !store.checked {
-      store.checked = true
-      register_memo_check_store(() => store.set_aside())
-    }
+  if store.should_check() {
     memo_check_reads(() => label(input), world, world_reads, () => {
-      let again = {
-        ..engine,
-        introspector: engine.introspector.track_with(
-          IntrospectionRecorder::new(),
-        ),
-        sink: Sink::new(),
-      }
-      f(again) |> ignore
+      f(memo_inner(engine, IntrospectionRecorder::new())) |> ignore
     })
   }
+  store.keep(key, compilation, input, call, world_reads, output, copy)
+  output
+}
+
+///|
+/// The traced span is not one per compilation (an evaluated string runs
+/// without): a result computed there replays no traced values.
+fn MemoKey::traced_hash(self : MemoKey, engine : Engine) -> U128 {
+  guard engine.traced.0 is Some(span) else { return self.hash }
+  let state = SipHasher128::new()
+  state.write_u128(self.hash)
+  state.write(span)
+  state.finish128()
+}
+
+///|
+/// World validation comes last: it records reads in enclosing calls.
+fn[T, I : Eq] MemoEntry::matches(
+  self : MemoEntry[T, I],
+  engine : Engine,
+  input : I,
+) -> Bool {
+  compilation_finds(self.compilation) &&
+  self.input == input &&
+  physical_equal(self.library, engine.library) &&
+  (
+    self.introspector == engine.introspector.serial ||
+    (!self.reads.lossy && self.reads.validate(engine.introspector))
+  )
+}
+
+///|
+fn[T, I] MemoEntry::replay(
+  self : MemoEntry[T, I],
+  engine : Engine,
+  copy : (T) -> T,
+  tracks_route : Bool,
+) -> T {
+  self.age = 0
+  if engine.introspector.recorder is Some(parent) {
+    self.reads.merge_into(parent)
+  }
+  if self.sink is Some(kept) {
+    engine.sink.extend_from_kept(kept)
+  }
+  // The key holds the whole route unless the entry tracked its route.
+  if !tracks_route {
+    note_route_shift(0, 0)
+  }
+  copy(self.output)
+}
+
+///|
+priv struct MemoCall {
+  inner : Engine
+  reads : IntrospectionRecorder
+  route : RouteMark?
+  mark : WorldReadsMark
+}
+
+///|
+fn memo_inner(engine : Engine, reads : IntrospectionRecorder) -> Engine {
+  {
+    ..engine,
+    introspector: engine.introspector.track_with(reads),
+    sink: Sink::new(),
+  }
+}
+
+///|
+fn MemoCall::begin(engine : Engine, tracks_route : Bool) -> MemoCall {
+  let reads = IntrospectionRecorder::new()
+  let inner = memo_inner(engine, reads)
+  let route = if tracks_route { Some(RouteMark::begin()) } else { None }
+  { inner, reads, route, mark: engine.world.reads_begin(), }
+}
+
+///|
+fn MemoCall::merge(self : MemoCall, engine : Engine) -> Bool {
+  let asked_route = self.route is Some(route) && route.end()
+  if engine.introspector.recorder is Some(parent) {
+    self.reads.merge_into(parent)
+  }
+  engine.sink.extend_from_sink(self.inner.sink)
+  asked_route
+}
+
+///|
+fn MemoCall::abort_read(self : MemoCall, engine : Engine) -> Unit {
+  engine.world.reads_abort(self.mark)
+  self.merge(engine) |> ignore
+}
+
+///|
+fn MemoCall::finish(self : MemoCall, engine : Engine) -> WorldReads? {
+  let reads = engine.world.reads_end(self.mark)
+  if self.merge(engine) || reads.is_volatile() {
+    None
+  } else {
+    Some(reads)
+  }
+}
+
+///|
+fn[T, I] MemoStore::should_check(self : MemoStore[T, I]) -> Bool {
+  guard memo_check_enabled() else { return false }
+  if !self.checked {
+    self.checked = true
+    register_memo_check_store(() => self.set_aside())
+  }
+  true
+}
+
+///|
+fn[T, I] MemoStore::keep(
+  store : MemoStore[T, I],
+  key : U128,
+  compilation : Int32,
+  input : I,
+  call : MemoCall,
+  world_reads : WorldReads,
+  output : T,
+  copy : (T) -> T,
+) -> Unit {
+  let sink = call.inner.sink
   let entry = {
     input,
-    library: engine.library,
+    library: call.inner.library,
     world: world_reads,
-    introspector,
-    reads,
+    introspector: call.inner.introspector.serial,
+    reads: call.reads,
     sink: if sink.is_empty() {
       None
     } else {
@@ -593,7 +647,6 @@ fn[T, I : Eq] memoize(
     }
     None => store.entries[key] = [entry]
   }
-  output
 }
 
 ///|
@@ -650,7 +703,9 @@ fn RouteMark::end(self : RouteMark) -> Bool {
 /// question to the route of the memoized calls around `f`, which binds a
 /// closure call to its depth and keeps an entry that tracks its route from
 /// being stored ([memoize], `tracks_route`).
-fn[T] with_own_route(f : () -> T raise SourceError) -> T raise SourceError {
+async fn[T] with_own_route(
+  f : async () -> T raise SourceError,
+) -> T raise SourceError {
   let lo = route_shift_lo.val
   let hi = route_shift_hi.val
   let scopes = route_shift_scopes.val
@@ -1078,13 +1133,13 @@ let layout_store : MemoStore[Array[Frame], LayoutInput] = MemoStore::new()
 /// content) producing frames, keyed by `key` (which must fingerprint every
 /// argument of the call except the engine; see the module docs). `f` must
 /// use the engine it is given.
-pub fn memoized_layout(
+pub async fn memoized_layout(
   engine : Engine,
   key : MemoKey,
   content : Content,
   styles : StyleChain,
   extra : Content?,
-  f : (Engine) -> Fragment raise SourceError,
+  f : async (Engine) -> Fragment raise SourceError,
 ) -> Fragment raise SourceError {
   let frames = memoize(
     layout_store,
@@ -1365,7 +1420,7 @@ fn ClosureStore::end_compilation(self : ClosureStore) -> Unit {
 /// is computed and then answers what the first run was answered, as an
 /// import of the second run gives the module of the first
 /// (`EvalMemos::original` in `eval/import.mbt`).
-fn ClosureStore::original(
+async fn ClosureStore::original(
   self : ClosureStore,
   base : U128,
   func : Func,
@@ -1374,7 +1429,7 @@ fn ClosureStore::original(
   args : Args,
   depth : Int32,
   collecting : Bool,
-) -> Value? {
+) -> Value? noraise {
   guard self.aside is Some((asked, entries)) else { return None }
   guard asked.get(base) is Some(known) else { return None }
   let flags = fingerprint_flags.val
@@ -1692,14 +1747,14 @@ fn write_asked_context(
 /// Whether the cached call may be reused for this one (the fingerprints of
 /// the function, the arguments and the asked parts of the context are
 /// equal). `shift` is how much deeper the route is now.
-fn ClosureEntry::matches(
+async fn ClosureEntry::matches(
   self : ClosureEntry,
   func : Func,
   engine : Engine,
   context : Context,
   args : Args,
   shift : Int32,
-) -> Bool {
+) -> Bool noraise {
   guard self.shift_lo <= shift &&
     shift <= self.shift_hi &&
     self.func.span == func.span &&
@@ -1747,13 +1802,13 @@ fn ClosureEntry::matches(
 ///|
 /// Memoize the closure call `f(func, closure, engine, context, args)` (see
 /// above). `f` must use the engine it is given.
-pub fn memoized_closure(
+pub async fn memoized_closure(
   func : Func,
   closure : Closure,
   engine : Engine,
   context : Context,
   args : Args,
-  f : (Func, Closure, Engine, Context, Args) -> Value raise SourceError,
+  f : async (Func, Closure, Engine, Context, Args) -> Value raise SourceError,
 ) -> Value raise SourceError {
   let world = engine.world
   if memo_generation.val == 0 || !world.in_scope() {

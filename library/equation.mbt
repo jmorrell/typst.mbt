@@ -4,7 +4,7 @@
 
 ///|
 /// Upstream `Synthesize for Packed<EquationElem>`.
-fn equation_elem_synthesize(
+async fn equation_elem_synthesize(
   engine : Engine,
   content : Content,
   styles : StyleChain,

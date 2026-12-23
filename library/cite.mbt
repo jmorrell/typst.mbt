@@ -114,7 +114,7 @@ fn cite_elem_style_default() -> Value {
 
 ///|
 /// `#[parse]` of `CiteElem::style`.
-fn cite_elem_style_parse(
+async fn cite_elem_style_parse(
   engine : Engine,
   args : Args,
   _locals : ParseLocals,
@@ -132,7 +132,7 @@ fn cite_elem_style_parse(
 
 ///|
 /// Realizes the citation group (upstream `Packed<CiteGroup>::realize`).
-pub fn CiteGroup::realize(
+pub async fn CiteGroup::realize(
   self : CiteGroup,
   engine : Engine,
 ) -> Content raise SourceError {

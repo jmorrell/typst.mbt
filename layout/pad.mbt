@@ -2,7 +2,7 @@
 
 ///|
 /// Layout the padded content.
-pub fn layout_pad(
+pub async fn layout_pad(
   elem : @library.PadElem,
   engine : @library.Engine,
   locator : @library.Locator,

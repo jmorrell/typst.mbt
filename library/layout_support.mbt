@@ -320,7 +320,7 @@ pub fn ManualPageCounter::logical(self : ManualPageCounter) -> Int64 {
 
 ///|
 /// Advance past a page.
-pub fn ManualPageCounter::visit(
+pub async fn ManualPageCounter::visit(
   self : ManualPageCounter,
   engine : Engine,
   page : Frame,
@@ -353,7 +353,7 @@ pub fn ManualPageCounter::step(self : ManualPageCounter) -> Unit {
 ///|
 /// The alternative text of a link destination (upstream
 /// `Destination::alt_text`).
-pub fn Destination::alt_text(
+pub async fn Destination::alt_text(
   self : Destination,
   engine : Engine,
   styles : StyleChain,
@@ -430,7 +430,7 @@ pub fn Destination::alt_text(
 ///|
 /// The page number of this entry's element, formatted with the numbering
 /// set for the referenced page (upstream `OutlineEntry::page`).
-pub fn OutlineEntry::page(
+pub async fn OutlineEntry::page(
   self : OutlineEntry,
   engine : Engine,
   context : Context,
@@ -443,7 +443,7 @@ pub fn OutlineEntry::page(
 /// A helper function for producing an indented entry layout: Lays out a
 /// prefix and the rest of the entry in an indent-aware way (upstream
 /// `OutlineEntry::indented`).
-pub fn OutlineEntry::indented(
+pub async fn OutlineEntry::indented(
   self : OutlineEntry,
   engine : Engine,
   context : Context,

@@ -298,7 +298,7 @@ pub fn Decimal::neg(self : Decimal) -> Decimal {
 
 ///|
 /// Converts a value to a `decimal` (upstream `Decimal::construct`).
-fn impl_decimal_construct(
+async fn impl_decimal_construct(
   engine : Engine,
   value_ : @syntax.Spanned[ToDecimal],
 ) -> Decimal raise SourceError {
@@ -326,7 +326,10 @@ fn impl_decimal_construct(
 
 ///|
 /// Emits a warning when a decimal is constructed from a float literal.
-fn warn_on_float_literal(engine : Engine, span : @syntax.Span) -> Unit {
+async fn warn_on_float_literal(
+  engine : Engine,
+  span : @syntax.Span,
+) -> Unit noraise {
   guard span.id() is Some(id) else { return }
   let source = engine.world.source(id) catch { _ => return }
   guard source.find(span) is Some(node) else { return }

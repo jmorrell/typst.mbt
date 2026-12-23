@@ -94,12 +94,12 @@ pub(open) trait World {
   /// Get the file id of the main source file.
   fn main(Self) -> @syntax.FileId
   /// Try to access the specified file location as a source file.
-  fn source(Self, @syntax.FileId) -> @syntax.Source raise FileError
+  async fn source(Self, @syntax.FileId) -> @syntax.Source raise FileError
   /// Try to access the specified file.
   ///
   /// For file locations for which [`source`](Self::source) succeeds, this
   /// should also succeed.
-  fn file(Self, @syntax.FileId) -> Bytes raise FileError
+  async fn file(Self, @syntax.FileId) -> Bytes raise FileError
   /// Metadata about all known fonts.
   fn book(Self) -> FontBook = _
   /// Try to access the font with the given index in the font book.
@@ -127,10 +127,10 @@ impl World with fn font(_, _) {
 
 ///|
 /// Map a span to a byte range in its file (upstream `WorldExt::range`).
-pub fn world_range(
+pub async fn world_range(
   world : TrackedWorld,
   span : @syntax.DiagSpan,
-) -> (Int32, Int32)? {
+) -> (Int32, Int32)? noraise {
   match span.get() {
     Detached => None
     Number(id~, num~, sub_range~) =>
@@ -189,11 +189,11 @@ pub fn Engine::routines(self : Engine) -> Routines {
 /// Handles a result without immediately terminating execution. Instead, it
 /// produces a delayed error that is only promoted to a fatal one if it
 /// remains by the end of the introspection loop.
-pub fn[T] Engine::delay(
+pub async fn[T] Engine::delay(
   self : Engine,
-  f : () -> T raise SourceError,
+  f : async () -> T raise SourceError,
   default : T,
-) -> T {
+) -> T noraise {
   f() catch {
     SourceError(errors) => {
       self.sink.delayed_errors(errors)
@@ -214,6 +214,16 @@ pub fn[T : Fingerprint] Engine::introspect(
 ) -> T {
   let output = (introspection.introspect)(self, self.introspector)
   self.sink.introspection(Introspection::new(introspection))
+  output
+}
+
+///|
+async fn[T : Fingerprint] Engine::introspect_async(
+  self : Engine,
+  introspection : AsyncIntrospect[T],
+) -> T noraise {
+  let output = (introspection.introspect)(self, self.introspector)
+  self.sink.introspection(Introspection::from_async(introspection))
   output
 }
 

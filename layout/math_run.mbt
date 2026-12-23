@@ -15,7 +15,7 @@ let tight_leading : @library.Em = @library.Em::new(0.25)
 
 ///|
 /// Layout a [`MultilineItem`] into a [`MathRunFrameBuilder`].
-fn layout_multiline(
+async fn layout_multiline(
   item : @library.MultilineItem,
   ctx : MathContext,
   styles : @library.StyleChain,
@@ -59,7 +59,7 @@ fn run_width(run : Array[MathFragment]) -> @library.Abs {
 
 ///|
 /// Layout an [`AlignedRow`].
-fn layout_aligned_row(
+async fn layout_aligned_row(
   row : @library.AlignedRow,
   ctx : MathContext,
   styles : @library.StyleChain,

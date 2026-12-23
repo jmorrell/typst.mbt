@@ -6,6 +6,7 @@
 // parser/converter.rs:35; written :388, :494, filter.rs:833).
 #warnings("-unused_field")
 priv struct State {
+  resolve_string : async (String, Options) -> ImageKind? noraise
   parent_clip_path : SvgNode?
   parent_markers : Array[SvgNode]
   /// Stores the resolved fill and stroke of a use node
@@ -283,7 +284,11 @@ fn @svgtypes.Color::split_alpha(self : @svgtypes.Color) -> (Color, Opacity) {
 ///
 /// - If `Document` doesn't have an SVG node - returns an empty tree.
 /// - If `Document` doesn't have a valid size - returns `Error::InvalidSize`.
-fn convert_doc(svg_doc : Document, opt : Options) -> Tree raise UsvgError {
+async fn convert_doc(
+  svg_doc : Document,
+  opt : Options,
+  resolve_string : async (String, Options) -> ImageKind? noraise,
+) -> Tree raise UsvgError {
   let svg = svg_doc.root_element()
   let (size, restore_viewbox) = resolve_svg_size(svg, opt)
   guard size is Some(size) else { raise InvalidSize }
@@ -326,6 +331,7 @@ fn convert_doc(svg_doc : Document, opt : Options) -> Tree raise UsvgError {
     parent_markers: [],
     fe_image_link: false,
     view_box: view_box.rect,
+    resolve_string,
     use_size: (None, None),
     opt,
   }
@@ -419,6 +425,9 @@ fn resolve_svg_size(svg : SvgNode, opt : Options) -> (Size?, Bool) {
     context_element: None,
     parent_markers: [],
     fe_image_link: false,
+    resolve_string: (href, opts) => {
+      (opt.image_href_resolver.resolve_string)(href, opts)
+    },
     view_box: NonZeroRect::from_xywh(0.0, 0.0, 100.0, 100.0).unwrap(),
     use_size: (None, None),
     opt,
@@ -483,24 +492,24 @@ fn calculate_svg_bbox(tree : Tree) -> Unit {
 }
 
 ///|
-fn convert_children(
+async fn convert_children(
   parent_node : SvgNode,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   for node in parent_node.children() {
     convert_element(node, state, cache, parent)
   }
 }
 
 ///|
-fn convert_element(
+async fn convert_element(
   node : SvgNode,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   let tag_name = match node.tag_name() {
     Some(v) => v
     None => return
@@ -528,13 +537,13 @@ fn convert_element(
 }
 
 ///|
-fn convert_element_impl(
+async fn convert_element_impl(
   tag_name : EId,
   node : SvgNode,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   match tag_name {
     EId::Rect
     | EId::Circle
@@ -565,12 +574,12 @@ fn convert_element_impl(
 //
 // `line` doesn't impact rendering because stroke is always disabled
 // for `clipPath` children.
-fn convert_clip_path_elements(
+async fn convert_clip_path_elements(
   clip_node : SvgNode,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   for node in clip_node.children() {
     let tag_name = match node.tag_name() {
       Some(v) => v
@@ -596,13 +605,13 @@ fn convert_clip_path_elements(
 }
 
 ///|
-fn convert_clip_path_elements_impl(
+async fn convert_clip_path_elements_impl(
   tag_name : EId,
   node : SvgNode,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   match tag_name {
     EId::Rect
     | EId::Circle
@@ -646,14 +655,14 @@ impl FromValue for Isolation with fn parse(_, _, value) {
 
 ///|
 // TODO: explain
-fn convert_group(
+async fn convert_group(
   node : SvgNode,
   state : State,
   force : Bool,
   cache : Cache,
   parent : Group,
-  collect_children : (Cache, Group) -> Unit,
-) -> Group? {
+  collect_children : async (Cache, Group) -> Unit noraise,
+) -> Group? noraise {
   // A `clipPath` child cannot have an opacity.
   let opacity = if state.parent_clip_path is None {
     node.attribute(AId::Opacity).unwrap_or(Opacity::one())
@@ -765,13 +774,13 @@ fn convert_group(
 }
 
 ///|
-fn convert_path(
+async fn convert_path(
   node : SvgNode,
   tiny_skia_path : TinyPath,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   if tiny_skia_path.len() < 2 {
     return
   }

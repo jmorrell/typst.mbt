@@ -1,7 +1,7 @@
 // Port of `typst-pdf/src/shape.rs`.
 
 ///|
-fn handle_shape(
+async fn handle_shape(
   fc : FrameContext,
   shape : @library.Shape,
   surface : @export.Surface,

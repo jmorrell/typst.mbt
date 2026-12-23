@@ -22,12 +22,12 @@ let instances : Int32 = max_iters + 1
 ///
 /// `introspectors` must hold `max_iters + 1` introspectors: the empty one,
 /// followed by those of the documents built in each iteration.
-pub fn analyze(
+pub async fn analyze(
   world : TrackedWorld,
   library : Library,
   introspectors : Array[Introspector],
   introspections : ArrayView[Introspection],
-) -> Array[SourceDiagnostic] {
+) -> Array[SourceDiagnostic] noraise {
   guard introspectors.length() == instances else {
     abort("analyze requires \{instances} introspectors")
   }
@@ -112,13 +112,38 @@ pub fn[T] Introspect::new(
 pub struct Introspection {
   /// Computes the history of the introspection over the given introspectors
   /// and produces a diagnostic if it did not converge.
-  priv diagnose : (TrackedWorld, Library, Array[Introspector]) -> SourceDiagnostic?
+  priv diagnose : async (TrackedWorld, Library, Array[Introspector]) -> SourceDiagnostic? noraise
 }
 
 ///|
 /// Type erase a strongly-typed introspection.
 pub fn[T : Fingerprint] Introspection::new(
   inner : Introspect[T],
+) -> Introspection {
+  Introspection::from_async({
+    introspect: (engine, inspector) => (inner.introspect)(engine, inspector),
+    diagnose: inner.diagnose,
+  })
+}
+
+///|
+/// Counter and state updates can evaluate user code, unlike plain queries.
+priv struct AsyncIntrospect[T] {
+  introspect : async (Engine, Introspector) -> T noraise
+  diagnose : (History[T]) -> SourceDiagnostic
+}
+
+///|
+fn[T] AsyncIntrospect::new(
+  introspect : async (Engine, Introspector) -> T noraise,
+  diagnose : (History[T]) -> SourceDiagnostic,
+) -> AsyncIntrospect[T] {
+  { introspect, diagnose, }
+}
+
+///|
+fn[T : Fingerprint] Introspection::from_async(
+  inner : AsyncIntrospect[T],
 ) -> Introspection {
   {
     diagnose: (world, library, introspectors) => {
@@ -154,25 +179,25 @@ pub fn[T] History::from_entries(
 
 ///|
 /// Computes the value for each introspector with an ad-hoc engine.
-fn[T] History::compute(
+async fn[T] History::compute(
   world : TrackedWorld,
   library : Library,
   introspectors : Array[Introspector],
-  f : (Engine, Introspector) -> T,
-) -> History[T] {
-  {
-    entries: introspectors.map(introspector => {
-      let engine : Engine = {
-        library,
-        world,
-        introspector,
-        traced: Traced::new(),
-        sink: Sink::new(),
-        route: Route::root(),
-      }
-      (introspector, f(engine, introspector))
-    }),
+  f : async (Engine, Introspector) -> T noraise,
+) -> History[T] noraise {
+  let entries = []
+  for introspector in introspectors {
+    let engine : Engine = {
+      library,
+      world,
+      introspector,
+      traced: Traced::new(),
+      sink: Sink::new(),
+      route: Route::root(),
+    }
+    entries.push((introspector, f(engine, introspector)))
   }
+  { entries, }
 }
 
 ///|

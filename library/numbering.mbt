@@ -6,7 +6,7 @@
 /// A numbering defines how a sequence of numbers should be displayed as
 /// content. It is defined either through a pattern string or an arbitrary
 /// function.
-fn impl_numbering(
+async fn impl_numbering(
   engine : Engine,
   context : Context,
   span : @syntax.Span,
@@ -28,7 +28,7 @@ pub(all) enum Numbering {
 
 ///|
 /// Apply the pattern to the given numbers.
-pub fn Numbering::apply(
+pub async fn Numbering::apply(
   self : Numbering,
   engine : Engine,
   context : Context,

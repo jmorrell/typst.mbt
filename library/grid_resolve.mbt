@@ -59,7 +59,7 @@ fn next_multiple_of(n : Int32, m : Int32) -> Int32 {
 
 ///|
 /// Convert a grid to a cell grid.
-pub fn grid_to_cellgrid(
+pub async fn grid_to_cellgrid(
   elem : GridElem,
   engine : Engine,
   styles : StyleChain,
@@ -123,7 +123,7 @@ pub fn grid_to_cellgrid(
 
 ///|
 /// Convert a table to a cell grid.
-pub fn table_to_cellgrid(
+pub async fn table_to_cellgrid(
   elem : TableElem,
   engine : Engine,
   styles : StyleChain,
@@ -1068,7 +1068,7 @@ pub fn CellGrid::has_repeated_headers(self : CellGrid) -> Bool {
 /// and adjust their fields accordingly.
 /// Cells must implement `default_cell` in order to fill positions in the
 /// grid which weren't explicitly specified by the user with empty cells.
-pub fn[T : ResolvableCell] resolve_cellgrid(
+pub async fn[T : ResolvableCell] resolve_cellgrid(
   tracks : Axes[Array[Sizing]],
   gutter : Axes[Array[Sizing]],
   children : Array[ResolvableGridChild[T]],
@@ -1205,7 +1205,7 @@ priv struct ResolveState {
 }
 
 ///|
-fn[T : ResolvableCell] CellGridResolver::resolve(
+async fn[T : ResolvableCell] CellGridResolver::resolve(
   self : CellGridResolver,
   children : Array[ResolvableGridChild[T]],
 ) -> CellGrid raise SourceError {
@@ -1278,7 +1278,7 @@ fn[T : ResolvableCell] CellGridResolver::resolve(
 /// appropriate positions in the resolved grid. This is mostly relevant for
 /// items without fixed positions, such that they must be placed after the
 /// previous one, perhaps skipping existing cells along the way.
-fn[T : ResolvableCell] CellGridResolver::resolve_grid_child(
+async fn[T : ResolvableCell] CellGridResolver::resolve_grid_child(
   self : CellGridResolver,
   columns : Int32,
   state : ResolveState,
@@ -1778,7 +1778,7 @@ fn[T : ResolvableCell] CellGridResolver::resolve_grid_child(
 ///
 ///    That is necessary, for example, to ensure even unspecified cells
 ///    can be affected by show rules and grid-wide styling.
-fn[T : ResolvableCell] CellGridResolver::fixup_cells(
+async fn[T : ResolvableCell] CellGridResolver::fixup_cells(
   self : CellGridResolver,
   resolved_cells : Array[Entry?],
   columns : Int32,
@@ -2021,7 +2021,7 @@ fn CellGridResolver::finalize_headers_and_footers(
 
 ///|
 /// Resolves the cell's fields based on grid-wide properties.
-fn[T : ResolvableCell] CellGridResolver::resolve_cell(
+async fn[T : ResolvableCell] CellGridResolver::resolve_cell(
   self : CellGridResolver,
   cell : T,
   x : Int32,

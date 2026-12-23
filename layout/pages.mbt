@@ -14,7 +14,7 @@
 /// resulting elements. In contrast to [layout_fragment], this does not take
 /// regions since the regions are defined by the page configuration in the
 /// content and style chain.
-pub fn layout_document(
+pub async fn layout_document(
   engine : @library.Engine,
   content : @library.Content,
   styles : @library.StyleChain,
@@ -60,7 +60,7 @@ pub fn document_memo_entries() -> Int32 {
 /// What an entry keeps is a copy of the document, and what the caller
 /// gets, computed or found, is a document whose frames are its own all
 /// the way down (`PagedDocument::kept`, `PagedDocument::owned`).
-fn layout_document_impl(
+async fn layout_document_impl(
   engine : @library.Engine,
   content : @library.Content,
   styles : @library.StyleChain,
@@ -96,7 +96,7 @@ fn layout_document_impl(
 
 ///|
 /// Layout content into a document, as part of a bundle compilation process.
-pub fn layout_document_for_bundle(
+pub async fn layout_document_for_bundle(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.Locator,
@@ -111,7 +111,7 @@ pub fn layout_document_for_bundle(
 ///
 /// As [layout_document_impl]; upstream tracks the locator besides, and
 /// the key has it resolved, as the keys of all layouts do.
-fn layout_document_for_bundle_impl(
+async fn layout_document_for_bundle_impl(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.Locator,
@@ -157,7 +157,7 @@ fn layout_document_for_bundle_impl(
 ///|
 /// The shared, unmemoized implementation of `layout_document` and
 /// `layout_document_for_bundle`.
-fn layout_document_common(
+async fn layout_document_common(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.Locator,
@@ -191,7 +191,7 @@ fn layout_document_common(
 
 ///|
 /// Layouts the document's pages.
-fn layout_pages(
+async fn layout_pages(
   engine : @library.Engine,
   children : Array[@library.Pair],
   locator : @library.SplitLocator,

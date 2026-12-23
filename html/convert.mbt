@@ -41,7 +41,7 @@ pub(all) enum Whitespace {
 
 ///|
 /// Converts realized content into HTML nodes.
-pub fn convert_to_nodes(
+pub async fn convert_to_nodes(
   engine : @library.Engine,
   locator : @library.SplitLocator,
   children : ArrayView[@library.Pair],
@@ -73,7 +73,7 @@ pub fn convert_to_nodes(
 
 ///|
 /// Converts one element into HTML node(s).
-fn handle(
+async fn handle(
   converter : Converter,
   child : @library.Content,
   styles : @library.StyleChain,
@@ -154,7 +154,7 @@ fn handle(
 
 ///|
 /// Handles an HTML element.
-fn handle_html_elem(
+async fn handle_html_elem(
   converter : Converter,
   elem : @library.HtmlElem,
   styles : @library.StyleChain,
@@ -340,7 +340,7 @@ fn handle_text(
 
 ///|
 /// Processes a box element.
-fn handle_box(
+async fn handle_box(
   converter : Converter,
   elem : @library.BoxElem,
   styles : @library.StyleChain,
@@ -397,7 +397,7 @@ fn make_inline_level(node : HtmlNode) -> Unit {
 
 ///|
 /// Processes a block element.
-fn handle_block(
+async fn handle_block(
   converter : Converter,
   elem : @library.BlockElem,
   styles : @library.StyleChain,

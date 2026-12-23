@@ -10,7 +10,7 @@
 /// - `tag`: The name of the element as a string.
 /// - `attrs`: A dictionary of the element's attributes as strings.
 /// - `children`: An array of the element's child nodes.
-fn impl_xml(
+async fn impl_xml(
   engine : Engine,
   source_ : @syntax.Spanned[DataSource],
 ) -> Value raise SourceError {

@@ -14,25 +14,19 @@ pub fn register(rules : @library.NativeRuleMap) -> Unit {
   rules.register(Html, direct_link_rule)
   rules.register(Html, divider_rule)
   rules.register(Html, title_rule)
-  rules.register(Html, heading_rule)
+  rules.register_async(Html, heading_rule)
   rules.register(Html, figure_rule)
-  rules.register(Html, figure_caption_rule)
+  rules.register_async(Html, figure_caption_rule)
   rules.register(Html, quote_rule)
-  rules.register(Html, footnote_rule)
+  rules.register_async(Html, footnote_rule)
   rules.register(Html, footnote_marker_rule)
   rules.register(Html, footnote_container_rule)
-  rules.register(Html, footnote_entry_rule)
-  rules.register(Html, (outline_rule : @library.ShowFn[@library.OutlineElem]))
-  rules.register(
-    Html,
-    (outline_entry_rule : @library.ShowFn[@library.OutlineEntry]),
-  )
-  rules.register(Html, (ref_rule : @library.ShowFn[@library.RefElem]))
-  rules.register(Html, (cite_group_rule : @library.ShowFn[@library.CiteGroup]))
-  rules.register(
-    Html,
-    (bibliography_rule : @library.ShowFn[@library.BibliographyElem]),
-  )
+  rules.register_async(Html, footnote_entry_rule)
+  rules.register(Html, outline_rule)
+  rules.register_async(Html, outline_entry_rule)
+  rules.register_async(Html, ref_rule)
+  rules.register_async(Html, cite_group_rule)
+  rules.register_async(Html, bibliography_rule)
   rules.register(Html, csl_light_rule)
   rules.register(Html, csl_indent_rule)
   rules.register(Html, (table_rule : @library.ShowFn[@library.TableElem]))
@@ -50,10 +44,10 @@ pub fn register(rules : @library.NativeRuleMap) -> Unit {
   rules.register(Html, raw_line_rule)
 
   // Visualize.
-  rules.register(Html, (image_rule : @library.ShowFn[@library.ImageElem]))
+  rules.register_async(Html, image_rule)
 
   // Math.
-  rules.register(Html, (equation_rule : @library.ShowFn[@library.EquationElem]))
+  rules.register_async(Html, equation_rule)
 
   // For the HTML target, `html.frame` is a primitive. In the laid-out target,
   // it should be a no-op so that nested frames don't break (things like `show
@@ -296,7 +290,7 @@ fn title_rule(
 }
 
 ///|
-fn heading_rule(
+async fn heading_rule(
   elem : @library.HeadingElem,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -366,7 +360,7 @@ fn figure_rule(
 }
 
 ///|
-fn figure_caption_rule(
+async fn figure_caption_rule(
   elem : @library.FigureCaption,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -417,7 +411,7 @@ fn quote_rule(
 }
 
 ///|
-fn footnote_rule(
+async fn footnote_rule(
   elem : @library.FootnoteElem,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -522,7 +516,7 @@ fn footnote_container_rule(
 }
 
 ///|
-fn footnote_entry_rule(
+async fn footnote_entry_rule(
   elem : @library.FootnoteEntry,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -597,7 +591,7 @@ fn outline_convert_node(
 }
 
 ///|
-fn outline_entry_rule(
+async fn outline_entry_rule(
   elem : @library.OutlineEntry,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -622,7 +616,7 @@ fn outline_entry_rule(
 }
 
 ///|
-fn ref_rule(
+async fn ref_rule(
   elem : @library.RefElem,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -631,7 +625,7 @@ fn ref_rule(
 }
 
 ///|
-fn cite_group_rule(
+async fn cite_group_rule(
   elem : @library.CiteGroup,
   engine : @library.Engine,
   _ : @library.StyleChain,
@@ -646,7 +640,7 @@ fn cite_group_rule(
 /// indent), but inline styles are not apprioriate because they couldn't be
 /// properly overridden. For those, we currently emit classes so that a user
 /// can style them with CSS, but do not emit any styles ourselves.
-fn bibliography_rule(
+async fn bibliography_rule(
   elem : @library.BibliographyElem,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -1068,7 +1062,7 @@ fn raw_line_rule(
 
 ///|
 // Also check `PATCHED_IMAGE_RULE` in `docs/src/main.rs` when editing this.
-fn image_rule(
+async fn image_rule(
   elem : @library.ImageElem,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -1132,7 +1126,7 @@ fn saturating_i64(v : Double) -> Int64 {
 }
 
 ///|
-fn equation_rule(
+async fn equation_rule(
   elem : @library.EquationElem,
   engine : @library.Engine,
   styles : @library.StyleChain,

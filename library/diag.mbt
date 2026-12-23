@@ -281,6 +281,16 @@ pub fn[T] bail_diag(diag : SourceDiagnostic) -> T raise SourceError {
 
 ///|
 /// Attach a span to the errors of `f` (upstream `.at(span)`).
+pub async fn[T] async_at(
+  span : @syntax.Span,
+  f : async () -> T raise HintedError,
+) -> T raise SourceError {
+  f() catch {
+    HintedError(err) => raise SourceError([err.into_error_at(span)])
+  }
+}
+
+///|
 pub fn[T] at(
   span : @syntax.Span,
   f : () -> T raise HintedError,
@@ -294,11 +304,11 @@ pub fn[T] at(
 /// Add a trace point to all errors of `f` that lie outside `span` (upstream
 /// `.trace(world, make_point, span)`). `range` maps spans to byte ranges
 /// (upstream `world.range`).
-pub fn[T] trace(
-  range : (@syntax.DiagSpan) -> (Int32, Int32)?,
+pub async fn[T] trace(
+  range : async (@syntax.DiagSpan) -> (Int32, Int32)? noraise,
   make_point : () -> Tracepoint,
   span : @syntax.Span,
-  f : () -> T raise SourceError,
+  f : async () -> T raise SourceError,
 ) -> T raise SourceError {
   f() catch {
     SourceError(errors) => {

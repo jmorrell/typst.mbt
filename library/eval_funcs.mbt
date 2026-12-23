@@ -54,7 +54,7 @@ fn impl_eval__scope_default() -> Dict {
 
 ///|
 /// Evaluates a string as Typst code.
-fn impl_eval(
+async fn impl_eval(
   engine : Engine,
   source_ : @syntax.Spanned[String],
   mode_ : @syntax.SyntaxMode,

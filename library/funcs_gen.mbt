@@ -291,7 +291,7 @@ pub fn native_args_filter() -> NativeFuncData {
   match native_args_filter_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="filter",
         title="Filter",
         since=Version(0, 15, 0),
@@ -323,7 +323,7 @@ pub fn native_args_filter() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Args])),
-        native_args_filter_call,
+        Async(native_args_filter_call),
       )
       native_args_filter_cell.val = Some(d)
       d
@@ -332,7 +332,7 @@ pub fn native_args_filter() -> NativeFuncData {
 }
 
 ///|
-fn native_args_filter_call(
+async fn native_args_filter_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -355,7 +355,7 @@ pub fn native_args_map() -> NativeFuncData {
   match native_args_map_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="map",
         title="Map",
         since=Version(0, 15, 0),
@@ -387,7 +387,7 @@ pub fn native_args_map() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Args])),
-        native_args_map_call,
+        Async(native_args_map_call),
       )
       native_args_map_cell.val = Some(d)
       d
@@ -396,7 +396,7 @@ pub fn native_args_map() -> NativeFuncData {
 }
 
 ///|
-fn native_args_map_call(
+async fn native_args_map_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -1152,7 +1152,7 @@ pub fn native_array_find() -> NativeFuncData {
   match native_array_find_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="find",
         title="Find",
         since=Forever,
@@ -1184,7 +1184,7 @@ pub fn native_array_find() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Value?])),
-        native_array_find_call,
+        Async(native_array_find_call),
       )
       native_array_find_cell.val = Some(d)
       d
@@ -1193,7 +1193,7 @@ pub fn native_array_find() -> NativeFuncData {
 }
 
 ///|
-fn native_array_find_call(
+async fn native_array_find_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -1216,7 +1216,7 @@ pub fn native_array_position() -> NativeFuncData {
   match native_array_position_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="position",
         title="Position",
         since=Forever,
@@ -1248,7 +1248,7 @@ pub fn native_array_position() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Int64?])),
-        native_array_position_call,
+        Async(native_array_position_call),
       )
       native_array_position_cell.val = Some(d)
       d
@@ -1257,7 +1257,7 @@ pub fn native_array_position() -> NativeFuncData {
 }
 
 ///|
-fn native_array_position_call(
+async fn native_array_position_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -1375,7 +1375,7 @@ pub fn native_array_filter() -> NativeFuncData {
   match native_array_filter_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="filter",
         title="Filter",
         since=Forever,
@@ -1407,7 +1407,7 @@ pub fn native_array_filter() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Arr])),
-        native_array_filter_call,
+        Async(native_array_filter_call),
       )
       native_array_filter_cell.val = Some(d)
       d
@@ -1416,7 +1416,7 @@ pub fn native_array_filter() -> NativeFuncData {
 }
 
 ///|
-fn native_array_filter_call(
+async fn native_array_filter_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -1439,7 +1439,7 @@ pub fn native_array_map() -> NativeFuncData {
   match native_array_map_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="map",
         title="Map",
         since=Forever,
@@ -1471,7 +1471,7 @@ pub fn native_array_map() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Arr])),
-        native_array_map_call,
+        Async(native_array_map_call),
       )
       native_array_map_cell.val = Some(d)
       d
@@ -1480,7 +1480,7 @@ pub fn native_array_map() -> NativeFuncData {
 }
 
 ///|
-fn native_array_map_call(
+async fn native_array_map_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -1647,7 +1647,7 @@ pub fn native_array_fold() -> NativeFuncData {
   match native_array_fold_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="fold",
         title="Fold",
         since=Forever,
@@ -1690,7 +1690,7 @@ pub fn native_array_fold() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
-        native_array_fold_call,
+        Async(native_array_fold_call),
       )
       native_array_fold_cell.val = Some(d)
       d
@@ -1699,7 +1699,7 @@ pub fn native_array_fold() -> NativeFuncData {
 }
 
 ///|
-fn native_array_fold_call(
+async fn native_array_fold_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -1851,7 +1851,7 @@ pub fn native_array_any() -> NativeFuncData {
   match native_array_any_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="any",
         title="Any",
         since=Forever,
@@ -1883,7 +1883,7 @@ pub fn native_array_any() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Bool])),
-        native_array_any_call,
+        Async(native_array_any_call),
       )
       native_array_any_cell.val = Some(d)
       d
@@ -1892,7 +1892,7 @@ pub fn native_array_any() -> NativeFuncData {
 }
 
 ///|
-fn native_array_any_call(
+async fn native_array_any_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -1915,7 +1915,7 @@ pub fn native_array_all() -> NativeFuncData {
   match native_array_all_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="all",
         title="All",
         since=Forever,
@@ -1947,7 +1947,7 @@ pub fn native_array_all() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Bool])),
-        native_array_all_call,
+        Async(native_array_all_call),
       )
       native_array_all_cell.val = Some(d)
       d
@@ -1956,7 +1956,7 @@ pub fn native_array_all() -> NativeFuncData {
 }
 
 ///|
-fn native_array_all_call(
+async fn native_array_all_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -2454,7 +2454,7 @@ pub fn native_array_sorted() -> NativeFuncData {
   match native_array_sorted_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="sorted",
         title="Sorted",
         since=Forever,
@@ -2497,7 +2497,7 @@ pub fn native_array_sorted() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Arr])),
-        native_array_sorted_call,
+        Async(native_array_sorted_call),
       )
       native_array_sorted_cell.val = Some(d)
       d
@@ -2506,7 +2506,7 @@ pub fn native_array_sorted() -> NativeFuncData {
 }
 
 ///|
-fn native_array_sorted_call(
+async fn native_array_sorted_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -2530,7 +2530,7 @@ pub fn native_array_dedup() -> NativeFuncData {
   match native_array_dedup_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="dedup",
         title="Deduplicate",
         since=Version(0, 7, 0),
@@ -2562,7 +2562,7 @@ pub fn native_array_dedup() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Arr])),
-        native_array_dedup_call,
+        Async(native_array_dedup_call),
       )
       native_array_dedup_cell.val = Some(d)
       d
@@ -2571,7 +2571,7 @@ pub fn native_array_dedup() -> NativeFuncData {
 }
 
 ///|
-fn native_array_dedup_call(
+async fn native_array_dedup_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -2646,7 +2646,7 @@ pub fn native_array_reduce() -> NativeFuncData {
   match native_array_reduce_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="reduce",
         title="Reduce",
         since=Version(0, 12, 0),
@@ -2678,7 +2678,7 @@ pub fn native_array_reduce() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
-        native_array_reduce_call,
+        Async(native_array_reduce_call),
       )
       native_array_reduce_cell.val = Some(d)
       d
@@ -2687,7 +2687,7 @@ pub fn native_array_reduce() -> NativeFuncData {
 }
 
 ///|
-fn native_array_reduce_call(
+async fn native_array_reduce_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -6272,7 +6272,7 @@ pub fn native_decimal_construct() -> NativeFuncData {
   match native_decimal_construct_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="decimal",
         title="Construct",
         since=Version(0, 12, 0),
@@ -6293,7 +6293,7 @@ pub fn native_decimal_construct() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Decimal])),
-        native_decimal_construct_call,
+        Async(native_decimal_construct_call),
       )
       native_decimal_construct_cell.val = Some(d)
       d
@@ -6302,7 +6302,7 @@ pub fn native_decimal_construct() -> NativeFuncData {
 }
 
 ///|
-fn native_decimal_construct_call(
+async fn native_decimal_construct_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -6812,7 +6812,7 @@ pub fn native_dict_filter() -> NativeFuncData {
   match native_dict_filter_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="filter",
         title="Filter",
         since=Version(0, 15, 0),
@@ -6844,7 +6844,7 @@ pub fn native_dict_filter() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Dict])),
-        native_dict_filter_call,
+        Async(native_dict_filter_call),
       )
       native_dict_filter_cell.val = Some(d)
       d
@@ -6853,7 +6853,7 @@ pub fn native_dict_filter() -> NativeFuncData {
 }
 
 ///|
-fn native_dict_filter_call(
+async fn native_dict_filter_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -6876,7 +6876,7 @@ pub fn native_dict_map() -> NativeFuncData {
   match native_dict_map_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="map",
         title="Map",
         since=Version(0, 15, 0),
@@ -6908,7 +6908,7 @@ pub fn native_dict_map() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Dict])),
-        native_dict_map_call,
+        Async(native_dict_map_call),
       )
       native_dict_map_cell.val = Some(d)
       d
@@ -6917,7 +6917,7 @@ pub fn native_dict_map() -> NativeFuncData {
 }
 
 ///|
-fn native_dict_map_call(
+async fn native_dict_map_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -8799,7 +8799,7 @@ pub fn native_eval() -> NativeFuncData {
   match native_eval_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="eval",
         title="Evaluate",
         since=Forever,
@@ -8844,7 +8844,7 @@ pub fn native_eval() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
-        native_eval_call,
+        Async(native_eval_call),
       )
       native_eval_cell.val = Some(d)
       d
@@ -8853,7 +8853,7 @@ pub fn native_eval() -> NativeFuncData {
 }
 
 ///|
-fn native_eval_call(
+async fn native_eval_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -8935,7 +8935,7 @@ pub fn native_plugin() -> NativeFuncData {
   match native_plugin_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="plugin",
         title="Plugin",
         since=Version(0, 8, 0),
@@ -8957,7 +8957,7 @@ pub fn native_plugin() -> NativeFuncData {
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
         scope=scope_plugin,
-        native_plugin_call,
+        Async(native_plugin_call),
       )
       native_plugin_cell.val = Some(d)
       d
@@ -8966,7 +8966,7 @@ pub fn native_plugin() -> NativeFuncData {
 }
 
 ///|
-fn native_plugin_call(
+async fn native_plugin_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -10651,7 +10651,7 @@ pub fn native_str_replace() -> NativeFuncData {
   match native_str_replace_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="replace",
         title="Replace",
         since=Forever,
@@ -10705,7 +10705,7 @@ pub fn native_str_replace() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[String])),
-        native_str_replace_call,
+        Async(native_str_replace_call),
       )
       native_str_replace_cell.val = Some(d)
       d
@@ -10714,7 +10714,7 @@ pub fn native_str_replace() -> NativeFuncData {
 }
 
 ///|
-fn native_str_replace_call(
+async fn native_str_replace_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -11321,7 +11321,7 @@ pub fn native_counter_get() -> NativeFuncData {
   match native_counter_get_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="get",
         title="Get",
         since=Version(0, 11, 0),
@@ -11342,7 +11342,7 @@ pub fn native_counter_get() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[CounterState])),
-        native_counter_get_call,
+        Async(native_counter_get_call),
       )
       native_counter_get_cell.val = Some(d)
       d
@@ -11351,7 +11351,7 @@ pub fn native_counter_get() -> NativeFuncData {
 }
 
 ///|
-fn native_counter_get_call(
+async fn native_counter_get_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -11373,7 +11373,7 @@ pub fn native_counter_display() -> NativeFuncData {
   match native_counter_display_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="display",
         title="Display",
         since=Forever,
@@ -11431,7 +11431,7 @@ pub fn native_counter_display() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
-        native_counter_display_call,
+        Async(native_counter_display_call),
       )
       native_counter_display_cell.val = Some(d)
       d
@@ -11440,7 +11440,7 @@ pub fn native_counter_display() -> NativeFuncData {
 }
 
 ///|
-fn native_counter_display_call(
+async fn native_counter_display_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -11482,7 +11482,7 @@ pub fn native_counter_at() -> NativeFuncData {
   match native_counter_at_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="at",
         title="At",
         since=Forever,
@@ -11514,7 +11514,7 @@ pub fn native_counter_at() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[CounterState])),
-        native_counter_at_call,
+        Async(native_counter_at_call),
       )
       native_counter_at_cell.val = Some(d)
       d
@@ -11523,7 +11523,7 @@ pub fn native_counter_at() -> NativeFuncData {
 }
 
 ///|
-fn native_counter_at_call(
+async fn native_counter_at_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -11546,7 +11546,7 @@ pub fn native_counter_final() -> NativeFuncData {
   match native_counter_final_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="final",
         title="Final",
         since=Forever,
@@ -11567,7 +11567,7 @@ pub fn native_counter_final() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[CounterState])),
-        native_counter_final_call,
+        Async(native_counter_final_call),
       )
       native_counter_final_cell.val = Some(d)
       d
@@ -11576,7 +11576,7 @@ pub fn native_counter_final() -> NativeFuncData {
 }
 
 ///|
-fn native_counter_final_call(
+async fn native_counter_final_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -12107,7 +12107,7 @@ pub fn native_state_get() -> NativeFuncData {
   match native_state_get_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="get",
         title="Get",
         since=Version(0, 11, 0),
@@ -12128,7 +12128,7 @@ pub fn native_state_get() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
-        native_state_get_call,
+        Async(native_state_get_call),
       )
       native_state_get_cell.val = Some(d)
       d
@@ -12137,7 +12137,7 @@ pub fn native_state_get() -> NativeFuncData {
 }
 
 ///|
-fn native_state_get_call(
+async fn native_state_get_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -12159,7 +12159,7 @@ pub fn native_state_at() -> NativeFuncData {
   match native_state_at_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="at",
         title="At",
         since=Forever,
@@ -12191,7 +12191,7 @@ pub fn native_state_at() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
-        native_state_at_call,
+        Async(native_state_at_call),
       )
       native_state_at_cell.val = Some(d)
       d
@@ -12200,7 +12200,7 @@ pub fn native_state_at() -> NativeFuncData {
 }
 
 ///|
-fn native_state_at_call(
+async fn native_state_at_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -12223,7 +12223,7 @@ pub fn native_state_final() -> NativeFuncData {
   match native_state_final_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="final",
         title="Final",
         since=Forever,
@@ -12244,7 +12244,7 @@ pub fn native_state_final() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
-        native_state_final_call,
+        Async(native_state_final_call),
       )
       native_state_final_cell.val = Some(d)
       d
@@ -12253,7 +12253,7 @@ pub fn native_state_final() -> NativeFuncData {
 }
 
 ///|
-fn native_state_final_call(
+async fn native_state_final_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -13223,7 +13223,7 @@ pub fn native_measure() -> NativeFuncData {
   match native_measure_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="measure",
         title="Measure",
         since=Forever,
@@ -13270,7 +13270,7 @@ pub fn native_measure() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Dict])),
-        native_measure_call,
+        Async(native_measure_call),
       )
       native_measure_cell.val = Some(d)
       d
@@ -13279,7 +13279,7 @@ pub fn native_measure() -> NativeFuncData {
 }
 
 ///|
-fn native_measure_call(
+async fn native_measure_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -13316,7 +13316,7 @@ pub fn native_cbor() -> NativeFuncData {
   match native_cbor_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="cbor",
         title="CBOR",
         since=Version(0, 8, 0),
@@ -13338,7 +13338,7 @@ pub fn native_cbor() -> NativeFuncData {
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
         scope=scope_cbor,
-        native_cbor_call,
+        Async(native_cbor_call),
       )
       native_cbor_cell.val = Some(d)
       d
@@ -13347,7 +13347,7 @@ pub fn native_cbor() -> NativeFuncData {
 }
 
 ///|
-fn native_cbor_call(
+async fn native_cbor_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -13421,7 +13421,7 @@ pub fn native_csv() -> NativeFuncData {
   match native_csv_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="csv",
         title="CSV",
         since=Forever,
@@ -13468,7 +13468,7 @@ pub fn native_csv() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Arr])),
-        native_csv_call,
+        Async(native_csv_call),
       )
       native_csv_cell.val = Some(d)
       d
@@ -13477,7 +13477,7 @@ pub fn native_csv() -> NativeFuncData {
 }
 
 ///|
-fn native_csv_call(
+async fn native_csv_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -13507,7 +13507,7 @@ pub fn native_json() -> NativeFuncData {
   match native_json_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="json",
         title="JSON",
         since=Forever,
@@ -13529,7 +13529,7 @@ pub fn native_json() -> NativeFuncData {
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
         scope=scope_json,
-        native_json_call,
+        Async(native_json_call),
       )
       native_json_cell.val = Some(d)
       d
@@ -13538,7 +13538,7 @@ pub fn native_json() -> NativeFuncData {
 }
 
 ///|
-fn native_json_call(
+async fn native_json_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -13627,7 +13627,7 @@ pub fn native_read() -> NativeFuncData {
   match native_read_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="read",
         title="Read",
         since=Forever,
@@ -13661,7 +13661,7 @@ pub fn native_read() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Readable])),
-        native_read_call,
+        Async(native_read_call),
       )
       native_read_cell.val = Some(d)
       d
@@ -13670,7 +13670,7 @@ pub fn native_read() -> NativeFuncData {
 }
 
 ///|
-fn native_read_call(
+async fn native_read_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -13696,7 +13696,7 @@ pub fn native_toml() -> NativeFuncData {
   match native_toml_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="toml",
         title="TOML",
         since=Version(0, 3, 0),
@@ -13718,7 +13718,7 @@ pub fn native_toml() -> NativeFuncData {
         ],
         returns=() => output_of((Ty::new() : Ty[Dict])),
         scope=scope_toml,
-        native_toml_call,
+        Async(native_toml_call),
       )
       native_toml_cell.val = Some(d)
       d
@@ -13727,7 +13727,7 @@ pub fn native_toml() -> NativeFuncData {
 }
 
 ///|
-fn native_toml_call(
+async fn native_toml_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -13816,7 +13816,7 @@ pub fn native_xml() -> NativeFuncData {
   match native_xml_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="xml",
         title="XML",
         since=Forever,
@@ -13837,7 +13837,7 @@ pub fn native_xml() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
-        native_xml_call,
+        Async(native_xml_call),
       )
       native_xml_cell.val = Some(d)
       d
@@ -13846,7 +13846,7 @@ pub fn native_xml() -> NativeFuncData {
 }
 
 ///|
-fn native_xml_call(
+async fn native_xml_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -13868,7 +13868,7 @@ pub fn native_yaml() -> NativeFuncData {
   match native_yaml_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="yaml",
         title="YAML",
         since=Version(0, 1, 0),
@@ -13890,7 +13890,7 @@ pub fn native_yaml() -> NativeFuncData {
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
         scope=scope_yaml,
-        native_yaml_call,
+        Async(native_yaml_call),
       )
       native_yaml_cell.val = Some(d)
       d
@@ -13899,7 +13899,7 @@ pub fn native_yaml() -> NativeFuncData {
 }
 
 ///|
-fn native_yaml_call(
+async fn native_yaml_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -15133,7 +15133,7 @@ pub fn native_numbering() -> NativeFuncData {
   match native_numbering_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="numbering",
         title="Numbering",
         since=Forever,
@@ -15165,7 +15165,7 @@ pub fn native_numbering() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Value])),
-        native_numbering_call,
+        Async(native_numbering_call),
       )
       native_numbering_cell.val = Some(d)
       d
@@ -15174,7 +15174,7 @@ pub fn native_numbering() -> NativeFuncData {
 }
 
 ///|
-fn native_numbering_call(
+async fn native_numbering_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -15197,7 +15197,7 @@ pub fn native_outline_entry_indented() -> NativeFuncData {
   match native_outline_entry_indented_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="indented",
         title="Indented",
         since=Version(0, 13, 0),
@@ -15253,7 +15253,7 @@ pub fn native_outline_entry_indented() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Content])),
-        native_outline_entry_indented_call,
+        Async(native_outline_entry_indented_call),
       )
       native_outline_entry_indented_cell.val = Some(d)
       d
@@ -15262,7 +15262,7 @@ pub fn native_outline_entry_indented() -> NativeFuncData {
 }
 
 ///|
-fn native_outline_entry_indented_call(
+async fn native_outline_entry_indented_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -15298,7 +15298,7 @@ pub fn native_outline_entry_prefix() -> NativeFuncData {
   match native_outline_entry_prefix_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="prefix",
         title="Prefix",
         since=Version(0, 13, 0),
@@ -15319,7 +15319,7 @@ pub fn native_outline_entry_prefix() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Content?])),
-        native_outline_entry_prefix_call,
+        Async(native_outline_entry_prefix_call),
       )
       native_outline_entry_prefix_cell.val = Some(d)
       d
@@ -15328,7 +15328,7 @@ pub fn native_outline_entry_prefix() -> NativeFuncData {
 }
 
 ///|
-fn native_outline_entry_prefix_call(
+async fn native_outline_entry_prefix_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -15350,7 +15350,7 @@ pub fn native_outline_entry_inner() -> NativeFuncData {
   match native_outline_entry_inner_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="inner",
         title="Inner",
         since=Version(0, 13, 0),
@@ -15371,7 +15371,7 @@ pub fn native_outline_entry_inner() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Content])),
-        native_outline_entry_inner_call,
+        Async(native_outline_entry_inner_call),
       )
       native_outline_entry_inner_cell.val = Some(d)
       d
@@ -15380,7 +15380,7 @@ pub fn native_outline_entry_inner() -> NativeFuncData {
 }
 
 ///|
-fn native_outline_entry_inner_call(
+async fn native_outline_entry_inner_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -15454,7 +15454,7 @@ pub fn native_outline_entry_page() -> NativeFuncData {
   match native_outline_entry_page_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="page",
         title="Page",
         since=Version(0, 13, 0),
@@ -15475,7 +15475,7 @@ pub fn native_outline_entry_page() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Content])),
-        native_outline_entry_page_call,
+        Async(native_outline_entry_page_call),
       )
       native_outline_entry_page_cell.val = Some(d)
       d
@@ -15484,7 +15484,7 @@ pub fn native_outline_entry_page() -> NativeFuncData {
 }
 
 ///|
-fn native_outline_entry_page_call(
+async fn native_outline_entry_page_call(
   engine : Engine,
   context : Context,
   args : Args,
@@ -18670,7 +18670,7 @@ pub fn native_tiling_construct() -> NativeFuncData {
   match native_tiling_construct_cell.val {
     Some(d) => d
     None => {
-      let d = NativeFuncData::new(
+      let d = NativeFuncData::from_call(
         name="tiling",
         title="Construct",
         since=Version(0, 13, 0),
@@ -18756,7 +18756,7 @@ pub fn native_tiling_construct() -> NativeFuncData {
           },
         ],
         returns=() => output_of((Ty::new() : Ty[Tiling])),
-        native_tiling_construct_call,
+        Async(native_tiling_construct_call),
       )
       native_tiling_construct_cell.val = Some(d)
       d
@@ -18765,7 +18765,7 @@ pub fn native_tiling_construct() -> NativeFuncData {
 }
 
 ///|
-fn native_tiling_construct_call(
+async fn native_tiling_construct_call(
   engine : Engine,
   context : Context,
   args : Args,

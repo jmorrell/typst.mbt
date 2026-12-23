@@ -8,10 +8,10 @@ priv struct AnyOutput {
 
 ///|
 /// Compiles the main file for a target.
-fn compile_target(
+async fn compile_target(
   world : &@library.World,
   target : Target,
-) -> @library.Warned[Result[AnyOutput, Array[@library.SourceDiagnostic]]] {
+) -> @library.Warned[Result[AnyOutput, Array[@library.SourceDiagnostic]]] noraise {
   match target {
     Paged => {
       let w : @library.Warned[
@@ -96,7 +96,7 @@ async fn query(command : QueryCommand) -> Unit raise HintedFailure {
 
 ///|
 /// Retrieve the matches for the selector.
-fn retrieve(
+async fn retrieve(
   world : SystemWorld,
   command : QueryCommand,
   introspector : @library.Introspector,

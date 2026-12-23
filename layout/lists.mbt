@@ -2,7 +2,7 @@
 
 ///|
 /// Layout the list.
-pub fn layout_list(
+pub async fn layout_list(
   elem : @library.ListElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -62,7 +62,7 @@ pub fn layout_list(
 
 ///|
 /// Resolve the marker for the given depth (upstream `ListMarker::resolve`).
-fn list_marker_resolve(
+async fn list_marker_resolve(
   marker : @library.ListMarker,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -86,7 +86,7 @@ fn list_marker_resolve(
 
 ///|
 /// Layout the enumeration.
-pub fn layout_enum(
+pub async fn layout_enum(
   elem : @library.EnumElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -273,7 +273,7 @@ fn ListLayouter::new(
 /// 4. Pass each list item to the stack layouter. The stack layouter makes it
 ///    possible for them to expand to the full available width, allowing for
 ///    center or right alignment to work within the item body.
-fn layout_items(
+async fn layout_items(
   layouter : ListLayouter,
   items : Array[ItemContent],
   engine : @library.Engine,
@@ -324,7 +324,7 @@ fn layout_items(
 
 ///|
 /// Measure marker.
-fn measure_markers(
+async fn measure_markers(
   list : ListLayouter,
   items : Array[ItemContent],
   locators : Array[(@library.Locator, @library.Locator)],
@@ -366,7 +366,7 @@ fn measure_markers(
 /// expanding to fit, breaking alignment. Therefore, restrict the list size to
 /// the size of the largest item, prompting list items to align between
 /// themselves instead of relative to the full page width.
-fn measure_bodies(
+async fn measure_bodies(
   list : ListLayouter,
   items : Array[ItemContent],
   locators : Array[(@library.Locator, @library.Locator)],
@@ -401,7 +401,7 @@ fn measure_bodies(
 
 ///|
 /// Layout the item, with support for vertical marker alignment.
-fn layout_item(
+async fn layout_item(
   item : ItemContent,
   list : ListLayouter,
   engine : @library.Engine,
@@ -504,7 +504,7 @@ fn ItemLayouter::new(
 
 ///|
 /// Layout the list marker with the given region data.
-fn ItemLayouter::layout_marker(
+async fn ItemLayouter::layout_marker(
   self : ItemLayouter,
   region : @library.LayoutRegion,
   engine : @library.Engine,
@@ -520,7 +520,7 @@ fn ItemLayouter::layout_marker(
 
 ///|
 /// Layout the list body with the given region data.
-fn ItemLayouter::layout_body(
+async fn ItemLayouter::layout_body(
   self : ItemLayouter,
   regions : @library.Regions,
   engine : @library.Engine,
@@ -547,7 +547,7 @@ fn ItemLayouter::layout_body(
 /// the marker is above the body and should thus be moved down, or by both
 /// increasing the body's offset and relayouting it with less space, if the
 /// body is above the marker.
-fn ItemLayouter::baseline_align(
+async fn ItemLayouter::baseline_align(
   self : ItemLayouter,
   marker : @library.Frame,
   body_fragment : Ref[@library.Fragment],
@@ -592,7 +592,7 @@ fn ItemLayouter::baseline_align(
 /// Called when explicit marker alignment was specified. Re-layout the marker
 /// with the same height as the body's first frame so it may align itself
 /// vertically with the body.
-fn ItemLayouter::vertical_align(
+async fn ItemLayouter::vertical_align(
   self : ItemLayouter,
   marker : @library.Frame,
   body : @library.Fragment,

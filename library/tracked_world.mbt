@@ -347,9 +347,9 @@ pub fn TrackedWorld::new(
 /// kept and found (see the file header). A compilation is one, and so is
 /// an evaluation that is not inside one. Inside a scope of this world `f`
 /// just runs.
-pub fn[T] TrackedWorld::scoped(
+pub async fn[T] TrackedWorld::scoped(
   self : TrackedWorld,
-  f : () -> T raise SourceError,
+  f : async () -> T raise SourceError,
 ) -> T raise SourceError {
   if self.scope is Some(_) {
     return f()
@@ -440,7 +440,7 @@ pub fn TrackedWorld::is_volatile(
 
 ///|
 /// Try to access the specified file location as a source file.
-pub fn TrackedWorld::source(
+pub async fn TrackedWorld::source(
   self : TrackedWorld,
   id : @syntax.FileId,
 ) -> @syntax.Source raise FileError {
@@ -476,7 +476,7 @@ pub fn TrackedWorld::source(
 
 ///|
 /// Try to access the specified file.
-pub fn TrackedWorld::file(
+pub async fn TrackedWorld::file(
   self : TrackedWorld,
   id : @syntax.FileId,
 ) -> Bytes raise FileError {
@@ -932,18 +932,48 @@ pub fn TrackedWorld::reads_abort(
 /// the calls in progress, as if the call had run. Call it last of the
 /// conditions of a hit: it makes the reads that the scope has no answer
 /// for.
-pub fn TrackedWorld::validate(self : TrackedWorld, reads : WorldReads) -> Bool {
+pub async fn TrackedWorld::validate(
+  self : TrackedWorld,
+  reads : WorldReads,
+) -> Bool noraise {
+  let mut validation = self.start_validation(reads)
+  while validation is Pending(scope, slots) {
+    let read = reads.reads[slots.length()]
+    self.fill_file_slot(scope, read)
+    validation = self.validate_slots(scope, reads, slots)
+  }
+  validation is Hit
+}
+
+///|
+/// A missing source or file answer is a miss for synchronous callers.
+fn TrackedWorld::validate_sync(self : TrackedWorld, reads : WorldReads) -> Bool {
+  self.start_validation(reads) is Hit
+}
+
+///|
+priv enum WorldValidation {
+  Hit
+  Miss
+  Pending(WorldScope, Array[Int32])
+}
+
+///|
+fn TrackedWorld::start_validation(
+  self : TrackedWorld,
+  reads : WorldReads,
+) -> WorldValidation {
   if reads.unstorable {
-    return false
+    return Miss
   }
   if reads.reads.is_empty() {
-    return true
+    return Hit
   }
   // What is found here was read of this world: for a call in progress of
   // another world that is a read through this one, like one a tracked
   // method makes.
   self.note_read()
-  guard self.scope is Some(scope) else { return false }
+  guard self.scope is Some(scope) else { return Miss }
   if reads.stamp != scope.token {
     // Stores cross worlds and file ids are interned by path: an entry
     // that another world stored for a real file must not be found where
@@ -951,43 +981,61 @@ pub fn TrackedWorld::validate(self : TrackedWorld, reads : WorldReads) -> Bool {
     if self.volatile_files is Some(changes) {
       for read in reads.reads {
         match read {
-          Source(id) | File(id) => if changes(id) { return false }
+          Source(id) | File(id) => if changes(id) { return Miss }
           _ => ()
         }
       }
     }
-    let slots = []
-    for i, read in reads.reads {
-      let slot = self.slot_of(scope, read)
-      if scope.prints[slot] != reads.prints[i] {
-        return false
-      }
-      slots.push(slot)
-    }
-    reads.slots = slots
-    reads.stamp = scope.token
+    return self.validate_slots(scope, reads, [])
   }
-  for slot in reads.slots {
-    scope.push(slot)
-  }
-  true
+  scope.replay_reads(reads.slots)
 }
 
 ///|
-/// The slot of a read in the scope; the read is made if the scope has no
-/// answer for it yet.
-fn TrackedWorld::slot_of(
+/// Only the verified prefix is kept across a file read. Publish the slots
+/// and replay them together, after the last fingerprint matches.
+fn TrackedWorld::validate_slots(
+  self : TrackedWorld,
+  scope : WorldScope,
+  reads : WorldReads,
+  slots : Array[Int32],
+) -> WorldValidation {
+  while slots.length() < reads.reads.length() {
+    let i = slots.length()
+    let slot = self.slot_of(scope, reads.reads[i])
+    if slot < 0 {
+      return Pending(scope, slots)
+    }
+    if scope.prints[slot] != reads.prints[i] {
+      return Miss
+    }
+    slots.push(slot)
+  }
+  reads.slots = slots
+  reads.stamp = scope.token
+  scope.replay_reads(slots)
+}
+
+///|
+fn WorldScope::replay_reads(
+  self : WorldScope,
+  slots : Array[Int32],
+) -> WorldValidation {
+  for slot in slots {
+    self.push(slot)
+  }
+  Hit
+}
+
+///|
+async fn TrackedWorld::fill_file_slot(
   self : TrackedWorld,
   scope : WorldScope,
   read : WorldRead,
-) -> Int32 {
+) -> Unit noraise {
   match read {
     Source(id) => {
       let i = id.into_raw().to_int()
-      let known = slot_at(scope.sources, i)
-      if known != 0 {
-        return known - 1
-      }
       let print = try self.raw.source(id) catch {
         error => failed_answer_print(error)
       } noraise {
@@ -995,14 +1043,9 @@ fn TrackedWorld::slot_of(
       }
       let slot = scope.add(read, print)
       set_slot_at(scope.sources, i, slot)
-      slot
     }
     File(id) => {
       let i = id.into_raw().to_int()
-      let known = slot_at(scope.files, i)
-      if known != 0 {
-        return known - 1
-      }
       let print = try self.raw.file(id) catch {
         error => failed_answer_print(error)
       } noraise {
@@ -1010,8 +1053,21 @@ fn TrackedWorld::slot_of(
       }
       let slot = scope.add(read, print)
       set_slot_at(scope.files, i, slot)
-      slot
     }
+    _ => abort("only file reads can suspend validation")
+  }
+}
+
+///|
+/// The slot of a read, or -1 if it requires an asynchronous read.
+fn TrackedWorld::slot_of(
+  self : TrackedWorld,
+  scope : WorldScope,
+  read : WorldRead,
+) -> Int32 {
+  match read {
+    Source(id) => slot_at(scope.sources, id.into_raw().to_int()) - 1
+    File(id) => slot_at(scope.files, id.into_raw().to_int()) - 1
     Book => {
       if scope.book == 0 {
         scope.book = scope.add(Book, book_answer_print(self.raw.book())) + 1

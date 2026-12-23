@@ -22,7 +22,7 @@ pub(all) enum DiagnosticFormat {
 
 ///|
 /// Emits diagnostic messages to a writable, colorized output.
-pub fn emit_diagnostics(
+pub async fn emit_diagnostics(
   dest : ColorWriter,
   world : &DiagnosticWorld,
   diagnostics : Array[@library.SourceDiagnostic],
@@ -80,7 +80,7 @@ pub fn emit_diagnostics(
 
 ///|
 /// Emits a tracepoint.
-fn emit_trace(
+async fn emit_trace(
   dest : ColorWriter,
   files : WorldFiles,
   point : @syntax.Spanned[@library.Tracepoint],
@@ -136,10 +136,10 @@ priv struct WorldFiles {
 ///|
 /// Determine the byte range of a span, also remembering the source file
 /// for future line / column lookups.
-fn WorldFiles::range(
+async fn WorldFiles::range(
   self : WorldFiles,
   span : @syntax.DiagSpan,
-) -> (Int32, Int32)? {
+) -> (Int32, Int32)? noraise {
   match span.get() {
     Detached => None
     Number(id~, num~, sub_range~) => {
@@ -159,7 +159,7 @@ fn WorldFiles::range(
 ///|
 /// Lookup line metadata for a file by id. If a source file was remembered,
 /// it will be used. Otherwise, we load as a file as compute line metadata.
-fn WorldFiles::get_lines(
+async fn WorldFiles::get_lines(
   self : WorldFiles,
   id : @syntax.FileId,
 ) -> @syntax.Lines raise FilesError {

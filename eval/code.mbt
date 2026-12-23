@@ -1,7 +1,7 @@
 // Port of `typst-eval/src/code.rs`.
 
 ///|
-fn eval_code(
+async fn eval_code(
   vm : Vm,
   code : @ast.Code,
 ) -> @library.Value raise @library.SourceError {
@@ -11,7 +11,7 @@ fn eval_code(
 
 ///|
 /// Evaluate a stream of expressions.
-fn eval_code_exprs(
+async fn eval_code_exprs(
   vm : Vm,
   exprs : ArrayView[@ast.Expr],
 ) -> @library.Value raise @library.SourceError {
@@ -58,7 +58,7 @@ fn eval_code_exprs(
 
 ///|
 /// Apply a recipe to content (upstream `Content::styled_with_recipe`).
-fn styled_with_recipe(
+async fn styled_with_recipe(
   vm : Vm,
   content : @library.Content,
   recipe : @library.Recipe,
@@ -72,7 +72,7 @@ fn styled_with_recipe(
 
 ///|
 /// Evaluate an expression.
-pub fn eval_expr(
+pub async fn eval_expr(
   vm : Vm,
   expr : @ast.Expr,
 ) -> @library.Value raise @library.SourceError {
@@ -199,7 +199,7 @@ fn eval_ident(
 }
 
 ///|
-fn eval_array(
+async fn eval_array(
   vm : Vm,
   arr : @ast.ArrayLit,
 ) -> @library.Arr raise @library.SourceError {
@@ -244,7 +244,10 @@ fn eval_array(
 ///|
 /// Whether all remaining items are spreads of dictionaries (upstream evaluates
 /// them for this check).
-fn rest_are_dict_spreads(vm : Vm, items : ArrayView[@ast.ArrayItem]) -> Bool {
+async fn rest_are_dict_spreads(
+  vm : Vm,
+  items : ArrayView[@ast.ArrayItem],
+) -> Bool noraise {
   for item in items {
     match item {
       Spread(spread) => {
@@ -265,7 +268,7 @@ fn rest_are_dict_spreads(vm : Vm, items : ArrayView[@ast.ArrayItem]) -> Bool {
 }
 
 ///|
-fn eval_dict(
+async fn eval_dict(
   vm : Vm,
   dict : @ast.Dict,
 ) -> @library.Dict raise @library.SourceError {
@@ -308,7 +311,7 @@ fn eval_dict(
 }
 
 ///|
-fn eval_code_block(
+async fn eval_code_block(
   vm : Vm,
   block : @ast.CodeBlock,
 ) -> @library.Value raise @library.SourceError {
@@ -319,7 +322,7 @@ fn eval_code_block(
 }
 
 ///|
-fn eval_content_block(
+async fn eval_content_block(
   vm : Vm,
   block : @ast.ContentBlock,
 ) -> @library.Content raise @library.SourceError {
@@ -330,7 +333,7 @@ fn eval_content_block(
 }
 
 ///|
-fn eval_field_access(
+async fn eval_field_access(
   vm : Vm,
   access : @ast.FieldAccess,
 ) -> @library.Value raise @library.SourceError {

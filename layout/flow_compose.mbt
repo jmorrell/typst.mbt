@@ -72,7 +72,7 @@ fn Migration::take(self : Migration) -> Migration {
 ///
 /// To lay out the in-flow contents of individual subregions, the composer
 /// invokes [distribution](distribute()).
-fn compose(
+async fn compose(
   engine : @library.Engine,
   work : Work,
   config : Config,
@@ -115,7 +115,7 @@ priv struct Composer {
 
 ///|
 /// Lay out a container/page region, including container/page insertions.
-fn Composer::page(
+async fn Composer::page(
   self : Composer,
   locator : @library.Locator,
   regions : @library.Regions,
@@ -151,11 +151,11 @@ fn Composer::page(
 ///
 /// Raises `FlowStop::Relayout(Parent)` (upstream
 /// `RelayoutStop<ParentScope>`) or a `SourceError`.
-fn Composer::page_contents(
+async fn Composer::page_contents(
   self : Composer,
   locator : @library.Locator,
   regions : @library.Regions,
-) -> @library.Frame raise {
+) -> @library.Frame {
   // No point in create column regions, if there's just one!
   if self.config.columns.count == 1 {
     return self.column(locator, regions).0
@@ -289,11 +289,11 @@ fn Composer::page_contents(
 /// - `2`: The height the column separator (if any) should have.
 ///
 /// Raises `FlowStop::Relayout(Parent)` or a `SourceError`.
-fn Composer::column(
+async fn Composer::column(
   self : Composer,
   locator : @library.Locator,
   regions : @library.Regions,
-) -> (@library.Frame, @library.Abs, @library.Abs) raise {
+) -> (@library.Frame, @library.Abs, @library.Abs) {
   // Reset column insertion when starting a new column.
   self.column_insertions = Insertions::new()
 
@@ -379,11 +379,11 @@ fn Composer::column(
 /// footnote invariant to be broken, as it would require handling a
 /// [`FootnoteStop::MigrateOrigin`] at this point, but that is exclusively
 /// handled by the distributor.
-fn Composer::column_contents(
+async fn Composer::column_contents(
   self : Composer,
   regions : @library.Regions,
   balancing_target : @library.Abs?,
-) -> (@library.Frame, @library.Abs) raise {
+) -> (@library.Frame, @library.Abs) {
   // Process pending footnotes.
   let footnotes = self.work.footnotes
   self.work.footnotes = []
@@ -423,13 +423,13 @@ fn Composer::column_contents(
 /// references), triggering `FlowStop::MigrateOrigin`. This is usually
 /// allowed within the distributor, as it can handle that particular flow
 /// event, and forbidden elsewhere.
-fn Composer::float(
+async fn Composer::float(
   self : Composer,
   placed : PlacedChild,
   regions : @library.Regions,
   clearance : Bool,
   migration : Migration,
-) -> Unit raise {
+) -> Unit {
   // If the float is already processed, skip it.
   let loc = placed.location()
   if self.skipped(loc) {
@@ -482,7 +482,7 @@ fn Composer::float(
   }
 
   // Handle footnotes in the float.
-  self.footnotes(regions, frame, need, false, migration)
+  self.footnotes(regions, self.find_footnotes(frame), need, false, migration)
 
   // Determine the float's vertical alignment. We can unwrap the inner
   // `Option` because `Custom(None)` is checked for during collection.
@@ -518,26 +518,13 @@ fn Composer::float(
 }
 
 ///|
-/// Lays out footnotes in the `frame` if this is the root flow and there are
-/// any. The value of `breakable` indicates whether the element that produced
-/// the frame is breakable. If not, the frame is treated as atomic.
-///
-/// The value of `migration` indicates whether footnote migration should be
-/// possible (at least for the first footnote found in the frame, as it is
-/// forbidden for the second footnote onwards). It is usually allowed within
-/// the distributor and forbidden elsewhere, as the distributor can handle
-/// `FlowStop::MigrateOrigin` which is raised when migration is requested.
-fn Composer::footnotes(
+fn Composer::find_footnotes(
   self : Composer,
-  regions : @library.Regions,
   frame : @library.Frame,
-  flow_need : @library.Abs,
-  breakable : Bool,
-  migration : Migration,
-) -> Unit raise {
+) -> Array[(@library.Abs, @library.FootnoteElem)] {
   // Footnotes are only supported at the root level.
   if self.config.mode != Root {
-    return
+    return []
   }
 
   // Search for footnotes.
@@ -553,6 +540,20 @@ fn Composer::footnotes(
     @library.Abs::zero(),
     @library.FootnoteElem::of,
   )
+  notes
+}
+
+///|
+/// A non-breakable origin frame migrates as a unit. Only the distributor
+/// can handle `FlowStop::MigrateOrigin`, and only for the first footnote.
+async fn Composer::footnotes(
+  self : Composer,
+  regions : @library.Regions,
+  notes : Array[(@library.Abs, @library.FootnoteElem)],
+  flow_need : @library.Abs,
+  breakable : Bool,
+  migration : Migration,
+) -> Unit {
   if notes.is_empty() {
     return
   }
@@ -598,13 +599,13 @@ fn Composer::footnotes(
 
 ///|
 /// Handles a single footnote.
-fn Composer::footnote(
+async fn Composer::footnote(
   self : Composer,
   elem : @library.FootnoteElem,
   regions : Ref[@library.Regions],
   flow_need : @library.Abs,
   migration : Migration,
-) -> Unit raise {
+) -> Unit {
   // Ignore reference footnotes and already processed ones.
   let loc = elem.pack().location().unwrap()
   if elem.is_ref() || self.skipped(loc) {
@@ -743,7 +744,7 @@ fn Composer::footnote(
 
 ///|
 /// Handles spillover from a footnote.
-fn Composer::footnote_spill(
+async fn Composer::footnote_spill(
   self : Composer,
   frames : Array[@library.Frame],
   base : @library.Axes[@library.Abs],
@@ -781,7 +782,7 @@ fn Composer::insertion_width(self : Composer) -> @library.Abs {
 
 ///|
 /// Lay out the footnote separator, typically a line.
-fn layout_footnote_separator(
+async fn layout_footnote_separator(
   engine : @library.Engine,
   config : Config,
   base : @library.Axes[@library.Abs],
@@ -800,7 +801,7 @@ fn layout_footnote_separator(
 
 ///|
 /// Lay out a footnote.
-fn layout_footnote(
+async fn layout_footnote(
   engine : @library.Engine,
   config : Config,
   elem : @library.FootnoteElem,
@@ -827,7 +828,7 @@ fn layout_footnote(
 
 ///|
 /// Lay out the column separator, typically a line.
-fn layout_column_separator(
+async fn layout_column_separator(
   engine : @library.Engine,
   separator : @library.Content,
   config : Config,
@@ -1018,7 +1019,7 @@ fn Insertions::finalize(
 /// line number counter reset is inserted if we're in the first column of the
 /// page being currently laid out and the user requested for line numbers to
 /// be reset at the start of every page.
-fn layout_line_numbers(
+async fn layout_line_numbers(
   engine : @library.Engine,
   config : Config,
   line_config : LineNumberConfig,
@@ -1123,7 +1124,7 @@ fn layout_line_numbers(
 
 ///|
 /// Creates a frame that resets the line number counter.
-fn layout_line_number_reset(
+async fn layout_line_number_reset(
   engine : @library.Engine,
   config : Config,
   locator : @library.SplitLocator,
@@ -1154,7 +1155,7 @@ fn layout_line_number_reset(
 /// order / layer). When we find a solution to this, we should switch to a
 /// counter on `ParLine` instead, thus exposing the counter as
 /// `counter(par.line)` to the user.
-fn layout_line_number(
+async fn layout_line_number(
   engine : @library.Engine,
   config : Config,
   locator : @library.SplitLocator,

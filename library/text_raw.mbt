@@ -162,7 +162,7 @@ fn raw_elem_syntaxes_default() -> Value {
 // Cannot fail; a `Synthesize::synthesize` hook, `Ok(())` upstream
 // (typst-library/src/text/raw.rs:515).
 #warnings("-unused_error_type")
-fn raw_elem_synthesize(
+async fn raw_elem_synthesize(
   engine : Engine,
   content : Content,
   styles : StyleChain,
@@ -212,11 +212,11 @@ let raw_highlight_cache : ContentCache[Array[RawHighlight]] = ContentCache::new(
 /// are in them ([RawElem::derived_syntaxes], [RawElem::derived_theme]) and
 /// the world is not asked. If it had to be asked (an element whose derived
 /// data is missing), the result is not kept.
-fn RawElem::highlight(
+async fn RawElem::highlight(
   self : RawElem,
   engine : Engine,
   styles : StyleChain,
-) -> Array[RawLine] {
+) -> Array[RawLine] noraise {
   let routines = engine.routines()
   if !content_memo_enabled() {
     return self.highlight_impl(engine, routines, styles, Ref(false))
@@ -304,13 +304,13 @@ fn raw_highlight_end_compilation() -> Unit {
 /// Upstream `Packed<RawElem>::highlight`. `read_world` is set if derived
 /// data had to be loaded from the world (not upstream, where it is always
 /// in the element or the styles).
-fn RawElem::highlight_impl(
+async fn RawElem::highlight_impl(
   self : RawElem,
   engine : Engine,
   routines : Routines,
   styles : StyleChain,
   read_world : Ref[Bool],
-) -> Array[RawLine] {
+) -> Array[RawLine] noraise {
   let elem = self
   let lines = raw_preprocess(elem.text(), styles, elem.0.span())
   let count = lines.length().to_int64()
@@ -627,7 +627,7 @@ let raw_syntax_cache : ContentCache[RawSyntax] = ContentCache::new()
 /// Load syntaxes from data sources (upstream returns a `Derived`: the
 /// sources are the field's value, the list goes into its companion field
 /// `syntaxes-derived`, see [raw_elem_syntaxes_parse]).
-fn RawSyntax::load(
+async fn RawSyntax::load(
   world : TrackedWorld,
   sources : @syntax.Spanned[OneOrMultiple[DataSource]],
 ) -> Array[RawSyntax] raise SourceError {
@@ -729,12 +729,12 @@ fn raw_elem_syntaxes_derived_fold(inner : Value, outer : Value) -> Value {
 /// Not upstream: if that is not there for every source, in order (a field
 /// that was set without its parser), the sources are loaded from the world,
 /// and `read_world` is set.
-fn RawElem::derived_syntaxes(
+async fn RawElem::derived_syntaxes(
   self : RawElem,
   engine : Engine,
   styles : StyleChain,
   read_world : Ref[Bool],
-) -> Array[RawSyntax] {
+) -> Array[RawSyntax] noraise {
   let sources = self.syntaxes(styles).0
   if sources.is_empty() {
     return []
@@ -769,13 +769,13 @@ fn RawElem::derived_syntaxes(
 ///|
 /// Finds the syntax for a language token, preferring user-provided syntaxes
 /// over built-in ones.
-fn RawElem::find_syntax(
+async fn RawElem::find_syntax(
   self : RawElem,
   engine : Engine,
   styles : StyleChain,
   token : String,
   read_world : Ref[Bool],
-) -> (@syntect.SyntaxSet, @syntect.SyntaxReference)? {
+) -> (@syntect.SyntaxSet, @syntect.SyntaxReference)? noraise {
   let derived = self.derived_syntaxes(engine, styles, read_world)
   let sets = derived.map(syntax => syntax.get())
   sets.push(raw_syntaxes())
@@ -838,7 +838,7 @@ let raw_theme_cache : ContentCache[RawTheme] = ContentCache::new()
 /// Load a theme from a data source (upstream returns a `Derived`: the
 /// source is the field's value, the theme goes into its companion field
 /// `theme-derived`, see [raw_elem_theme_parse]).
-fn RawTheme::load(
+async fn RawTheme::load(
   world : TrackedWorld,
   source : @syntax.Spanned[DataSource],
 ) -> RawTheme raise SourceError {
@@ -867,13 +867,13 @@ fn RawTheme::decode(bytes : Bytes) -> RawTheme raise LoadErr {
 /// Not upstream: if that is not there for this source (a field that was
 /// set without its parser), the source is loaded from the world, and
 /// `read_world` is set.
-fn RawElem::derived_theme(
+async fn RawElem::derived_theme(
   self : RawElem,
   engine : Engine,
   styles : StyleChain,
   source : DataSource,
   read_world : Ref[Bool],
-) -> RawTheme? {
+) -> RawTheme? noraise {
   let e = raw_elem()
   let stored = styles.get_value_with_local(
     e,
@@ -907,7 +907,7 @@ fn format_theme_error(error : @syntect.LoadingError) -> LoadError {
 
 ///|
 /// `#[parse]` of `RawElem::syntaxes`.
-fn raw_elem_syntaxes_parse(
+async fn raw_elem_syntaxes_parse(
   engine : Engine,
   args : Args,
   locals : ParseLocals,
@@ -930,7 +930,7 @@ fn raw_elem_syntaxes_parse(
 
 ///|
 /// `#[parse]` of `RawElem::theme`.
-fn raw_elem_theme_parse(
+async fn raw_elem_theme_parse(
   engine : Engine,
   args : Args,
   locals : ParseLocals,

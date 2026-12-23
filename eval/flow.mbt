@@ -42,7 +42,7 @@ fn mark_conditional_return(vm : Vm) -> Unit {
 }
 
 ///|
-fn eval_conditional(
+async fn eval_conditional(
   vm : Vm,
   c : @ast.Conditional,
 ) -> @library.Value raise @library.SourceError {
@@ -61,7 +61,7 @@ fn eval_conditional(
 }
 
 ///|
-fn eval_while_loop(
+async fn eval_while_loop(
   vm : Vm,
   w : @ast.WhileLoop,
 ) -> @library.Value raise @library.SourceError {
@@ -103,7 +103,7 @@ fn eval_while_loop(
 }
 
 ///|
-fn eval_for_loop(
+async fn eval_for_loop(
   vm : Vm,
   f : @ast.ForLoop,
 ) -> @library.Value raise @library.SourceError {

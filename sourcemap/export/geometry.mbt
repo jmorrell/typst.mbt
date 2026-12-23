@@ -25,7 +25,7 @@ pub fn Canvas::cell_painted(self : Canvas) -> Bool {
 }
 
 ///|
-fn Canvas::sink(self : Canvas, span : @syntax.Span) -> Sink? {
+async fn Canvas::sink(self : Canvas, span : @syntax.Span) -> Sink? noraise {
   match self.output {
     Some((map, page)) => map.resolve(span).map(source => Region(page, source))
     None => if self.visible { None } else { Some(Cell) }
@@ -48,11 +48,11 @@ pub fn Collector::begin_page(
 
 ///|
 /// Record an object's final bounds in output points.
-pub fn Canvas::add_box(
+pub async fn Canvas::add_box(
   self : Canvas,
   span : @syntax.Span,
   bounds : (Double, Double, Double, Double),
-) -> Unit {
+) -> Unit noraise {
   guard self.sink(span) is Some(sink) else { return }
   let (left, top, right, bottom) = bounds
   self.box(sink, left, top, right - left, bottom - top)
@@ -79,7 +79,7 @@ fn Canvas::box(
 
 ///|
 /// Stroke before transforming: non-uniform scaling also acts on caps and joins.
-pub fn Canvas::add_path(
+pub async fn Canvas::add_path(
   self : Canvas,
   span : @syntax.Span,
   path : @tiny_skia_path.Path,
@@ -87,7 +87,7 @@ pub fn Canvas::add_path(
   transform~ : @tiny_skia_path.Transform = @tiny_skia_path.Transform::identity(),
   stroke? : @tiny_skia_path.Stroke,
   clips~ : Clips = Clips::new(),
-) -> Unit {
+) -> Unit noraise {
   guard self.sink(span) is Some(sink) else { return }
   let path = match stroke {
     None => path
@@ -126,13 +126,13 @@ pub fn path_transform(ts : @library.Transform) -> @tiny_skia_path.Transform {
 }
 
 ///|
-pub fn Canvas::add_rect(
+pub async fn Canvas::add_rect(
   self : Canvas,
   span : @syntax.Span,
   rect : @library.Rect,
   ts : @library.Transform,
   clips : Clips,
-) -> Unit {
+) -> Unit noraise {
   if self.sink(span) is Some(sink) {
     clips.rect(self, sink, rect, ts)
   }
@@ -171,12 +171,12 @@ fn Clips::rect(
 }
 
 ///|
-pub fn Canvas::add_text(
+pub async fn Canvas::add_text(
   self : Canvas,
   text : @library.TextItem,
   ts : @library.Transform,
   clips~ : Clips = Clips::new(),
-) -> Unit {
+) -> Unit noraise {
   guard !text.glyphs.is_empty() && !self.visible else { return }
   guard self.output is Some((collector, page)) else {
     let ink = text.bbox()

@@ -31,7 +31,7 @@ fn Place::get_mut(self : Place) -> @library.Value {
 
 ///|
 /// Access an expression mutably.
-fn access(vm : Vm, expr : @ast.Expr) -> Place raise @library.SourceError {
+async fn access(vm : Vm, expr : @ast.Expr) -> Place raise @library.SourceError {
   match expr {
     Ident(v) => access_ident(vm, v)
     Parenthesized(v) => access(vm, v.expr())
@@ -66,7 +66,7 @@ fn access_ident(
 }
 
 ///|
-fn access_field_place(
+async fn access_field_place(
   vm : Vm,
   access : @ast.FieldAccess,
 ) -> Place raise @library.SourceError {
@@ -83,7 +83,7 @@ fn access_field_place(
 }
 
 ///|
-fn access_func_call(
+async fn access_func_call(
   vm : Vm,
   call : @ast.FuncCall,
 ) -> Place raise @library.SourceError {
@@ -104,7 +104,7 @@ fn access_func_call(
 
 ///|
 /// Access a dictionary mutably for field assignment.
-fn access_dict(
+async fn access_dict(
   vm : Vm,
   access_expr : @ast.FieldAccess,
 ) -> @library.Dict raise @library.SourceError {

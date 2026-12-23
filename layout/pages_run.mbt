@@ -22,7 +22,7 @@ priv struct LayoutedPage {
 
 ///|
 /// Layout a single page suitable for parity adjustment.
-fn layout_blank_page(
+async fn layout_blank_page(
   engine : @library.Engine,
   locator : @library.Locator,
   initial : @library.StyleChain,
@@ -33,7 +33,7 @@ fn layout_blank_page(
 
 ///|
 /// Layout a page run with uniform properties.
-fn layout_page_run(
+async fn layout_page_run(
   engine : @library.Engine,
   children : ArrayView[@library.Pair],
   locator : @library.Locator,
@@ -74,7 +74,7 @@ pub fn page_run_memo_entries() -> Int32 {
 /// all layouts hold in full, `library/memo.mbt`) and the traced span; the
 /// library is compared, the world and the introspector are tracked, and
 /// the sink is replayed.
-fn layout_page_run_impl(
+async fn layout_page_run_impl(
   engine : @library.Engine,
   children : ArrayView[@library.Pair],
   locator : @library.Locator,
@@ -175,7 +175,7 @@ fn fill_cacheable(fill : @library.Smart[@library.Paint?]) -> Bool {
 
 ///|
 /// The uncached body of [layout_page_run_impl].
-fn layout_page_run_compute(
+async fn layout_page_run_compute(
   engine : @library.Engine,
   children : ArrayView[@library.Pair],
   locator : @library.Locator,

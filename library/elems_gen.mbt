@@ -756,7 +756,7 @@ pub fn block_elem() -> Element {
             name="above",
             kind=Settable,
             default=() => Auto,
-            parse=block_elem_above_parse,
+            parse=Sync(block_elem_above_parse),
           ),
           field_of(
             (Ty::new() : Ty[Smart[Spacing]]),
@@ -764,7 +764,7 @@ pub fn block_elem() -> Element {
             name="below",
             kind=Settable,
             default=() => Auto,
-            parse=block_elem_below_parse,
+            parse=Sync(block_elem_below_parse),
           ),
           field_of((Ty::new() : Ty[Bool]), id=11, name="clip", kind=Settable, default=() => {
             Bool(false)
@@ -879,7 +879,7 @@ pub fn grid_elem() -> Element {
             name="column-gutter",
             kind=Settable,
             default=grid_elem_column_gutter_default,
-            parse=grid_elem_column_gutter_parse,
+            parse=Sync(grid_elem_column_gutter_parse),
           ),
           field_of(
             (Ty::new() : Ty[TrackSizings]),
@@ -887,7 +887,7 @@ pub fn grid_elem() -> Element {
             name="row-gutter",
             kind=Settable,
             default=grid_elem_row_gutter_default,
-            parse=grid_elem_row_gutter_parse,
+            parse=Sync(grid_elem_row_gutter_parse),
           ),
           field_of(
             (Ty::new() : Ty[Celled[Sides[Rel[Length]?]]]),
@@ -938,7 +938,7 @@ pub fn grid_elem() -> Element {
         ],
       )
       grid_elem_cell.val = Some(e)
-      e.hooks().synthesize = Some(grid_elem_synthesize)
+      e.hooks().synthesize = Some(Async(grid_elem_synthesize))
       e
     }
   }
@@ -1318,7 +1318,7 @@ pub fn grid_cell_elem() -> Element {
             kind=Settable,
             internal=true,
             default=() => Bool(false),
-            parse=grid_cell_elem_is_repeated_parse,
+            parse=Sync(grid_cell_elem_is_repeated_parse),
           ),
         ],
       )
@@ -1469,7 +1469,7 @@ pub fn pad_elem() -> Element {
             name="left",
             kind=Settable,
             default=() => Relative(Rel::zero()),
-            parse=pad_elem_left_parse,
+            parse=Sync(pad_elem_left_parse),
           ),
           field_of(
             (Ty::new() : Ty[Rel[Length]]),
@@ -1477,7 +1477,7 @@ pub fn pad_elem() -> Element {
             name="top",
             kind=Settable,
             default=() => Relative(Rel::zero()),
-            parse=pad_elem_top_parse,
+            parse=Sync(pad_elem_top_parse),
           ),
           field_of(
             (Ty::new() : Ty[Rel[Length]]),
@@ -1485,7 +1485,7 @@ pub fn pad_elem() -> Element {
             name="right",
             kind=Settable,
             default=() => Relative(Rel::zero()),
-            parse=pad_elem_right_parse,
+            parse=Sync(pad_elem_right_parse),
           ),
           field_of(
             (Ty::new() : Ty[Rel[Length]]),
@@ -1493,7 +1493,7 @@ pub fn pad_elem() -> Element {
             name="bottom",
             kind=Settable,
             default=() => Relative(Rel::zero()),
-            parse=pad_elem_bottom_parse,
+            parse=Sync(pad_elem_bottom_parse),
           ),
           field_of(
             (Ty::new() : Ty[Rel[Length]]),
@@ -1587,7 +1587,7 @@ pub fn page_elem() -> Element {
             name="width",
             kind=Ghost,
             default=page_elem_width_default,
-            parse=page_elem_width_parse,
+            parse=Sync(page_elem_width_parse),
           ),
           field_of(
             (Ty::new() : Ty[Smart[Length]]),
@@ -1595,7 +1595,7 @@ pub fn page_elem() -> Element {
             name="height",
             kind=Ghost,
             default=page_elem_height_default,
-            parse=page_elem_height_parse,
+            parse=Sync(page_elem_height_parse),
           ),
           field_of((Ty::new() : Ty[Bool]), id=3, name="flipped", kind=Ghost, default=() => {
             Bool(false)
@@ -1814,7 +1814,7 @@ pub fn pagebreak_elem() -> Element {
             kind=Settable,
             internal=true,
             default=() => Bool(false),
-            parse=pagebreak_elem_boundary_parse,
+            parse=Sync(pagebreak_elem_boundary_parse),
           ),
         ],
       )
@@ -2084,7 +2084,7 @@ pub fn v_elem() -> Element {
             kind=Settable,
             internal=true,
             default=() => Bool(false),
-            parse=v_elem_attach_parse,
+            parse=Sync(v_elem_attach_parse),
           ),
         ],
       )
@@ -2317,7 +2317,7 @@ pub fn scale_elem() -> Element {
             name="x",
             kind=Settable,
             default=scale_elem_x_default,
-            parse=scale_elem_x_parse,
+            parse=Sync(scale_elem_x_parse),
           ),
           field_of(
             (Ty::new() : Ty[Smart[ScaleAmount]]),
@@ -2325,7 +2325,7 @@ pub fn scale_elem() -> Element {
             name="y",
             kind=Settable,
             default=scale_elem_y_default,
-            parse=scale_elem_y_parse,
+            parse=Sync(scale_elem_y_parse),
           ),
           field_of(
             (Ty::new() : Ty[Alignment]),
@@ -2967,7 +2967,7 @@ pub fn equation_elem() -> Element {
         ],
       )
       equation_elem_cell.val = Some(e)
-      e.hooks().synthesize = Some(equation_elem_synthesize)
+      e.hooks().synthesize = Some(Async(equation_elem_synthesize))
       e.hooks().show_set = Some(equation_elem_show_set)
       e.hooks().local_name = Some((lang, region) => {
         localized_str(lang, region, equation_elem_local_name_key())
@@ -3064,7 +3064,7 @@ pub fn frac_elem() -> Element {
             kind=Settable,
             internal=true,
             default=() => Bool(false),
-            parse=frac_elem_num_deparenthesized_parse,
+            parse=Sync(frac_elem_num_deparenthesized_parse),
           ),
           field_of(
             (Ty::new() : Ty[Bool]),
@@ -3073,7 +3073,7 @@ pub fn frac_elem() -> Element {
             kind=Settable,
             internal=true,
             default=() => Bool(false),
-            parse=frac_elem_denom_deparenthesized_parse,
+            parse=Sync(frac_elem_denom_deparenthesized_parse),
           ),
         ],
       )
@@ -3132,7 +3132,7 @@ pub fn binom_elem() -> Element {
             positional=true,
             required=true,
             variadic=true,
-            parse=binom_elem_lower_parse,
+            parse=Sync(binom_elem_lower_parse),
           ),
         ],
       )
@@ -3180,7 +3180,7 @@ pub fn lr_elem() -> Element {
             kind=Required,
             positional=true,
             required=true,
-            parse=lr_elem_body_parse,
+            parse=Sync(lr_elem_body_parse),
           ),
         ],
       )
@@ -3355,7 +3355,7 @@ pub fn mat_elem() -> Element {
             name="row-gap",
             kind=Settable,
             default=mat_elem_row_gap_default,
-            parse=mat_elem_row_gap_parse,
+            parse=Sync(mat_elem_row_gap_parse),
           ),
           field_of(
             (Ty::new() : Ty[Rel[Length]]),
@@ -3363,7 +3363,7 @@ pub fn mat_elem() -> Element {
             name="column-gap",
             kind=Settable,
             default=mat_elem_column_gap_default,
-            parse=mat_elem_column_gap_parse,
+            parse=Sync(mat_elem_column_gap_parse),
           ),
           field_of(
             (Ty::new() : Ty[Array[Content]]),
@@ -3373,7 +3373,7 @@ pub fn mat_elem() -> Element {
             positional=true,
             required=true,
             variadic=true,
-            parse=mat_elem_rows_parse,
+            parse=Sync(mat_elem_rows_parse),
           ),
         ],
       )
@@ -4214,7 +4214,7 @@ pub fn bibliography_elem() -> Element {
             kind=Required,
             positional=true,
             required=true,
-            parse=bibliography_elem_sources_parse,
+            parse=Async(bibliography_elem_sources_parse),
           ),
           field_of(
             (Ty::new() : Ty[Smart[Content?]]),
@@ -4232,7 +4232,7 @@ pub fn bibliography_elem() -> Element {
             name="style",
             kind=Settable,
             default=bibliography_elem_style_default,
-            parse=bibliography_elem_style_parse,
+            parse=Async(bibliography_elem_style_parse),
           ),
           field_of(
             (Ty::new() : Ty[Smart[LocatableSelector]]),
@@ -4268,7 +4268,7 @@ pub fn bibliography_elem() -> Element {
             name="sources-derived",
             kind=Settable,
             internal=true,
-            parse=(_, _, locals) => locals.get("sources-derived"),
+            parse=Sync((_, _, locals) => locals.get("sources-derived")),
           ),
           field_of(
             (Ty::new() : Ty[Value]),
@@ -4276,12 +4276,12 @@ pub fn bibliography_elem() -> Element {
             name="style-derived",
             kind=Settable,
             internal=true,
-            parse=(_, _, locals) => locals.get("style-derived"),
+            parse=Sync((_, _, locals) => locals.get("style-derived")),
           ),
         ],
       )
       bibliography_elem_cell.val = Some(e)
-      e.hooks().synthesize = Some(bibliography_elem_synthesize)
+      e.hooks().synthesize = Some(Sync(bibliography_elem_synthesize))
       e.hooks().show_set = Some(bibliography_elem_show_set)
       e.hooks().local_name = Some((lang, region) => {
         localized_str(lang, region, bibliography_elem_local_name_key())
@@ -4439,7 +4439,7 @@ pub fn cite_elem() -> Element {
             name="style",
             kind=Settable,
             default=cite_elem_style_default,
-            parse=cite_elem_style_parse,
+            parse=Async(cite_elem_style_parse),
           ),
           field_of(
             (Ty::new() : Ty[Lang]),
@@ -4461,12 +4461,12 @@ pub fn cite_elem() -> Element {
             name="style-derived",
             kind=Settable,
             internal=true,
-            parse=(_, _, locals) => locals.get("style-derived"),
+            parse=Sync((_, _, locals) => locals.get("style-derived")),
           ),
         ],
       )
       cite_elem_cell.val = Some(e)
-      e.hooks().synthesize = Some(cite_elem_synthesize)
+      e.hooks().synthesize = Some(Sync(cite_elem_synthesize))
       e
     }
   }
@@ -4980,7 +4980,7 @@ pub fn figure_elem() -> Element {
         ],
       )
       figure_elem_cell.val = Some(e)
-      e.hooks().synthesize = Some(figure_elem_synthesize)
+      e.hooks().synthesize = Some(Async(figure_elem_synthesize))
       e.hooks().show_set = Some(figure_elem_show_set)
       e
     }
@@ -5097,7 +5097,7 @@ pub fn figure_caption_elem() -> Element {
         ],
       )
       figure_caption_elem_cell.val = Some(e)
-      e.hooks().synthesize = Some(figure_caption_elem_synthesize)
+      e.hooks().synthesize = Some(Sync(figure_caption_elem_synthesize))
       e
     }
   }
@@ -5394,7 +5394,7 @@ pub fn heading_elem() -> Element {
         ],
       )
       heading_elem_cell.val = Some(e)
-      e.hooks().synthesize = Some(heading_elem_synthesize)
+      e.hooks().synthesize = Some(Async(heading_elem_synthesize))
       e.hooks().show_set = Some(heading_elem_show_set)
       e.hooks().local_name = Some((lang, region) => {
         localized_str(lang, region, heading_elem_local_name_key())
@@ -5459,7 +5459,7 @@ pub fn link_elem() -> Element {
             kind=Required,
             positional=true,
             required=true,
-            parse=link_elem_dest_parse,
+            parse=Sync(link_elem_dest_parse),
           ),
           field_of(
             (Ty::new() : Ty[Content]),
@@ -5468,7 +5468,7 @@ pub fn link_elem() -> Element {
             kind=Required,
             positional=true,
             required=true,
-            parse=link_elem_body_parse,
+            parse=Sync(link_elem_body_parse),
           ),
           field_of(
             (Ty::new() : Ty[Destination?]),
@@ -6362,7 +6362,7 @@ pub fn ref_elem() -> Element {
         ],
       )
       ref_elem_cell.val = Some(e)
-      e.hooks().synthesize = Some(ref_elem_synthesize)
+      e.hooks().synthesize = Some(Async(ref_elem_synthesize))
       e
     }
   }
@@ -6473,7 +6473,7 @@ pub fn table_elem() -> Element {
             name="column-gutter",
             kind=Settable,
             default=table_elem_column_gutter_default,
-            parse=table_elem_column_gutter_parse,
+            parse=Sync(table_elem_column_gutter_parse),
           ),
           field_of(
             (Ty::new() : Ty[TrackSizings]),
@@ -6481,7 +6481,7 @@ pub fn table_elem() -> Element {
             name="row-gutter",
             kind=Settable,
             default=table_elem_row_gutter_default,
-            parse=table_elem_row_gutter_parse,
+            parse=Sync(table_elem_row_gutter_parse),
           ),
           field_of(
             (Ty::new() : Ty[Celled[Sides[Rel[Length]?]]]),
@@ -6529,7 +6529,7 @@ pub fn table_elem() -> Element {
             kind=Settable,
             internal=true,
             default=() => None,
-            parse=table_elem_summary_parse,
+            parse=Sync(table_elem_summary_parse),
           ),
           field_of(
             (Ty::new() : Ty[CellGrid]),
@@ -6541,7 +6541,7 @@ pub fn table_elem() -> Element {
         ],
       )
       table_elem_cell.val = Some(e)
-      e.hooks().synthesize = Some(table_elem_synthesize)
+      e.hooks().synthesize = Some(Async(table_elem_synthesize))
       e.hooks().local_name = Some((lang, region) => {
         localized_str(lang, region, table_elem_local_name_key())
       })
@@ -6927,7 +6927,7 @@ pub fn table_cell_elem() -> Element {
             kind=Settable,
             internal=true,
             default=table_cell_elem_kind_default,
-            parse=table_cell_elem_kind_parse,
+            parse=Sync(table_cell_elem_kind_parse),
           ),
           field_of(
             (Ty::new() : Ty[Bool]),
@@ -6936,7 +6936,7 @@ pub fn table_cell_elem() -> Element {
             kind=Settable,
             internal=true,
             default=() => Bool(false),
-            parse=table_cell_elem_is_repeated_parse,
+            parse=Sync(table_cell_elem_is_repeated_parse),
           ),
         ],
       )
@@ -7568,7 +7568,7 @@ pub fn text_elem() -> Element {
             name="font",
             kind=Ghost,
             default=text_elem_font_default,
-            parse=text_elem_font_parse,
+            parse=Sync(text_elem_font_parse),
           ),
           field_of((Ty::new() : Ty[Bool]), id=1, name="fallback", kind=Ghost, default=() => {
             Bool(true)
@@ -7601,7 +7601,7 @@ pub fn text_elem() -> Element {
             kind=Ghost,
             default=text_elem_size_default,
             fold=text_elem_size_fold,
-            parse=text_elem_size_parse,
+            parse=Sync(text_elem_size_parse),
           ),
           field_of(
             (Ty::new() : Ty[Paint]),
@@ -7609,7 +7609,7 @@ pub fn text_elem() -> Element {
             name="fill",
             kind=Ghost,
             default=text_elem_fill_default,
-            parse=text_elem_fill_parse,
+            parse=Sync(text_elem_fill_parse),
           ),
           field_of((Ty::new() : Ty[Stroke?]), id=7, name="stroke", kind=Ghost, default=() => {
             None
@@ -8051,7 +8051,7 @@ pub fn raw_elem() -> Element {
             kind=Settable,
             default=raw_elem_syntaxes_default,
             fold=fold_of((Ty::new() : Ty[OneOrMultiple[DataSource]])),
-            parse=raw_elem_syntaxes_parse,
+            parse=Async(raw_elem_syntaxes_parse),
           ),
           field_of(
             (Ty::new() : Ty[Smart[DataSource?]]),
@@ -8059,7 +8059,7 @@ pub fn raw_elem() -> Element {
             name="theme",
             kind=Settable,
             default=() => Auto,
-            parse=raw_elem_theme_parse,
+            parse=Async(raw_elem_theme_parse),
           ),
           field_of(
             (Ty::new() : Ty[USize]),
@@ -8081,7 +8081,7 @@ pub fn raw_elem() -> Element {
             kind=Settable,
             internal=true,
             fold=raw_elem_syntaxes_derived_fold,
-            parse=(_, _, locals) => locals.get("syntaxes-derived"),
+            parse=Sync((_, _, locals) => locals.get("syntaxes-derived")),
           ),
           field_of(
             (Ty::new() : Ty[Value]),
@@ -8089,13 +8089,13 @@ pub fn raw_elem() -> Element {
             name="theme-derived",
             kind=Settable,
             internal=true,
-            parse=(_, _, locals) => locals.get("theme-derived"),
+            parse=Sync((_, _, locals) => locals.get("theme-derived")),
           ),
         ],
       )
       raw_elem_cell.val = Some(e)
       raw_elem_init(e)
-      e.hooks().synthesize = Some(raw_elem_synthesize)
+      e.hooks().synthesize = Some(Async(raw_elem_synthesize))
       e.hooks().show_set = Some(raw_elem_show_set)
       e.hooks().local_name = Some((lang, region) => {
         localized_str(lang, region, raw_elem_local_name_key())
@@ -8471,7 +8471,7 @@ pub fn space_elem() -> Element {
             positional=true,
             required=true,
             internal=true,
-            parse=space_elem_had_newline_parse,
+            parse=Sync(space_elem_had_newline_parse),
           ),
         ],
       )
@@ -8834,7 +8834,7 @@ pub fn image_elem() -> Element {
             kind=Required,
             positional=true,
             required=true,
-            parse=image_elem_source_parse,
+            parse=Async(image_elem_source_parse),
           ),
           field_of(
             (Ty::new() : Ty[Smart[ImageFormat]]),
@@ -8887,7 +8887,7 @@ pub fn image_elem() -> Element {
             name="icc",
             kind=Settable,
             default=() => Auto,
-            parse=image_elem_icc_parse,
+            parse=Async(image_elem_icc_parse),
           ),
           field_of(
             (Ty::new() : Ty[Locale]),
@@ -8902,7 +8902,7 @@ pub fn image_elem() -> Element {
             name="source-derived",
             kind=Settable,
             internal=true,
-            parse=(_, _, locals) => locals.get("source-derived"),
+            parse=Sync((_, _, locals) => locals.get("source-derived")),
           ),
           field_of(
             (Ty::new() : Ty[Value]),
@@ -8910,12 +8910,12 @@ pub fn image_elem() -> Element {
             name="icc-derived",
             kind=Settable,
             internal=true,
-            parse=(_, _, locals) => locals.get("icc-derived"),
+            parse=Sync((_, _, locals) => locals.get("icc-derived")),
           ),
         ],
       )
       image_elem_cell.val = Some(e)
-      e.hooks().synthesize = Some(image_elem_synthesize)
+      e.hooks().synthesize = Some(Sync(image_elem_synthesize))
       e.hooks().local_name = Some((lang, region) => {
         localized_str(lang, region, image_elem_local_name_key())
       })
@@ -9242,7 +9242,7 @@ pub fn square_elem() -> Element {
             name="width",
             kind=Settable,
             default=() => Auto,
-            parse=square_elem_width_parse,
+            parse=Sync(square_elem_width_parse),
           ),
           field_of(
             (Ty::new() : Ty[Sizing]),
@@ -9250,7 +9250,7 @@ pub fn square_elem() -> Element {
             name="height",
             kind=Settable,
             default=square_elem_height_default,
-            parse=square_elem_height_parse,
+            parse=Sync(square_elem_height_parse),
           ),
           field_of((Ty::new() : Ty[Paint?]), id=3, name="fill", kind=Settable, default=() => {
             None
@@ -9457,7 +9457,7 @@ pub fn circle_elem() -> Element {
             name="width",
             kind=Settable,
             default=() => Auto,
-            parse=circle_elem_width_parse,
+            parse=Sync(circle_elem_width_parse),
           ),
           field_of(
             (Ty::new() : Ty[Sizing]),
@@ -9465,7 +9465,7 @@ pub fn circle_elem() -> Element {
             name="height",
             kind=Settable,
             default=circle_elem_height_default,
-            parse=circle_elem_height_parse,
+            parse=Sync(circle_elem_height_parse),
           ),
           field_of((Ty::new() : Ty[Paint?]), id=3, name="fill", kind=Settable, default=() => {
             None
@@ -9616,7 +9616,7 @@ pub fn html_elem() -> Element {
             kind=Settable,
             internal=true,
             default=html_elem_css_default,
-            parse=html_elem_css_parse,
+            parse=Sync(html_elem_css_parse),
           ),
           field_of(
             (Ty::new() : Ty[Location]),
@@ -9783,7 +9783,7 @@ pub fn pdf_attach_elem() -> Element {
             kind=Required,
             positional=true,
             required=true,
-            parse=pdf_attach_elem_path_parse,
+            parse=Sync(pdf_attach_elem_path_parse),
           ),
           field_of(
             (Ty::new() : Ty[BytesValue]),
@@ -9792,7 +9792,7 @@ pub fn pdf_attach_elem() -> Element {
             kind=Required,
             positional=true,
             required=true,
-            parse=pdf_attach_elem_data_parse,
+            parse=Async(pdf_attach_elem_data_parse),
           ),
           field_of(
             (Ty::new() : Ty[AttachedFileRelationship?]),
@@ -9821,7 +9821,7 @@ pub fn pdf_attach_elem() -> Element {
             name="path-derived",
             kind=Settable,
             internal=true,
-            parse=(_, _, locals) => locals.get("path-derived"),
+            parse=Sync((_, _, locals) => locals.get("path-derived")),
           ),
         ],
       )

@@ -406,7 +406,7 @@ fn grid_v_line_elem_stroke_default() -> Value {
 ///|
 /// Resolve the value based on the cell position (upstream
 /// `Celled::resolve`). `default` is `T::default()`.
-pub fn[T : FromValue] Celled::resolve(
+pub async fn[T : FromValue] Celled::resolve(
   self : Celled[T],
   engine : Engine,
   styles : StyleChain,
@@ -462,7 +462,7 @@ pub fn ResolvedCelled::resolve_from(
 
 ///|
 /// Resolve the value based on the cell position.
-pub fn ResolvedCelled::resolve(
+pub async fn ResolvedCelled::resolve(
   self : ResolvedCelled,
   engine : Engine,
   styles : StyleChain,
@@ -490,7 +490,7 @@ pub fn ResolvedCelled::resolve(
 
 ///|
 /// `impl Synthesize for Packed<GridElem>`.
-fn grid_elem_synthesize(
+async fn grid_elem_synthesize(
   engine : Engine,
   content : Content,
   styles : StyleChain,

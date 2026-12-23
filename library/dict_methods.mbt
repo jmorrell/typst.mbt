@@ -94,7 +94,7 @@ fn impl_dict_pairs(self_ : Dict) -> Arr {
 ///|
 /// Produces a new dictionary with only the pairs from the original one for
 /// which the given function returns `{true}`.
-fn impl_dict_filter(
+async fn impl_dict_filter(
   self_ : Dict,
   engine : Engine,
   context : Context,
@@ -112,7 +112,7 @@ fn impl_dict_filter(
 ///|
 /// Produces a new dictionary in which all pairs' values were transformed
 /// with the given function.
-fn impl_dict_map(
+async fn impl_dict_map(
   self_ : Dict,
   engine : Engine,
   context : Context,

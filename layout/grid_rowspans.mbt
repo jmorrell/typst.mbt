@@ -93,7 +93,7 @@ priv struct CellMeasurementData {
 /// We need to do this only once we already know the heights of all
 /// spanned rows, which is only possible after laying out the last row
 /// spanned by the rowspan (or some row immediately after the last one).
-fn GridLayouter::layout_rowspan(
+async fn GridLayouter::layout_rowspan(
   self : GridLayouter,
   rowspan_data : Rowspan,
   current_region_data : (@library.Frame, @library.Abs)?,
@@ -228,7 +228,7 @@ fn GridLayouter::check_for_rowspans(
 /// unbreakable row group, and, if so, advances regions until there is
 /// enough space for them. This can be needed, for example, if there's an
 /// unbreakable rowspan crossing those rows.
-fn GridLayouter::check_for_unbreakable_rows(
+async fn GridLayouter::check_for_unbreakable_rows(
   self : GridLayouter,
   current_row : Int32,
   engine : @library.Engine,
@@ -294,7 +294,7 @@ fn GridLayouter::check_for_unbreakable_rows(
 ///
 /// This is used to figure out how much height the next unbreakable row
 /// group (if any) needs.
-fn GridLayouter::simulate_unbreakable_row_group(
+async fn GridLayouter::simulate_unbreakable_row_group(
   self : GridLayouter,
   first_row : Int32,
   amount_unbreakable_rows : Int32?,
@@ -692,7 +692,7 @@ fn GridLayouter::prepare_rowspan_sizes(
 /// auto row will have to expand, given the current sizes of the auto row
 /// in each region and the pending rowspans' data (parent Y, rowspan amount
 /// and vector of requested sizes).
-fn GridLayouter::simulate_and_measure_rowspans_in_auto_row(
+async fn GridLayouter::simulate_and_measure_rowspans_in_auto_row(
   self : GridLayouter,
   y : Int32,
   resolved : Array[@library.Abs],
@@ -875,7 +875,7 @@ fn GridLayouter::simulate_and_measure_rowspans_in_auto_row(
 ///
 /// If the simulations don't stabilize (they return 5 different and
 /// successively larger values), aborts and returns `false`.
-fn GridLayouter::run_rowspan_simulation(
+async fn GridLayouter::run_rowspan_simulation(
   self : GridLayouter,
   y : Int32,
   max_spanned_row : Int32,
@@ -1056,7 +1056,7 @@ fn RowspanSimulator::new(
 /// `total_spanned_height + amount_to_grow` becomes larger than
 /// `requested_rowspan_height`, as the results are not going to become any
 /// more useful after that point.
-fn RowspanSimulator::simulate_rowspan_layout(
+async fn RowspanSimulator::simulate_rowspan_layout(
   self : RowspanSimulator,
   y : Int32,
   max_spanned_row : Int32,
@@ -1139,7 +1139,7 @@ fn RowspanSimulator::simulate_rowspan_layout(
 }
 
 ///|
-fn RowspanSimulator::simulate_header_footer_layout(
+async fn RowspanSimulator::simulate_header_footer_layout(
   self : RowspanSimulator,
   layouter : GridLayouter,
   engine : @library.Engine,
@@ -1225,7 +1225,7 @@ fn RowspanSimulator::simulate_header_footer_layout(
 }
 
 ///|
-fn RowspanSimulator::finish_region(
+async fn RowspanSimulator::finish_region(
   self : RowspanSimulator,
   layouter : GridLayouter,
   engine : @library.Engine,

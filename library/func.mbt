@@ -28,6 +28,15 @@ pub(all) struct ParamInfo {
 pub type NativeFn = (Engine, Context, Args) -> Value raise SourceError
 
 ///|
+pub type AsyncNativeFn = async (Engine, Context, Args) -> Value raise SourceError
+
+///|
+pub(all) enum NativeCall {
+  Sync(NativeFn)
+  Async(AsyncNativeFn)
+}
+
+///|
 /// The number of descriptors made so far (see [descriptor_serial]).
 let descriptor_serials : Ref[Int64] = { val: 0L, }
 
@@ -67,7 +76,7 @@ pub struct NativeFuncData {
   /// fingerprint.
   priv serial : Int64
   /// The implementation of the function.
-  function : NativeFn
+  function : NativeCall
   /// The function's normal name (e.g. `align`), as exposed to Typst.
   name : String
   /// The function's title case name (e.g. `Align`).
@@ -101,6 +110,33 @@ pub fn NativeFuncData::new(
   params~ : Array[ParamInfo] = [],
   returns~ : () -> CastInfo = () => Any,
   function : NativeFn,
+) -> NativeFuncData {
+  NativeFuncData::from_call(
+    name~,
+    title~,
+    since?,
+    docs~,
+    keywords~,
+    contextual~,
+    scope~,
+    params~,
+    returns~,
+    Sync(function),
+  )
+}
+
+///|
+pub fn NativeFuncData::from_call(
+  name~ : String,
+  title~ : String,
+  since? : Since,
+  docs~ : String = "",
+  keywords~ : Array[String] = [],
+  contextual~ : Bool = false,
+  scope~ : () -> Scope = Scope::new,
+  params~ : Array[ParamInfo] = [],
+  returns~ : () -> CastInfo = () => Any,
+  function : NativeCall,
 ) -> NativeFuncData {
   {
     serial: descriptor_serial(),
@@ -193,14 +229,19 @@ pub(all) enum FuncInner {
 /// such values apply (see `memo.mbt`).
 pub struct HostFunc {
   /// The implementation of the function.
-  call : NativeFn
+  call : NativeCall
   /// The identity key of the function.
   key : U128
 }
 
 ///|
 pub fn HostFunc::new(key : U128, call : NativeFn) -> HostFunc {
-  { call, key, }
+  { call: Sync(call), key, }
+}
+
+///|
+pub fn HostFunc::new_async(key : U128, call : AsyncNativeFn) -> HostFunc {
+  { call: Async(call), key, }
 }
 
 ///|
@@ -350,15 +391,18 @@ pub fn Func::to_native(self : Func) -> NativeFuncData? {
 
 ///|
 /// Call the function with the given context and arguments.
-pub fn Func::call(
+pub async fn Func::call(
   self : Func,
   engine : Engine,
   context : Context,
   args : Args,
 ) -> Value raise SourceError {
   match self.inner {
-    Native(native) => {
-      let value = (native.function)(engine, context, args)
+    Native({ function: call, .. }) | Host({ call, .. }) => {
+      let value = match call {
+        Sync(f) => f(engine, context, args)
+        Async(f) => f(engine, context, args)
+      }
       args.finish()
       value
     }
@@ -388,17 +432,12 @@ pub fn Func::call(
       args.items.append(items)
       func.call(engine, context, args)
     }
-    Host(host) => {
-      let value = (host.call)(engine, context, args)
-      args.finish()
-      value
-    }
   }
 }
 
 ///|
 /// Call the function with positional values.
-pub fn Func::call_values(
+pub async fn Func::call_values(
   self : Func,
   engine : Engine,
   context : Context,

@@ -27,12 +27,12 @@ let features : ReadOnlyArray[String] = [
 ]
 
 ///|
-fn switch_convert(
+async fn switch_convert(
   node : SvgNode,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit? {
+) -> Unit? noraise {
   guard node.children().find_first(n => is_condition_passed(n, state.opt))
     is Some(child) else {
     return None

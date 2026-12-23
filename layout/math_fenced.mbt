@@ -2,7 +2,7 @@
 
 ///|
 /// Lays out a [`FencedItem`].
-fn layout_fenced(
+async fn layout_fenced(
   item : @library.FencedItem,
   ctx : MathContext,
   styles : @library.StyleChain,
@@ -65,7 +65,7 @@ fn layout_fenced(
 }
 
 ///|
-fn relative_to_from_sizing(
+async fn relative_to_from_sizing(
   items : ArrayView[@library.MathItem],
   ctx : MathContext,
   styles : @library.StyleChain,

@@ -77,7 +77,7 @@ async fn eval(command : EvalCommand) -> Unit raise HintedFailure {
 
 ///|
 /// Evaluate the input expression in code mode and with no scope.
-fn evaluate_expression(
+async fn evaluate_expression(
   expression : String,
   sink : @library.Sink,
   world : ExpressionWorld,

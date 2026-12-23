@@ -565,7 +565,7 @@ fn apply_shift(
 
 ///|
 /// Commit to a line and build its frame.
-fn commit(
+async fn commit(
   engine : @library.Engine,
   p : Preparation,
   line : Line,

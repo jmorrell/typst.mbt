@@ -82,12 +82,12 @@ priv enum ImageFormat {
 }
 
 ///|
-fn image_convert(
+async fn image_convert(
   node : SvgNode,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit? {
+) -> Unit? noraise {
   // Upstream warns: Image lacks the 'xlink:href' attribute. Skipped.
   guard (node.try_attribute(AId::Href) : String?) is Some(href) else {
     return None
@@ -234,13 +234,13 @@ fn convert_image_inner(
 }
 
 ///|
-fn get_href_data(href : String, state : State) -> ImageKind? {
+async fn get_href_data(href : String, state : State) -> ImageKind? noraise {
   if DataUrl::process(href) is Some(url) {
     guard url.decode_to_vec() is Some(data) else { return None }
     let mime = "\{url.mime_type.0}/\{url.mime_type.1}"
     (state.opt.image_href_resolver.resolve_data)(mime, data, state.opt)
   } else {
-    (state.opt.image_href_resolver.resolve_string)(href, state.opt)
+    (state.resolve_string)(href, state.opt)
   }
 }
 

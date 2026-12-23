@@ -10,7 +10,7 @@ fn page_elem_init(e : Element) -> Unit {
   // Instead, it just ensures that the passed content lives in a separate
   // page and styles it. Because no element node is produced, `show` rules
   // can't match `page`; use `set` rules instead.
-  e.hooks().construct = Some((engine, args) => {
+  e.hooks().construct = Custom((engine, args) => {
     let styles = e.set_fields(engine, args)
     let body : Content = args.expect("body")
     Content::sequence([

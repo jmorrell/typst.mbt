@@ -3,7 +3,7 @@
 
 ///|
 /// `impl Synthesize for Packed<HeadingElem>`.
-fn heading_elem_synthesize(
+async fn heading_elem_synthesize(
   engine : Engine,
   content : Content,
   styles : StyleChain,

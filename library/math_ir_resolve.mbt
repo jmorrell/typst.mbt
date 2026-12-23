@@ -10,7 +10,7 @@ let text_base_local_styles : Styles = Styles::from_array([
 
 ///|
 /// Resolves an equation's body into a `MathItem`.
-pub fn resolve_equation(
+pub async fn resolve_equation(
   elem : EquationElem,
   engine : Engine,
   locator : Locator,
@@ -63,7 +63,7 @@ fn MathResolver::drain_from(
 ///|
 /// Resolve the given element and return the start index of the resulting
 /// `RawMathItem`s.
-fn MathResolver::resolve_into_items(
+async fn MathResolver::resolve_into_items(
   self : MathResolver,
   elem : Content,
   styles : StyleChain,
@@ -75,7 +75,7 @@ fn MathResolver::resolve_into_items(
 
 ///|
 /// Resolve the given element and return the result as a `MathItem`.
-fn MathResolver::resolve_into_item(
+async fn MathResolver::resolve_into_item(
   self : MathResolver,
   elem : Content,
   styles : StyleChain,
@@ -95,7 +95,7 @@ fn MathResolver::resolve_into_item(
 
 ///|
 /// Resolve arbitrary content.
-fn MathResolver::resolve_into_self(
+async fn MathResolver::resolve_into_self(
   self : MathResolver,
   content : Content,
   styles : StyleChain,
@@ -114,7 +114,7 @@ fn MathResolver::resolve_into_self(
 
 ///|
 /// Resolves a symbol given as a character with the given span into an item.
-fn MathResolver::resolve_char(
+async fn MathResolver::resolve_char(
   self : MathResolver,
   c : Char,
   span : @syntax.Span,
@@ -128,7 +128,7 @@ fn MathResolver::resolve_char(
 
 ///|
 /// Resolves a leaf element resulting from realization.
-fn resolve_realized(
+async fn resolve_realized(
   elem : Content,
   ctx : MathResolver,
   styles : StyleChain,
@@ -278,7 +278,7 @@ fn resolve_realized(
 
 ///|
 /// Resolves a MathML HTML element.
-fn resolve_mathml(
+async fn resolve_mathml(
   elem : Content,
   body : Content?,
   ctx : MathResolver,
@@ -416,7 +416,7 @@ fn resolve_symbol(
 /// Resolves an accent element.
 ///
 /// The base is resolved in cramped style if the accent is above.
-fn resolve_accent(
+async fn resolve_accent(
   elem : AccentElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -458,7 +458,7 @@ fn resolve_accent(
 ///
 /// Deals with primes, merges nested attachements, and decides the final
 /// positioning based on limits/scripts.
-fn resolve_attach(
+async fn resolve_attach(
   elem : MathAttachElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -532,7 +532,7 @@ fn attachment_list_unmerge(list : AttachmentList?, content : Content) -> Unit {
 ///|
 /// Recursively resolve the base of an `AttachElem`, merging outer
 /// attachments inwards.
-fn resolve_inner_attach(
+async fn resolve_inner_attach(
   elem : MathAttachElem,
   outer_attachments : Array[AttachmentList?],
   outer_t_inside_tr : Bool,
@@ -649,7 +649,7 @@ fn resolve_inner_attach(
 
 ///|
 /// Resolves grouped primes.
-fn resolve_primes(
+async fn resolve_primes(
   elem : PrimesElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -673,7 +673,7 @@ fn resolve_primes(
 
 ///|
 /// Resolves a scripts element.
-fn resolve_scripts(
+async fn resolve_scripts(
   elem : ScriptsElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -685,7 +685,7 @@ fn resolve_scripts(
 
 ///|
 /// Resolves a limits element.
-fn resolve_limits(
+async fn resolve_limits(
   elem : LimitsElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -698,7 +698,7 @@ fn resolve_limits(
 
 ///|
 /// Resolves a stretch element.
-fn resolve_stretch(
+async fn resolve_stretch(
   elem : StretchElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -712,7 +712,7 @@ fn resolve_stretch(
 
 ///|
 /// Resolves a cancel element.
-fn resolve_cancel(
+async fn resolve_cancel(
   elem : CancelElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -748,7 +748,7 @@ fn resolve_cancel(
 
 ///|
 /// Resolves a fraction element.
-fn resolve_frac(
+async fn resolve_frac(
   elem : FracElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -780,7 +780,7 @@ fn resolve_frac(
 
 ///|
 /// Resolves a binomial element.
-fn resolve_binom(
+async fn resolve_binom(
   elem : BinomElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -797,7 +797,7 @@ fn resolve_binom(
 
 ///|
 /// Resolve a vertical fraction or binomial.
-fn resolve_vertical_frac_like(
+async fn resolve_vertical_frac_like(
   ctx : MathResolver,
   styles : StyleChain,
   num : Content,
@@ -863,7 +863,7 @@ fn math_deparenthesized(body : Content) -> Content {
 
 ///|
 /// Resolve a horizontal (inline) fraction.
-fn resolve_horizontal_frac(
+async fn resolve_horizontal_frac(
   ctx : MathResolver,
   styles : StyleChain,
   num : Content,
@@ -887,7 +887,7 @@ fn resolve_horizontal_frac(
 
 ///|
 /// Resolves a skewed (inline) fraction.
-fn resolve_skewed_frac(
+async fn resolve_skewed_frac(
   ctx : MathResolver,
   styles : StyleChain,
   num : Content,
@@ -913,7 +913,7 @@ fn resolve_skewed_frac(
 
 ///|
 /// Resolves a left/right element.
-fn resolve_lr(
+async fn resolve_lr(
   elem : LrElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -1078,7 +1078,7 @@ fn[T] split_prefix_suffix(
 
 ///|
 /// Resolves a middle element (in a left/right element).
-fn resolve_mid(
+async fn resolve_mid(
   elem : MidElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -1094,7 +1094,7 @@ fn resolve_mid(
 
 ///|
 /// Resolves a vector element.
-fn resolve_vec(
+async fn resolve_vec(
   elem : VecElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -1118,7 +1118,7 @@ fn resolve_vec(
 
 ///|
 /// Resolves a matrix element.
-fn resolve_mat(
+async fn resolve_mat(
   elem : MatElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -1169,7 +1169,7 @@ fn resolve_mat(
 
 ///|
 /// Resolves a cases element.
-fn resolve_cases(
+async fn resolve_cases(
   elem : CasesElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -1200,7 +1200,7 @@ fn resolve_cases(
 /// Resolves the inner contents of a matrix, vector, or cases.
 ///
 /// The contents of the cells are resolved in denominator style.
-fn resolve_cells(
+async fn resolve_cells(
   ctx : MathResolver,
   styles : StyleChain,
   rows : Array[Array[Content]],
@@ -1256,7 +1256,7 @@ fn resolve_cells(
 
 ///|
 /// Resolves the delimiters around the body of a vector, matrix, or cases.
-fn resolve_delimiters(
+async fn resolve_delimiters(
   ctx : MathResolver,
   styles : StyleChain,
   cells : MathItem,
@@ -1289,7 +1289,7 @@ fn resolve_delimiters(
 
 ///|
 /// Resolves a class element.
-fn resolve_class(
+async fn resolve_class(
   elem : ClassElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -1302,7 +1302,7 @@ fn resolve_class(
 
 ///|
 /// Resolves an operator element.
-fn resolve_op(
+async fn resolve_op(
   elem : OpElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -1318,7 +1318,7 @@ fn resolve_op(
 ///
 /// The radicand is resolved in cramped style, and the index in scriptscript
 /// size and cramped style.
-fn resolve_root(
+async fn resolve_root(
   elem : RootElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -1344,7 +1344,7 @@ fn resolve_root(
 
 ///|
 /// Resolves an under line element.
-fn resolve_underline(
+async fn resolve_underline(
   elem : MathUnderlineElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -1357,7 +1357,7 @@ fn resolve_underline(
 /// Resolves an over line element.
 ///
 /// The base is resolved in cramped style.
-fn resolve_overline(
+async fn resolve_overline(
   elem : MathOverlineElem,
   ctx : MathResolver,
   styles : StyleChain,
@@ -1372,7 +1372,7 @@ fn resolve_overline(
 ///
 /// It is resolved as an accent, nested inside a scripts item if there is an
 /// annotation.
-fn resolve_underoverspreader(
+async fn resolve_underoverspreader(
   ctx : MathResolver,
   styles : StyleChain,
   body : Content,

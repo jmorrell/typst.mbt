@@ -119,7 +119,7 @@ pub fn[T] PageMemo::entries(self : PageMemo[T]) -> Int32 {
 /// written to: it is called for what the entry keeps and for what every
 /// later call is handed. `cacheable` says whether a result may be kept at
 /// all ([frame_cacheable] for its frames, [paint_cacheable] for a fill).
-pub fn[T] memoized_pages(
+pub async fn[T] memoized_pages(
   memo : PageMemo[T],
   engine : Engine,
   key : MemoKey,
@@ -128,7 +128,7 @@ pub fn[T] memoized_pages(
   styles : StyleChain,
   copy : (T) -> T,
   cacheable : (T) -> Bool,
-  f : (Engine) -> T raise SourceError,
+  f : async (Engine) -> T raise SourceError,
 ) -> T raise SourceError {
   let input : PagesInput = { content, children, styles, label: memo.label, }
   // (A second run of the recording check computes what the first run

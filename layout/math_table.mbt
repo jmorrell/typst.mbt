@@ -5,7 +5,7 @@ let default_stroke_thickness : @library.Em = @library.Em::new(0.05)
 
 ///|
 /// Layout a [`MathTableItem`] (upstream `math::table::layout_table`).
-fn layout_math_table(
+async fn layout_math_table(
   item : @library.MathTableItem,
   ctx : MathContext,
   styles : @library.StyleChain,
@@ -195,7 +195,7 @@ priv struct CellLayout {
 
 ///|
 /// Layout one cell, split at alignment points into sub-columns.
-fn layout_math_cell(
+async fn layout_math_cell(
   cell : @library.AlignedRow,
   ctx : MathContext,
   styles : @library.StyleChain,

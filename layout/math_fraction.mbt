@@ -2,7 +2,7 @@
 
 ///|
 /// Lays out a [`FractionItem`].
-fn layout_fraction(
+async fn layout_fraction(
   item : @library.FractionItem,
   ctx : MathContext,
   styles : @library.StyleChain,
@@ -115,7 +115,7 @@ fn layout_fraction(
 
 ///|
 /// Lay out a skewed fraction.
-fn layout_skewed_fraction(
+async fn layout_skewed_fraction(
   item : @library.SkewedFractionItem,
   ctx : MathContext,
   styles : @library.StyleChain,

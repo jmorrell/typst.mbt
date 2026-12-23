@@ -15,7 +15,7 @@ pub(open) trait FileLoader {
   /// load the data at the path
   /// [`id.vpath()`](typst_syntax::RootedPath::vpath) in the project /
   /// package.
-  fn load(Self, @syntax.FileId) -> Bytes raise @library.FileError
+  async fn load(Self, @syntax.FileId) -> Bytes raise @library.FileError
 }
 
 ///|
@@ -44,7 +44,7 @@ pub fn[L] FileStore::loader(self : FileStore[L]) -> L {
 /// Retrieves the given file id as a Typst source.
 ///
 /// Can directly be used to implement `World::source`.
-pub fn[L : FileLoader] FileStore::source(
+pub async fn[L : FileLoader] FileStore::source(
   self : FileStore[L],
   id : @syntax.FileId,
 ) -> @syntax.Source raise @library.FileError {
@@ -61,7 +61,7 @@ pub fn[L : FileLoader] FileStore::source(
 /// Retrieves the given file id as a raw file.
 ///
 /// Can directly be used to implement `World::file`.
-pub fn[L : FileLoader] FileStore::file(
+pub async fn[L : FileLoader] FileStore::file(
   self : FileStore[L],
   id : @syntax.FileId,
 ) -> Bytes raise @library.FileError {
@@ -156,10 +156,10 @@ fn FileSlot::reset(self : FileSlot) -> FileSlot {
 // The result is cached as data in FileSlot::Loaded, including failures
 // (upstream typst-kit/src/files.rs:180-181).
 #warnings("-result_error_return")
-fn[L : FileLoader] load_result(
+async fn[L : FileLoader] load_result(
   loader : L,
   id : @syntax.FileId,
-) -> Result[Bytes, @library.FileError] {
+) -> Result[Bytes, @library.FileError] noraise {
   try loader.load(id) catch {
     err => Err(err)
   } noraise {
@@ -169,11 +169,11 @@ fn[L : FileLoader] load_result(
 
 ///|
 /// Retrieves the slot's bytes. Returns the new state of the slot.
-fn[L : FileLoader] FileSlot::file(
+async fn[L : FileLoader] FileSlot::file(
   self : FileSlot,
   loader : L,
   id : @syntax.FileId,
-) -> (FileSlot, Result[Bytes, @library.FileError]) {
+) -> (FileSlot, Result[Bytes, @library.FileError]) noraise {
   match self {
     Empty(stale) => {
       let result = load_result(loader, id)
@@ -191,11 +191,11 @@ fn[L : FileLoader] FileSlot::file(
 /// keeps its text and tree when the slot's source is edited after a reset.
 /// Here a `Source` never changes (`syntax/source.mbt`), so the slot's source
 /// itself is returned, and after a reset the slot holds the edited one.
-fn[L : FileLoader] FileSlot::source(
+async fn[L : FileLoader] FileSlot::source(
   self : FileSlot,
   loader : L,
   id : @syntax.FileId,
-) -> (FileSlot, Result[@syntax.Source, @library.FileError]) {
+) -> (FileSlot, Result[@syntax.Source, @library.FileError]) noraise {
   // When we already have a source or error, this returns. Otherwise, it
   // loads or extracts the bytes and a potential stale source file.
   let (bytes, stale) = match self {

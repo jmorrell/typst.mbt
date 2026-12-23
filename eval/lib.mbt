@@ -11,7 +11,7 @@
 ///
 /// (Not upstream: an evaluation that is not inside a scope of the world is
 /// one of its own, `library/tracked_world.mbt`.)
-pub fn eval_source(
+pub async fn eval_source(
   world : @library.TrackedWorld,
   library : @library.Library,
   traced : @library.Traced,
@@ -30,7 +30,7 @@ pub fn eval_source(
 ///|
 /// The body of upstream's `eval`: the evaluation itself, which
 /// [eval_source] memoizes.
-fn eval_source_impl(
+async fn eval_source_impl(
   world : @library.TrackedWorld,
   library : @library.Library,
   traced : @library.Traced,
@@ -91,7 +91,7 @@ fn eval_source_impl(
 
 ///|
 /// Evaluate a string as code and return the resulting value.
-pub fn eval_string(
+pub async fn eval_string(
   engine : @library.Engine,
   context : @library.Context,
   string : String,
@@ -115,7 +115,7 @@ pub fn eval_string(
 /// `SpanMode::Mapped` and the identity mapper over the whole text): the
 /// string is the content of the file `id`, so that diagnostics point into
 /// it.
-pub fn eval_string_mapped(
+pub async fn eval_string_mapped(
   engine : @library.Engine,
   context : @library.Context,
   string : String,
@@ -139,7 +139,7 @@ pub fn eval_string_mapped(
 /// world, the selector of `typst query` or the expression of `typst eval`,
 /// is a scope of its own, `library/tracked_world.mbt`; `eval` called
 /// during a compilation runs in the compilation's.)
-fn eval_root(
+async fn eval_root(
   engine : @library.Engine,
   context : @library.Context,
   root : @syntax.SyntaxNode,
@@ -150,7 +150,7 @@ fn eval_root(
 }
 
 ///|
-fn eval_root_impl(
+async fn eval_root_impl(
   engine : @library.Engine,
   context : @library.Context,
   root : @syntax.SyntaxNode,

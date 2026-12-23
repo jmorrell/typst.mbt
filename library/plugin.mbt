@@ -6,7 +6,7 @@
 ///
 /// The resulting module will contain one Typst function for each function
 /// export of the loaded WebAssembly module.
-fn impl_plugin(
+async fn impl_plugin(
   engine : Engine,
   source_ : @syntax.Spanned[DataSource],
 ) -> Value raise SourceError {

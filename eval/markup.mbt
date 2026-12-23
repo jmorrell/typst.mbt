@@ -2,7 +2,7 @@
 
 ///|
 /// Evaluate markup.
-pub fn eval_markup(
+pub async fn eval_markup(
   vm : Vm,
   markup : @ast.Markup,
 ) -> @library.Content raise @library.SourceError {
@@ -12,7 +12,7 @@ pub fn eval_markup(
 
 ///|
 /// Evaluate a stream of markup.
-fn eval_markup_exprs(
+async fn eval_markup_exprs(
   vm : Vm,
   exprs : ArrayView[@ast.Expr],
 ) -> @library.Content raise @library.SourceError {
@@ -105,7 +105,7 @@ fn eval_smart_quote(v : @ast.SmartQuote) -> @library.Content {
 }
 
 ///|
-fn eval_strong(
+async fn eval_strong(
   vm : Vm,
   v : @ast.Strong,
 ) -> @library.Content raise @library.SourceError {
@@ -116,7 +116,7 @@ fn eval_strong(
 }
 
 ///|
-fn eval_emph(
+async fn eval_emph(
   vm : Vm,
   v : @ast.Emph,
 ) -> @library.Content raise @library.SourceError {
@@ -143,7 +143,7 @@ fn eval_link(v : @ast.Link) -> @library.Content raise @library.SourceError {
 }
 
 ///|
-fn eval_ref(
+async fn eval_ref(
   vm : Vm,
   v : @ast.Ref,
 ) -> @library.Content raise @library.SourceError {
@@ -162,7 +162,7 @@ fn eval_ref(
 }
 
 ///|
-fn eval_heading(
+async fn eval_heading(
   vm : Vm,
   v : @ast.Heading,
 ) -> @library.Content raise @library.SourceError {
@@ -174,7 +174,7 @@ fn eval_heading(
 }
 
 ///|
-fn eval_list_item(
+async fn eval_list_item(
   vm : Vm,
   v : @ast.ListItem,
 ) -> @library.Content raise @library.SourceError {
@@ -184,7 +184,7 @@ fn eval_list_item(
 }
 
 ///|
-fn eval_enum_item(
+async fn eval_enum_item(
   vm : Vm,
   v : @ast.EnumItem,
 ) -> @library.Content raise @library.SourceError {
@@ -203,7 +203,7 @@ fn eval_enum_item(
 }
 
 ///|
-fn eval_term_item(
+async fn eval_term_item(
   vm : Vm,
   v : @ast.TermItem,
 ) -> @library.Content raise @library.SourceError {

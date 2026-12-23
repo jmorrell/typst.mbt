@@ -17,34 +17,34 @@
 /// selects. Returns the bytes of the file, or the errors that stopped the
 /// export. With `PptxOptions::strict`, everything that
 /// would be a warning is an error instead.
-pub fn pptx(
+pub async fn pptx(
   document : @layout.PagedDocument,
   options : PptxOptions,
-) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] {
+) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise {
   export_deck(document, options, None)
 }
 
 ///|
 /// Map the final build of each exported slide in slide coordinates, before
 /// any text reflow by the viewer.
-pub fn pptx_with_source_map(
+pub async fn pptx_with_source_map(
   document : @layout.PagedDocument,
   options : PptxOptions,
   request : @mapping.Request,
 ) -> @library.Warned[
   Result[@sourcemap.Output, Array[@library.SourceDiagnostic]],
-] {
+] noraise {
   let collector = @mapping.Collector::new(request)
   let { output, warnings, } = export_deck(document, options, Some(collector))
   { output: output.map(bytes => collector.finish(bytes)), warnings, }
 }
 
 ///|
-fn export_deck(
+async fn export_deck(
   document : @layout.PagedDocument,
   options : PptxOptions,
   collector : @mapping.Collector?,
-) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] {
+) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise {
   let found = Warnings::new()
   let output = convert(document, options, found, collector)
   let warnings = found.diagnostics()
@@ -56,12 +56,12 @@ fn export_deck(
 }
 
 ///|
-fn convert(
+async fn convert(
   document : @layout.PagedDocument,
   options : PptxOptions,
   warnings : Warnings,
   collector : @mapping.Collector?,
-) -> Result[Bytes, Array[@library.SourceDiagnostic]] {
+) -> Result[Bytes, Array[@library.SourceDiagnostic]] noraise {
   // Links reach every page, so every page is walked; only the exported
   // ones are planned, and so reported on.
   let pages = walk(document)
@@ -103,11 +103,11 @@ fn convert(
 ///|
 /// A box draws all its text together, even when other shapes were drawn
 /// between its runs in the frame. Seated text draws over its host.
-fn DeckPlan::map_slide(
+async fn DeckPlan::map_slide(
   self : DeckPlan,
   map : @mapping.Collector,
   slide : SlidePlan,
-) -> Unit {
+) -> Unit noraise {
   let target = map.begin_page(
     self.width.to_double() / emu_per_pt,
     self.height.to_double() / emu_per_pt,

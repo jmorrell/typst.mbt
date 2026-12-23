@@ -2,7 +2,7 @@
 // delegated to the world).
 
 ///|
-fn eval_module_import(
+async fn eval_module_import(
   vm : Vm,
   imp : @ast.ModuleImport,
 ) -> @library.Value raise @library.SourceError {
@@ -176,7 +176,7 @@ fn eval_module_import(
 }
 
 ///|
-fn eval_module_include(
+async fn eval_module_include(
   vm : Vm,
   inc : @ast.ModuleInclude,
 ) -> @library.Content raise @library.SourceError {
@@ -209,7 +209,7 @@ fn eval_module_include(
 
 ///|
 /// Process an import of a package or file relative to the current location.
-pub fn import_(
+pub async fn import_(
   engine : @library.Engine,
   from : String,
   span : @syntax.Span,
@@ -231,7 +231,7 @@ pub fn import_(
 ///|
 /// Import a file from a path. The path is resolved relative to the given
 /// `span`.
-fn import_file(
+async fn import_file(
   engine : @library.Engine,
   id : @syntax.FileId,
   span : @syntax.Span,
@@ -634,7 +634,7 @@ fn EvalMemos::evict(self : EvalMemos, max_age : Int32) -> Unit {
 /// memoization off (`@library.set_layout_memo_enabled(false)`) it ends
 /// with its scope, and nothing of an earlier scope is found
 /// ([EvalMemo::lives]).
-fn eval_source_memoized(
+async fn eval_source_memoized(
   world : @library.TrackedWorld,
   library : @library.Library,
   traced : @library.Traced,
@@ -741,7 +741,7 @@ fn eval_source_memoized(
 /// about to be kept, with a module or with an error: the evaluation once
 /// more, from scratch (with the module store set aside), must ask the
 /// world what the entry keeps.
-fn EvalMemos::check(
+async fn EvalMemos::check(
   self : EvalMemos,
   world : @library.TrackedWorld,
   library : @library.Library,
@@ -749,7 +749,7 @@ fn EvalMemos::check(
   route : @library.Route,
   source : @syntax.Source,
   reads : @library.WorldReads,
-) -> Unit {
+) -> Unit noraise {
   if !self.checked {
     self.checked = true
     @library.register_memo_check_store(() => {
@@ -802,7 +802,7 @@ fn EvalMemos::check(
 /// that is valid for the world at hand (the store may hold another for the
 /// same source, of a scope around this one whose world answers
 /// differently).
-fn EvalMemos::original(
+async fn EvalMemos::original(
   self : EvalMemos,
   key : @library.U128,
   world : @library.TrackedWorld,
@@ -811,7 +811,7 @@ fn EvalMemos::original(
   traced : @library.Traced,
   route : @library.Route,
   depth : Int32,
-) -> Result[@library.Module, Array[@library.SourceDiagnostic]]? {
+) -> Result[@library.Module, Array[@library.SourceDiagnostic]]? noraise {
   guard @library.memo_check_running_now() && self.aside is Some(aside) else {
     return None
   }
@@ -829,7 +829,7 @@ fn EvalMemos::original(
 
 ///|
 /// Import an external package.
-fn import_package(
+async fn import_package(
   engine : @library.Engine,
   spec : @syntax.PackageSpec,
   span : @syntax.Span,
@@ -840,7 +840,7 @@ fn import_package(
 
 ///|
 /// Resolve the name and entrypoint of a package.
-fn resolve_package(
+async fn resolve_package(
   engine : @library.Engine,
   spec : @syntax.PackageSpec,
   span : @syntax.Span,

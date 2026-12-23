@@ -365,7 +365,7 @@ pub fn layout_polygon(
 
 ///|
 /// Lay out the rectangle.
-pub fn layout_rect(
+pub async fn layout_rect(
   elem : @library.RectElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -390,7 +390,7 @@ pub fn layout_rect(
 
 ///|
 /// Lay out the square.
-pub fn layout_square(
+pub async fn layout_square(
   elem : @library.SquareElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -415,7 +415,7 @@ pub fn layout_square(
 
 ///|
 /// Lay out the ellipse.
-pub fn layout_ellipse(
+pub async fn layout_ellipse(
   elem : @library.EllipseElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -442,7 +442,7 @@ pub fn layout_ellipse(
 
 ///|
 /// Lay out the circle.
-pub fn layout_circle(
+pub async fn layout_circle(
   elem : @library.CircleElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -498,7 +498,7 @@ let round_inset : Double = 0.5 - (2.0 : Double).sqrt() / 4.0
 
 ///|
 /// Layout a shape.
-fn layout_shape(
+async fn layout_shape(
   engine : @library.Engine,
   locator : @library.Locator,
   styles : @library.StyleChain,

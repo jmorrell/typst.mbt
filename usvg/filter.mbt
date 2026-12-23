@@ -11,12 +11,12 @@ impl FromValue for ColorInterpolation with fn parse(_, _, value) {
 }
 
 ///|
-fn filter_convert(
+async fn filter_convert(
   node : SvgNode,
   state : State,
   object_bbox : NonZeroRect?,
   cache : Cache,
-) -> Result[Array[Filter], Unit] {
+) -> Result[Array[Filter], Unit] noraise {
   let value : String = match node.attribute(AId::Filter) {
     Some(v) => v
     None => return Ok([])
@@ -108,12 +108,12 @@ fn filter_convert(
 }
 
 ///|
-fn convert_filter_url(
+async fn convert_filter_url(
   node : SvgNode,
   state : State,
   object_bbox : NonZeroRect?,
   cache : Cache,
-) -> Result[Filter?, Unit] {
+) -> Result[Filter?, Unit] noraise {
   let units = convert_units(node, AId::FilterUnits, ObjectBoundingBox)
   let primitive_units = convert_units(node, AId::PrimitiveUnits, UserSpaceOnUse)
 
@@ -214,14 +214,14 @@ priv struct FilterResults {
 }
 
 ///|
-fn collect_filter_children(
+async fn collect_filter_children(
   filter : SvgNode,
   units : Units,
   state : State,
   object_bbox : NonZeroRect?,
   filter_region : NonZeroRect,
   cache : Cache,
-) -> Array[Primitive] {
+) -> Array[Primitive] noraise {
   let primitives : Array[Primitive] = []
   let results : FilterResults = { names: Set([]), idx: 1, }
   let scale = if units == ObjectBoundingBox {
@@ -828,12 +828,12 @@ fn convert_std_dev_attr(
 }
 
 ///|
-fn convert_fe_image(
+async fn convert_fe_image(
   fe : SvgNode,
   filter_subregion : NonZeroRect,
   state : State,
   cache : Cache,
-) -> FilterKind {
+) -> FilterKind noraise {
   match convert_fe_image_inner(fe, filter_subregion, state, cache) {
     Some(kind) => kind
     None => create_dummy_primitive()
@@ -841,12 +841,12 @@ fn convert_fe_image(
 }
 
 ///|
-fn convert_fe_image_inner(
+async fn convert_fe_image_inner(
   fe : SvgNode,
   filter_subregion : NonZeroRect,
   state : State,
   cache : Cache,
-) -> FilterKind? {
+) -> FilterKind? noraise {
   let rendering_mode : ImageRendering = fe
     .find_attribute(AId::ImageRendering)
     .unwrap_or(state.opt.image_rendering)

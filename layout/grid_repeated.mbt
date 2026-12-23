@@ -26,7 +26,7 @@ fn GridLayouter::may_progress_with_repeats(self : GridLayouter) -> Bool {
 ///|
 /// Places the headers found at the current row. Takes and returns the
 /// consecutive header count (upstream: a `&mut usize` parameter).
-fn GridLayouter::place_new_headers(
+async fn GridLayouter::place_new_headers(
   self : GridLayouter,
   consecutive_header_count : Int32,
   engine : @library.Engine,
@@ -125,7 +125,7 @@ fn GridLayouter::place_new_headers(
 /// height only for that header. Indicates to the laid out rows that they
 /// should inform their laid out heights if appropriate (auto or fixed
 /// size rows only).
-fn GridLayouter::layout_header_rows(
+async fn GridLayouter::layout_header_rows(
   self : GridLayouter,
   header : @library.Header,
   engine : @library.Engine,
@@ -193,7 +193,7 @@ fn GridLayouter::flush_pending_headers(self : GridLayouter) -> Unit {
 /// Assumes the footer height for the current region has already been
 /// calculated. Skips regions as necessary to fit all headers and all
 /// footers.
-fn GridLayouter::layout_active_headers(
+async fn GridLayouter::layout_active_headers(
   self : GridLayouter,
   engine : @library.Engine,
 ) -> Unit raise @library.SourceError {
@@ -351,7 +351,7 @@ fn GridLayouter::layout_active_headers(
 ///
 /// Returns whether orphan prevention was successfully setup, or couldn't
 /// due to short-lived headers or the region couldn't progress.
-fn GridLayouter::layout_new_headers(
+async fn GridLayouter::layout_new_headers(
   self : GridLayouter,
   headers : ArrayView[@library.Repeatable[@library.Header]],
   short_lived : Bool,
@@ -423,7 +423,7 @@ fn GridLayouter::layout_new_headers(
 
 ///|
 /// Calculates the total expected height of several headers.
-fn GridLayouter::simulate_header_height(
+async fn GridLayouter::simulate_header_height(
   self : GridLayouter,
   headers : Array[@library.Header],
   regions : @library.Regions,
@@ -440,7 +440,7 @@ fn GridLayouter::simulate_header_height(
 
 ///|
 /// Simulate the header's group of rows.
-fn GridLayouter::simulate_header(
+async fn GridLayouter::simulate_header(
   self : GridLayouter,
   header : @library.Header,
   regions : @library.Regions,
@@ -463,7 +463,7 @@ fn GridLayouter::simulate_header(
 
 ///|
 /// Updates `self.footer_height` by simulating the footer, and skips to fitting region.
-fn GridLayouter::prepare_footer(
+async fn GridLayouter::prepare_footer(
   self : GridLayouter,
   footer : @library.Footer,
   engine : @library.Engine,
@@ -508,7 +508,7 @@ fn GridLayouter::prepare_footer(
 ///|
 /// Lays out all rows in the footer.
 /// They are unbreakable.
-fn GridLayouter::layout_footer(
+async fn GridLayouter::layout_footer(
   self : GridLayouter,
   footer : @library.Footer,
   engine : @library.Engine,
@@ -534,7 +534,7 @@ fn GridLayouter::layout_footer(
 
 ///|
 /// Simulate the footer's group of rows.
-fn GridLayouter::simulate_footer(
+async fn GridLayouter::simulate_footer(
   self : GridLayouter,
   footer : @library.Footer,
   regions : @library.Regions,

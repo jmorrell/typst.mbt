@@ -415,7 +415,7 @@ fn literal_default(mty : String, expr : String) -> String? {
 ///|
 async fn defined_functions(lib : String) -> Map[String, Bool] {
   let names : Map[String, Bool] = Map([])
-  let re = @regexp.compile("^(?:pub )?fn ([a-z_][a-z0-9_]*)\\(") catch {
+  let re = @regexp.compile("^(?:pub )?(async )?fn ([a-z_][a-z0-9_]*)\\(") catch {
     _ => panic()
   }
   let files = @fs.readdir(lib, include_hidden=false, sort=true)
@@ -427,7 +427,7 @@ async fn defined_functions(lib : String) -> Map[String, Bool] {
     for line_v in src.split("\n") {
       let m = re.execute(line_v)
       if m.matched() {
-        names[m.get(1).unwrap().to_owned()] = true
+        names[m.get(2).unwrap().to_owned()] = m.get(1) is Some(_)
       }
     }
   }
@@ -702,8 +702,16 @@ async fn main {
     }
     let call_args_s = call_args.join(", ")
     let raw_call = "\{impl_name}(\{call_args_s})"
+    let wrapper = "native_\{key}_call"
+    let (modifier, ctor, callback, at_fn) = if defined
+      .get(impl_name)
+      .unwrap_or(false) {
+      ("async ", "from_call", "Async(\{wrapper})", "async_at")
+    } else {
+      ("", "new", wrapper, "at")
+    }
     let call = if raise_ty == "HintedError" {
-      "at(args.span, () => \{raw_call})"
+      "\{at_fn}(args.span, () => \{raw_call})"
     } else {
       raw_call
     }
@@ -756,7 +764,7 @@ async fn main {
     let fdoc_s = mbt_str(fdoc)
     let fctx_s = bstr(j_truthy(f, "contextual"))
     out.push(
-      "///|\nlet native_\{key}_cell : Ref[NativeFuncData?] = { val: None }\n\n///|\n/// \{fdoc} (upstream `\{up_pref}\{fident}`, \{ffile})\npub fn native_\{key}() -> NativeFuncData {\n  match native_\{key}_cell.val {\n    Some(d) => d\n    None => {\n      let d = NativeFuncData::new(\n        name=\{fname_s},\n        title=\{ftitle_s},\n\{since_line}        docs=\{fdoc_s},\n        keywords=[\{kws}],\n        contextual=\{fctx_s},\n        params=[\n\{infos_joined}\n        ],\n        returns=() => \{returns}\{scope_fn},\n        native_\{key}_call,\n      )\n      native_\{key}_cell.val = Some(d)\n      d\n    }\n  }\n}\n\n///|\nfn native_\{key}_call(engine : Engine, context : Context, args : Args) -> Value raise SourceError {\n  ignore(engine)\n  ignore(context)\n\{parse_block}\{finish}\{body}\n}\n",
+      "///|\nlet native_\{key}_cell : Ref[NativeFuncData?] = { val: None }\n\n///|\n/// \{fdoc} (upstream `\{up_pref}\{fident}`, \{ffile})\npub fn native_\{key}() -> NativeFuncData {\n  match native_\{key}_cell.val {\n    Some(d) => d\n    None => {\n      let d = NativeFuncData::\{ctor}(\n        name=\{fname_s},\n        title=\{ftitle_s},\n\{since_line}        docs=\{fdoc_s},\n        keywords=[\{kws}],\n        contextual=\{fctx_s},\n        params=[\n\{infos_joined}\n        ],\n        returns=() => \{returns}\{scope_fn},\n        \{callback},\n      )\n      native_\{key}_cell.val = Some(d)\n      d\n    }\n  }\n}\n\n///|\n\{modifier}fn \{wrapper}(engine : Engine, context : Context, args : Args) -> Value raise SourceError {\n  ignore(engine)\n  ignore(context)\n\{parse_block}\{finish}\{body}\n}\n",
     )
     if !defined.contains(impl_name) {
       todo_stub_count += 1

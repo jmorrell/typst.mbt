@@ -56,7 +56,7 @@ pub extend DataSource with FromValue::{from_value}
 ///|
 /// Loads data from a path or provided bytes (upstream `Load for
 /// Spanned<DataSource>`), with `span` being the span of the source.
-pub fn DataSource::load(
+pub async fn DataSource::load(
   self : DataSource,
   span : @syntax.Span,
   world : TrackedWorld,
@@ -64,18 +64,16 @@ pub fn DataSource::load(
   match self {
     Path(path) => {
       let resolved = at(span, () => path.resolve_if_some(span.id())).intern()
-      let data = at(span, () => {
-        world.file(resolved) catch {
-          error => {
-            let hinted = HintedString::new(error.to_string())
-            if path is Str(string) &&
-              (string.has_prefix("http://") || string.has_prefix("https://")) {
-              hinted.hint("network access is not supported")
-            }
-            raise HintedError(hinted)
+      let data = world.file(resolved) catch {
+        error => {
+          let hinted = HintedString::new(error.to_string())
+          if path is Str(string) &&
+            (string.has_prefix("http://") || string.has_prefix("https://")) {
+            hinted.hint("network access is not supported")
           }
+          raise SourceError([hinted.into_error_at(span)])
         }
-      })
+      }
       { source: { v: Path(resolved), span, }, data, }
     }
     Bytes(data) => { source: { v: Bytes, span, }, data, }
@@ -85,11 +83,13 @@ pub fn DataSource::load(
 ///|
 /// Loads data from multiple sources (upstream `Load for
 /// Spanned<OneOrMultiple<DataSource>>`).
-pub fn load_many(
+pub async fn load_many(
   sources : @syntax.Spanned[Array[DataSource]],
   world : TrackedWorld,
 ) -> Array[Loaded] raise SourceError {
-  sources.v.map(source => source.load(sources.span, world))
+  [
+    for source in sources.v => source.load(sources.span, world)
+  ]
 }
 
 ///|

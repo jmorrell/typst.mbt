@@ -51,7 +51,7 @@ fn bibliography_elem_local_name_key() -> String {
 
 ///|
 /// `#[parse]` of `BibliographyElem::sources`.
-fn bibliography_elem_sources_parse(
+async fn bibliography_elem_sources_parse(
   engine : Engine,
   args : Args,
   _locals : ParseLocals,
@@ -65,7 +65,7 @@ fn bibliography_elem_sources_parse(
 
 ///|
 /// `#[parse]` of `BibliographyElem::style`.
-fn bibliography_elem_style_parse(
+async fn bibliography_elem_style_parse(
   engine : Engine,
   args : Args,
   _locals : ParseLocals,
@@ -89,23 +89,26 @@ fn bibliography_elem_style_default() -> Value {
 
 ///|
 /// Whether any bibliography contains the given key.
-pub fn BibliographyElem::has(
+pub async fn BibliographyElem::has(
   engine : Engine,
   key : Label,
   span : @syntax.Span,
-) -> Bool {
-  engine
-  .introspect(query_introspection(bibliography_elem().select(), span))
-  .iter()
-  .any(elem => BibliographyElem(elem).database(engine.world).has(key))
+) -> Bool noraise {
+  let query = query_introspection(bibliography_elem().select(), span)
+  for elem in engine.introspect(query) {
+    if BibliographyElem(elem).database(engine.world).has(key) {
+      return true
+    }
+  }
+  false
 }
 
 ///|
 /// Find all bibliography keys.
-pub fn BibliographyElem::keys(
+pub async fn BibliographyElem::keys(
   world : TrackedWorld,
   introspector : Introspector,
-) -> Array[(Label, String?)] {
+) -> Array[(Label, String?)] noraise {
   let vec = []
   for elem in introspector.query(bibliography_elem().select()) {
     let this = BibliographyElem(elem)
@@ -123,10 +126,10 @@ pub fn BibliographyElem::keys(
 ///
 /// The sources were already successfully loaded when the element was
 /// constructed, so this cannot fail in practice.
-pub fn BibliographyElem::database(
+pub async fn BibliographyElem::database(
   self : BibliographyElem,
   world : TrackedWorld,
-) -> Bibliography {
+) -> Bibliography noraise {
   let sources : @syntax.Spanned[OneOrMultiple[DataSource]] = {
     v: self.sources(),
     span: self.0.span(),
@@ -138,10 +141,10 @@ pub fn BibliographyElem::database(
 
 ///|
 /// The loaded style (upstream `style.derived`).
-pub fn BibliographyElem::csl_style(
+pub async fn BibliographyElem::csl_style(
   self : BibliographyElem,
   world : TrackedWorld,
-) -> CslStyle {
+) -> CslStyle noraise {
   let source : CslSource = self.style(StyleChain::empty()).cast() catch {
       _ => CslSource::default_source()
     }
@@ -186,7 +189,7 @@ let bibliography_cache : ContentCache[Bibliography] = ContentCache::new()
 
 ///|
 /// Load a bibliography from data sources.
-fn Bibliography::load(
+async fn Bibliography::load(
   world : TrackedWorld,
   sources : @syntax.Spanned[OneOrMultiple[DataSource]],
 ) -> Bibliography raise SourceError {
@@ -402,7 +405,7 @@ let csl_style_cache : ContentCache[CslStyle] = ContentCache::new()
 ///|
 /// Load a CSL style from a data source (upstream returns a
 /// `Derived<CslSource, CslStyle>`).
-pub fn CslStyle::load(
+pub async fn CslStyle::load(
   engine : Engine,
   source : @syntax.Spanned[CslSource],
 ) -> (CslSource, CslStyle) raise SourceError {
@@ -475,11 +478,11 @@ fn CslSource::default_source() -> CslSource {
 ///|
 /// Recompute the derived style of a source that was already successfully
 /// loaded once (when the element was constructed).
-fn CslSource::derived_style(
+async fn CslSource::derived_style(
   self : CslSource,
   world : TrackedWorld,
   span : @syntax.Span,
-) -> CslStyle {
+) -> CslStyle noraise {
   match self {
     Named(style, _) => CslStyle::from_archived(style)
     Normal(source) =>
@@ -698,7 +701,7 @@ pub fn works_generation_count() -> Int32 {
 /// (Before, the last works were kept in a cell and found by the identity
 /// of the engine's introspector object, whatever the files were by then,
 /// and a call that found them recorded no read of them.)
-pub fn Works::generate(
+pub async fn Works::generate(
   engine : Engine,
   span : @syntax.Span,
 ) -> Works raise SourceError {
@@ -726,10 +729,10 @@ pub fn Works::generate(
 
 ///|
 /// The internal implementation of [`Works::generate`].
-fn Works::generate_impl(
+async fn Works::generate_impl(
   engine : Engine,
   bibs_and_groups : ArrayView[Content],
-) -> Works {
+) -> Works noraise {
   works_generations.val += 1
   let engine = { ..engine, route: Route::extend_(engine.route), }
 
@@ -861,10 +864,10 @@ priv enum GroupPart {
 ///|
 /// Prepares the document's bibliographies and citation groups for rendering
 /// with hayagriva.
-fn prepare(
+async fn prepare(
   engine : Engine,
   bibs_and_groups : ArrayView[Content],
-) -> Preparation {
+) -> Preparation noraise {
   // Maps from citations to bibliography indices for citations that were
   // explicitly selected via a bibliography with a `target`.
   let selected : Map[Location, Int32] = Map([])
@@ -920,7 +923,7 @@ fn prepare(
 /// - creating a [`PreparedCiteGroup`] which can be used to stitch the shown
 ///   content for the subgroups together after it was rendered with
 ///   hayagriva.
-fn prepare_cite_group(
+async fn prepare_cite_group(
   engine : Engine,
   bibs : Array[PreparedBibliography],
   bib_cursor : Int32,
@@ -997,13 +1000,13 @@ fn prepare_cite_group(
 /// Builds a [`Subgroup`] and stores it in the selected bibliography. Returns
 /// a [`GroupPart`] to remember that this subgroup belongs to the
 /// [`CiteGroup`] that's currently being prepared.
-fn save_subgroup(
+async fn save_subgroup(
   engine : Engine,
   bibs : Array[PreparedBibliography],
   bib_idx : Int32,
   elem : CiteGroup,
   citations : Array[CiteElem],
-) -> GroupPart {
+) -> GroupPart noraise {
   let bib = bibs[bib_idx]
   let style = match citations.get(0) {
     Some(first) =>
@@ -1194,11 +1197,11 @@ fn citation_item(
 ///|
 /// Produces the structured content for all [`BibliographyElem`]s in the
 /// document.
-fn show_bibliographies(
+async fn show_bibliographies(
   engine : Engine,
   p : Preparation,
   rendered : Array[@hayagriva.Rendered],
-) -> Map[Location, Result[RenderedBibliography, Array[SourceDiagnostic]]] {
+) -> Map[Location, Result[RenderedBibliography, Array[SourceDiagnostic]]] noraise {
   let out = Map([])
   for i, bib in p.bibs {
     let rendered = rendered[i]
@@ -1224,7 +1227,7 @@ fn show_bibliographies(
 ///|
 /// Turns a bibliography rendered with hayagriva into a final
 /// [`RenderedBibliography`].
-fn show_bibliography(
+async fn show_bibliography(
   engine : Engine,
   bib : PreparedBibliography,
   rendered : @hayagriva.RenderedBibliography,
@@ -1268,11 +1271,11 @@ fn show_bibliography(
 
 ///|
 /// Produces the content for all [`CiteGroup`]s in the document.
-fn show_cite_groups(
+async fn show_cite_groups(
   engine : Engine,
   p : Preparation,
   rendered : Array[@hayagriva.Rendered],
-) -> Map[Location, Result[Content, Array[SourceDiagnostic]]] {
+) -> Map[Location, Result[Content, Array[SourceDiagnostic]]] noraise {
   let to_entries = links_to_entries(p, rendered)
   let out = Map([])
   for pair in p.groups {
@@ -1297,7 +1300,7 @@ fn show_cite_groups(
 /// Produces the content for a [`CiteGroup`] by stitching together the
 /// hayagriva output for each subgroup and interspersing potential space
 /// elements that were retained between subgroups.
-fn show_cite_group(
+async fn show_cite_group(
   engine : Engine,
   group : PreparedCiteGroup,
   prepared : Array[PreparedBibliography],
@@ -1333,7 +1336,7 @@ fn span_find(spans : Array[@syntax.Span]) -> @syntax.Span {
 
 ///|
 /// Displays a single citation subgroup.
-fn show_subgroup(
+async fn show_subgroup(
   engine : Engine,
   group : Subgroup,
   citation : @hayagriva.RenderedCitation,
@@ -1356,9 +1359,9 @@ fn show_subgroup(
     }
   }
   let ctx : ShowCtx = { engine, span, supplement, link, }
-  let mut realized = at(span, () => {
-    show_elem_children(ctx, citation.citation, None, true)
-  })
+  let mut realized = show_elem_children(ctx, citation.citation, None, true) catch {
+    HintedError(err) => raise SourceError([err.into_error_at(span)])
+  }
   if group.style.get().settings.class == Note &&
     group.citations
     .iter()
@@ -1440,7 +1443,7 @@ priv struct ShowCtx {
 /// `is_citation` dictates whether whitespace at the start of the citation
 /// will be eliminated. Some CSL styles yield whitespace at the start of
 /// their citations, which should instead be handled by Typst.
-fn show_elem_children(
+async fn show_elem_children(
   ctx : ShowCtx,
   elems : @hayagriva.ElemChildren,
   prefix : Ref[Content?]?,
@@ -1455,7 +1458,7 @@ fn show_elem_children(
 
 ///|
 /// Displays a rendered hayagriva element.
-fn show_elem_child(
+async fn show_elem_child(
   ctx : ShowCtx,
   elem : @hayagriva.ElemChild,
   prefix : Ref[Content?]?,
@@ -1472,7 +1475,7 @@ fn show_elem_child(
 
 ///|
 /// Displays a block-level element.
-fn show_elem(
+async fn show_elem(
   ctx : ShowCtx,
   elem : @hayagriva.Elem,
   prefix : Ref[Content?]?,
@@ -1522,7 +1525,7 @@ fn show_elem(
 
 ///|
 /// Displays math.
-fn show_math(ctx : ShowCtx, math : String) -> Content {
+async fn show_math(ctx : ShowCtx, math : String) -> Content noraise {
   let engine : Engine = {
     world: ctx.engine.world,
     library: ctx.engine.library,

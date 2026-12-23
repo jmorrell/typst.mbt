@@ -1,7 +1,7 @@
 // Port of `typst-eval/src/rules.rs`.
 
 ///|
-fn eval_set_rule(
+async fn eval_set_rule(
   vm : Vm,
   set : @ast.SetRule,
 ) -> @library.Styles raise @library.SourceError {
@@ -28,7 +28,7 @@ fn eval_set_rule(
 }
 
 ///|
-fn eval_show_rule(
+async fn eval_show_rule(
   vm : Vm,
   show : @ast.ShowRule,
 ) -> @library.Recipe raise @library.SourceError {

@@ -102,7 +102,7 @@ async fn watching(
 
 ///|
 /// Emits a warning when trying to watch stdin.
-fn warn_watching_std(
+async fn warn_watching_std(
   world : SystemWorld,
   config : CompileConfig,
 ) -> Unit raise HintedFailure {

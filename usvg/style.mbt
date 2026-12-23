@@ -31,12 +31,12 @@ impl FromValue for FillRule with fn parse(_, _, value) {
 }
 
 ///|
-fn resolve_fill(
+async fn resolve_fill(
   node : SvgNode,
   has_bbox : Bool,
   state : State,
   cache : Cache,
-) -> Fill? {
+) -> Fill? noraise {
   if state.parent_clip_path is Some(_) {
     // A `clipPath` child can be filled only with a black color.
     return Some({
@@ -80,12 +80,12 @@ fn resolve_fill(
 }
 
 ///|
-fn resolve_stroke(
+async fn resolve_stroke(
   node : SvgNode,
   has_bbox : Bool,
   state : State,
   cache : Cache,
-) -> Stroke? {
+) -> Stroke? noraise {
   if state.parent_clip_path is Some(_) {
     // A `clipPath` child cannot be stroked.
     return None
@@ -146,7 +146,7 @@ fn resolve_stroke(
 }
 
 ///|
-fn convert_paint(
+async fn convert_paint(
   node : SvgNode,
   value : String,
   aid : AId,
@@ -154,7 +154,7 @@ fn convert_paint(
   state : State,
   opacity : Ref[Opacity],
   cache : Cache,
-) -> (Paint, ContextElement?)? {
+) -> (Paint, ContextElement?)? noraise {
   let paint = try @svgtypes.Paint::from_str(value) catch {
     _ =>
       if aid == AId::Fill {

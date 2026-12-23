@@ -1,7 +1,7 @@
 // Port of `typst-eval/src/binding.rs`.
 
 ///|
-fn eval_let_binding(
+async fn eval_let_binding(
   vm : Vm,
   v : @ast.LetBinding,
 ) -> @library.Value raise @library.SourceError {
@@ -20,7 +20,7 @@ fn eval_let_binding(
 }
 
 ///|
-fn eval_destruct_assignment(
+async fn eval_destruct_assignment(
   vm : Vm,
   v : @ast.DestructAssignment,
 ) -> @library.Value raise @library.SourceError {
@@ -34,7 +34,7 @@ fn eval_destruct_assignment(
 
 ///|
 /// Destructures a value into a pattern.
-fn destructure(
+async fn destructure(
   vm : Vm,
   pattern : @ast.Pattern,
   value : @library.Value,
@@ -50,11 +50,11 @@ fn destructure(
 ///|
 /// Destruct the given value into the pattern and apply the function to each
 /// binding.
-fn destructure_impl(
+async fn destructure_impl(
   vm : Vm,
   pattern : @ast.Pattern,
   value : @library.Value,
-  f : (Vm, @ast.Expr, @library.Value) -> Unit raise @library.SourceError,
+  f : async (Vm, @ast.Expr, @library.Value) -> Unit raise @library.SourceError,
 ) -> Unit raise @library.SourceError {
   match pattern {
     Normal(expr) => f(vm, expr, value)
@@ -77,11 +77,11 @@ fn pattern_of_parenthesized(p : @ast.Parenthesized) -> @ast.Pattern {
 }
 
 ///|
-fn destructure_array(
+async fn destructure_array(
   vm : Vm,
   destruct : @ast.Destructuring,
   value : @library.Arr,
-  f : (Vm, @ast.Expr, @library.Value) -> Unit raise @library.SourceError,
+  f : async (Vm, @ast.Expr, @library.Value) -> Unit raise @library.SourceError,
 ) -> Unit raise @library.SourceError {
   let len = value.len()
   let items = destruct.items().collect()
@@ -122,11 +122,11 @@ fn destructure_array(
 }
 
 ///|
-fn destructure_dict(
+async fn destructure_dict(
   vm : Vm,
   destruct : @ast.Destructuring,
   dict : @library.Dict,
-  f : (Vm, @ast.Expr, @library.Value) -> Unit raise @library.SourceError,
+  f : async (Vm, @ast.Expr, @library.Value) -> Unit raise @library.SourceError,
 ) -> Unit raise @library.SourceError {
   let mut sink : @ast.Expr? = None
   let used : Map[String, Unit] = Map([])

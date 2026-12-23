@@ -1,7 +1,7 @@
 // Port of `typst-eval/src/ops.rs`.
 
 ///|
-fn eval_unary(
+async fn eval_unary(
   vm : Vm,
   unary : @ast.Unary,
 ) -> @library.Value raise @library.SourceError {
@@ -26,7 +26,7 @@ fn eval_unary(
 }
 
 ///|
-fn eval_binary(
+async fn eval_binary(
   vm : Vm,
   binary : @ast.Binary,
 ) -> @library.Value raise @library.SourceError {
@@ -55,7 +55,7 @@ fn eval_binary(
 
 ///|
 /// Apply a basic binary operation.
-fn apply_binary(
+async fn apply_binary(
   binary : @ast.Binary,
   vm : Vm,
   op : (@library.Value, @library.Value) -> @library.Value raise @library.HintedError,
@@ -76,7 +76,7 @@ fn apply_binary(
 
 ///|
 /// Apply a binary operation that needs a binding guard.
-fn apply_binary_with(
+async fn apply_binary_with(
   binary : @ast.Binary,
   vm : Vm,
   op : (@library.BindingGuard, @library.Value, @library.Value) -> @library.Value raise @library.HintedError,
@@ -89,7 +89,7 @@ fn apply_binary_with(
 
 ///|
 /// Apply an assignment operation.
-fn apply_assignment(
+async fn apply_assignment(
   binary : @ast.Binary,
   vm : Vm,
   op : (@library.Value, @library.Value) -> @library.Value raise @library.HintedError,

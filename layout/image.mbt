@@ -2,7 +2,7 @@
 
 ///|
 /// Layout the image.
-pub fn layout_image(
+pub async fn layout_image(
   elem : @library.ImageElem,
   engine : @library.Engine,
   _locator : @library.Locator,

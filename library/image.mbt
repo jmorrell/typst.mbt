@@ -13,7 +13,7 @@
 /// The field stores the source (the user-visible part of
 /// `Derived<DataSource, Loaded>`); the loaded data is not kept and
 /// [ImageElem::decode] loads it again.
-fn image_elem_source_parse(
+async fn image_elem_source_parse(
   engine : Engine,
   args : Args,
   locals : ParseLocals,
@@ -26,7 +26,7 @@ fn image_elem_source_parse(
 
 ///|
 /// `#[parse]` of `ImageElem::icc`.
-fn image_elem_icc_parse(
+async fn image_elem_icc_parse(
   engine : Engine,
   args : Args,
   locals : ParseLocals,
@@ -51,7 +51,7 @@ fn image_elem_icc_parse(
 /// with the element's span standing in for the argument's span; this only
 /// affects the span of decoding errors for byte sources and of binary
 /// (PDF) load errors.
-pub fn ImageElem::decode(
+pub async fn ImageElem::decode(
   self : ImageElem,
   engine : Engine,
   styles : StyleChain,
@@ -101,14 +101,14 @@ pub fn ImageElem::decode(
       // Decode and check whether the image contains a `<foreignObject>`
       // element which does not have a fallback rendering and, therefore,
       // will be ignored by Typst.
-      let (output, warnings) = within(loaded, () => {
-        SvgImage::with_fonts_images(
-          loaded.data,
-          engine.world,
-          families(styles).map(f => f.as_str()),
-          svg_file,
-        )
-      })
+      let (output, warnings) = SvgImage::with_fonts_images(
+        loaded.data,
+        engine.world,
+        families(styles).map(f => f.as_str()),
+        svg_file,
+      ) catch {
+        LoadErr(err) => raise SourceError([err.within(loaded)])
+      }
       for warning in warnings {
         engine.sink.warn(warning.into_warning_at(span))
       }

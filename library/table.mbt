@@ -486,7 +486,7 @@ fn table_elem_stroke_default() -> Value {
 
 ///|
 /// `impl Synthesize for Packed<TableElem>`.
-fn table_elem_synthesize(
+async fn table_elem_synthesize(
   engine : Engine,
   content : Content,
   styles : StyleChain,

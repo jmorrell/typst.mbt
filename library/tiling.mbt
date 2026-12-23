@@ -45,7 +45,7 @@ fn impl_tiling_construct__angle_default() -> @syntax.Spanned[Angle] {
 
 ///|
 /// Construct a new tiling.
-fn impl_tiling_construct(
+async fn impl_tiling_construct(
   engine : Engine,
   span : @syntax.Span,
   size_ : @syntax.Spanned[Smart[Axes[Length]]],

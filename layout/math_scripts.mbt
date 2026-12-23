@@ -15,7 +15,7 @@ fn measure(
 
 ///|
 /// Lays out a [`ScriptsItem`].
-fn layout_scripts(
+async fn layout_scripts(
   item : @library.ScriptsItem,
   ctx : MathContext,
   styles : @library.StyleChain,

@@ -22,13 +22,13 @@ fn marker_is_valid(node : SvgNode) -> Bool {
 }
 
 ///|
-fn marker_convert(
+async fn marker_convert(
   node : SvgNode,
   path : TinyPath,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   let list = [
     (AId::MarkerStart, KindStart),
     (AId::MarkerMid, KindMiddle),
@@ -70,7 +70,7 @@ priv enum MarkerOrientation {
 }
 
 ///|
-fn resolve_marker(
+async fn resolve_marker(
   shape_node : SvgNode,
   path : TinyPath,
   marker_node : SvgNode,
@@ -78,7 +78,7 @@ fn resolve_marker(
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit? {
+) -> Unit? noraise {
   guard stroke_scale(shape_node, marker_node, state) is Some(stroke_scale) else {
     return None
   }
@@ -210,11 +210,11 @@ fn stroke_scale(
 }
 
 ///|
-fn draw_markers(
+async fn draw_markers(
   path : Array[Segment],
   kind : MarkerKind,
-  draw_marker : (@tiny_skia_path.Point, Int32) -> Unit,
-) -> Unit {
+  draw_marker : async (@tiny_skia_path.Point, Int32) -> Unit noraise,
+) -> Unit noraise {
   match kind {
     KindStart => if path.get(0) is Some(MoveTo(p)) { draw_marker(p, 0) }
     KindMiddle => {

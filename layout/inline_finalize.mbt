@@ -2,7 +2,7 @@
 
 ///|
 /// Turns the selected lines into frames.
-fn finalize(
+async fn finalize(
   engine : @library.Engine,
   p : Preparation,
   lines : Array[Line],

@@ -5,7 +5,7 @@
 ///
 /// TeXbook page 443, page 360
 /// See also: <https://www.w3.org/TR/mathml-core/#radicals-msqrt-mroot>
-fn layout_radical(
+async fn layout_radical(
   item : @library.RadicalItem,
   ctx : MathContext,
   styles : @library.StyleChain,

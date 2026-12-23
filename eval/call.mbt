@@ -1,7 +1,7 @@
 // Port of `typst-eval/src/call.rs`.
 
 ///|
-fn eval_func_call(
+async fn eval_func_call(
   vm : Vm,
   call : @ast.FuncCall,
 ) -> @library.Value raise @library.SourceError {
@@ -68,7 +68,7 @@ fn eval_func_call(
 }
 
 ///|
-fn eval_math_call(
+async fn eval_math_call(
   vm : Vm,
   math_call : @ast.MathCall,
 ) -> @library.Value raise @library.SourceError {
@@ -126,7 +126,7 @@ fn eval_math_call(
 
 ///|
 /// Call a function, tracing errors.
-fn call_func(
+async fn call_func(
   vm : Vm,
   func : @library.Func,
   args : @library.Args,
@@ -142,11 +142,11 @@ fn call_func(
 
 ///|
 /// Run `f`, adding a call trace point to its errors.
-fn[T] trace_call(
+async fn[T] trace_call(
   vm : Vm,
   name : String?,
   span : @syntax.Span,
-  f : () -> T raise @library.SourceError,
+  f : async () -> T raise @library.SourceError,
 ) -> T raise @library.SourceError {
   @library.trace(
     s => @library.world_range(vm.engine.world, s),
@@ -159,7 +159,7 @@ fn[T] trace_call(
 ///|
 /// Resolve a call to a mutating method, either calling it directly or
 /// returning the target and arguments.
-fn maybe_resolve_mutating(
+async fn maybe_resolve_mutating(
   vm : Vm,
   target : @ast.Expr,
   field : @ast.Ident,
@@ -362,7 +362,7 @@ fn element_or_type_with_name(value : @library.Value) -> (String, String) {
 
 ///|
 /// Evaluate function call arguments.
-fn eval_args(
+async fn eval_args(
   vm : Vm,
   args : @ast.Args,
 ) -> @library.Args raise @library.SourceError {
@@ -419,7 +419,7 @@ fn eval_args(
 
 ///|
 /// Evaluate math function call arguments (with 2D arrays from semicolons).
-fn eval_math_args(
+async fn eval_math_args(
   vm : Vm,
   args : @ast.MathArgs,
 ) -> @library.Args raise @library.SourceError {
@@ -499,7 +499,7 @@ fn eval_math_args(
 
 ///|
 /// Turn math arguments back into content for non-function callees.
-fn unparse_math_args(
+async fn unparse_math_args(
   vm : Vm,
   args : @ast.MathArgs,
   callee : @ast.MathAccess,
@@ -558,7 +558,7 @@ fn unparse_math_args(
 }
 
 ///|
-fn eval_closure_expr(
+async fn eval_closure_expr(
   vm : Vm,
   closure : @ast.Closure,
 ) -> @library.Value raise @library.SourceError {
@@ -600,7 +600,7 @@ fn eval_closure_expr(
 /// Upstream's `#[comemo::memoize]` on this function is
 /// `@library.memoized_closure` around [eval_closure_impl], which is the
 /// function's body.
-pub fn eval_closure(
+pub async fn eval_closure(
   func : @library.Func,
   closure : @library.Closure,
   engine : @library.Engine,
@@ -613,7 +613,7 @@ pub fn eval_closure(
 }
 
 ///|
-fn eval_closure_impl(
+async fn eval_closure_impl(
   func : @library.Func,
   closure : @library.Closure,
   engine : @library.Engine,

@@ -104,7 +104,7 @@ pub(all) struct PagedExtras {
 ///
 /// This first performs root-level bundle realization and then compiles the
 /// individual documents.
-pub fn bundle(
+pub async fn bundle(
   engine : @library.Engine,
   content : @library.Content,
   styles : @library.StyleChain,
@@ -114,7 +114,7 @@ pub fn bundle(
 
 ///|
 /// The internal implementation of `bundle`.
-fn bundle_impl(
+async fn bundle_impl(
   engine : @library.Engine,
   content : @library.Content,
   styles : @library.StyleChain,
@@ -257,7 +257,7 @@ fn collect(
 
 ///|
 /// Compiles a single document.
-fn compile_document(
+async fn compile_document(
   engine : @library.Engine,
   document : @library.DocumentElem,
   styles : @library.StyleChain,

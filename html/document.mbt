@@ -9,7 +9,7 @@
 ///
 /// This first performs root-level realization and then turns the resulting
 /// elements into HTML.
-pub fn html_document(
+pub async fn html_document(
   engine : @library.Engine,
   content : @library.Content,
   styles : @library.StyleChain,
@@ -31,7 +31,7 @@ pub fn html_document(
 ///|
 /// Produce an HTML document from content, as part of a bundle compilation
 /// process.
-pub fn html_document_for_bundle(
+pub async fn html_document_for_bundle(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.Locator,
@@ -44,7 +44,7 @@ pub fn html_document_for_bundle(
 ///|
 /// The shared implementation of `html_document` and
 /// `html_document_for_bundle`.
-fn html_document_common(
+async fn html_document_common(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.Locator,
@@ -151,7 +151,7 @@ pub fn HtmlOutput::root_node(self : HtmlOutput) -> HtmlNode {
 ///
 /// Returns a vector containing outer introspection tags and the HTML root
 /// element. A direct reference to the root element is also returned.
-fn finalize_dom(
+async fn finalize_dom(
   engine : @library.Engine,
   nodes : Array[HtmlNode],
   info : @library.DocumentInfo,

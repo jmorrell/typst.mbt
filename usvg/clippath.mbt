@@ -1,12 +1,12 @@
 // Port of `usvg` 0.47.0 `src/parser/clippath.rs`.
 
 ///|
-fn clippath_convert(
+async fn clippath_convert(
   node : SvgNode,
   state : State,
   object_bbox : NonZeroRect?,
   cache : Cache,
-) -> ClipPath? {
+) -> ClipPath? noraise {
   // A `clip-path` attribute must reference a `clipPath` element.
   if node.tag_name() != Some(EId::ClipPath) {
     return None

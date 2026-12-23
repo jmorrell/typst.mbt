@@ -420,7 +420,7 @@ fn impl_str_matches(self_ : String, pattern_ : StrPattern) -> Arr {
 ///|
 /// Replace at most `count` occurrences of the given pattern with a
 /// replacement string or function (beginning from the start).
-fn impl_str_replace(
+async fn impl_str_replace(
   self_ : String,
   engine : Engine,
   context : Context,

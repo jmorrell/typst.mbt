@@ -6,7 +6,7 @@
 /// The file must contain a valid YAML object or array. The function returns
 /// a dictionary, an array or, depending on the YAML file, another YAML data
 /// type.
-fn impl_yaml(
+async fn impl_yaml(
   engine : Engine,
   source_ : @syntax.Spanned[DataSource],
 ) -> Value raise SourceError {

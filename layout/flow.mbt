@@ -8,7 +8,7 @@
 
 ///|
 /// Lays out content into a single region, producing a single frame.
-pub fn layout_frame(
+pub async fn layout_frame(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.Locator,
@@ -28,7 +28,7 @@ pub fn layout_frame(
 /// Lays out content into multiple regions.
 ///
 /// When laying out into just one region, prefer [layout_frame].
-pub fn layout_fragment(
+pub async fn layout_fragment(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.Locator,
@@ -48,7 +48,7 @@ pub fn layout_fragment(
 ///
 /// This is different from just laying out into column-sized regions as the
 /// columns can interact due to parent-scoped placed elements.
-pub fn layout_columns(
+pub async fn layout_columns(
   elem : @library.ColumnsElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -66,7 +66,7 @@ pub fn layout_columns(
 ///|
 /// The internal implementation of [layout_fragment] (memoized like
 /// upstream's `#[comemo::memoize]`; see `library/memo.mbt`).
-fn layout_fragment_impl(
+async fn layout_fragment_impl(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.Locator,
@@ -114,7 +114,7 @@ fn layout_fragment_impl(
 
 ///|
 /// The uncached body of [layout_fragment_impl].
-fn layout_fragment_compute(
+async fn layout_fragment_compute(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.Locator,
@@ -175,7 +175,7 @@ pub fn FlowMode::from_kind(value : @library.FragmentKind) -> FlowMode {
 
 ///|
 /// Lays out realized content into regions, potentially with columns.
-pub fn layout_flow(
+pub async fn layout_flow(
   engine : @library.Engine,
   children : ArrayView[@library.Pair],
   locator : @library.SplitLocator,

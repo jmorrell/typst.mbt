@@ -7,12 +7,21 @@
 pub type ShowFn[T] = (T, Engine, StyleChain) -> Content raise SourceError
 
 ///|
+pub type AsyncShowFn[T] = async (T, Engine, StyleChain) -> Content raise SourceError
+
+///|
+priv enum ShowCallback {
+  Sync(ShowFn[Content])
+  Async(AsyncShowFn[Content])
+}
+
+///|
 /// The show rule for a native element.
 pub struct NativeShowRule {
   /// The element to which this rule applies.
   priv elem : Element
   /// Must only be called with content of the appropriate type.
-  priv f : (Content, Engine, StyleChain) -> Content raise SourceError
+  priv f : ShowCallback
 }
 
 ///|
@@ -20,9 +29,9 @@ pub struct NativeShowRule {
 pub fn[T : NativeElement] NativeShowRule::new(f : ShowFn[T]) -> NativeShowRule {
   {
     elem: T::elem(),
-    f: (content, engine, styles) => {
+    f: Sync((content, engine, styles) => {
       f(T::from_content_unchecked(content), engine, styles)
-    },
+    }),
   }
 }
 
@@ -34,7 +43,7 @@ pub fn NativeShowRule::elem(self : NativeShowRule) -> Element {
 
 ///|
 /// Applies the rule to content. Panics if the content is of the wrong type.
-pub fn NativeShowRule::apply(
+pub async fn NativeShowRule::apply(
   self : NativeShowRule,
   content : Content,
   engine : Engine,
@@ -45,7 +54,10 @@ pub fn NativeShowRule::apply(
       "native show rule for `\{self.elem.name()}` applied to `\{content.elem().name()}`",
     )
   }
-  (self.f)(content, engine, styles)
+  match self.f {
+    Sync(f) => f(content, engine, styles)
+    Async(f) => f(content, engine, styles)
+  }
 }
 
 ///|
@@ -75,12 +87,12 @@ pub fn NativeRuleMap::new() -> NativeRuleMap {
   for target in [Target::Paged, Html, Bundle] {
     // ContextElem is as special as SequenceElem and StyledElem and could, in
     // theory, also be special cased in realization.
-    rules.register(target, context_rule)
+    rules.register_async(target, context_rule)
 
     // CounterDisplayElem only exists because the compiler can't currently
     // express the equivalent of `context counter(..).display(..)` in native
     // code (no native closures).
-    rules.register(target, counter_display_rule)
+    rules.register_async(target, counter_display_rule)
 
     // These are all only for introspection and empty on all targets.
     rules.register(target, (empty_rule() : ShowFn[CounterUpdateElem]))
@@ -103,13 +115,36 @@ pub fn[T : NativeElement] NativeRuleMap::register(
   target : Target,
   f : ShowFn[T],
 ) -> Unit {
-  let key = (T::elem(), target)
+  self.insert(target, NativeShowRule::new(f))
+}
+
+///|
+pub fn[T : NativeElement] NativeRuleMap::register_async(
+  self : NativeRuleMap,
+  target : Target,
+  f : AsyncShowFn[T],
+) -> Unit {
+  self.insert(target, {
+    elem: T::elem(),
+    f: Async((content, engine, styles) => {
+      f(T::from_content_unchecked(content), engine, styles)
+    }),
+  })
+}
+
+///|
+fn NativeRuleMap::insert(
+  self : NativeRuleMap,
+  target : Target,
+  rule : NativeShowRule,
+) -> Unit {
+  let key = (rule.elem, target)
   if self.rules.contains(key) {
     abort(
-      "duplicate native show rule for `\{T::elem().name()}` on \{target} target",
+      "duplicate native show rule for `\{rule.elem.name()}` on \{target} target",
     )
   }
-  self.rules[key] = NativeShowRule::new(f)
+  self.rules[key] = rule
 }
 
 ///|
@@ -159,7 +194,7 @@ pub impl Fingerprint for NativeRuleMap with fn fingerprint(self, state) {
 ///|
 /// The native show rule of `context` elements (upstream `CONTEXT_RULE`,
 /// `foundations/context.rs`).
-pub fn context_rule(
+pub async fn context_rule(
   elem : ContextElem,
   engine : Engine,
   styles : StyleChain,
@@ -172,7 +207,7 @@ pub fn context_rule(
 ///|
 /// The native show rule of counter displays (upstream
 /// `COUNTER_DISPLAY_RULE`, `introspection/counter.rs`).
-pub fn counter_display_rule(
+pub async fn counter_display_rule(
   elem : CounterDisplayElem,
   engine : Engine,
   styles : StyleChain,

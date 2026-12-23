@@ -1054,9 +1054,9 @@ pub fn SharedFenceSizing::new(
 ///|
 /// Retrieves or sets the relative to height by applying `f` to the body
 /// items.
-pub fn SharedFenceSizing::try_get_or_update(
+pub async fn SharedFenceSizing::try_get_or_update(
   self : SharedFenceSizing,
-  f : (ArrayView[MathItem], StyleChain) -> Abs raise SourceError,
+  f : async (ArrayView[MathItem], StyleChain) -> Abs raise SourceError,
 ) -> Abs raise SourceError {
   match self.relative_to {
     Some(relative_to) => relative_to

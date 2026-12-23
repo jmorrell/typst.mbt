@@ -139,7 +139,7 @@ pub fn FootnoteElem::body_content(self : FootnoteElem) -> Content? {
 ///|
 /// Returns the content that holds the number and links to the footnote
 /// entry.
-pub fn FootnoteElem::realize(
+pub async fn FootnoteElem::realize(
   self : FootnoteElem,
   engine : Engine,
   styles : StyleChain,
@@ -183,7 +183,7 @@ pub fn FootnoteElem::declaration_location(
 ///|
 /// Returns the content of the superscript that holds the number and links
 /// back to the footnote, and the entry body.
-pub fn FootnoteEntry::realize(
+pub async fn FootnoteEntry::realize(
   self : FootnoteEntry,
   engine : Engine,
   styles : StyleChain,

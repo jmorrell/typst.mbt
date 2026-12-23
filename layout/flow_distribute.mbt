@@ -7,11 +7,11 @@
 ///
 /// Raises `FlowStop::Relayout(..)` (upstream `RelayoutStop`) or a
 /// `SourceError`.
-fn distribute(
+async fn distribute(
   composer : Composer,
   regions : @library.Regions,
   balancing_target : @library.Abs?,
-) -> (@library.Frame, @library.Abs) raise {
+) -> (@library.Frame, @library.Abs) {
   let distributor : Distributor = {
     composer,
     regions,
@@ -117,7 +117,7 @@ fn Item::migratable(self : Item) -> Bool {
 /// Converts the insertion stops raised by the composer into distribution
 /// stops (upstream `From<InsertionStop<R, ()>> for Stop`): a requested
 /// migration of the origin finishes the region.
-fn[T] insertion(f : () -> T raise) -> T raise {
+async fn[T] insertion(f : async () -> T) -> T {
   f() catch {
     MigrateOrigin => raise Finish(false)
     err => raise err
@@ -126,7 +126,7 @@ fn[T] insertion(f : () -> T raise) -> T raise {
 
 ///|
 /// Distributes content into the region.
-fn Distributor::run(self : Distributor) -> Unit raise {
+async fn Distributor::run(self : Distributor) -> Unit {
   // First, handle spill of a breakable block.
   if self.composer.work.spill is Some(spill) {
     self.composer.work.spill = None
@@ -136,30 +136,21 @@ fn Distributor::run(self : Distributor) -> Unit raise {
   // If spill are taken care of, process children until no space is left or
   // no children are left.
   while self.composer.work.head() is Some(child) {
-    self.child(child)
+    match child {
+      Tag(tag) => self.tag(tag)
+      Rel(amount, weakness) => self.rel(amount, weakness)
+      Fr(fr, weakness) => self.fr(fr, weakness)
+      Line(line) => {
+        self.check_line(line)
+        self.frame(line.frame.clone(), line.align, false, false)
+      }
+      Single(single) => self.single(single)
+      Multi(multi) => self.multi(multi)
+      Placed(placed) => self.placed(placed)
+      Flush => self.flush()
+      Break(weak) => self.break_(weak)
+    }
     self.composer.work.advance()
-  }
-}
-
-///|
-/// Processes a single child.
-///
-/// - Returns normally if the child was successfully processed.
-/// - Raises `Finish(_)` if a region break should be triggered.
-/// - Raises `Relayout(_)` if the region needs to be relayouted due to an
-///   insertion (float/footnote).
-/// - Raises a `SourceError` if there was a fatal error.
-fn Distributor::child(self : Distributor, child : Child) -> Unit raise {
-  match child {
-    Tag(tag) => self.tag(tag)
-    Rel(amount, weakness) => self.rel(amount, weakness)
-    Fr(fr, weakness) => self.fr(fr, weakness)
-    Line(line) => self.line(line)
-    Single(single) => self.single(single)
-    Multi(multi) => self.multi(multi)
-    Placed(placed) => self.placed(placed)
-    Flush => self.flush()
-    Break(weak) => self.break_(weak)
   }
 }
 
@@ -338,8 +329,7 @@ fn Distributor::fits(self : Distributor, amount : @library.Abs) -> Bool {
 }
 
 ///|
-/// Processes a line of a paragraph.
-fn Distributor::line(self : Distributor, line : LineChild) -> Unit raise {
+fn Distributor::check_line(self : Distributor, line : LineChild) -> Unit raise {
   // If the line doesn't fit and a followup region may improve things,
   // finish the region.
   if !self.fits(line.frame.height()) && self.regions.may_progress() {
@@ -356,12 +346,11 @@ fn Distributor::line(self : Distributor, line : LineChild) -> Unit raise {
     }) {
     raise Finish(false)
   }
-  self.frame(line.frame.clone(), line.align, false, false)
 }
 
 ///|
 /// Processes an unbreakable block.
-fn Distributor::single(self : Distributor, single : SingleChild) -> Unit raise {
+async fn Distributor::single(self : Distributor, single : SingleChild) -> Unit {
   // Lay out the block.
   let frame = single.layout(
     self.composer.engine,
@@ -373,7 +362,7 @@ fn Distributor::single(self : Distributor, single : SingleChild) -> Unit raise {
     insertion(() => {
       self.composer.footnotes(
         self.regions,
-        frame,
+        self.composer.find_footnotes(frame),
         @library.Abs::zero(),
         false,
         Migration::allow(),
@@ -394,7 +383,7 @@ fn Distributor::single(self : Distributor, single : SingleChild) -> Unit raise {
 
 ///|
 /// Processes a breakable block.
-fn Distributor::multi(self : Distributor, multi : MultiChild) -> Unit raise {
+async fn Distributor::multi(self : Distributor, multi : MultiChild) -> Unit {
   let mut pod = self.regions
 
   // For column balancing, reduce the region size for layout.
@@ -435,10 +424,10 @@ fn Distributor::multi(self : Distributor, multi : MultiChild) -> Unit raise {
 
 ///|
 /// Processes spillover from a breakable block.
-fn Distributor::multi_spill(
+async fn Distributor::multi_spill(
   self : Distributor,
   spill : MultiSpill,
-) -> Unit raise {
+) -> Unit {
   let mut pod = self.regions
 
   // For column balancing, reduce the region size for layout.
@@ -467,13 +456,13 @@ fn Distributor::multi_spill(
 
 ///|
 /// Processes an in-flow frame, generated from a line or block.
-fn Distributor::frame(
+async fn Distributor::frame(
   self : Distributor,
   frame : @library.Frame,
   align : @library.Axes[@library.FixedAlignment],
   sticky : Bool,
   breakable : Bool,
-) -> Unit raise {
+) -> Unit {
   // If the frame is sticky and we haven't remembered a preceding sticky
   // element, make a checkpoint which we can restore should we end on this
   // sticky element.
@@ -511,15 +500,18 @@ fn Distributor::frame(
   // sticky blocks attached to it need to migrate to the next region
   // together. Resetting the sticky state first would then strand those
   // sticky blocks in this region.
-  insertion(() => {
-    self.composer.footnotes(
-      self.regions,
-      frame,
-      frame.height(),
-      breakable,
-      Migration::allow(),
-    )
-  })
+  let notes = self.composer.find_footnotes(frame)
+  if !notes.is_empty() {
+    insertion(() => {
+      self.composer.footnotes(
+        self.regions,
+        notes,
+        frame.height(),
+        breakable,
+        Migration::allow(),
+      )
+    })
+  }
   if !sticky && !frame.is_empty() {
     // If the frame isn't sticky, we can forget a previous snapshot. We
     // interrupt a group of sticky blocks, if there was one, so we reset the
@@ -537,7 +529,7 @@ fn Distributor::frame(
 
 ///|
 /// Processes an absolutely or floatingly placed child.
-fn Distributor::placed(self : Distributor, placed : PlacedChild) -> Unit raise {
+async fn Distributor::placed(self : Distributor, placed : PlacedChild) -> Unit {
   if placed.float {
     // If the element is floatingly placed, let the composer handle it. It
     // might require relayout because the area available for distribution
@@ -560,7 +552,7 @@ fn Distributor::placed(self : Distributor, placed : PlacedChild) -> Unit raise {
     insertion(() => {
       self.composer.footnotes(
         self.regions,
-        frame,
+        self.composer.find_footnotes(frame),
         @library.Abs::zero(),
         true,
         Migration::allow(),
@@ -596,7 +588,7 @@ fn Distributor::break_(self : Distributor, weak : Bool) -> Unit raise {
 /// Arranges the produced items into an output frame.
 ///
 /// This performs alignment and resolves fractional spacing and blocks.
-fn Distributor::finalize(
+async fn Distributor::finalize(
   self : Distributor,
   region : @library.LayoutRegion,
   init : DistributionSnapshot,

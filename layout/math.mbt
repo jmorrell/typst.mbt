@@ -6,7 +6,7 @@
 
 ///|
 /// Layout an inline equation (in a paragraph).
-pub fn layout_equation_inline(
+pub async fn layout_equation_inline(
   elem : @library.EquationElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -88,7 +88,7 @@ pub fn layout_equation_inline(
 
 ///|
 /// Layout a block-level equation (in a flow).
-pub fn layout_equation_block(
+pub async fn layout_equation_block(
   elem : @library.EquationElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -449,7 +449,7 @@ fn MathContext::extend_with(
 
 ///|
 /// Layout the given math item and return the resulting [`MathFragment`]s.
-fn MathContext::layout_into_fragments(
+async fn MathContext::layout_into_fragments(
   self : MathContext,
   item : @library.MathItem,
   styles : @library.StyleChain,
@@ -463,7 +463,7 @@ fn MathContext::layout_into_fragments(
 
 ///|
 /// Layout the given math item and return the resulting [`MathFragment`]s.
-fn MathContext::layout_into_fragment(
+async fn MathContext::layout_into_fragment(
   self : MathContext,
   item : @library.MathItem,
   styles : @library.StyleChain,
@@ -486,7 +486,7 @@ fn MathContext::layout_into_fragment(
 }
 
 ///|
-fn MathContext::layout_into_self(
+async fn MathContext::layout_into_self(
   self : MathContext,
   item : @library.MathItem,
   styles : @library.StyleChain,
@@ -512,7 +512,7 @@ fn MathContext::layout_into_self(
 
 ///|
 /// Lays out a single math item.
-fn layout_realized(
+async fn layout_realized(
   item : @library.MathItem,
   ctx : MathContext,
   styles : @library.StyleChain,
@@ -613,7 +613,7 @@ fn layout_mathml(
 
 ///|
 /// Lays out a [`BoxItem`].
-fn layout_math_box(
+async fn layout_math_box(
   item : @library.BoxItem,
   ctx : MathContext,
   styles : @library.StyleChain,
@@ -631,7 +631,7 @@ fn layout_math_box(
 
 ///|
 /// Layout into a frame with normal layout.
-fn layout_external(
+async fn layout_external(
   item : @library.ExternalItem,
   ctx : MathContext,
   styles : @library.StyleChain,

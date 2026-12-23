@@ -10,7 +10,7 @@ pub(all) struct Routines {
   /// Creates the map with the built-in show rules.
   rules : () -> NativeRuleMap
   /// Evaluates a string as code/markup/math.
-  eval_string : (
+  eval_string : async (
     Engine,
     Context,
     String,
@@ -19,13 +19,13 @@ pub(all) struct Routines {
     Scope,
   ) -> Value raise SourceError
   /// Calls a closure.
-  eval_closure : (Func, Closure, Engine, Context, Args) -> Value raise SourceError
+  eval_closure : async (Func, Closure, Engine, Context, Args) -> Value raise SourceError
   /// Realizes content into a flat list of well-known, styled items.
-  realize : (RealizationKind, Engine, SplitLocator, Content, StyleChain) -> Array[
+  realize : async (RealizationKind, Engine, SplitLocator, Content, StyleChain) -> Array[
     Pair,
   ] raise SourceError
   /// Lays out content into a single region, producing a single frame.
-  layout_frame : (Engine, Content, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError
+  layout_frame : async (Engine, Content, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError
   /// Returns the body of a MathML `HtmlElem`, if the content is one.
   html_mathml_body : (Content, StyleChain) -> Content??
   /// Wraps content in a span with a color.
@@ -41,7 +41,7 @@ pub(all) struct Routines {
 /// not special), so that embedders that only evaluate code need not provide
 /// them.
 pub fn Routines::new(
-  eval_string~ : (
+  eval_string~ : async (
     Engine,
     Context,
     String,
@@ -49,14 +49,14 @@ pub fn Routines::new(
     @syntax.SyntaxMode,
     Scope,
   ) -> Value raise SourceError,
-  eval_closure~ : (Func, Closure, Engine, Context, Args) -> Value raise SourceError,
+  eval_closure~ : async (Func, Closure, Engine, Context, Args) -> Value raise SourceError,
   rules~ : () -> NativeRuleMap = NativeRuleMap::new,
-  realize~ : (RealizationKind, Engine, SplitLocator, Content, StyleChain) -> Array[
+  realize~ : async (RealizationKind, Engine, SplitLocator, Content, StyleChain) -> Array[
     Pair,
   ] raise SourceError = (_, _, _, content, _) => {
     bail_at(content.span(), "realization is not available")
   },
-  layout_frame~ : (Engine, Content, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError = (
+  layout_frame~ : async (Engine, Content, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError = (
     _,
     content,
     _,

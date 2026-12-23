@@ -344,7 +344,7 @@ fn GridLayouter::cell_locator(
 
 ///|
 /// Determines the columns sizes and then layouts the grid row-by-row.
-fn GridLayouter::layout(
+async fn GridLayouter::layout(
   self : GridLayouter,
   engine : @library.Engine,
 ) -> @library.Fragment raise @library.SourceError {
@@ -418,7 +418,7 @@ fn GridLayouter::layout(
 
 ///|
 /// Layout a row with a certain initial state, returning the final state.
-fn GridLayouter::layout_row_with_state(
+async fn GridLayouter::layout_row_with_state(
   self : GridLayouter,
   y : Int32,
   engine : @library.Engine,
@@ -442,7 +442,7 @@ fn GridLayouter::layout_row_with_state(
 
 ///|
 /// Layout the given row with the default row state.
-fn GridLayouter::layout_row(
+async fn GridLayouter::layout_row(
   self : GridLayouter,
   y : Int32,
   engine : @library.Engine,
@@ -454,7 +454,7 @@ fn GridLayouter::layout_row(
 
 ///|
 /// Layout the given row using the current state.
-fn GridLayouter::layout_row_internal(
+async fn GridLayouter::layout_row_internal(
   self : GridLayouter,
   y : Int32,
   engine : @library.Engine,
@@ -928,7 +928,7 @@ fn GridLayouter::render_fills_strokes(self : GridLayouter) -> @library.Fragment 
 
 ///|
 /// Determine all column sizes.
-fn GridLayouter::measure_columns(
+async fn GridLayouter::measure_columns(
   self : GridLayouter,
   engine : @library.Engine,
 ) -> Unit raise @library.SourceError {
@@ -986,7 +986,7 @@ fn GridLayouter::cell_spanned_width(
 
 ///|
 /// Measure the size that is available to auto columns.
-fn GridLayouter::measure_auto_columns(
+async fn GridLayouter::measure_auto_columns(
   self : GridLayouter,
   engine : @library.Engine,
   available : @library.Abs,
@@ -1165,7 +1165,7 @@ fn GridLayouter::shrink_auto_columns(
 ///|
 /// Layout a row with automatic height. Such a row may break across multiple
 /// regions.
-fn GridLayouter::layout_auto_row(
+async fn GridLayouter::layout_auto_row(
   self : GridLayouter,
   engine : @library.Engine,
   disambiguator : Int32,
@@ -1259,7 +1259,7 @@ fn GridLayouter::layout_auto_row(
 /// The `row_group_data` option is used within the unbreakable row group
 /// simulator to predict the height of the auto row if previous rows in the
 /// group were placed in the same region.
-fn GridLayouter::measure_auto_row(
+async fn GridLayouter::measure_auto_row(
   self : GridLayouter,
   engine : @library.Engine,
   disambiguator : Int32,
@@ -1420,7 +1420,7 @@ fn GridLayouter::measure_auto_row(
 ///|
 /// Layout a row with relative height. Such a row cannot break across
 /// multiple regions, but it may force a region break.
-fn GridLayouter::layout_relative_row(
+async fn GridLayouter::layout_relative_row(
   self : GridLayouter,
   engine : @library.Engine,
   disambiguator : Int32,
@@ -1454,7 +1454,7 @@ fn GridLayouter::layout_relative_row(
 
 ///|
 /// Layout a row with fixed height and return its frame.
-fn GridLayouter::layout_single_row(
+async fn GridLayouter::layout_single_row(
   self : GridLayouter,
   engine : @library.Engine,
   disambiguator : Int32,
@@ -1509,7 +1509,7 @@ fn GridLayouter::layout_single_row(
 
 ///|
 /// Layout a row spanning multiple regions.
-fn GridLayouter::layout_multi_row(
+async fn GridLayouter::layout_multi_row(
   self : GridLayouter,
   engine : @library.Engine,
   disambiguator : Int32,
@@ -1589,7 +1589,7 @@ fn GridLayouter::push_row(
 
 ///|
 /// Finish rows for one region.
-fn GridLayouter::finish_region(
+async fn GridLayouter::finish_region(
   self : GridLayouter,
   engine : @library.Engine,
   last : Bool,

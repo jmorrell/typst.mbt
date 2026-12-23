@@ -1,7 +1,7 @@
 // Port of `typst-eval/src/math.rs`.
 
 ///|
-fn eval_equation(
+async fn eval_equation(
   vm : Vm,
   v : @ast.Equation,
 ) -> @library.Content raise @library.SourceError {
@@ -12,7 +12,7 @@ fn eval_equation(
 }
 
 ///|
-fn eval_math(
+async fn eval_math(
   vm : Vm,
   v : @ast.Math,
 ) -> @library.Content raise @library.SourceError {
@@ -72,7 +72,7 @@ fn eval_math_access(
 }
 
 ///|
-fn eval_math_delimited(
+async fn eval_math_delimited(
   vm : Vm,
   v : @ast.MathDelimited,
 ) -> @library.Content raise @library.SourceError {
@@ -85,7 +85,7 @@ fn eval_math_delimited(
 }
 
 ///|
-fn eval_math_attach(
+async fn eval_math_attach(
   vm : Vm,
   v : @ast.MathAttach,
 ) -> @library.Content raise @library.SourceError {
@@ -122,7 +122,7 @@ fn eval_math_primes(v : @ast.MathPrimes) -> @library.Content {
 }
 
 ///|
-fn eval_math_frac(
+async fn eval_math_frac(
   vm : Vm,
   v : @ast.MathFrac,
 ) -> @library.Content raise @library.SourceError {
@@ -141,7 +141,7 @@ fn eval_math_frac(
 }
 
 ///|
-fn eval_math_root(
+async fn eval_math_root(
   vm : Vm,
   v : @ast.MathRoot,
 ) -> @library.Content raise @library.SourceError {
@@ -157,7 +157,7 @@ fn eval_math_root(
 
 ///|
 /// Evaluate an expression and convert it to content.
-fn eval_display(
+async fn eval_display(
   vm : Vm,
   expr : @ast.Expr,
 ) -> @library.Content raise @library.SourceError {

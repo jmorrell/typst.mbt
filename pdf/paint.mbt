@@ -2,7 +2,7 @@
 // exporter.
 
 ///|
-fn convert_fill(
+async fn convert_fill(
   gc : GlobalContext,
   paint_ : @library.Paint,
   fill_rule_ : @library.FillRule,
@@ -53,7 +53,7 @@ priv struct SolidFill {
 }
 
 ///|
-fn convert_stroke(
+async fn convert_stroke(
   gc : GlobalContext,
   stroke : @library.FixedStroke,
   on_text : Bool,
@@ -90,7 +90,7 @@ fn convert_stroke(
 
 ///|
 /// Pattern opacity alone says nothing about whether the cell painted anything.
-fn convert_paint(
+async fn convert_paint(
   gc : GlobalContext,
   paint : @library.Paint,
   on_text : Bool,
@@ -202,7 +202,7 @@ fn tiling_transform(tiling : @library.Tiling) -> @library.Transform {
 }
 
 ///|
-fn convert_pattern(
+async fn convert_pattern(
   gc : GlobalContext,
   pattern : @library.Tiling,
   on_text : Bool,

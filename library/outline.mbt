@@ -59,7 +59,7 @@ fn outline_entry_elem_fill_default() -> Value {
 
 ///|
 /// Resolve the indent for an entry with the given level.
-fn OutlineIndent::resolve(
+async fn OutlineIndent::resolve(
   self : OutlineIndent,
   engine : Engine,
   context : Context,
@@ -360,7 +360,7 @@ fn impl_outline_entry_indented__gap_default() -> Length {
 ///|
 /// A helper function for producing an indented entry layout: Lays out a
 /// prefix and the rest of the entry in an indent-aware way.
-fn impl_outline_entry_indented(
+async fn impl_outline_entry_indented(
   self_ : OutlineEntry,
   engine : Engine,
   context : Context,
@@ -452,7 +452,7 @@ fn impl_outline_entry_indented(
 
 ///|
 /// Formats the element's numbering (if any).
-fn impl_outline_entry_prefix(
+async fn impl_outline_entry_prefix(
   self_ : OutlineEntry,
   engine : Engine,
   context : Context,
@@ -470,7 +470,7 @@ fn impl_outline_entry_prefix(
 
 ///|
 /// Formats the element's numbering (if any).
-pub fn OutlineEntry::prefix(
+pub async fn OutlineEntry::prefix(
   self : OutlineEntry,
   engine : Engine,
   context : Context,
@@ -488,7 +488,7 @@ pub fn OutlineEntry::body(self : OutlineEntry) -> Content raise HintedError {
 
 ///|
 /// Creates the default inner content of the entry.
-fn impl_outline_entry_inner(
+async fn impl_outline_entry_inner(
   self_ : OutlineEntry,
   engine : Engine,
   context : Context,
@@ -509,7 +509,7 @@ fn impl_outline_entry_body(self_ : OutlineEntry) -> Content raise HintedError {
 ///|
 /// The page number of this entry's element, formatted with the numbering
 /// set for the referenced page.
-fn impl_outline_entry_page(
+async fn impl_outline_entry_page(
   self_ : OutlineEntry,
   engine : Engine,
   context : Context,
@@ -626,7 +626,7 @@ fn resolve_text_dir(styles : StyleChain) -> Dir {
 }
 
 ///|
-fn measure_prefix(
+async fn measure_prefix(
   engine : Engine,
   prefix : Content,
   loc : Location,

@@ -1,12 +1,12 @@
 // Port of `usvg` 0.47.0 `src/parser/mask.rs`.
 
 ///|
-fn mask_convert(
+async fn mask_convert(
   node : SvgNode,
   state : State,
   object_bbox : NonZeroRect?,
   cache : Cache,
-) -> Mask? {
+) -> Mask? noraise {
   // A `mask` attribute must reference a `mask` element.
   if node.tag_name() != Some(EId::Mask) {
     return None

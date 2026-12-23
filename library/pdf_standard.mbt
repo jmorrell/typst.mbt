@@ -626,7 +626,7 @@ fn pdf_attach_elem_path_parse(
 
 ///|
 /// `#[parse]` of `AttachElem::data`.
-fn pdf_attach_elem_data_parse(
+async fn pdf_attach_elem_data_parse(
   engine : Engine,
   args : Args,
   locals : ParseLocals,
@@ -639,7 +639,7 @@ fn pdf_attach_elem_data_parse(
         abort("attach: path must be parsed before data")
       }
       let span = @syntax.Span(span.reinterpret_as_uint64())
-      let data = at(span, () => {
+      let data = async_at(span, () => {
         engine.world.file(resolved.intern()) catch {
           error => bail(error.to_string())
         }

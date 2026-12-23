@@ -58,7 +58,7 @@ pub fn Counter::is_page(self : Counter) -> Bool {
 
 ///|
 /// Displays the value of the counter at the given location.
-pub fn Counter::display_at(
+pub async fn Counter::display_at(
   self : Counter,
   engine : Engine,
   loc : Location,
@@ -139,9 +139,9 @@ fn Counter::matching_numbering(
 ///|
 /// Catch the error of a source result (upstream `SourceResult<T>` as a
 /// value).
-pub fn[T] source_result(
-  f : () -> T raise SourceError,
-) -> Result[T, Array[SourceDiagnostic]] {
+pub async fn[T] source_result(
+  f : async () -> T raise SourceError,
+) -> Result[T, Array[SourceDiagnostic]] noraise {
   try f() catch {
     SourceError(errors) => Err(errors)
   } noraise {
@@ -162,35 +162,37 @@ pub fn[T] or_raise(
 
 ///|
 /// The state of the counter at the location.
-fn Counter::at_loc(
+async fn Counter::at_loc(
   self : Counter,
   engine : Engine,
   loc : Location,
   span : @syntax.Span,
 ) -> CounterState raise SourceError {
-  or_raise(engine.introspect(counter_at_introspection(self, loc, span)))
+  or_raise(engine.introspect_async(counter_at_introspection(self, loc, span)))
 }
 
 ///|
 /// The state of the counter at the location and at the end of the document.
-fn Counter::both_loc(
+async fn Counter::both_loc(
   self : Counter,
   engine : Engine,
   loc : Location,
   span : @syntax.Span,
 ) -> CounterState raise SourceError {
-  or_raise(engine.introspect(counter_both_introspection(self, loc, span)))
+  or_raise(engine.introspect_async(counter_both_introspection(self, loc, span)))
 }
 
 ///|
 /// The state of the counter at the end of the document.
-fn Counter::final_loc(
+async fn Counter::final_loc(
   self : Counter,
   engine : Engine,
   loc : Location,
   span : @syntax.Span,
 ) -> CounterState raise SourceError {
-  or_raise(engine.introspect(counter_final_introspection(self, loc, span)))
+  or_raise(
+    engine.introspect_async(counter_final_introspection(self, loc, span)),
+  )
 }
 
 ///|
@@ -209,8 +211,8 @@ fn counter_at_introspection(
   counter : Counter,
   loc : Location,
   span : @syntax.Span,
-) -> Introspect[Result[CounterState, Array[SourceDiagnostic]]] {
-  Introspect::new(
+) -> AsyncIntrospect[Result[CounterState, Array[SourceDiagnostic]]] {
+  AsyncIntrospect::new(
     (engine, introspector) => {
       source_result(() => {
         let selector = counter.select(introspector, loc)
@@ -240,8 +242,8 @@ fn counter_both_introspection(
   counter : Counter,
   loc : Location,
   span : @syntax.Span,
-) -> Introspect[Result[CounterState, Array[SourceDiagnostic]]] {
-  Introspect::new(
+) -> AsyncIntrospect[Result[CounterState, Array[SourceDiagnostic]]] {
+  AsyncIntrospect::new(
     (engine, introspector) => {
       source_result(() => {
         let selector = counter.select(introspector, loc)
@@ -277,8 +279,8 @@ fn counter_final_introspection(
   counter : Counter,
   loc : Location,
   span : @syntax.Span,
-) -> Introspect[Result[CounterState, Array[SourceDiagnostic]]] {
-  Introspect::new(
+) -> AsyncIntrospect[Result[CounterState, Array[SourceDiagnostic]]] {
+  AsyncIntrospect::new(
     (engine, introspector) => {
       source_result(() => {
         let selector = counter.select(introspector, loc)
@@ -305,7 +307,7 @@ fn counter_final_introspection(
 /// Upstream memoizes this so that it happens just once for all retrievals of
 /// the same counter, cutting down the number of computations from quadratic
 /// to linear.
-fn counter_sequence(
+async fn counter_sequence(
   counter : Counter,
   selector : Selector,
   engine : Engine,
@@ -339,7 +341,7 @@ let counter_sequence_store : MemoStore[
 
 ///|
 /// The uncached [counter_sequence].
-fn counter_sequence_impl(
+async fn counter_sequence_impl(
   counter : Counter,
   selector : Selector,
   engine : Engine,
@@ -482,7 +484,7 @@ fn impl_counter_construct(key_ : CounterKey) -> Counter {
 ///|
 /// Retrieves the value of the counter at the current location. Always
 /// returns an array of integers, even if the counter has just one number.
-fn impl_counter_get(
+async fn impl_counter_get(
   self_ : Counter,
   engine : Engine,
   context : Context,
@@ -505,7 +507,7 @@ fn impl_counter_display__at_default() -> Smart[LocatableSelector] {
 ///|
 /// Displays the current value of the counter with a numbering and returns
 /// the formatted output.
-fn impl_counter_display(
+async fn impl_counter_display(
   self_ : Counter,
   engine : Engine,
   context : Context,
@@ -559,7 +561,7 @@ fn impl_counter_display(
 ///|
 /// Retrieves the value of the counter at the given location. Always returns
 /// an array of integers, even if the counter has just one number.
-fn impl_counter_at(
+async fn impl_counter_at(
   self_ : Counter,
   engine : Engine,
   context : Context,
@@ -573,7 +575,7 @@ fn impl_counter_at(
 ///|
 /// Retrieves the value of the counter at the end of the document. Always
 /// returns an array of integers, even if the counter has just one number.
-fn impl_counter_final(
+async fn impl_counter_final(
   self_ : Counter,
   engine : Engine,
   context : Context,
@@ -841,7 +843,7 @@ pub fn CounterState::copy(self : CounterState) -> CounterState {
 
 ///|
 /// Advance the counter and return the numbers for the given heading.
-pub fn CounterState::update(
+pub async fn CounterState::update(
   self : CounterState,
   engine : Engine,
   update : CounterUpdate,
@@ -892,7 +894,7 @@ pub fn CounterState::first(self : CounterState) -> Int64 {
 
 ///|
 /// Display the counter state with a numbering.
-pub fn CounterState::display(
+pub async fn CounterState::display(
   self : CounterState,
   engine : Engine,
   context : Context,
@@ -954,14 +956,10 @@ pub extend CounterState with FromValue::{from_value}
 /// Custom behavior of `counter.update`, `counter.display` (internal) and
 /// `context` elements: they cannot be constructed manually.
 fn counter_update_elem_init(e : Element) -> Unit {
-  e.hooks().construct = Some((_, args) => {
-    bail_at(args.span, "cannot be constructed manually")
-  })
+  e.hooks().construct = Forbidden
 }
 
 ///|
 fn counter_display_elem_init(e : Element) -> Unit {
-  e.hooks().construct = Some((_, args) => {
-    bail_at(args.span, "cannot be constructed manually")
-  })
+  e.hooks().construct = Forbidden
 }

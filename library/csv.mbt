@@ -17,7 +17,7 @@ fn impl_csv__row_type_default() -> RowType {
 /// strings: Each row in the CSV file will be represented as an array of
 /// strings, and all rows will be collected into a single array. Header rows
 /// will not be stripped.
-fn impl_csv(
+async fn impl_csv(
   engine : Engine,
   source_ : @syntax.Spanned[DataSource],
   delimiter_ : Delimiter,

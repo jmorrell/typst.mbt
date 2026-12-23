@@ -5,7 +5,5 @@
 /// Custom behavior of `context` elements: they cannot be constructed
 /// manually.
 fn context_elem_init(e : Element) -> Unit {
-  e.hooks().construct = Some((_, args) => {
-    bail_at(args.span, "cannot be constructed manually")
-  })
+  e.hooks().construct = Forbidden
 }

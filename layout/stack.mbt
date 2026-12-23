@@ -2,7 +2,7 @@
 
 ///|
 /// Layout the stack.
-pub fn layout_stack(
+pub async fn layout_stack(
   elem : @library.StackElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -30,7 +30,7 @@ pub enum StackLayoutChild {
   StackChild(@library.StackChild)
   /// A child with a custom layouter, producing its own frames.
   CustomLayouter(
-    (@library.Engine, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError,
+    async (@library.Engine, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError,
   )
 }
 
@@ -47,7 +47,7 @@ pub enum StackLayoutChild {
 /// layout more deeply, such as for lists, which need a custom layout function
 /// that might borrow data from the environment for each list item (a stack
 /// child). Each child receives relevant layout data from the stack as well.
-pub fn layout_stack_internal(
+pub async fn layout_stack_internal(
   children : Array[StackLayoutChild],
   span : @syntax.Span,
   spacing : @library.Spacing?,
@@ -207,7 +207,7 @@ fn StackLayouter::layout_spacing(
 
 ///|
 /// Layout an arbitrary block.
-fn StackLayouter::layout_block(
+async fn StackLayouter::layout_block(
   self : StackLayouter,
   engine : @library.Engine,
   block : @library.Content,
@@ -239,10 +239,10 @@ fn StackLayouter::layout_block(
 
 ///|
 /// Layout a child with a custom layouter procedure.
-fn StackLayouter::layout_custom_layouter(
+async fn StackLayouter::layout_custom_layouter(
   self : StackLayouter,
   engine : @library.Engine,
-  layouter : (@library.Engine, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError,
+  layouter : async (@library.Engine, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError,
   styles : @library.StyleChain,
 ) -> Unit raise @library.SourceError {
   if self.regions.is_full() {

@@ -2,7 +2,7 @@
 
 ///|
 /// Layouts the paragraph.
-pub fn layout_par(
+pub async fn layout_par(
   elem : @library.ParElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -42,7 +42,7 @@ pub fn layout_par(
 
 ///|
 /// The internal, memoized implementation of `layout_par`.
-fn layout_par_impl(
+async fn layout_par_impl(
   elem : @library.ParElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -80,7 +80,7 @@ fn layout_par_impl(
 
 ///|
 /// Lays out realized content with inline layout.
-pub fn layout_inline(
+pub async fn layout_inline(
   engine : @library.Engine,
   children : ArrayView[@library.Pair],
   locator : @library.SplitLocator,
@@ -98,7 +98,7 @@ pub fn layout_inline(
 
 ///|
 /// The internal implementation of [`layout_inline`].
-fn layout_inline_impl(
+async fn layout_inline_impl(
   engine : @library.Engine,
   children : ArrayView[@library.Pair],
   locator : @library.SplitLocator,

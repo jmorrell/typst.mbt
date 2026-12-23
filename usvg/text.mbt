@@ -83,12 +83,12 @@ priv struct CharacterPosition {
 }
 
 ///|
-fn text_convert(
+async fn text_convert(
   text_node : SvgNode,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   let pos_list = resolve_positions_list(text_node, state)
   let rotate_list = resolve_rotate_list(text_node)
   let writing_mode = convert_writing_mode(text_node)
@@ -137,12 +137,12 @@ priv struct IterState {
 }
 
 ///|
-fn collect_text_chunks(
+async fn collect_text_chunks(
   text_node : SvgNode,
   pos_list : Array[CharacterPosition],
   state : State,
   cache : Cache,
-) -> Array[TextChunk] {
+) -> Array[TextChunk] noraise {
   let iter_state : IterState = {
     chars_count: 0,
     chunk_bytes_count: 0,
@@ -155,13 +155,13 @@ fn collect_text_chunks(
 }
 
 ///|
-fn collect_text_chunks_impl(
+async fn collect_text_chunks_impl(
   parent : SvgNode,
   pos_list : Array[CharacterPosition],
   state : State,
   cache : Cache,
   iter_state : IterState,
-) -> Unit {
+) -> Unit noraise {
   for child in parent.children() {
     if child.is_element() {
       if child.tag_name() == Some(EId::TextPath) {
@@ -807,11 +807,11 @@ fn resolve_rotate_list(text_node : SvgNode) -> Array[Float] {
 
 ///|
 /// Resolves node's `text-decoration` property.
-fn resolve_decoration(
+async fn resolve_decoration(
   tspan : SvgNode,
   state : State,
   cache : Cache,
-) -> TextDecoration {
+) -> TextDecoration noraise {
   // Checks if a decoration is present in a single node.
   fn find_decoration(node : SvgNode, value : String) -> Bool {
     let str_value : String? = node.attribute(AId::TextDecoration)

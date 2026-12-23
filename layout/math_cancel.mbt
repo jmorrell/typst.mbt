@@ -2,7 +2,7 @@
 
 ///|
 /// Lays out a [`CancelItem`].
-fn layout_cancel(
+async fn layout_cancel(
   item : @library.CancelItem,
   ctx : MathContext,
   styles : @library.StyleChain,
@@ -64,7 +64,7 @@ fn layout_cancel(
 
 ///|
 /// Draws a cancel line.
-fn draw_cancel_line(
+async fn draw_cancel_line(
   engine : @library.Engine,
   length_scale : @library.Rel[@library.Abs],
   stroke : @library.FixedStroke,

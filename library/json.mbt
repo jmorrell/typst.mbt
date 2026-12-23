@@ -6,7 +6,7 @@
 /// The file must contain a valid JSON value, such as object or array. The
 /// function returns a dictionary, an array or, depending on the JSON file,
 /// another JSON data type.
-fn impl_json(
+async fn impl_json(
   engine : Engine,
   source_ : @syntax.Spanned[DataSource],
 ) -> Value raise SourceError {

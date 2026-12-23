@@ -116,7 +116,7 @@ pub fn FigureElem::resolve_separator(
 
 ///|
 /// Realizes the textual caption content.
-pub fn FigureCaption::realize(
+pub async fn FigureCaption::realize(
   self : FigureCaption,
   engine : Engine,
   styles : StyleChain,
@@ -177,7 +177,7 @@ fn FigureCaption::local_separator_in(styles : StyleChain) -> Content {
 
 ///|
 /// Upstream `Synthesize for Packed<FigureElem>`.
-fn figure_elem_synthesize(
+async fn figure_elem_synthesize(
   engine : Engine,
   content : Content,
   styles : StyleChain,

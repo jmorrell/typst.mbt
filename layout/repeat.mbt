@@ -2,7 +2,7 @@
 
 ///|
 /// Layout the repeated content.
-pub fn layout_repeat(
+pub async fn layout_repeat(
   elem : @library.RepeatElem,
   engine : @library.Engine,
   locator : @library.Locator,

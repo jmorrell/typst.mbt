@@ -5,7 +5,7 @@
 ///
 /// The file must contain a valid TOML table. The function returns a
 /// dictionary representing the TOML table.
-fn impl_toml(
+async fn impl_toml(
   engine : Engine,
   source_ : @syntax.Spanned[DataSource],
 ) -> Dict raise SourceError {

@@ -3,7 +3,7 @@
 ///|
 /// Collects all elements of the flow into prepared children. These are much
 /// simpler to handle than the raw elements.
-fn collect(
+async fn collect(
   engine : @library.Engine,
   children : ArrayView[@library.Pair],
   locator : @library.Locator,
@@ -35,7 +35,7 @@ priv struct Collector {
 
 ///|
 /// Perform the collection.
-fn Collector::run(
+async fn Collector::run(
   self : Collector,
   children : ArrayView[@library.Pair],
   mode : FlowMode,
@@ -62,7 +62,7 @@ fn Collector::run(
 
 ///|
 /// Perform collection for block-level children.
-fn Collector::run_block(
+async fn Collector::run_block(
   self : Collector,
   children : ArrayView[@library.Pair],
 ) -> Unit raise @library.SourceError {
@@ -103,7 +103,7 @@ fn Collector::run_block(
 
 ///|
 /// Perform collection for inline-level children.
-fn Collector::run_inline(
+async fn Collector::run_inline(
   self : Collector,
   children : ArrayView[@library.Pair],
 ) -> Unit raise @library.SourceError {
@@ -144,7 +144,7 @@ fn Collector::v(
 ///|
 /// Collect a paragraph into [LineChild]ren. This already performs line
 /// layout since it is not dependent on the concrete regions.
-fn Collector::par(
+async fn Collector::par(
   self : Collector,
   elem : @library.ParElem,
   styles : @library.StyleChain,
@@ -395,7 +395,7 @@ priv struct SingleChild {
 
 ///|
 /// Build the child's frame given the region's base size.
-fn SingleChild::layout(
+async fn SingleChild::layout(
   self : SingleChild,
   engine : @library.Engine,
   region : @library.LayoutRegion,
@@ -424,7 +424,7 @@ fn SingleChild::layout(
 /// section 10, item 1); the store compares the library, validates the
 /// introspector reads and the world reads, replays the sink and has the
 /// traced span in the key (`@library.memoized_layout`).
-fn layout_single_impl(
+async fn layout_single_impl(
   engine : @library.Engine,
   elem : @library.BlockElem,
   locator : @library.Locator,
@@ -456,7 +456,7 @@ fn layout_single_impl(
 
 ///|
 /// The uncached body of [layout_single_impl].
-fn layout_single_compute(
+async fn layout_single_compute(
   engine : @library.Engine,
   elem : @library.BlockElem,
   locator : @library.Locator,
@@ -485,7 +485,7 @@ priv struct MultiChild {
 
 ///|
 /// Build the child's frames given regions.
-fn MultiChild::layout(
+async fn MultiChild::layout(
   self : MultiChild,
   engine : @library.Engine,
   regions : @library.Regions,
@@ -515,7 +515,7 @@ fn MultiChild::layout(
 ///|
 /// The shared internal implementation of [MultiChild::layout] and
 /// [MultiSpill::layout].
-fn MultiChild::layout_full(
+async fn MultiChild::layout_full(
   self : MultiChild,
   engine : @library.Engine,
   regions : @library.Regions,
@@ -537,7 +537,7 @@ fn MultiChild::layout_full(
 /// typst-layout/src/flow/collect.rs:520; see [layout_single_impl] for what
 /// the key holds and what the store validates: the same, with the regions
 /// in the place of the region).
-fn layout_multi_impl(
+async fn layout_multi_impl(
   engine : @library.Engine,
   elem : @library.BlockElem,
   locator : @library.Locator,
@@ -579,7 +579,7 @@ fn layout_multi_impl(
 
 ///|
 /// The uncached body of [layout_multi_impl].
-fn layout_multi_compute(
+async fn layout_multi_compute(
   engine : @library.Engine,
   elem : @library.BlockElem,
   locator : @library.Locator,
@@ -624,7 +624,7 @@ priv struct MultiSpill {
 
 ///|
 /// Build the spill's frames given regions.
-fn MultiSpill::layout(
+async fn MultiSpill::layout(
   self : MultiSpill,
   engine : @library.Engine,
   regions : @library.Regions,
@@ -708,7 +708,7 @@ priv struct PlacedChild {
 
 ///|
 /// Build the child's frame given the region's base size.
-fn PlacedChild::layout(
+async fn PlacedChild::layout(
   self : PlacedChild,
   engine : @library.Engine,
   base : @library.Axes[@library.Abs],
@@ -771,11 +771,11 @@ fn[I, T] CachedCell::new() -> CachedCell[I, T] {
 
 ///|
 /// Perform the computation `f` with caching.
-fn[I, T] CachedCell::get_or_init(
+async fn[I, T] CachedCell::get_or_init(
   self : CachedCell[I, T],
   input : I,
   eq : (I, I) -> Bool,
-  f : (I) -> T raise @library.SourceError,
+  f : async (I) -> T raise @library.SourceError,
 ) -> T raise @library.SourceError {
   if self.slot is Some((prev, output)) && eq(prev, input) {
     match output {

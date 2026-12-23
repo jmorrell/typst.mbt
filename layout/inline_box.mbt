@@ -2,7 +2,7 @@
 
 ///|
 /// Lay out a box as part of inline layout.
-pub fn layout_box(
+pub async fn layout_box(
   elem : @library.BoxElem,
   engine : @library.Engine,
   locator : @library.Locator,

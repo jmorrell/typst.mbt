@@ -128,7 +128,5 @@ pub fn TagElem::packed(tag : Tag) -> Content {
 /// `TagElem` cannot be constructed manually (upstream `Construct for
 /// TagElem`).
 fn tag_elem_init(e : Element) -> Unit {
-  e.hooks().construct = Some((_, args) => {
-    bail_at(args.span, "cannot be constructed manually")
-  })
+  e.hooks().construct = Forbidden
 }

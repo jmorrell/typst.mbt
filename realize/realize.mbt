@@ -15,7 +15,7 @@
 /// Realize content into a flat list of well-known, styled items.
 ///
 /// Has the signature of `Routines::realize`.
-pub fn realize(
+pub async fn realize(
   kind : @library.RealizationKind,
   engine : Engine,
   locator : @library.SplitLocator,
@@ -101,7 +101,7 @@ priv enum RuleKind {
 ///|
 /// Should convert the accumulated elements in `s.sink[start..]` into the
 /// grouped element (upstream `GroupingRule::finish`).
-fn GroupingRule::finish(
+async fn GroupingRule::finish(
   self : GroupingRule,
   grouped : Grouped,
 ) -> Unit raise SourceError {
@@ -213,7 +213,7 @@ fn Grouped::end(self : Grouped) -> State {
 
 ///|
 /// Handles an arbitrary piece of content during realization.
-fn visit(
+async fn visit(
   s : State,
   content : Content,
   styles : StyleChain,
@@ -226,13 +226,29 @@ fn visit(
 
   // Transformations for content based on the realization kind. Needs
   // to happen before show rules.
-  if visit_kind_rules(s, content, styles) {
-    return
+  match kind_rule(s, content, styles) {
+    Revisit(elem) => return visit(s, elem, styles)
+    Regex(m) => return visit_regex_match(s, [(content, styles)], m)
+    Keep => ()
   }
 
-  // Apply show rules and preparation.
-  if visit_show_rules(s, content, styles) {
-    return
+  // Match against synthesized fields but prepare the original element.
+  let prepared = content.is_prepared()
+  let candidate = if !prepared && content.can("Synthesize") {
+    try {
+      match content.elem().hooks().synthesize {
+        Some(Sync(f)) => f(s.engine, content, styles)
+        Some(Async(f)) => f(s.engine, content, styles)
+        None => content
+      }
+    } catch {
+      _ => content
+    }
+  } else {
+    content
+  }
+  if verdict(s.engine, candidate, styles, prepared) is Some(decision) {
+    return visit_show_rules(s, content, styles, decision)
   }
 
   // Recurse into sequences. Styled elements and sequences can currently also
@@ -272,12 +288,14 @@ fn visit(
 }
 
 ///|
-/// Handles transformations based on the realization kind.
-fn visit_kind_rules(
-  s : State,
-  content : Content,
-  styles : StyleChain,
-) -> Bool raise SourceError {
+priv enum KindRule {
+  Keep
+  Revisit(Content)
+  Regex(RegexMatch)
+}
+
+///|
+fn kind_rule(s : State, content : Content, styles : StyleChain) -> KindRule {
   if s.kind is Math {
     // Transparently recurse into equations nested in math, so that things
     // like this work:
@@ -286,8 +304,7 @@ fn visit_kind_rules(
     // $ my r^2 $
     // ```
     if @library.EquationElem::of(content) is Some(elem) {
-      visit(s, elem.body(), styles)
-      return true
+      return Revisit(elem.body())
     }
 
     // In normal realization, we apply regex show rules to consecutive
@@ -295,13 +312,11 @@ fn visit_kind_rules(
     // not desirable, so we just do it on a per-element basis.
     if @library.SymbolElem::of(content) is Some(elem) {
       if find_regex_match_in_str(elem.text(), styles) is Some(m) {
-        visit_regex_match(s, [(content, styles)], m)
-        return true
+        return Regex(m)
       }
     } else if @library.TextElem::of(content) is Some(elem) &&
       find_regex_match_in_str(elem.text(), styles) is Some(m) {
-      visit_regex_match(s, [(content, styles)], m)
-      return true
+      return Regex(m)
     }
   } else {
     // Transparently wrap mathy content into equations.
@@ -309,8 +324,7 @@ fn visit_kind_rules(
       let eq = @library.EquationElem::new(content)
         .pack()
         .spanned(content.span())
-      visit(s, eq, styles)
-      return true
+      return Revisit(eq)
     }
 
     // Symbols in non-math content transparently convert to `TextElem` so we
@@ -322,25 +336,20 @@ fn visit_kind_rules(
       if content.label() is Some(label) {
         text = text.labelled(label)
       }
-      visit(s, text, styles)
-      return true
+      return Revisit(text)
     }
   }
-  false
+  Keep
 }
 
 ///|
-/// Tries to apply show rules to or prepare content. Returns `true` if the
-/// element was handled.
-fn visit_show_rules(
+async fn visit_show_rules(
   s : State,
   content : Content,
   styles : StyleChain,
-) -> Bool raise SourceError {
-  // Determines whether and how to proceed with show rule application.
-  guard verdict(s.engine, content, styles) is Some({ prepared, map, step, }) else {
-    return false
-  }
+  decision : Verdict,
+) -> Unit raise SourceError {
+  let { prepared, map, step, } = decision
 
   // Create a fresh copy that we can mutate.
   let mut output = content
@@ -406,27 +415,19 @@ fn visit_show_rules(
   if tags is Some((_, end)) {
     visit(s, @library.TagElem::packed(end), styles)
   }
-  true
 }
 
 ///|
 /// Inspects an element and the current styles and determines how to proceed
 /// with the styling.
-fn verdict(engine : Engine, elem : Content, styles : StyleChain) -> Verdict? {
-  let prepared = elem.is_prepared()
+fn verdict(
+  engine : Engine,
+  elem : Content,
+  styles : StyleChain,
+  prepared : Bool,
+) -> Verdict? {
   let map = Styles::new()
   let mut step : ShowStep? = None
-
-  // Do pre-synthesis on a cloned element to be able to match on synthesized
-  // fields before real synthesis runs (during preparation). It's really
-  // unfortunate that we have to do this, but otherwise
-  // `show figure.where(kind: table)` won't work :(
-  let mut elem = elem
-  if !prepared && elem.can("Synthesize") {
-    if elem.elem().hooks().synthesize is Some(synthesize) {
-      elem = synthesize(engine, elem, styles) catch { _ => elem }
-    }
-  }
 
   // Lazily computes the total number of recipes in the style chain. We need
   // it to determine whether a particular show rule was already applied to the
@@ -521,7 +522,7 @@ fn verdict(engine : Engine, elem : Content, styles : StyleChain) -> Verdict? {
 ///|
 /// This is only executed the first time an element is visited. Returns the
 /// prepared element and its start and end tags.
-fn prepare(
+async fn prepare(
   engine : Engine,
   locator : @library.SplitLocator,
   elem : Content,
@@ -557,9 +558,12 @@ fn prepare(
   // If necessary, generated "synthesized" fields (which are derived from
   // other fields or queries). Do this after show-set so that show-set styles
   // are respected.
-  if elem.can("Synthesize") &&
-    elem.elem().hooks().synthesize is Some(synthesize) {
-    elem = synthesize(engine, elem, styles.chain(map))
+  if elem.can("Synthesize") {
+    elem = match elem.elem().hooks().synthesize {
+      Some(Sync(f)) => f(engine, elem, styles.chain(map))
+      Some(Async(f)) => f(engine, elem, styles.chain(map))
+      None => elem
+    }
   }
 
   // Copy style chain fields into the element itself, so that they are
@@ -584,7 +588,7 @@ fn prepare(
 
 ///|
 /// Handles a styled element.
-fn visit_styled(
+async fn visit_styled(
   s : State,
   content : Content,
   local_ : Styles,
@@ -723,7 +727,7 @@ fn triggered_rule(
 ///|
 /// Tries to group the content in an active group or start a new one if any
 /// grouping rule matches. Returns `true` if the element was grouped.
-fn visit_grouping_rules(
+async fn visit_grouping_rules(
   s : State,
   content : Content,
   styles : StyleChain,
@@ -808,7 +812,7 @@ fn visit_filter_rules(
 
 ///|
 /// Finishes all grouping.
-fn finish(s : State) -> Unit raise SourceError {
+async fn finish(s : State) -> Unit raise SourceError {
   finish_grouping_while(s, s => {
     // If this is a fragment realization and all we've got is inline and
     // neutral content, don't turn it into a paragraph.
@@ -832,7 +836,10 @@ fn finish(s : State) -> Unit raise SourceError {
 
 ///|
 /// Finishes groupings while any active group is interrupted by the styles.
-fn finish_interrupted(s : State, local_ : Styles) -> Unit raise SourceError {
+async fn finish_interrupted(
+  s : State,
+  local_ : Styles,
+) -> Unit raise SourceError {
   let mut last : Element? = None
   for style in local_.iter() {
     guard style.element() is Some(elem) else { continue }
@@ -854,7 +861,7 @@ fn finish_interrupted(s : State, local_ : Styles) -> Unit raise SourceError {
 
 ///|
 /// Finishes groupings while `f` returns `true`.
-fn finish_grouping_while(
+async fn finish_grouping_while(
   s : State,
   f : (State) -> Bool,
 ) -> Unit raise SourceError {
@@ -876,7 +883,7 @@ fn finish_grouping_while(
 
 ///|
 /// Finishes the currently innermost grouping.
-fn finish_innermost_grouping(s : State) -> Unit raise SourceError {
+async fn finish_innermost_grouping(s : State) -> Unit raise SourceError {
   // The grouping we are interrupting.
   let { start, rule, contains_neutral, .. } = s.groupings.pop().unwrap()
   if contains_neutral {
@@ -942,7 +949,7 @@ fn[K : Eq] group_by_key(
 ///|
 /// Finishes a grouping with the given `rule` that starts at a given position in
 /// the sink.
-fn finish_grouping(
+async fn finish_grouping(
   s : State,
   rule : GroupingRule,
   start : Int32,
@@ -1212,7 +1219,7 @@ fn list_like_grouping(
 ///   as part of a paragraph grouping,
 /// - if that's not possible because another grouping is active, temporarily
 ///   disables textual grouping and revisits the elements.
-fn finish_textual(grouped : Grouped) -> Unit raise SourceError {
+async fn finish_textual(grouped : Grouped) -> Unit raise SourceError {
   let { s, start, } = grouped
   let mut start = start
 
@@ -1271,7 +1278,7 @@ fn is_fully_inline_or_neutral(s : State) -> Bool {
 
 ///|
 /// Builds the `ParElem` from inline-level elements.
-fn finish_par(grouped : Grouped) -> Unit raise SourceError {
+async fn finish_par(grouped : Grouped) -> Unit raise SourceError {
   // Collapse unsupported spaces in-place.
   collapse_spaces(grouped.s.sink, grouped.start)
 
@@ -1288,7 +1295,7 @@ fn finish_par(grouped : Grouped) -> Unit raise SourceError {
 
 ///|
 /// Builds the `CiteGroup` from `CiteElem`s.
-fn finish_cites(grouped : Grouped) -> Unit raise SourceError {
+async fn finish_cites(grouped : Grouped) -> Unit raise SourceError {
   // Collect the children.
   let elems = grouped.get()
   let span = select_span(elems)
@@ -1303,7 +1310,7 @@ fn finish_cites(grouped : Grouped) -> Unit raise SourceError {
 
 ///|
 /// Builds the `ListElem` from `ListItem`s.
-fn finish_list(grouped : Grouped) -> Unit raise SourceError {
+async fn finish_list(grouped : Grouped) -> Unit raise SourceError {
   finish_list_like(
     grouped,
     @library.list_item_elem(),
@@ -1323,7 +1330,7 @@ fn finish_list(grouped : Grouped) -> Unit raise SourceError {
 
 ///|
 /// Builds the `EnumElem` from `EnumItem`s.
-fn finish_enum(grouped : Grouped) -> Unit raise SourceError {
+async fn finish_enum(grouped : Grouped) -> Unit raise SourceError {
   finish_list_like(
     grouped,
     @library.enum_item_elem(),
@@ -1343,7 +1350,7 @@ fn finish_enum(grouped : Grouped) -> Unit raise SourceError {
 
 ///|
 /// Builds the `TermsElem` from `TermItem`s.
-fn finish_terms(grouped : Grouped) -> Unit raise SourceError {
+async fn finish_terms(grouped : Grouped) -> Unit raise SourceError {
   finish_list_like(
     grouped,
     @library.term_item_elem(),
@@ -1366,7 +1373,7 @@ fn finish_terms(grouped : Grouped) -> Unit raise SourceError {
 
 ///|
 /// Builds the `ListLike` element from `ListItemLike` elements.
-fn finish_list_like(
+async fn finish_list_like(
   grouped : Grouped,
   item_elem : Element,
   styled : (Content, Styles) -> Content,
@@ -1401,7 +1408,7 @@ fn finish_list_like(
 ///|
 /// Visit textual elements in `s.sink[start..]` and apply regex show rules to
 /// them.
-fn visit_textual(s : State, start : Int32) -> Bool raise SourceError {
+async fn visit_textual(s : State, start : Int32) -> Bool raise SourceError {
   // Try to find a regex match in the grouped textual elements.
   if find_regex_match_in_elems(s.sink[start:]) is Some(m) {
     collapse_spaces(s.sink, start)
@@ -1545,7 +1552,7 @@ fn find_regex_match_in_str(text : String, styles : StyleChain) -> RegexMatch? {
 /// underlying string. If the regex matched only one existing text or symbol
 /// element, then the new element will be derived from that one, otherwise it
 /// will be built fresh with the span of the first matching element.
-fn visit_regex_match(
+async fn visit_regex_match(
   s : State,
   elems : ArrayView[Pair],
   m : RegexMatch,

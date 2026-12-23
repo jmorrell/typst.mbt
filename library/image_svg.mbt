@@ -76,7 +76,7 @@ pub fn SvgImage::new(data : Bytes) -> SvgImage raise LoadErr {
 /// Decode an SVG image with access to fonts and linked images.
 ///
 /// Returns the image and the warnings.
-pub fn SvgImage::with_fonts_images(
+pub async fn SvgImage::with_fonts_images(
   data : Bytes,
   world : TrackedWorld,
   families : Array[String],
@@ -103,19 +103,19 @@ pub fn SvgImage::with_fonts_images(
   let book = world.book()
   let font_resolver = SvgFontResolver::new(world, book, families)
   let image_resolver = SvgImageResolver::new(world, svg_file)
-  let tree = @usvg.Tree::from_xmltree(document, {
-    ..base_options(),
-    font_resolver: {
-      select_font: (font, db) => font_resolver.select_font(font, db),
-      select_fallback: (c, exclude_fonts, db) => {
-        font_resolver.select_fallback(c, exclude_fonts, db)
+  let tree = @usvg.Tree::from_xmltree_async(
+    document,
+    {
+      ..base_options(),
+      font_resolver: {
+        select_font: (font, db) => font_resolver.select_font(font, db),
+        select_fallback: (c, exclude_fonts, db) => {
+          font_resolver.select_fallback(c, exclude_fonts, db)
+        },
       },
     },
-    image_href_resolver: {
-      resolve_data: @usvg.ImageHrefResolver::default_data_resolver(),
-      resolve_string: (href, opts) => image_resolver.load(href, opts),
-    },
-  }) catch {
+    (href, opts) => image_resolver.load(href, opts),
+  ) catch {
     e => raise LoadErr(format_usvg_error(e))
   }
   if image_resolver.error is Some(err) {
@@ -534,11 +534,11 @@ fn SvgImageResolver::new(
 /// Load a linked image or return None if a previous image caused an error,
 /// or if the linked image failed to load.
 /// Only the first error message is retained.
-fn SvgImageResolver::load(
+async fn SvgImageResolver::load(
   self : SvgImageResolver,
   href : String,
   opts : @usvg.Options,
-) -> @usvg.ImageKind? {
+) -> @usvg.ImageKind? noraise {
   if self.error is Some(_) {
     return None
   }
@@ -558,7 +558,7 @@ fn SvgImageResolver::load(
 
 ///|
 /// Load a linked image or return an error message string.
-fn SvgImageResolver::load_or_error(
+async fn SvgImageResolver::load_or_error(
   self : SvgImageResolver,
   href : String,
   opts : @usvg.Options,

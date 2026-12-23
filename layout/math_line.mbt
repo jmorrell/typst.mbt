@@ -2,7 +2,7 @@
 
 ///|
 /// Lays out a [`LineItem`] (upstream `math::line::layout_line`).
-fn layout_math_line(
+async fn layout_math_line(
   item : @library.LineItem,
   ctx : MathContext,
   styles : @library.StyleChain,

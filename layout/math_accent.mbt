@@ -2,7 +2,7 @@
 
 ///|
 /// Lays out an [`AccentItem`].
-fn layout_accent(
+async fn layout_accent(
   item : @library.AccentItem,
   ctx : MathContext,
   styles : @library.StyleChain,

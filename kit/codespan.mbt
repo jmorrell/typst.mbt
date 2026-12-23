@@ -147,15 +147,15 @@ pub(open) trait Files {
   /// The user-facing name of a file.
   fn name(Self, @syntax.FileId) -> String raise FilesError
   /// The lines of a file.
-  fn lines(Self, @syntax.FileId) -> @syntax.Lines raise FilesError
+  async fn lines(Self, @syntax.FileId) -> @syntax.Lines raise FilesError
   /// The index of the line at the given byte index.
-  fn line_index(Self, @syntax.FileId, Int32) -> Int32 raise FilesError
+  async fn line_index(Self, @syntax.FileId, Int32) -> Int32 raise FilesError
   /// The user-facing line number at the given line index.
   fn line_number(Self, @syntax.FileId, Int32) -> Int32 raise FilesError = _
   /// The user-facing column number at the given line index and byte index.
-  fn column_number(Self, @syntax.FileId, Int32, Int32) -> Int32 raise FilesError
+  async fn column_number(Self, @syntax.FileId, Int32, Int32) -> Int32 raise FilesError
   /// The byte range of line in the source of the file.
-  fn line_range(Self, @syntax.FileId, Int32) -> (Int32, Int32) raise FilesError
+  async fn line_range(Self, @syntax.FileId, Int32) -> (Int32, Int32) raise FilesError
 }
 
 ///|
@@ -173,7 +173,7 @@ priv struct Location {
 ///|
 /// Convenience method for returning line and column number at the given
 /// byte index in the file.
-fn location(
+async fn location(
   files : &Files,
   id : @syntax.FileId,
   byte_index : Int32,
@@ -188,7 +188,7 @@ fn location(
 ///|
 /// Emit a diagnostic using the given writer, context, config, and files
 /// (`term::emit`).
-pub fn emit(
+pub async fn emit(
   writer : ColorWriter,
   config : Config,
   files : &Files,
@@ -324,7 +324,7 @@ fn[T] binary_search_by(xs : Array[T], f : (T) -> Int32) -> Int32 {
 ///|
 /// Output a richly formatted diagnostic, with source code previews
 /// (`RichDiagnostic::render`).
-fn render_rich(
+async fn render_rich(
   diagnostic : Diagnostic,
   config : Config,
   files : &Files,
@@ -590,7 +590,7 @@ fn slice_bytes(
 ///|
 /// Output a short diagnostic, with a line number, severity, and message
 /// (`ShortDiagnostic::render` without notes).
-fn render_short(
+async fn render_short(
   diagnostic : Diagnostic,
   files : &Files,
   renderer : Renderer,

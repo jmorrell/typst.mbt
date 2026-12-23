@@ -47,7 +47,7 @@ fn impl_args_to_named(self_ : Args) -> Dict {
 ///|
 /// Produces a new arguments object with only the arguments for which the
 /// given function returns `{true}`.
-fn impl_args_filter(
+async fn impl_args_filter(
   self_ : Args,
   engine : Engine,
   context : Context,
@@ -69,7 +69,7 @@ fn impl_args_filter(
 ///|
 /// Produces a new arguments object in which all argument values were
 /// transformed with the given function.
-fn impl_args_map(
+async fn impl_args_map(
   self_ : Args,
   engine : Engine,
   context : Context,

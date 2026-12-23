@@ -11,7 +11,7 @@
 /// layouted as. For normal cells, it is always `0`, but for headers and
 /// footers, it indicates the index of the header/footer among all. See the
 /// [Locator] docs for more details on the concepts behind this.
-pub fn layout_cell(
+pub async fn layout_cell(
   cell : @library.Cell,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -81,7 +81,7 @@ fn generate_tags(
 
 ///|
 /// Layout the grid.
-pub fn layout_grid(
+pub async fn layout_grid(
   elem : @library.GridElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -96,7 +96,7 @@ pub fn layout_grid(
 
 ///|
 /// Layout the table.
-pub fn layout_table(
+pub async fn layout_table(
   elem : @library.TableElem,
   engine : @library.Engine,
   locator : @library.Locator,

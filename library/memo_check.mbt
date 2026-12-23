@@ -246,14 +246,17 @@ fn ClosureStore::set_aside(self : ClosureStore) -> () -> Unit {
 }
 
 ///|
-/// The world reads of a run of `run` from scratch (see the file header),
-/// without repetitions, in the order in which they were first made; `None`
-/// if the run raised.
-fn fresh_world_reads(
+/// The returned function must run exactly once, even when the second run
+/// raises, to restore the caller's state before reporting a difference.
+fn memo_check_begin(
+  label : () -> String,
   world : TrackedWorld,
-  run : () -> Unit raise SourceError,
-) -> Array[SpyRead]? {
+  reads : WorldReads,
+) -> ((Bool) -> Unit)? {
+  guard memo_check_enabled() else { return None }
   guard world.scope is Some(scope) else { return None }
+  memo_check_count.val += 1
+  let kept = reads.describe()
   memo_check_running.val = true
   // The stores.
   let restore = [closure_store.set_aside()]
@@ -276,7 +279,7 @@ fn fresh_world_reads(
   let volatile_reads = scope.volatile_reads
   let mark = world.reads_begin()
   let start = spy_log.length()
-  let finish = () => {
+  Some(ok => {
     for put_back in restore {
       put_back()
     }
@@ -296,13 +299,28 @@ fn fresh_world_reads(
     scope.log.append(log)
     scope.volatile_reads = volatile_reads
     memo_check_running.val = false
-  }
-  let ok = try run() catch {
-    _ => false
-  } noraise {
-    _ => true
-  }
-  finish()
+    let fresh = fresh_world_reads(start)
+    let list = (lines : Array[String]) => "[" + lines.join(", ") + "]"
+    if !ok {
+      memo_check_failures.push(
+        "\{label()}: the run from scratch raised; kept \{list(kept)}",
+      )
+      return
+    }
+    let asked = fresh.map(read => {
+      "\{read.read.describe()} = \{u128_hex(read.print)}"
+    })
+    if asked != kept {
+      memo_check_failures.push(
+        "\{label()}: kept \{list(kept)}, a run from scratch asked \{list(asked)}",
+      )
+    }
+  })
+}
+
+///|
+/// Take the spy's reads in order of first occurrence.
+fn fresh_world_reads(start : Int32) -> Array[SpyRead] {
   let reads : Array[SpyRead] = []
   for i in start..<spy_log.length() {
     let read = spy_log[i]
@@ -318,11 +336,7 @@ fn fresh_world_reads(
     }
   }
   spy_log.truncate(start)
-  if ok {
-    Some(reads)
-  } else {
-    None
-  }
+  reads
 }
 
 ///|
@@ -331,30 +345,29 @@ fn fresh_world_reads(
 /// an introspection recorder of its own). A difference is noted for
 /// [take_memo_check_report] under `label`. Only call it if
 /// [memo_check_enabled].
-pub fn memo_check_reads(
+pub async fn memo_check_reads(
   label : () -> String,
   world : TrackedWorld,
   reads : WorldReads,
-  run : () -> Unit raise SourceError,
-) -> Unit {
-  guard memo_check_enabled() && world.in_scope() else { return }
-  memo_check_count.val += 1
-  let kept = reads.describe()
-  let list = (lines : Array[String]) => "[" + lines.join(", ") + "]"
-  match fresh_world_reads(world, run) {
-    None =>
-      memo_check_failures.push(
-        "\{label()}: the run from scratch raised; kept \{list(kept)}",
-      )
-    Some(fresh) => {
-      let asked = fresh.map(read => {
-        "\{read.read.describe()} = \{u128_hex(read.print)}"
-      })
-      if asked != kept {
-        memo_check_failures.push(
-          "\{label()}: kept \{list(kept)}, a run from scratch asked \{list(asked)}",
-        )
-      }
-    }
+  run : async () -> Unit raise SourceError,
+) -> Unit noraise {
+  guard memo_check_begin(label, world, reads) is Some(finish) else { return }
+  let ok = try run() catch {
+    _ => false
+  } noraise {
+    _ => true
   }
+  finish(ok)
+}
+
+///|
+fn memo_check_reads_sync(
+  label : () -> String,
+  world : TrackedWorld,
+  reads : WorldReads,
+  run : () -> Unit,
+) -> Unit {
+  guard memo_check_begin(label, world, reads) is Some(finish) else { return }
+  run()
+  finish(true)
 }

@@ -4,7 +4,7 @@
 // `typst-layout/src/math/fragment/glyph.rs:104` and `:142`, whose
 // arguments are the tracked world, a style chain and plain data).
 //
-// They go through [memoize], with the rules of `memo.mbt`: an entry is
+// They share the entry and recording logic of [memoize]: an entry is
 // found by the fingerprint of the arguments, keeps them for the exact
 // comparison (the style chain link by link, the rest by the caller's
 // `Eq`), the library and the world reads of the call, and has comemo's
@@ -68,18 +68,31 @@ pub fn[T, I : Eq] memoized_styled(
   cacheable : (T) -> Bool,
   f : (Engine) -> T,
 ) -> T {
-  // [memoize] raises only what `f` raises.
-  memoize(
-    memo.store,
-    engine,
-    key,
-    { styles, args, },
-    copy,
-    engine => f(engine),
-    cacheable~,
-    label=_ => memo.label,
-    tracks_route=true,
-  ) catch {
-    _ => abort("memoized_styled: a call that cannot fail failed")
+  let world = engine.world
+  if !layout_memo_active() || !world.in_scope() || !key.memoizable() {
+    return f(engine)
   }
+  let input = StyledInput::{ styles, args, }
+  let store = memo.store
+  let compilation = key.compilation()
+  let hash = key.traced_hash(engine)
+  if store.entries.get(hash) is Some(entries) {
+    for entry in entries {
+      if entry.matches(engine, input) && world.validate_sync(entry.world) {
+        return entry.replay(engine, copy, true)
+      }
+    }
+  }
+  let call = MemoCall::begin(engine, true)
+  let output = f(call.inner)
+  guard call.finish(engine) is Some(reads) && cacheable(output) else {
+    return output
+  }
+  if store.should_check() {
+    memo_check_reads_sync(() => memo.label, world, reads, () => {
+      f(memo_inner(engine, IntrospectionRecorder::new())) |> ignore
+    })
+  }
+  store.keep(hash, compilation, input, call, reads, output, copy)
+  output
 }

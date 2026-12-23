@@ -2,7 +2,7 @@
 
 ///|
 /// Layout the moved content.
-pub fn layout_move(
+pub async fn layout_move(
   elem : @library.MoveElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -21,7 +21,7 @@ pub fn layout_move(
 
 ///|
 /// Layout the rotated content.
-pub fn layout_rotate(
+pub async fn layout_rotate(
   elem : @library.RotateElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -55,7 +55,7 @@ pub fn layout_rotate(
 
 ///|
 /// Layout the scaled content.
-pub fn layout_scale(
+pub async fn layout_scale(
   elem : @library.ScaleElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -100,7 +100,7 @@ pub fn layout_scale(
 ///|
 /// Resolves scale parameters, preserving aspect ratio if one of the scales
 /// is set to `auto`.
-fn resolve_scale(
+async fn resolve_scale(
   elem : @library.ScaleElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -134,7 +134,7 @@ fn resolve_scale(
   }
   let resolve_axis = (
     axis : @library.Smart[@library.ScaleAmount],
-    body : () -> @library.Abs raise @library.SourceError,
+    body : async () -> @library.Abs raise @library.SourceError,
   ) => {
     match axis {
       Auto => @library.Smart::Auto
@@ -172,7 +172,7 @@ fn resolve_scale(
 
 ///|
 /// Layout the skewed content.
-pub fn layout_skew(
+pub async fn layout_skew(
   elem : @library.SkewElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -205,7 +205,7 @@ pub fn layout_skew(
 
 ///|
 /// Applies a transformation to a frame, reflowing the layout if necessary.
-fn measure_and_layout(
+async fn measure_and_layout(
   engine : @library.Engine,
   locator : @library.Locator,
   region : @library.LayoutRegion,

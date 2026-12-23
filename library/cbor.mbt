@@ -6,7 +6,7 @@
 /// The file must contain a valid CBOR serialization. The function returns a
 /// dictionary, an array or, depending on the CBOR file, another CBOR data
 /// type.
-fn impl_cbor(
+async fn impl_cbor(
   engine : Engine,
   source_ : @syntax.Spanned[DataSource],
 ) -> Value raise SourceError {

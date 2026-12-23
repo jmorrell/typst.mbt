@@ -3,7 +3,7 @@
 
 ///|
 /// Measures the layouted size of content.
-fn impl_measure(
+async fn impl_measure(
   engine : Engine,
   context : Context,
   span : @syntax.Span,

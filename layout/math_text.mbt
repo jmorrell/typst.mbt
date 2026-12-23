@@ -2,7 +2,7 @@
 
 ///|
 /// Lays out a [`MathTextItem`].
-fn layout_math_text(
+async fn layout_math_text(
   item : @library.MathTextItem,
   ctx : MathContext,
   styles : @library.StyleChain,

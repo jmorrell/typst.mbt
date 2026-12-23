@@ -6,7 +6,7 @@
 ///|
 /// Produces HTML nodes from content contained in an HTML element that is
 /// block-level by default.
-pub fn html_block_fragment(
+pub async fn html_block_fragment(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.Locator,
@@ -30,7 +30,7 @@ pub fn html_block_fragment(
 /// requires mutable state, which is at odds with memoization. However, the
 /// caching granularity would be unnecessarily high anyway if every single
 /// fragment was cached, so this works out pretty well together.
-pub fn html_inline_fragment(
+pub async fn html_inline_fragment(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.SplitLocator,
@@ -57,7 +57,7 @@ pub fn html_inline_fragment(
 /// Produces HTML nodes from content contained in a MathML element.
 ///
 /// Uses math realization so that paragraph grouping doesn't occur.
-pub fn html_math_fragment(
+pub async fn html_math_fragment(
   engine : @library.Engine,
   content : @library.Content,
   locator : @library.SplitLocator,
@@ -88,7 +88,7 @@ pub fn html_math_fragment(
 
 ///|
 /// Realizes the body of an HTML fragment.
-fn realize_fragment(
+async fn realize_fragment(
   engine : @library.Engine,
   locator : @library.SplitLocator,
   content : @library.Content,

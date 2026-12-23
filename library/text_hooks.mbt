@@ -18,7 +18,7 @@ fn text_elem_init(e : Element) -> Unit {
   // The text constructor is special: It doesn't create a text element.
   // Instead, it leaves the passed argument structurally unchanged, but styles
   // all text in it.
-  e.hooks().construct = Some((engine, args) => {
+  e.hooks().construct = Custom((engine, args) => {
     let styles = e.set_fields(engine, args)
     let body : Content = args.expect("body")
     body.styled_with_map(styles)

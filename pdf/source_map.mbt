@@ -33,14 +33,14 @@ fn visible_image(image : @library.Image) -> Bool {
 }
 
 ///|
-fn PageMap::draw(
+async fn PageMap::draw(
   self : PageMap,
   span : @syntax.Span,
   ts : @library.Transform,
   path : @export.Path,
   rule : @library.FillRule?,
   stroke : @export.Stroke?,
-) -> Unit {
+) -> Unit noraise {
   guard (rule is Some(_) || stroke is Some(_)) && map_path(path) is Some(path) else {
     return
   }

@@ -48,7 +48,7 @@ pub impl FromValue for Supplement with fn from_value(v) {
 
 ///|
 /// Tries to resolve the supplement into its content.
-pub fn Supplement::resolve(
+pub async fn Supplement::resolve(
   self : Supplement,
   engine : Engine,
   styles : StyleChain,
@@ -127,7 +127,7 @@ fn ref_elem_form_default() -> Value {
 
 ///|
 /// Upstream `Synthesize for Packed<RefElem>`.
-fn ref_elem_synthesize(
+async fn ref_elem_synthesize(
   engine : Engine,
   content : Content,
   styles : StyleChain,
@@ -162,7 +162,7 @@ fn to_citation(
 
 ///|
 /// Realize as a linked, textual reference.
-pub fn RefElem::realize(
+pub async fn RefElem::realize(
   self : RefElem,
   engine : Engine,
   styles : StyleChain,
@@ -256,7 +256,7 @@ pub fn RefElem::realize(
 
 ///|
 /// Show a reference.
-fn realize_reference(
+async fn realize_reference(
   reference : RefElem,
   engine : Engine,
   styles : StyleChain,

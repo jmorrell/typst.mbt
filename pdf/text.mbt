@@ -1,7 +1,7 @@
 // Port of `typst-pdf/src/text.rs`.
 
 ///|
-fn handle_text(
+async fn handle_text(
   fc : FrameContext,
   t : @library.TextItem,
   surface : @export.Surface,

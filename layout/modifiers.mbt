@@ -109,9 +109,9 @@ fn modify_frame(
 /// but with the additional step that redundant modifiers (which are already
 /// applied here) are removed from the `styles` passed to `layout`. This is
 /// used for the layout of containers like `block`.
-pub fn[R : FrameModify] layout_and_modify(
+pub async fn[R : FrameModify] layout_and_modify(
   styles : @library.StyleChain,
-  layout : (@library.StyleChain) -> R raise @library.SourceError,
+  layout : async (@library.StyleChain) -> R raise @library.SourceError,
 ) -> R raise @library.SourceError {
   let modifiers = FrameModifiers::get_in(styles)
 

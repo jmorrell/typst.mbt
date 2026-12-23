@@ -7,23 +7,23 @@
 /// `InlineElem` cannot be constructed manually (upstream `Construct for
 /// InlineElem`).
 fn inline_elem_init(e : Element) -> Unit {
-  e.hooks().construct = Some((_, args) => {
-    bail_at(args.span, "cannot be constructed manually")
-  })
+  e.hooks().construct = Forbidden
 }
 
 ///|
 /// Create an inline-level item with a custom layouter.
 pub fn[T : NativeElement] InlineElem::layouter(
   captured : T,
-  callback : (T, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError,
+  callback : async (T, Engine, Locator, StyleChain, Axes[Abs]) -> Array[
+    InlineItem,
+  ] raise SourceError,
 ) -> InlineElem {
   InlineElem::new(InlineCallback::new(captured, callback))
 }
 
 ///|
 /// Layout the element.
-pub fn InlineElem::layout(
+pub async fn InlineElem::layout(
   self : InlineElem,
   engine : Engine,
   locator : Locator,
@@ -56,18 +56,36 @@ pub fn BlockElem::packed(body : Content) -> Content {
 /// constructor).
 pub fn[T : NativeElement] BlockElem::single_layouter(
   captured : T,
+  f : async (T, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError,
+) -> BlockElem {
+  BlockElem::single(BlockSingleCallback::new(captured, f))
+}
+
+///|
+pub fn[T : NativeElement] BlockElem::single_layouter_sync(
+  captured : T,
   f : (T, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError,
 ) -> BlockElem {
+  BlockElem::single({
+    captured: captured.into_content(),
+    f: Sync((c, engine, locator, styles, region) => {
+      f(T::from_content_unchecked(c), engine, locator, styles, region)
+    }),
+  })
+}
+
+///|
+fn BlockElem::single(callback : BlockSingleCallback) -> BlockElem {
   BlockElem::new()
   .with_breakable(false)
-  .with_body(Some(SingleLayouter(BlockSingleCallback::new(captured, f))))
+  .with_body(Some(SingleLayouter(callback)))
 }
 
 ///|
 /// Create a block with a custom multi-region layouter.
 pub fn[T : NativeElement] BlockElem::multi_layouter(
   captured : T,
-  f : (T, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError,
+  f : async (T, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError,
 ) -> BlockElem {
   BlockElem::new().with_body(
     Some(MultiLayouter(BlockMultiCallback::new(captured, f))),
@@ -80,7 +98,7 @@ pub fn[T : NativeElement] BlockElem::multi_layouter(
 /// whose upstream element only exists in the test harness).
 pub fn BlockElem::multi_layouter_content(
   captured : Content,
-  f : (Content, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError,
+  f : async (Content, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError,
 ) -> BlockElem {
   BlockElem::new().with_body(
     Some(MultiLayouter({ captured, f, typed: false, })),
@@ -153,7 +171,7 @@ pub impl FromValue for BlockBody with fn from_value(v) {
 /// A layout callback of an `InlineElem`.
 pub struct InlineCallback {
   priv captured : Content
-  priv f : (Content, Engine, Locator, StyleChain, Axes[Abs]) -> Array[
+  priv f : async (Content, Engine, Locator, StyleChain, Axes[Abs]) -> Array[
     InlineItem,
   ] raise SourceError
 }
@@ -161,7 +179,7 @@ pub struct InlineCallback {
 ///|
 pub fn[T : NativeElement] InlineCallback::new(
   captured : T,
-  f : (T, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError,
+  f : async (T, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError,
 ) -> InlineCallback {
   {
     // Type-erase the content.
@@ -173,7 +191,7 @@ pub fn[T : NativeElement] InlineCallback::new(
 }
 
 ///|
-pub fn InlineCallback::call(
+pub async fn InlineCallback::call(
   self : InlineCallback,
   engine : Engine,
   locator : Locator,
@@ -228,31 +246,44 @@ pub impl FromValue for InlineCallback with fn from_value(v) {
 /// A single-region layout callback of a `BlockElem`.
 pub struct BlockSingleCallback {
   priv captured : Content
-  priv f : (Content, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError
+  priv f : SingleLayouterFn
+}
+
+///|
+priv enum SingleLayouterFn {
+  Sync(
+    (Content, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError,
+  )
+  Async(
+    async (Content, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError,
+  )
 }
 
 ///|
 pub fn[T : NativeElement] BlockSingleCallback::new(
   captured : T,
-  f : (T, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError,
+  f : async (T, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError,
 ) -> BlockSingleCallback {
   {
     captured: captured.into_content(),
-    f: (c, engine, locator, styles, region) => {
+    f: Async((c, engine, locator, styles, region) => {
       f(T::from_content_unchecked(c), engine, locator, styles, region)
-    },
+    }),
   }
 }
 
 ///|
-pub fn BlockSingleCallback::call(
+pub async fn BlockSingleCallback::call(
   self : BlockSingleCallback,
   engine : Engine,
   locator : Locator,
   styles : StyleChain,
   region : LayoutRegion,
 ) -> Frame raise SourceError {
-  (self.f)(self.captured, engine, locator, styles, region)
+  match self.f {
+    Sync(f) => f(self.captured, engine, locator, styles, region)
+    Async(f) => f(self.captured, engine, locator, styles, region)
+  }
 }
 
 ///|
@@ -269,7 +300,7 @@ pub impl Eq for BlockSingleCallback with fn equal(self, other) {
 /// A multi-region layout callback of a `BlockElem`.
 pub struct BlockMultiCallback {
   priv captured : Content
-  priv f : (Content, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError
+  priv f : async (Content, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError
   /// Whether the callback was made for a typed element
   /// ([BlockMultiCallback::new]) and not for plain content
   /// ([BlockElem::multi_layouter_content]).
@@ -293,7 +324,7 @@ pub struct BlockMultiCallback {
 ///|
 pub fn[T : NativeElement] BlockMultiCallback::new(
   captured : T,
-  f : (T, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError,
+  f : async (T, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError,
 ) -> BlockMultiCallback {
   {
     captured: captured.into_content(),
@@ -305,7 +336,7 @@ pub fn[T : NativeElement] BlockMultiCallback::new(
 }
 
 ///|
-pub fn BlockMultiCallback::call(
+pub async fn BlockMultiCallback::call(
   self : BlockMultiCallback,
   engine : Engine,
   locator : Locator,

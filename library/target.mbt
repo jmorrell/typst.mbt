@@ -8,7 +8,7 @@ pub(open) trait Output {
   /// The target associated with the output.
   fn target() -> Target
   /// Creates the output.
-  fn create(Engine, Content, StyleChain) -> Self raise SourceError
+  async fn create(Engine, Content, StyleChain) -> Self raise SourceError
   /// Get the output's introspector.
   fn introspector(Self) -> Introspector
 }

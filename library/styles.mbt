@@ -285,7 +285,7 @@ pub impl Eq for Recipe with fn equal(self, other) {
 
 ///|
 /// Apply the recipe to the given content.
-pub fn Recipe::apply(
+pub async fn Recipe::apply(
   self : Recipe,
   engine : Engine,
   context : Context,

@@ -130,7 +130,7 @@ fn Segment::textual_len(self : Segment) -> Int32 {
 /// Collects all text into one string and a collection of segments that
 /// correspond to pieces of that string. This also performs string-level
 /// preprocessing like case transformations.
-fn collect_inline(
+async fn collect_inline(
   children : ArrayView[@library.Pair],
   engine : @library.Engine,
   locator : @library.SplitLocator,

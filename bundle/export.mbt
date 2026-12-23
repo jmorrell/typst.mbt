@@ -13,11 +13,11 @@ pub type VirtualFs = Map[@syntax.VirtualPath, @library.BytesValue]
 /// Exports a paged document to PDF as part of a bundle (upstream
 /// `typst_pdf::pdf_in_bundle(doc, &options.pdf, anchors, link_resolver)`,
 /// with the PDF options bound).
-pub type PdfExport = (
+pub type PdfExport = async (
   @layout.PagedDocument,
   Array[(@library.Location, String)],
   @library.LateLinkResolver,
-) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]]
+) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise
 
 ///|
 /// Renders the single page of a paged document to PNG (upstream
@@ -48,10 +48,10 @@ pub impl Default for BundleOptions with fn default() {
 ///|
 /// Exports a bundle into a raw virtual file system (upstream `export`, a
 /// reserved word in MoonBit).
-pub fn export_bundle(
+pub async fn export_bundle(
   bundle : Bundle,
   options : BundleOptions,
-) -> @library.Warned[Result[VirtualFs, Array[@library.SourceDiagnostic]]] {
+) -> @library.Warned[Result[VirtualFs, Array[@library.SourceDiagnostic]]] noraise {
   // Upstream: `collect_combined_warned_result` over all files.
   let warnings = []
   let errors = []
@@ -94,13 +94,13 @@ fn[T] unwarned(
 
 ///|
 /// Exports a single document.
-fn export_document(
+async fn export_document(
   doc : BundleDocument,
   options : BundleOptions,
   link_resolver : @library.LateLinkResolver,
 ) -> @library.Warned[
   Result[@library.BytesValue, Array[@library.SourceDiagnostic]],
-] {
+] noraise {
   match doc {
     Paged(doc, extras) =>
       match extras.format {
@@ -122,14 +122,14 @@ fn export_document(
 
 ///|
 /// Exports a PDF document.
-fn export_pdf(
+async fn export_pdf(
   doc : @layout.PagedDocument,
   exporter : PdfExport?,
   anchors : Array[(@library.Location, String)],
   link_resolver : @library.LateLinkResolver,
 ) -> @library.Warned[
   Result[@library.BytesValue, Array[@library.SourceDiagnostic]],
-] {
+] noraise {
   guard exporter is Some(exporter) else {
     return unwarned(() => {
       @library.bail_at(

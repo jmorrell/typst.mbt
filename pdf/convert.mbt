@@ -1,14 +1,14 @@
 // Port of `typst-pdf/src/convert.rs`.
 
 ///|
-fn convert(
+async fn convert(
   typst_document : @layout.PagedDocument,
   options : PdfOptions,
   anchors : Array[(@library.Location, String)],
   link_resolver : @library.LateLinkResolver?,
   warnings : Array[@library.SourceDiagnostic],
   collector? : @mapping.Collector,
-) -> Result[Bytes, Array[@library.SourceDiagnostic]] {
+) -> Result[Bytes, Array[@library.SourceDiagnostic]] noraise {
   convert_impl(
     typst_document, options, anchors, link_resolver, warnings, collector,
   ) catch {
@@ -17,7 +17,7 @@ fn convert(
 }
 
 ///|
-fn convert_impl(
+async fn convert_impl(
   typst_document : @layout.PagedDocument,
   options : PdfOptions,
   anchors : Array[(@library.Location, String)],
@@ -67,7 +67,7 @@ fn convert_impl(
 }
 
 ///|
-fn convert_pages(
+async fn convert_pages(
   gc : GlobalContext,
   document : @export.Document,
   collector : @mapping.Collector?,
@@ -389,7 +389,7 @@ fn GlobalContext::font_backward(
 }
 
 ///|
-fn handle_frame(
+async fn handle_frame(
   fc : FrameContext,
   frame : @library.Frame,
   padding : @library.Sides[@library.Abs],
@@ -453,7 +453,7 @@ fn handle_frame(
 }
 
 ///|
-fn handle_group(
+async fn handle_group(
   fc : FrameContext,
   group : @library.GroupItem,
   surface : @export.Surface,

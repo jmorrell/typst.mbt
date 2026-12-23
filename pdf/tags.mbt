@@ -38,12 +38,12 @@ fn tags_handle_end(
 }
 
 ///|
-fn tags_group(
+async fn tags_group(
   gc : GlobalContext,
   fc : FrameContext,
   surface : @export.Surface,
   parent : @library.FrameParent?,
-  group_fn : () -> Unit raise @library.SourceError,
+  group_fn : async () -> Unit raise @library.SourceError,
 ) -> Unit raise @library.SourceError {
   if tags_disabled(gc) || parent is None {
     return group_fn()
@@ -54,10 +54,10 @@ fn tags_group(
 }
 
 ///|
-fn tags_page(
+async fn tags_page(
   gc : GlobalContext,
   surface : @export.Surface,
-  page_fn : () -> Unit raise @library.SourceError,
+  page_fn : async () -> Unit raise @library.SourceError,
 ) -> Unit raise @library.SourceError {
   if tags_disabled(gc) {
     return page_fn()
@@ -73,11 +73,11 @@ fn tags_page(
 
 ///|
 /// Tags are completely disabled within tilings.
-fn tags_tiling(
+async fn tags_tiling(
   gc : GlobalContext,
   surface : @export.Surface,
   tiling_size : @library.Axes[@library.Abs],
-  f : () -> Unit raise @library.SourceError,
+  f : async () -> Unit raise @library.SourceError,
 ) -> Unit raise @library.SourceError {
   if tags_disabled(gc) {
     return f()

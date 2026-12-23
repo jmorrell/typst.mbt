@@ -650,7 +650,7 @@ async fn scan_library(lib : String) -> (FoldInfo, Map[String, Bool]) {
   let re_fold = @regexp.compile("^pub impl(?:\\[([^\\]]*)\\])? Fold for (\\w+)") catch {
     _ => panic()
   }
-  let re_fn = @regexp.compile("^(?:pub )?fn ([a-z_][a-z0-9_]*)\\(") catch {
+  let re_fn = @regexp.compile("^(?:pub )?(async )?fn ([a-z_][a-z0-9_]*)\\(") catch {
     _ => panic()
   }
   let files = @fs.readdir(lib, include_hidden=false, sort=true)
@@ -675,7 +675,7 @@ async fn scan_library(lib : String) -> (FoldInfo, Map[String, Bool]) {
       }
       let mfn = re_fn.execute(line_v)
       if mfn.matched() {
-        defined[mfn.get(1).unwrap().to_owned()] = true
+        defined[mfn.get(2).unwrap().to_owned()] = mfn.get(1) is Some(_)
       }
     }
   }
@@ -871,8 +871,9 @@ async fn main {
       }
       if f.get("parse") is Some(p) && !(p is Null) {
         let fn_name = "\{var_name}_\{fsnake}_parse"
-        if defined.contains(fn_name) {
-          args.push("parse=\{fn_name}")
+        if defined.get(fn_name) is Some(is_async) {
+          let kind = if is_async { "Async" } else { "Sync" }
+          args.push("parse=\{kind}(\{fn_name})")
         } else {
           todo.push(
             "// TODO: port `#[parse]` of \{ident}.\{fident} as `\{fn_name}`.\n",
@@ -909,7 +910,7 @@ async fn main {
       }
       let fid = e_fields.length() + k
       fields.push(
-        "    field_of((Ty::new() : Ty[Value]), id=\{fid}, name=\{dname_s}, kind=Settable, internal=true, \{fold}parse=(_, _, locals) => locals.get(\{dname_s})),",
+        "    field_of((Ty::new() : Ty[Value]), id=\{fid}, name=\{dname_s}, kind=Settable, internal=true, \{fold}parse=Sync((_, _, locals) => locals.get(\{dname_s}))),",
       )
     }
     let caps = j_str_array(e, "capabilities").map(mbt_str).join(", ")
@@ -919,9 +920,10 @@ async fn main {
     if defined.contains(init_hook) {
       init_buf.write_string("      \{init_hook}(e)\n")
     }
-    if defined.contains("\{var_name}_synthesize") {
+    if defined.get("\{var_name}_synthesize") is Some(is_async) {
+      let kind = if is_async { "Async" } else { "Sync" }
       init_buf.write_string(
-        "      e.hooks().synthesize = Some(\{var_name}_synthesize)\n",
+        "      e.hooks().synthesize = Some(\{kind}(\{var_name}_synthesize))\n",
       )
     }
     if defined.contains("\{var_name}_show_set") {

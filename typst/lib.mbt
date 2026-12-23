@@ -36,9 +36,9 @@
 /// result is
 /// - `Ok(output)` if there were no fatal errors.
 /// - `Err(errors)` if there were fatal errors.
-pub fn[T : @library.Output] compile(
+pub async fn[T : @library.Output] compile(
   world : &@library.World,
-) -> @library.Warned[Result[T, Array[@library.SourceDiagnostic]]] {
+) -> @library.Warned[Result[T, Array[@library.SourceDiagnostic]]] noraise {
   let sink = @library.Sink::new()
   let output = try compile_impl(world, @library.Traced::new(), sink) catch {
     @library.SourceError(errors) => Err(deduplicate(errors))
@@ -51,10 +51,10 @@ pub fn[T : @library.Output] compile(
 ///|
 /// Compiles sources and returns all values and styles observed at the given
 /// `span` during compilation.
-pub fn[T : @library.Output] trace(
+pub async fn[T : @library.Output] trace(
   world : &@library.World,
   span : @syntax.Span,
-) -> Array[(@library.Value, @library.Styles?)] {
+) -> Array[(@library.Value, @library.Styles?)] noraise {
   let sink = @library.Sink::new()
   let traced = @library.Traced::new(traced=span)
   let _ : T = compile_impl(world, traced, sink) catch {
@@ -66,7 +66,7 @@ pub fn[T : @library.Output] trace(
 ///|
 /// The internal implementation of `compile` with a bit lower-level interface
 /// that is also used by `trace`.
-fn[T : @library.Output] compile_impl(
+async fn[T : @library.Output] compile_impl(
   world : &@library.World,
   traced : @library.Traced,
   sink : @library.Sink,
@@ -132,11 +132,11 @@ fn[T : @library.Output] compile_impl(
 /// upstream's own: a call that is found again returns the module it
 /// returned before, and `==` tells that from the module of the same file
 /// evaluated now (`library/memo.mbt`, `tests/recompile/upstream`).
-pub fn[T : @library.Output] compile_with(
+pub async fn[T : @library.Output] compile_with(
   world : &@library.World,
   traced : @library.Traced,
   sink : @library.Sink,
-  evaluate : (@library.TrackedWorld, @library.Library) -> @library.Content raise @library.SourceError,
+  evaluate : async (@library.TrackedWorld, @library.Library) -> @library.Content raise @library.SourceError,
   volatile_files? : (@syntax.FileId) -> Bool,
 ) -> T raise @library.SourceError {
   let library = world.library()
@@ -149,12 +149,12 @@ pub fn[T : @library.Output] compile_with(
 
 ///|
 /// The rest of `compile_with`, in the scope of the tracked world.
-fn[T : @library.Output] compile_scoped(
+async fn[T : @library.Output] compile_scoped(
   tracked : @library.TrackedWorld,
   library : @library.Library,
   traced : @library.Traced,
   sink : @library.Sink,
-  evaluate : (@library.TrackedWorld, @library.Library) -> @library.Content raise @library.SourceError,
+  evaluate : async (@library.TrackedWorld, @library.Library) -> @library.Content raise @library.SourceError,
 ) -> T raise @library.SourceError {
   match T::target() {
     Paged => ()
@@ -244,11 +244,11 @@ pub fn deduplicate(
 ///|
 /// Adds useful hints when the main source file couldn't be read
 /// and returns the final diagnostic.
-fn hint_invalid_main_file(
+async fn hint_invalid_main_file(
   tracked : @library.TrackedWorld,
   file_error : @library.FileError,
   input : @syntax.FileId,
-) -> Array[@library.SourceDiagnostic] {
+) -> Array[@library.SourceDiagnostic] noraise {
   let is_utf8_error = file_error is InvalidUtf8
   let diagnostic = @library.SourceDiagnostic::error(
     @syntax.DiagSpan::detached(),

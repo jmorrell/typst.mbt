@@ -7,10 +7,10 @@
 /// Export a document into a PDF file.
 ///
 /// Returns the raw bytes making up the PDF file.
-pub fn pdf(
+pub async fn pdf(
   document : @layout.PagedDocument,
   options : PdfOptions,
-) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] {
+) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise {
   let warnings = []
   let output = convert(document, options, [], None, warnings)
   { output, warnings, }
@@ -18,13 +18,13 @@ pub fn pdf(
 
 ///|
 /// Export a PDF with an embedded or separate source map.
-pub fn pdf_with_source_map(
+pub async fn pdf_with_source_map(
   document : @layout.PagedDocument,
   options : PdfOptions,
   request : @mapping.Request,
 ) -> @library.Warned[
   Result[@sourcemap.Output, Array[@library.SourceDiagnostic]],
-] {
+] noraise {
   let collector = @mapping.Collector::new(request)
   let warnings = []
   let output = convert(document, options, [], None, warnings, collector~).map(bytes => {
@@ -40,12 +40,12 @@ pub fn pdf_with_source_map(
 /// destinations. This enables other documents in the bundle to link into the
 /// resulting PDF. Also takes a `link_resolver` for resolving cross-document
 /// links.
-pub fn pdf_in_bundle(
+pub async fn pdf_in_bundle(
   document : @layout.PagedDocument,
   options : PdfOptions,
   anchors : Array[(@library.Location, String)],
   link_resolver : @library.LateLinkResolver,
-) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] {
+) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise {
   let warnings = []
   let output = convert(
     document,

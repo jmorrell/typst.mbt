@@ -2,12 +2,12 @@
 // nested `svg` elements.
 
 ///|
-fn use_node_convert(
+async fn use_node_convert(
   node : SvgNode,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   let child = match node.first_child() {
     Some(v) => v
     None => return
@@ -168,12 +168,12 @@ fn use_node_convert(
 }
 
 ///|
-fn use_node_convert_svg(
+async fn use_node_convert_svg(
   node : SvgNode,
   state : State,
   cache : Cache,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   // We require original transformation to setup 'clipPath'.
   let mut orig_ts = node.resolve_transform(AId::Transform, state)
   let mut new_ts = Transform::default()
@@ -255,14 +255,14 @@ fn clip_element(
 }
 
 ///|
-fn use_convert_children(
+async fn use_convert_children(
   node : SvgNode,
   transform : Transform,
   state : State,
   cache : Cache,
   is_context_element : Bool,
   parent : Group,
-) -> Unit {
+) -> Unit noraise {
   // Temporarily adjust absolute transform so `convert_group` would account for `transform`.
   let old_abs_transform = parent.abs_transform
   parent.abs_transform = parent.abs_transform.pre_concat(transform)

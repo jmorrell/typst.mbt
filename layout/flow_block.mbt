@@ -2,7 +2,7 @@
 
 ///|
 /// Lay this out as an unbreakable block.
-pub fn layout_single_block(
+pub async fn layout_single_block(
   elem : @library.BlockElem,
   engine : @library.Engine,
   locator : @library.Locator,
@@ -99,7 +99,7 @@ pub fn layout_single_block(
 
 ///|
 /// Lay this out as a breakable block.
-pub fn layout_multi_block(
+pub async fn layout_multi_block(
   elem : @library.BlockElem,
   engine : @library.Engine,
   locator : @library.Locator,

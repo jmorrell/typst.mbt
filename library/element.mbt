@@ -22,6 +22,13 @@ pub(all) enum FieldKind {
 }
 
 ///|
+pub(all) enum FieldParser {
+  Default
+  Sync((Engine, Args, ParseLocals) -> Value? raise SourceError)
+  Async(async (Engine, Args, ParseLocals) -> Value? raise SourceError)
+}
+
+///|
 /// Metadata about an element field (upstream `FieldVtable`).
 pub struct FieldInfo {
   /// The field's index.
@@ -55,7 +62,7 @@ pub struct FieldInfo {
   fold : ((Value, Value) -> Value)?
   /// For fields with a `#[parse]` attribute: custom argument parsing. Returns
   /// `None` if the argument was not given.
-  parse : ((Engine, Args, ParseLocals) -> Value? raise SourceError)?
+  parse : FieldParser
   /// Converts a stored value into the value shown to users, for field types
   /// whose stored form must keep more information than their upstream
   /// `IntoValue` (e.g. which `Costs` entries were set, so that folding
@@ -68,10 +75,23 @@ pub struct FieldInfo {
 }
 
 ///|
+pub(all) enum ElementConstructor {
+  Default
+  Forbidden
+  Custom(async (Engine, Args) -> Content raise SourceError)
+}
+
+///|
+pub(all) enum Synthesis {
+  Sync((Engine, Content, StyleChain) -> Content raise SourceError)
+  Async(async (Engine, Content, StyleChain) -> Content raise SourceError)
+}
+
+///|
 /// Hooks for element capabilities that need custom behavior.
 pub struct ElementHooks {
   /// Custom `Construct` implementation.
-  mut construct : ((Engine, Args) -> Content raise SourceError)?
+  mut construct : ElementConstructor
   /// Custom `Set` implementation.
   mut set : ((Engine, Args) -> Styles raise SourceError)?
   /// Custom `Repr` implementation.
@@ -81,7 +101,7 @@ pub struct ElementHooks {
   /// Local name in a language/region (upstream `LocalName`).
   mut local_name : ((String, String?) -> String)?
   /// `Synthesize` capability.
-  mut synthesize : ((Engine, Content, StyleChain) -> Content raise SourceError)?
+  mut synthesize : Synthesis?
   /// `ShowSet` capability.
   mut show_set : ((Content, StyleChain) -> Styles)?
   /// `PlainText` capability.
@@ -168,7 +188,7 @@ pub fn Element::new(
     capabilities,
     fields,
     hooks: {
-      construct: None,
+      construct: Default,
       set: None,
       repr: None,
       eq: None,
@@ -331,20 +351,15 @@ pub fn Element::repr(self : Element) -> String {
 /// Fields relevant for the generated `Construct` impl.
 fn FieldInfo::is_construct_field(self : FieldInfo) -> Bool {
   self.kind != External &&
-  (self.parse is Some(_) || (self.kind != Synthesized && !self.internal))
+  (!(self.parse is Default) || (self.kind != Synthesized && !self.internal))
 }
 
 ///|
 /// Parse one field from the arguments like upstream's generated code.
 fn FieldInfo::parse_arg(
   self : FieldInfo,
-  engine : Engine,
   args : Args,
-  locals : ParseLocals,
 ) -> Value? raise SourceError {
-  if self.parse is Some(parse) {
-    return parse(engine, args, locals)
-  }
   if self.variadic {
     let items = args.all_with(self.cast)
     Some(Array(Arr::from_array(items)))
@@ -359,19 +374,25 @@ fn FieldInfo::parse_arg(
 
 ///|
 /// Construct the element from arguments (upstream `Element::construct`).
-pub fn Element::construct(
+pub async fn Element::construct(
   self : Element,
   engine : Engine,
   args : Args,
 ) -> Content raise SourceError {
-  if self.0.hooks.construct is Some(f) {
-    return f(engine, args)
+  match self.0.hooks.construct {
+    Forbidden => bail_at(args.span, "cannot be constructed manually")
+    Custom(f) => return f(engine, args)
+    Default => ()
   }
   let values = FixedArray::make(self.0.fields.length(), (None : Value?))
   let locals = ParseLocals::new()
   for f in self.0.fields {
     if f.is_construct_field() {
-      values[f.id] = f.parse_arg(engine, args, locals)
+      values[f.id] = match f.parse {
+        Default => f.parse_arg(args)
+        Sync(parse) => parse(engine, args, locals)
+        Async(parse) => parse(engine, args, locals)
+      }
     }
   }
   Content::from_fields(self, values)
@@ -379,7 +400,7 @@ pub fn Element::construct(
 
 ///|
 /// Execute the set rule for the element and return the resulting style map.
-pub fn Element::set(
+pub async fn Element::set(
   self : Element,
   engine : Engine,
   args : Args,
@@ -392,7 +413,7 @@ pub fn Element::set(
 ///|
 /// Parse the settable fields from the arguments without checking for
 /// leftover arguments (upstream `Set::set`).
-pub fn Element::set_fields(
+pub async fn Element::set_fields(
   self : Element,
   engine : Engine,
   args : Args,
@@ -404,7 +425,12 @@ pub fn Element::set_fields(
       let locals = ParseLocals::new()
       for f in self.0.fields {
         if f.is_construct_field() && !f.required {
-          if f.parse_arg(engine, args, locals) is Some(value) {
+          let parsed = match f.parse {
+            Default => f.parse_arg(args)
+            Sync(parse) => parse(engine, args, locals)
+            Async(parse) => parse(engine, args, locals)
+          }
+          if parsed is Some(value) {
             styles.set(self, f.id, value)
           }
         }
@@ -534,7 +560,7 @@ pub fn[T : FromValue + IntoValue] field_of(
   internal~ : Bool = false,
   default? : () -> Value,
   fold? : (Value, Value) -> Value,
-  parse? : (Engine, Args, ParseLocals) -> Value? raise SourceError,
+  parse~ : FieldParser = Default,
   output? : (Value) -> Value,
   eq? : (Value, Value) -> Bool,
 ) -> FieldInfo {

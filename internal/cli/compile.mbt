@@ -398,10 +398,10 @@ async fn compile_once(
 
 ///|
 /// `Warned::and_then`: chains a computation, collecting warnings.
-fn[T, U] and_then(
+async fn[T, U] and_then(
   warned : @library.Warned[Result[T, Array[@library.SourceDiagnostic]]],
-  f : (T) -> @library.Warned[Result[U, Array[@library.SourceDiagnostic]]],
-) -> @library.Warned[Result[U, Array[@library.SourceDiagnostic]]] {
+  f : async (T) -> @library.Warned[Result[U, Array[@library.SourceDiagnostic]]] noraise,
+) -> @library.Warned[Result[U, Array[@library.SourceDiagnostic]]] noraise {
   match warned.output {
     Ok(value) => {
       let next = f(value)
@@ -514,13 +514,13 @@ fn export_html(
 }
 
 ///|
-fn export_document(
+async fn export_document(
   world : SystemWorld,
   document : @layout.PagedDocument,
   config : CompileConfig,
 ) -> @library.Warned[
   Result[@sourcemap.Output, Array[@library.SourceDiagnostic]],
-] {
+] noraise {
   let request = config.source_map.map(target => {
     @mapping.Request::new(
       world,
@@ -594,10 +594,10 @@ async fn write_document(
 
 ///|
 /// Export to a bundle, a collection of files in a directory.
-fn export_bundle(
+async fn export_bundle(
   bundle : @bundle.Bundle,
   config : CompileConfig,
-) -> @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]] {
+) -> @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]] noraise {
   let pdf_opts = pdf_options(config)
   let png_opts = png_options(config)
   let options : @bundle.BundleOptions = {
@@ -938,7 +938,7 @@ fn open_output(config : CompileConfig) -> Unit raise HintedFailure {
 
 ///|
 /// Print diagnostic messages to the terminal.
-fn print_diagnostics(
+async fn print_diagnostics(
   world : &@kit.DiagnosticWorld,
   errors : Array[@library.SourceDiagnostic],
   warnings : Array[@library.SourceDiagnostic],

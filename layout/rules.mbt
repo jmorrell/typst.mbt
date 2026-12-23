@@ -10,27 +10,21 @@ pub fn register(rules : @library.NativeRuleMap) -> Unit {
   rules.register(Paged, enum_rule)
   rules.register(Paged, terms_rule)
   rules.register(Paged, link_marker_rule)
-  rules.register(Paged, link_rule)
+  rules.register_async(Paged, link_rule)
   rules.register(Paged, direct_link_rule)
   rules.register(Paged, divider_rule)
   rules.register(Paged, title_rule)
-  rules.register(Paged, heading_rule)
+  rules.register_async(Paged, heading_rule)
   rules.register(Paged, figure_rule)
-  rules.register(Paged, figure_caption_rule)
+  rules.register_async(Paged, figure_caption_rule)
   rules.register(Paged, quote_rule)
-  rules.register(Paged, footnote_rule)
-  rules.register(Paged, footnote_entry_rule)
-  rules.register(Paged, (outline_rule : @library.ShowFn[@library.OutlineElem]))
-  rules.register(
-    Paged,
-    (outline_entry_rule : @library.ShowFn[@library.OutlineEntry]),
-  )
-  rules.register(Paged, (ref_rule : @library.ShowFn[@library.RefElem]))
-  rules.register(Paged, (cite_group_rule : @library.ShowFn[@library.CiteGroup]))
-  rules.register(
-    Paged,
-    (bibliography_rule : @library.ShowFn[@library.BibliographyElem]),
-  )
+  rules.register_async(Paged, footnote_rule)
+  rules.register_async(Paged, footnote_entry_rule)
+  rules.register(Paged, outline_rule)
+  rules.register_async(Paged, outline_entry_rule)
+  rules.register_async(Paged, ref_rule)
+  rules.register_async(Paged, cite_group_rule)
+  rules.register_async(Paged, bibliography_rule)
   rules.register(Paged, csl_light_rule)
   rules.register(Paged, csl_indent_rule)
   rules.register(Paged, (table_rule : @library.ShowFn[@library.TableElem]))
@@ -249,7 +243,7 @@ fn link_marker_rule(
 }
 
 ///|
-fn link_rule(
+async fn link_rule(
   elem : @library.LinkElem,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -301,7 +295,7 @@ fn title_rule(
 }
 
 ///|
-fn heading_rule(
+async fn heading_rule(
   elem : @library.HeadingElem,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -437,7 +431,7 @@ fn figure_rule(
 }
 
 ///|
-fn figure_caption_rule(
+async fn figure_caption_rule(
   elem : @library.FigureCaption,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -495,7 +489,7 @@ fn h_hole() -> @library.Content {
 }
 
 ///|
-fn footnote_rule(
+async fn footnote_rule(
   elem : @library.FootnoteElem,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -507,7 +501,7 @@ fn footnote_rule(
 }
 
 ///|
-fn footnote_entry_rule(
+async fn footnote_entry_rule(
   elem : @library.FootnoteEntry,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -549,7 +543,7 @@ fn outline_rule(
 }
 
 ///|
-fn outline_entry_rule(
+async fn outline_entry_rule(
   elem : @library.OutlineEntry,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -597,7 +591,7 @@ fn outline_entry_rule(
 }
 
 ///|
-fn ref_rule(
+async fn ref_rule(
   elem : @library.RefElem,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -606,7 +600,7 @@ fn ref_rule(
 }
 
 ///|
-fn cite_group_rule(
+async fn cite_group_rule(
   elem : @library.CiteGroup,
   engine : @library.Engine,
   _ : @library.StyleChain,
@@ -615,7 +609,7 @@ fn cite_group_rule(
 }
 
 ///|
-fn bibliography_rule(
+async fn bibliography_rule(
   elem : @library.BibliographyElem,
   engine : @library.Engine,
   styles : @library.StyleChain,
@@ -658,9 +652,11 @@ fn bibliography_rule(
       .with_row_gutter(
         @library.TrackSizings([Rel(@library.Rel::from_abs(row_gutter))]),
       )
-    let mut packed = grid.pack().spanned(span)
-    if packed.elem().hooks().synthesize is Some(synthesize) {
-      packed = synthesize(engine, packed, styles)
+    let packed = grid.pack().spanned(span)
+    let packed = match packed.elem().hooks().synthesize {
+      Some(Sync(f)) => f(engine, packed, styles)
+      Some(Async(f)) => f(engine, packed, styles)
+      None => packed
     }
     // Directly build the block element to avoid the show step for the grid
     // element. This will not generate introspection tags for the element.
@@ -1168,7 +1164,7 @@ fn line_rule(
   _ : @library.Engine,
   _ : @library.StyleChain,
 ) -> @library.Content raise @library.SourceError {
-  @library.BlockElem::single_layouter(elem, layout_line).pack()
+  @library.BlockElem::single_layouter_sync(elem, layout_line).pack()
 }
 
 ///|
@@ -1235,7 +1231,7 @@ fn polygon_rule(
   _ : @library.Engine,
   _ : @library.StyleChain,
 ) -> @library.Content raise @library.SourceError {
-  @library.BlockElem::single_layouter(elem, layout_polygon).pack()
+  @library.BlockElem::single_layouter_sync(elem, layout_polygon).pack()
 }
 
 ///|
@@ -1246,7 +1242,7 @@ fn curve_rule(
   _ : @library.Engine,
   _ : @library.StyleChain,
 ) -> @library.Content raise @library.SourceError {
-  @library.BlockElem::single_layouter(elem, layout_curve).pack()
+  @library.BlockElem::single_layouter_sync(elem, layout_curve).pack()
 }
 
 ///|

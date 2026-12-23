@@ -4,7 +4,7 @@
 /// Piece together the inner page frame and the marginals. We can only do
 /// this at the very end because inside/outside margins require knowledge of
 /// the physical page number, which is unknown during parallel layout.
-fn finalize_page(
+async fn finalize_page(
   engine : @library.Engine,
   counter : @library.ManualPageCounter,
   tags : Array[@library.Tag],

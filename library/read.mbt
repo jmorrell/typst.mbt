@@ -11,7 +11,7 @@ fn impl_read__encoding_default() -> Encoding? {
 /// By default, the file will be read as UTF-8 and returned as a string.
 ///
 /// If you specify `{encoding: none}`, this returns raw bytes instead.
-fn impl_read(
+async fn impl_read(
   engine : Engine,
   path_ : @syntax.Spanned[PathOrStr],
   encoding_ : Encoding?,

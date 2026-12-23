@@ -13,7 +13,10 @@ priv struct NodeRange {
 }
 
 ///|
-fn Collector::load(self : Collector, id : @syntax.FileId) -> ProjectFile? {
+async fn Collector::load(
+  self : Collector,
+  id : @syntax.FileId,
+) -> ProjectFile? noraise {
   // FileId::unique (e.g. stdin) is not addressable by its display path.
   guard id.root() is Project &&
     !(self.request.is_virtual)(id) &&
@@ -28,11 +31,11 @@ fn Collector::load(self : Collector, id : @syntax.FileId) -> ProjectFile? {
 ///|
 /// Looking up each number with Source::range would build and scan the root's
 /// children once per distinct span, quadratic for a long markup document.
-fn ProjectFile::index(
+async fn ProjectFile::index(
   self : ProjectFile,
   world : &@library.World,
   id : @syntax.FileId,
-) -> Map[@syntax.Span, NodeRange] {
+) -> Map[@syntax.Span, NodeRange] noraise {
   let ranges : Map[@syntax.Span, NodeRange] = Map([])
   let source = world.source(id) catch { _ => return ranges }
   guard source.id() == id else { return ranges }
@@ -63,12 +66,23 @@ fn ProjectFile::index(
 }
 
 ///|
-fn Collector::resolve(self : Collector, span : @syntax.Span) -> Int32? {
-  self.spans.get_or_init(span, () => self.resolve_uncached(span))
+async fn Collector::resolve(
+  self : Collector,
+  span : @syntax.Span,
+) -> Int32? noraise {
+  if self.spans.get(span) is Some(result) {
+    return result
+  }
+  let result = self.resolve_uncached(span)
+  self.spans[span] = result
+  result
 }
 
 ///|
-fn Collector::resolve_uncached(self : Collector, span : @syntax.Span) -> Int32? {
+async fn Collector::resolve_uncached(
+  self : Collector,
+  span : @syntax.Span,
+) -> Int32? noraise {
   guard span.id() is Some(id) else { return None }
   if self.request.origin is Some(resolve) && resolve(span) is Some(origin) {
     let (text, index) = self.origins.get_or_init(origin.path, () => {
@@ -80,9 +94,10 @@ fn Collector::resolve_uncached(self : Collector, span : @syntax.Span) -> Int32? 
     }
     return self.builder.source(file, origin.start, origin.end)
   }
-  guard self.files.get_or_init(id, () => self.load(id)) is Some(file) else {
-    return None
+  if !self.files.contains(id) {
+    self.files[id] = self.load(id)
   }
+  guard self.files[id] is Some(file) else { return None }
   let (start, end) = match span.get() {
     Detached => return None
     // Direct ranges already address raw file bytes, not parsed text.

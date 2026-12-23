@@ -192,10 +192,47 @@ pub fn Tree::from_xmltree(
   doc : @xml.Document,
   opt : Options,
 ) -> Tree raise UsvgError {
+  // Options only contains synchronous callbacks. With no asynchronous href
+  // resolver the entire conversion completes before run_async returns.
+  let mut result : Result[Tree, UsvgError]? = None
+  run_async(() => {
+    capture_cancellation(handler=() => abort("unexpected SVG cancellation"), () => {
+      result = Some(
+        Ok(
+          Tree::from_xmltree_async(doc, opt, (href, opts) => {
+            (opt.image_href_resolver.resolve_string)(href, opts)
+          }),
+        ) catch {
+          e => Err(e)
+        },
+      )
+    })
+  })
+  match result.unwrap() {
+    Ok(tree) => tree
+    Err(err) => raise err
+  }
+}
+
+///|
+fn run_async(f : async () -> Unit noraise + nocancel) = "%async.run"
+
+///|
+async fn capture_cancellation(
+  f : async () -> Unit noraise,
+  handler~ : async () -> Unit noraise + nocancel,
+) -> Unit noraise + nocancel = "%async.capture_cancellation"
+
+///|
+pub async fn Tree::from_xmltree_async(
+  doc : @xml.Document,
+  opt : Options,
+  resolve_string : async (String, Options) -> ImageKind? noraise,
+) -> Tree raise UsvgError {
   let doc = Document::parse_tree(doc, injected_stylesheet?=opt.style_sheet) catch {
     e => raise ParsingFailed(e)
   }
-  convert_doc(doc, opt)
+  convert_doc(doc, opt, resolve_string)
 }
 
 ///|

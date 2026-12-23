@@ -27,7 +27,10 @@ fn FillPlan::visible(self : FillPlan) -> Bool {
 }
 
 ///|
-fn GeomPlan::map_regions(self : GeomPlan, page : @mapping.Canvas) -> Unit {
+async fn GeomPlan::map_regions(
+  self : GeomPlan,
+  page : @mapping.Canvas,
+) -> Unit noraise {
   guard self.local_path() is Some(path) else { return }
   let span = self.origin.0
   let transform = self.at.to_slide()

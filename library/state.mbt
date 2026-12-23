@@ -35,24 +35,24 @@ pub fn State::select_any() -> Selector {
 ///|
 /// The value of the state at the location (upstream
 /// `StateAtIntrospection`).
-fn State::at_loc(
+async fn State::at_loc(
   self : State,
   engine : Engine,
   loc : Location,
   span : @syntax.Span,
 ) -> Value raise SourceError {
-  or_raise(engine.introspect(state_at_introspection(self, loc, span)))
+  or_raise(engine.introspect_async(state_at_introspection(self, loc, span)))
 }
 
 ///|
 /// The value of the state at the end of the document (upstream
 /// `StateFinalIntrospection`).
-fn State::final_value(
+async fn State::final_value(
   self : State,
   engine : Engine,
   span : @syntax.Span,
 ) -> Value raise SourceError {
-  or_raise(engine.introspect(state_final_introspection(self, span)))
+  or_raise(engine.introspect_async(state_final_introspection(self, span)))
 }
 
 ///|
@@ -62,8 +62,8 @@ fn state_at_introspection(
   state : State,
   loc : Location,
   span : @syntax.Span,
-) -> Introspect[Result[Value, Array[SourceDiagnostic]]] {
-  Introspect::new(
+) -> AsyncIntrospect[Result[Value, Array[SourceDiagnostic]]] {
+  AsyncIntrospect::new(
     (engine, introspector) => {
       source_result(() => {
         let sequence = state_sequence(state, engine, introspector)
@@ -82,8 +82,8 @@ fn state_at_introspection(
 fn state_final_introspection(
   state : State,
   span : @syntax.Span,
-) -> Introspect[Result[Value, Array[SourceDiagnostic]]] {
-  Introspect::new(
+) -> AsyncIntrospect[Result[Value, Array[SourceDiagnostic]]] {
+  AsyncIntrospect::new(
     (engine, introspector) => {
       source_result(() => {
         let sequence = state_sequence(state, engine, introspector)
@@ -122,7 +122,7 @@ fn format_state_convergence_warning(
 ///
 /// This has to happen just once for all states, cutting down the number of
 /// state updates from quadratic to linear.
-fn state_sequence(
+async fn state_sequence(
   state : State,
   engine : Engine,
   introspector : Introspector,
@@ -168,7 +168,7 @@ fn impl_state_construct__init_default() -> Value {
 
 ///|
 /// Retrieves the value of the state at the current location.
-fn impl_state_get(
+async fn impl_state_get(
   self_ : State,
   engine : Engine,
   context : Context,
@@ -180,7 +180,7 @@ fn impl_state_get(
 
 ///|
 /// Retrieves the value of the state at the given selector's unique match.
-fn impl_state_at(
+async fn impl_state_at(
   self_ : State,
   engine : Engine,
   context : Context,
@@ -193,7 +193,7 @@ fn impl_state_at(
 
 ///|
 /// Retrieves the value of the state at the end of the document.
-fn impl_state_final(
+async fn impl_state_final(
   self_ : State,
   engine : Engine,
   context : Context,
@@ -309,7 +309,5 @@ pub impl FromValue for StateUpdate with fn from_value(v) {
 
 ///|
 fn state_update_elem_init(e : Element) -> Unit {
-  e.hooks().construct = Some((_, args) => {
-    bail_at(args.span, "cannot be constructed manually")
-  })
+  e.hooks().construct = Forbidden
 }

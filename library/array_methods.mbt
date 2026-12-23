@@ -146,7 +146,7 @@ fn impl_array_contains(self_ : Arr, value_ : Value) -> Bool {
 ///|
 /// Call a function with one value and cast the result to a boolean
 /// (upstream `f.call(engine, context, [v])?.cast::<bool>().at(f.span())`).
-fn call_bool_test(
+async fn call_bool_test(
   f : Func,
   engine : Engine,
   context : Context,
@@ -159,7 +159,7 @@ fn call_bool_test(
 ///|
 /// Searches for an item for which the given function returns `{true}` and
 /// returns the first match or `{none}` if there is no match.
-fn impl_array_find(
+async fn impl_array_find(
   self_ : Arr,
   engine : Engine,
   context : Context,
@@ -176,7 +176,7 @@ fn impl_array_find(
 ///|
 /// Searches for an item for which the given function returns `{true}` and
 /// returns the index of the first match or `{none}` if there is no match.
-fn impl_array_position(
+async fn impl_array_position(
   self_ : Arr,
   engine : Engine,
   context : Context,
@@ -251,7 +251,7 @@ fn impl_array_range(
 ///|
 /// Produces a new array with only the items from the original one for which
 /// the given function returns `{true}`.
-fn impl_array_filter(
+async fn impl_array_filter(
   self_ : Arr,
   engine : Engine,
   context : Context,
@@ -269,7 +269,7 @@ fn impl_array_filter(
 ///|
 /// Produces a new array in which all items from the original one were
 /// transformed with the given function.
-fn impl_array_map(
+async fn impl_array_map(
   self_ : Arr,
   engine : Engine,
   context : Context,
@@ -373,7 +373,7 @@ fn impl_array_zip(
 
 ///|
 /// Folds all items into a single value using an accumulator function.
-fn impl_array_fold(
+async fn impl_array_fold(
   self_ : Arr,
   engine : Engine,
   context : Context,
@@ -427,7 +427,7 @@ fn impl_array_product(
 
 ///|
 /// Whether the given function returns `{true}` for any item in the array.
-fn impl_array_any(
+async fn impl_array_any(
   self_ : Arr,
   engine : Engine,
   context : Context,
@@ -443,7 +443,7 @@ fn impl_array_any(
 
 ///|
 /// Whether the given function returns `{true}` for all items in the array.
-fn impl_array_all(
+async fn impl_array_all(
   self_ : Arr,
   engine : Engine,
   context : Context,
@@ -617,7 +617,7 @@ fn impl_array_windows(self_ : Arr, window_size_ : NonZeroUSize) -> Arr {
 ///|
 /// Return a sorted version of this array, optionally by a given key
 /// function. The sorting algorithm used is stable.
-fn impl_array_sorted(
+async fn impl_array_sorted(
   self_ : Arr,
   engine : Engine,
   context : Context,
@@ -705,9 +705,9 @@ fn impl_array_sorted(
 /// `glidesort`; we use binary insertion sort on small inputs and a merge
 /// sort on larger ones, always comparing a later element against an
 /// earlier one first, so the first error matches upstream on small inputs.
-fn stable_sort_indices(
+async fn stable_sort_indices(
   n : Int32,
-  cmp : (Int32, Int32) -> Int32 raise SourceError,
+  cmp : async (Int32, Int32) -> Int32 raise SourceError,
 ) -> Array[Int32] raise SourceError {
   let idx = Array::makei(n, i => i)
   sort_range(idx, 0, n, cmp)
@@ -715,11 +715,11 @@ fn stable_sort_indices(
 }
 
 ///|
-fn sort_range(
+async fn sort_range(
   idx : Array[Int32],
   lo : Int32,
   hi : Int32,
-  cmp : (Int32, Int32) -> Int32 raise SourceError,
+  cmp : async (Int32, Int32) -> Int32 raise SourceError,
 ) -> Unit raise SourceError {
   if hi - lo <= 32 {
     // Binary insertion sort.
@@ -774,7 +774,7 @@ fn sort_range(
 
 ///|
 /// Deduplicates all items in the array.
-fn impl_array_dedup(
+async fn impl_array_dedup(
   self_ : Arr,
   engine : Engine,
   context : Context,
@@ -828,7 +828,7 @@ fn impl_array_to_dict(self_ : Arr) -> Dict raise HintedError {
 ///|
 /// Reduces the elements to a single one, by repeatedly applying a reducing
 /// operation.
-fn impl_array_reduce(
+async fn impl_array_reduce(
   self_ : Arr,
   engine : Engine,
   context : Context,

@@ -18,11 +18,11 @@ priv enum ServerOrColor {
 }
 
 ///|
-fn paint_server_convert(
+async fn paint_server_convert(
   node : SvgNode,
   state : State,
   cache : Cache,
-) -> ServerOrColor? {
+) -> ServerOrColor? noraise {
   // Check for existing.
   if cache.paint.get(node.element_id()) is Some(paint) {
     return Some(Server(paint))
@@ -144,11 +144,11 @@ fn convert_radial(node : SvgNode, state : State) -> ServerOrColor? {
 }
 
 ///|
-fn convert_pattern(
+async fn convert_pattern(
   node : SvgNode,
   state : State,
   cache : Cache,
-) -> ServerOrColor? {
+) -> ServerOrColor? noraise {
   guard find_pattern_with_children(node) is Some(node_with_children) else {
     return None
   }
