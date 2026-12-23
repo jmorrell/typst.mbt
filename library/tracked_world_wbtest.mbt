@@ -169,11 +169,11 @@ fn ReadTest::engine(self : ReadTest) -> Engine {
 
 ///|
 /// The body of a memoized call of a test.
-type ReadBody = (Engine) -> Int32 raise SourceError
+type ReadBody = async (Engine) -> Int32 raise SourceError
 
 ///|
 /// The memoized call `tag` (its key and its only argument).
-fn ReadTest::call(
+async fn ReadTest::call(
   self : ReadTest,
   engine : Engine,
   tag : Int32,
@@ -204,7 +204,7 @@ fn ReadTest::kept(self : ReadTest, tag : Int32) -> String {
 
 ///|
 /// A scope of the test's world, as a compilation is one.
-fn[T] ReadTest::scope(self : ReadTest, f : (Engine) -> T raise) -> T raise {
+async fn[T] ReadTest::scope(self : ReadTest, f : async (Engine) -> T) -> T {
   self.tracked.open()
   defer self.tracked.close()
   f(self.engine())
@@ -213,10 +213,10 @@ fn[T] ReadTest::scope(self : ReadTest, f : (Engine) -> T raise) -> T raise {
 ///|
 /// Runs a test with a store generation, like a compilation that never
 /// ends.
-fn read_test(
-  f : (ReadTest) -> Unit raise,
+async fn read_test(
+  f : async (ReadTest) -> Unit,
   volatile_files? : (@syntax.FileId) -> Bool,
-) -> Unit raise {
+) -> Unit {
   // (The stores are the process's: a test starts with nothing.)
   evict(0)
   memo_counter.val += 1
@@ -228,7 +228,7 @@ fn read_test(
 }
 
 ///|
-fn length_of(engine : Engine, path : String) -> Int32 raise SourceError {
+async fn length_of(engine : Engine, path : String) -> Int32 raise SourceError {
   let data = engine.world.file(memo_file(path)) catch {
     error =>
       raise SourceError([
@@ -239,13 +239,13 @@ fn length_of(engine : Engine, path : String) -> Int32 raise SourceError {
 }
 
 ///|
-fn text_length_of(engine : Engine, path : String) -> Int32 {
+async fn text_length_of(engine : Engine, path : String) -> Int32 noraise {
   let source = engine.world.source(memo_file(path)) catch { _ => return -1 }
   source.text().length()
 }
 
 ///|
-test "world reads: kept once each, in the order of the first, with those of the calls inside" {
+async test "world reads: kept once each, in the order of the first, with those of the calls inside" {
   read_test(t => {
     t.world.files["a.txt"] = b"a"
     t.world.files["b.txt"] = b"bb"
@@ -287,7 +287,7 @@ test "world reads: kept once each, in the order of the first, with those of the 
 }
 
 ///|
-test "world reads: an entry is taken in a later scope if every read answers the same" {
+async test "world reads: an entry is taken in a later scope if every read answers the same" {
   read_test(t => {
     t.world.files["a.txt"] = b"a"
     t.world.sources["m.typ"] = @syntax.Source::new(memo_file("m.typ"), "m")
@@ -329,11 +329,11 @@ test "world reads: an entry is taken in a later scope if every read answers the 
 ///|
 /// One call that reads `read`, a scope, `change`, a scope: whether the
 /// second scope computed the call again.
-fn recomputed_after(
+async fn recomputed_after(
   setup : (ReadWorld) -> Unit,
-  read : (Engine) -> Unit,
+  read : async (Engine) -> Unit noraise,
   change : (ReadWorld) -> Unit,
-) -> Bool raise {
+) -> Bool {
   let mut again = false
   read_test(t => {
     setup(t.world)
@@ -353,7 +353,7 @@ fn recomputed_after(
 }
 
 ///|
-test "world reads: an entry is rejected if one answer differs" {
+async test "world reads: an entry is rejected if one answer differs" {
   let source = (engine : Engine) => {
     let _ = engine.world.source(memo_file("m.typ")) catch { _ => return }
   }
@@ -422,7 +422,9 @@ test "world reads: an entry is rejected if one answer differs" {
   )
   assert_false(recomputed_after(malformed(None), file, malformed(None)))
   // The date: another day, and a world that stops knowing it.
-  let today = (engine : Engine) => engine.world.today(None) |> ignore
+  let today : async (Engine) -> Unit noraise = engine => {
+    engine.world.today(None) |> ignore
+  }
   let dated = (world : ReadWorld) => {
     world.date = Datetime::from_ymd(2026, 10, 7)
   }
@@ -433,7 +435,9 @@ test "world reads: an entry is rejected if one answer differs" {
   )
   assert_true(recomputed_after(dated, today, world => world.date = None))
   // The font book: a font is added to the book, another book.
-  let book = (engine : Engine) => engine.world.book() |> ignore
+  let book : async (Engine) -> Unit noraise = engine => {
+    engine.world.book() |> ignore
+  }
   let one_font = (world : ReadWorld) => {
     world.book = FontBook::from_infos([read_info("One")])
     world.fonts.push(Some(read_font(b"font one")))
@@ -455,7 +459,9 @@ test "world reads: an entry is rejected if one answer differs" {
     }),
   )
   // A font: other data under an unchanged book, and a font that is gone.
-  let font = (engine : Engine) => engine.world.font(0) |> ignore
+  let font : async (Engine) -> Unit noraise = engine => {
+    engine.world.font(0) |> ignore
+  }
   assert_true(
     recomputed_after(one_font, font, world => {
       world.fonts[0] = Some(read_font(b"font two"))
@@ -486,7 +492,7 @@ test "world reads: an entry is rejected if one answer differs" {
 }
 
 ///|
-test "world reads: the library is compared (`sys.inputs`)" {
+async test "world reads: the library is compared (`sys.inputs`)" {
   read_test(t => {
     let body : ReadBody = _ => 0
     t.scope(engine => t.call(engine, 1, body) |> ignore)
@@ -513,7 +519,7 @@ test "world reads: the library is compared (`sys.inputs`)" {
 }
 
 ///|
-test "world reads: a failed read is kept, also of a call that goes on" {
+async test "world reads: a failed read is kept, also of a call that goes on" {
   read_test(t => {
     let body : ReadBody = engine => {
       // Like `Engine::delay`: the error of the call inside is put aside.
@@ -536,7 +542,7 @@ test "world reads: a failed read is kept, also of a call that goes on" {
 }
 
 ///|
-test "world reads: the reads of an entry that is taken are its caller's" {
+async test "world reads: the reads of an entry that is taken are its caller's" {
   read_test(t => {
     t.world.files["a.txt"] = b"a"
     let inner = (engine : Engine) => {
@@ -572,7 +578,7 @@ test "world reads: the reads of an entry that is taken are its caller's" {
 }
 
 ///|
-test "world reads: checked in order, up to the first that differs" {
+async test "world reads: checked in order, up to the first that differs" {
   read_test(t => {
     t.world.files["a.txt"] = b"a"
     t.world.files["b.txt"] = b"b"
@@ -595,7 +601,7 @@ test "world reads: checked in order, up to the first that differs" {
 }
 
 ///|
-test "world reads: closure calls keep them, are rejected by them and hand them on" {
+async test "world reads: closure calls keep them, are rejected by them and hand them on" {
   read_test(t => {
     t.world.files["a.txt"] = b"a"
     let mut runs = 0
@@ -631,7 +637,7 @@ test "world reads: closure calls keep them, are rejected by them and hand them o
 }
 
 ///|
-test "world reads: what reads a volatile file is not kept, nor what is around it" {
+async test "world reads: what reads a volatile file is not kept, nor what is around it" {
   let listing = memo_file("listing.txt")
   read_test(volatile_files=id => id == listing, t => {
     t.world.files["listing.txt"] = b"one"
@@ -661,7 +667,7 @@ test "world reads: what reads a volatile file is not kept, nor what is around it
 }
 
 ///|
-test "world reads: an entry with a read that is volatile in the scope at hand is not taken" {
+async test "world reads: an entry with a read that is volatile in the scope at hand is not taken" {
   let listing = memo_file("listing.txt")
   read_test(t => {
     // Stored for a world in which the file is a file like any other.
@@ -685,7 +691,7 @@ test "world reads: an entry with a read that is volatile in the scope at hand is
 }
 
 ///|
-test "world reads: the stamp of one scope is not taken for another's" {
+async test "world reads: the stamp of one scope is not taken for another's" {
   read_test(t => {
     t.world.files["a.txt"] = b"a"
     let body = (engine : Engine) => length_of(engine, "a.txt")
@@ -735,7 +741,7 @@ test "world reads: the stamp of one scope is not taken for another's" {
 }
 
 ///|
-test "world reads: a call that reads through another tracked world is not kept" {
+async test "world reads: a call that reads through another tracked world is not kept" {
   read_test(t => {
     t.world.files["a.txt"] = b"a"
     let other = ReadWorld::new()
@@ -792,7 +798,7 @@ test "world reads: a call that reads through another tracked world is not kept" 
 }
 
 ///|
-test "world reads: nothing is kept for a world that is in no scope" {
+async test "world reads: nothing is kept for a world that is in no scope" {
   read_test(t => {
     t.world.files["a.txt"] = b"a"
     let body = (engine : Engine) => length_of(engine, "a.txt")
@@ -806,7 +812,7 @@ test "world reads: nothing is kept for a world that is in no scope" {
 }
 
 ///|
-test "world reads: a read that is in the part of the call in progress is not logged again" {
+async test "world reads: a read that is in the part of the call in progress is not logged again" {
   read_test(t => {
     t.world.book = FontBook::from_infos([read_info("One")])
     t.world.fonts.push(Some(read_font(b"font one")))
@@ -845,7 +851,7 @@ test "world reads: a read that is in the part of the call in progress is not log
 }
 
 ///|
-test "memo check: an entry that lacks a read of its run is reported" {
+async test "memo check: an entry that lacks a read of its run is reported" {
   set_memo_check(true)
   defer set_memo_check(false)
   take_memo_check_report() |> ignore

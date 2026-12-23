@@ -93,7 +93,10 @@ let part_images : Int32 = 5
 ///|
 /// Where a span points in the world: `file:line:column-line:column
 /// (start..end)`, lines and columns from 1 as the CLI prints them.
-fn recompile_place(world : &@library.World, span : @syntax.DiagSpan) -> String {
+async fn recompile_place(
+  world : &@library.World,
+  span : @syntax.DiagSpan,
+) -> String noraise {
   guard span.id() is Some(id) else { return "-" }
   let path = file_path(id)
   let source = world.source(id) catch { _ => return "\{path}:?" }
@@ -118,11 +121,11 @@ fn recompile_place(world : &@library.World, span : @syntax.DiagSpan) -> String {
 
 ///|
 /// Diagnostics with their hints and tracepoints.
-fn recompile_diagnostics(
+async fn recompile_diagnostics(
   out : StringBuilder,
   world : &@library.World,
   diagnostics : Array[@library.SourceDiagnostic],
-) -> Unit {
+) -> Unit noraise {
   for diagnostic in diagnostics {
     let severity = match diagnostic.severity {
       Error => "error"
@@ -160,13 +163,16 @@ fn recompile_diagnostics(
 /// the order it gives them, each with its label, its position, the
 /// numbering and the supplement of its page, its place in the source and
 /// what it prints as.
-fn recompile_introspector(
+async fn recompile_introspector(
   world : &@library.World,
   doc : @layout.PagedDocument,
-) -> String {
+) -> String noraise {
   let introspector = @library.Output::introspector(doc)
   let out = StringBuilder()
-  let dump = (kind : String, elems : ArrayView[@library.Content]) => {
+  async fn dump(
+    kind : String,
+    elems : ArrayView[@library.Content],
+  ) -> Unit noraise {
     for elem in elems {
       let label = match elem.label() {
         Some(label) => label.repr()
@@ -294,11 +300,11 @@ let read_check_case : Ref[String] = Ref("")
 /// Compiles the world as it is and dumps what came out. Also returns the
 /// dependencies as ids. `pages` are the image files that the compiler has
 /// written so far: those of the watch loop, or none.
-fn recompile_compile(
+async fn recompile_compile(
   world : RecompileWorld,
   pages~ : PageFiles = PageFiles::new(),
   pinned~ : Bool = false,
-) -> (Compiled, Array[@syntax.FileId]) {
+) -> (Compiled, Array[@syntax.FileId]) noraise {
   let warned : @library.Warned[
     Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
   ] = @typst.compile(world)

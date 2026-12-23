@@ -99,8 +99,10 @@ async fn run() -> Unit raise {
 ```
 
 Import `moonbitlang/typst/doc` and `moonbitlang/typst/doc/system` (file
-and font access). Plain strings are literal text and are never parsed as
-markup; `Markup(..)` and `Equation(..)` are the explicit escape hatches.
+and font access). Build the document synchronously, then call `compile_paged`
+from an `async fn` even when using `DocWorld::in_memory()`. Plain strings
+are literal text and are never parsed as markup; `Markup(..)` and
+`Equation(..)` are the explicit escape hatches.
 Besides Typst's embedded fonts the worlds of the EDSL have a sans-serif
 family, IBM Plex Sans (`SetText(font=["IBM Plex Sans"])`).
 

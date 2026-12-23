@@ -39,11 +39,11 @@ impl @kit.DiagnosticWorld for DiagWorld with fn name(_, id) {
 }
 
 ///|
-fn render(
+async fn render(
   text : String,
   diags : Array[@library.SourceDiagnostic],
   format : @kit.DiagnosticFormat,
-) -> String {
+) -> String noraise {
   let world : DiagWorld = { source: @syntax.Source::new(id("test.typ"), text), }
   let out = @kit.ColorWriter::new(false)
   @kit.emit_diagnostics(out, world, diags, format) catch {
@@ -53,7 +53,7 @@ fn render(
 }
 
 ///|
-test "diagnostics: single-line error with hints" {
+async test "diagnostics: single-line error with hints" {
   let file = id("test.typ")
   let diag = @library.SourceDiagnostic::error(
     @syntax.DiagSpan::from_range(file, 5, 8),
@@ -87,7 +87,7 @@ test "diagnostics: single-line error with hints" {
 }
 
 ///|
-test "diagnostics: multi-line label and detached warning" {
+async test "diagnostics: multi-line label and detached warning" {
   let file = id("test.typ")
   let err = @library.SourceDiagnostic::error(
     @syntax.DiagSpan::from_range(file, 1, 22),

@@ -2,7 +2,7 @@
 // text inside them, in drawing order. Lengths are in points.
 
 ///|
-fn shapes(markup : String, files? : Map[String, Bytes]) -> String raise {
+async fn shapes(markup : String, files? : Map[String, Bytes]) -> String {
   let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
     @doc.DocWorld::in_memory(files?),
   )
@@ -178,7 +178,7 @@ fn dump_geom(geom : GeomPlan, out : StringBuilder) -> Unit {
 }
 
 ///|
-test "rectangles, rounded rectangles and ellipses are preset shapes" {
+async test "rectangles, rounded rectangles and ellipses are preset shapes" {
   inspect(
     shapes(
       (
@@ -202,7 +202,7 @@ test "rectangles, rounded rectangles and ellipses are preset shapes" {
 }
 
 ///|
-test "lines become connectors that run either way" {
+async test "lines become connectors that run either way" {
   inspect(
     shapes(
       (
@@ -222,7 +222,7 @@ test "lines become connectors that run either way" {
 }
 
 ///|
-test "a line of no length is what its caps draw" {
+async test "a line of no length is what its caps draw" {
   inspect(
     shapes(
       (
@@ -242,7 +242,7 @@ test "a line of no length is what its caps draw" {
 }
 
 ///|
-test "polygons and paths are freeforms" {
+async test "polygons and paths are freeforms" {
   inspect(
     shapes(
       (
@@ -260,7 +260,7 @@ test "polygons and paths are freeforms" {
 }
 
 ///|
-test "a turned or scaled shape keeps its kind, a skewed one is a freeform" {
+async test "a turned or scaled shape keeps its kind, a skewed one is a freeform" {
   inspect(
     shapes(
       (
@@ -280,7 +280,7 @@ test "a turned or scaled shape keeps its kind, a skewed one is a freeform" {
 }
 
 ///|
-test "gradients are gradients, with stops where sRGB would differ" {
+async test "gradients are gradients, with stops where sRGB would differ" {
   inspect(
     shapes(
       (
@@ -306,7 +306,7 @@ test "gradients are gradients, with stops where sRGB would differ" {
 }
 
 ///|
-test "strokes keep their width, dash, cap and join" {
+async test "strokes keep their width, dash, cap and join" {
   // Typst's round and square caps reach into the gaps; PowerPoint's are
   // part of the dash: a dotted line of 3pt with round caps is solid.
   inspect(
@@ -334,7 +334,7 @@ test "strokes keep their width, dash, cap and join" {
 }
 
 ///|
-test "a block's fill holds its text, inset as it is" {
+async test "a block's fill holds its text, inset as it is" {
   inspect(
     shapes(
       (
@@ -357,7 +357,7 @@ test "a block's fill holds its text, inset as it is" {
 }
 
 ///|
-test "a shape with two boxes, or covered between, holds no text" {
+async test "a shape with two boxes, or covered between, holds no text" {
   inspect(
     shapes(
       (
@@ -382,7 +382,7 @@ test "a shape with two boxes, or covered between, holds no text" {
 }
 
 ///|
-test "decorations stay with their text and shapes drawn later are on top" {
+async test "decorations stay with their text and shapes drawn later are on top" {
   inspect(
     shapes(
       (
@@ -401,7 +401,7 @@ test "decorations stay with their text and shapes drawn later are on top" {
 }
 
 ///|
-test "text in an ellipse or a rounded rectangle keeps its place in the text rectangle" {
+async test "text in an ellipse or a rounded rectangle keeps its place in the text rectangle" {
   inspect(
     shapes(
       (
@@ -421,7 +421,7 @@ test "text in an ellipse or a rounded rectangle keeps its place in the text rect
 }
 
 ///|
-test "a heading in a coloured bar is the slide's title, drawn as the bar" {
+async test "a heading in a coloured bar is the slide's title, drawn as the bar" {
   inspect(
     shapes(
       (
@@ -440,7 +440,7 @@ test "a heading in a coloured bar is the slide's title, drawn as the bar" {
 }
 
 ///|
-test "a turned shape holds its turned text" {
+async test "a turned shape holds its turned text" {
   inspect(
     shapes(
       (
@@ -457,7 +457,7 @@ test "a turned shape holds its turned text" {
 }
 
 ///|
-test "a shape that reaches past its clip is drawn whole, with a warning" {
+async test "a shape that reaches past its clip is drawn whole, with a warning" {
   inspect(
     shapes(
       (
@@ -477,7 +477,7 @@ test "a shape that reaches past its clip is drawn whole, with a warning" {
 }
 
 ///|
-test "a fill drawn in the middle of a paragraph stays under its text" {
+async test "a fill drawn in the middle of a paragraph stays under its text" {
   // The box is drawn over whatever is drawn among its text, and text with
   // a fill drawn over it in between stays out of its shape.
   inspect(
@@ -501,7 +501,7 @@ test "a fill drawn in the middle of a paragraph stays under its text" {
 }
 
 ///|
-test "text over part of a shape or over the page's background stays a text box" {
+async test "text over part of a shape or over the page's background stays a text box" {
   inspect(
     shapes(
       (
@@ -541,7 +541,7 @@ test "text over part of a shape or over the page's background stays a text box" 
 }
 
 ///|
-test "paragraphs of a shape share its column, centred ones too" {
+async test "paragraphs of a shape share its column, centred ones too" {
   inspect(
     shapes(
       (
@@ -563,7 +563,7 @@ test "paragraphs of a shape share its column, centred ones too" {
 }
 
 ///|
-test "turns compare as PowerPoint stores them, and mirrors flip" {
+async test "turns compare as PowerPoint stores them, and mirrors flip" {
   inspect(
     shapes(
       (
@@ -583,7 +583,7 @@ test "turns compare as PowerPoint stores them, and mirrors flip" {
 }
 
 ///|
-test "a freeform keeps its turn, and its box is its curve's" {
+async test "a freeform keeps its turn, and its box is its curve's" {
   inspect(
     shapes(
       (
@@ -603,7 +603,7 @@ test "a freeform keeps its turn, and its box is its curve's" {
 }
 
 ///|
-test "corners of different radii are a freeform, a thick stroke a ring" {
+async test "corners of different radii are a freeform, a thick stroke a ring" {
   inspect(
     shapes(
       (
@@ -623,7 +623,7 @@ test "corners of different radii are a freeform, a thick stroke a ring" {
 }
 
 ///|
-test "what an equation's number draws is drawn" {
+async test "what an equation's number draws is drawn" {
   // The number is not part of the equation (`Block::numbers`).
   inspect(
     shapes(

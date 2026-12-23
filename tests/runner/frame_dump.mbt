@@ -7,7 +7,7 @@
 priv struct FrameEncoder {
   out : StringBuilder
   /// Encodes spans (`null` or `[path,start,end]`).
-  span_enc : (@syntax.Span) -> String
+  span_enc : async (@syntax.Span) -> String noraise
   /// Whether glyph span offsets are written as 0 (the frame normalizer of
   /// the `edsl` stage, together with a `span_enc` that erases spans).
   zero_span_offsets : Bool
@@ -34,7 +34,7 @@ priv struct FrameEncoder {
 
 ///|
 fn FrameEncoder::new(
-  span_enc : (@syntax.Span) -> String,
+  span_enc : async (@syntax.Span) -> String noraise,
   zero_span_offsets~ : Bool = false,
   tag_names_only~ : Bool = false,
   struct_tags? : StructDumper,
@@ -100,10 +100,10 @@ fn FrameEncoder::end(self : FrameEncoder) -> Unit {
 }
 
 ///|
-fn FrameEncoder::document(
+async fn FrameEncoder::document(
   self : FrameEncoder,
   doc : @layout.PagedDocument,
-) -> Unit {
+) -> Unit noraise {
   let pages = doc.pages()
   self.record([
     json_str("document"),
@@ -140,10 +140,10 @@ fn FrameEncoder::document(
 }
 
 ///|
-fn FrameEncoder::format_options(
+async fn FrameEncoder::format_options(
   self : FrameEncoder,
   options : @library.DocumentFormatOptions,
-) -> String {
+) -> String noraise {
   let formats = []
   for format in options.0 {
     let fields = []
@@ -205,21 +205,21 @@ fn FrameEncoder::key(self : FrameEncoder, key : @library.U128) -> Int32 {
 
 ///|
 /// Emit the records of deferred (tiling) frames.
-fn FrameEncoder::frames(
+async fn FrameEncoder::frames(
   self : FrameEncoder,
   deferred : Array[(@library.Frame, String)],
-) -> Unit {
+) -> Unit noraise {
   for entry in deferred {
     self.frame(entry.0, entry.1)
   }
 }
 
 ///|
-fn FrameEncoder::frame(
+async fn FrameEncoder::frame(
   self : FrameEncoder,
   frame : @library.Frame,
   r : String,
-) -> Unit {
+) -> Unit noraise {
   let baseline = if frame.has_baseline() {
     abs_enc(frame.baseline())
   } else {
@@ -270,13 +270,13 @@ fn FrameEncoder::skips(self : FrameEncoder, item : @library.FrameItem) -> Bool {
 }
 
 ///|
-fn FrameEncoder::item(
+async fn FrameEncoder::item(
   self : FrameEncoder,
   r : String,
   i : Int32,
   pos : @library.Point,
   item : @library.FrameItem,
-) -> Unit {
+) -> Unit noraise {
   let head = (kind : String) => {
     [json_str(kind), json_str(r), i.to_string(), point_enc(pos)]
   }
@@ -414,12 +414,13 @@ fn FrameEncoder::item(
 }
 
 ///|
-fn FrameEncoder::glyphs(
+async fn FrameEncoder::glyphs(
   self : FrameEncoder,
   text : @library.TextItem,
-) -> String {
-  array(
-    text.glyphs.map(g => {
+) -> String noraise {
+  let glyphs = Array(capacity=text.glyphs.length())
+  for g in text.glyphs {
+    glyphs.push(
       array([
         g.id.to_string(),
         f64_hex(g.x_advance.get()),
@@ -434,9 +435,10 @@ fn FrameEncoder::glyphs(
         } else {
           g.span_offset.to_string()
         },
-      ])
-    }),
-  )
+      ]),
+    )
+  }
+  array(glyphs)
 }
 
 ///|

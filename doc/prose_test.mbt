@@ -19,7 +19,7 @@ fn run_texts(
 }
 
 ///|
-test "prose: interpolated descriptions keep their structure, strings are text" {
+async test "prose: interpolated descriptions keep their structure, strings are text" {
   let name = "MoonBit"
   let report = compile([
     (
@@ -40,7 +40,7 @@ test "prose: interpolated descriptions keep their structure, strings are text" {
 }
 
 ///|
-test "prose: a description interpolated into another string is an error" {
+async test "prose: a description interpolated into another string is an error" {
   let report = compile([@doc.Par("see \{@doc.Emph("this")}")])
   assert_eq(
     error_messages(report),
@@ -56,7 +56,7 @@ test "prose: a description interpolated into another string is an error" {
 }
 
 ///|
-test "prose: misuse is reported at the Prose call" {
+async test "prose: misuse is reported at the Prose call" {
   // The same text twice: the interpolated description is taken by the
   // first `Prose`.
   let text = "a \{@doc.Emph("b")}"
@@ -86,7 +86,7 @@ test "prose: misuse is reported at the Prose call" {
 }
 
 ///|
-test "prose: block content splits the paragraph, as in markup" {
+async test "prose: block content splits the paragraph, as in markup" {
   let report = compile([
     @doc.SetPage(width=Pt(200), height=Pt(200)),
     @doc.Prose("before \{@doc.Heading("Title")} after"),
@@ -99,7 +99,7 @@ test "prose: block content splits the paragraph, as in markup" {
 }
 
 ///|
-test "prose: in a show callback, the view is interpolated like a description" {
+async test "prose: in a show callback, the view is interpolated like a description" {
   let report = compile([
     @doc.Show(@doc.Select::heading(), (it, _) => {
       @doc.Block(@doc.Prose("§ \{it} (heading)"))
@@ -113,7 +113,7 @@ test "prose: in a show callback, the view is interpolated like a description" {
 }
 
 ///|
-test "prose: a delimiter character alone is text outside Prose" {
+async test "prose: a delimiter character alone is text outside Prose" {
   // Found by converting the upstream suite (html-non-char): only a
   // complete placeholder is a leak.
   let report = compile([@doc.Par("a \u{FDD0} b"), @doc.Symbol("\u{FDD0}")])
@@ -121,7 +121,7 @@ test "prose: a delimiter character alone is text outside Prose" {
 }
 
 ///|
-test "prose: only canonical placeholders of issued numbers are interpolations" {
+async test "prose: only canonical placeholders of issued numbers are interpolations" {
   // A number that overflows, has leading zeros or was never given out is
   // not a placeholder: in `Prose` the character is reserved.
   for
@@ -141,8 +141,8 @@ test "prose: only canonical placeholders of issued numbers are interpolations" {
 }
 
 ///|
-test "prose: placeholders are found in every string that is lowered" {
-  let leak = (build : (String) -> &@doc.IntoContent) => {
+async test "prose: placeholders are found in every string that is lowered" {
+  let leak = async fn(build : (String) -> &@doc.IntoContent) {
     let report = compile([build("x\{@doc.Emph("e")}")])
     error_messages(report)
   }
@@ -179,7 +179,7 @@ test "prose: placeholders are found in every string that is lowered" {
 }
 
 ///|
-test "prose: nested and repeated interpolation" {
+async test "prose: nested and repeated interpolation" {
   let inner = @doc.Emph("inner")
   let report = compile([
     @doc.Prose(
@@ -254,7 +254,7 @@ test "debug: a description prints as its constructor call, not as a placeholder"
 }
 
 ///|
-test "prose: a placeholder in a string that a function returns is a leak" {
+async test "prose: a placeholder in a string that a function returns is a leak" {
   // The text of a file, read by a call in a stream and by a call as a
   // value.
   let files : Map[String, Bytes] = {
@@ -274,7 +274,7 @@ test "prose: a placeholder in a string that a function returns is a leak" {
 }
 
 ///|
-test "prose: text runs resolve to the text argument of the Prose call" {
+async test "prose: text runs resolve to the text argument of the Prose call" {
   let report = compile([@doc.Prose("alpha \{@doc.Emph("beta")} gamma")])
   let glyphs = []
   for page in report.unwrap().pages() {
@@ -360,7 +360,7 @@ fn count_keys(
 }
 
 ///|
-test "prose: every text run, quote and paragraph break has a span of its own" {
+async test "prose: every text run, quote and paragraph break has a span of its own" {
   // Like the expressions of the twin (`[#"row" #smartquote()..]`): the
   // engine hashes spans into the keys of located elements and
   // deduplicates diagnostics by span.
@@ -387,7 +387,7 @@ test "prose: every text run, quote and paragraph break has a span of its own" {
 }
 
 ///|
-test "prose: paragraphs with equal words are different elements" {
+async test "prose: paragraphs with equal words are different elements" {
   // Found by converting the upstream suite in the readable mode
   // (`[row #colbreak() row]`): with one span for all text runs the two
   // paragraphs were equal including their spans, so their tags had the
@@ -414,7 +414,7 @@ test "prose: paragraphs with equal words are different elements" {
 }
 
 ///|
-test "prose: thousands of pieces keep distinct spans and add few origins" {
+async test "prose: thousands of pieces keep distinct spans and add few origins" {
   // The sub-ranges of the text argument's span run out after as many
   // pieces as its token has bytes; further occurrences of the origin
   // provide more, one line of the origin listing each. They are the same
@@ -442,7 +442,7 @@ test "prose: thousands of pieces keep distinct spans and add few origins" {
 }
 
 ///|
-test "pieces: all spans inside one argument are distinct, however nested" {
+async test "pieces: all spans inside one argument are distinct, however nested" {
   // Found by review: the arguments of a call value among the pieces are
   // spanned inside the same argument as the pieces. They take spans of the
   // same counter, so the seventeenth argument, the arguments of nested
@@ -502,7 +502,7 @@ test "pieces: all spans inside one argument are distinct, however nested" {
 }
 
 ///|
-test "pieces: no key of `Keyed` names an occurrence of the pieces" {
+async test "pieces: no key of `Keyed` names an occurrence of the pieces" {
   // Found by review: the occurrences that provide more spans are
   // registered under a key of their own, which no `Keyed` can have.
   let children : Array[&@doc.IntoContent] = []
@@ -526,7 +526,7 @@ test "pieces: no key of `Keyed` names an occurrence of the pieces" {
 }
 
 ///|
-test "pieces: the values of a `Markup` scope share one counter" {
+async test "pieces: the values of a `Markup` scope share one counter" {
   // Found by review: every scope value restarted the counter of the call's
   // span, so the second cells of the two grids had the same span and the
   // grids were one element for the engine (the same key).
@@ -579,12 +579,12 @@ test "pieces: the values of a `Markup` scope share one counter" {
 }
 
 ///|
-test "pieces: an error at an argument is inside the call in every block" {
+async test "pieces: an error at an argument is inside the call in every block" {
   // Found by review: the spans of further occurrences are other lines of
   // the origin listing than the call. For trace points they count as the
   // spans inside the call that they stand for, so an error at the last of
   // many arguments has the same trace as an error at the second.
-  let failing = (cells : Int32) => {
+  let failing = async fn(cells : Int32) {
     let args : Array[@doc.Value] = []
     for _ in 0..<cells {
       args.push(@doc.Value::content("x"))
@@ -603,7 +603,7 @@ test "pieces: an error at an argument is inside the call in every block" {
     few.errors[0].trace.map(point => point.description),
   )
   // A call value among the pieces of a sequence, in a later block.
-  let failing = (before : Int32, cells : Int32) => {
+  let failing = async fn(before : Int32, cells : Int32) {
     let children : Array[&@doc.IntoContent] = []
     for _ in 0..<before {
       children.push("x")
@@ -633,13 +633,13 @@ test "pieces: an error at an argument is inside the call in every block" {
 }
 
 ///|
-test "pieces: an error in a later block is outside unrelated calls" {
+async test "pieces: an error in a later block is outside unrelated calls" {
   // Found by review: the range that a span of a further occurrence counts
   // as must be a range of its own origin, or calls on other lines would
   // seem to contain it and lose their trace points. A numbering callback
   // returns a call that fails at its last argument: the trace of the
   // surrounding `numbering` call stays, whatever the number of arguments.
-  let failing = (cells : Int32) => {
+  let failing = async fn(cells : Int32) {
     let numbering = @doc.Numbering::func() <| ((_, _) => {
       let args : Array[@doc.Value] = []
       for _ in 0..<cells {

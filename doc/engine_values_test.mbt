@@ -1,6 +1,6 @@
 ///|
 /// Compile markup to SVG text (one page).
-fn markup_svg(source : String) -> String raise {
+async fn markup_svg(source : String) -> String {
   let page = "#set page(width: 200pt, height: 60pt, margin: 6pt)\n"
   let compiled = @doc.Document([@doc.Markup(page + source)]).compile_paged(
     @doc.DocWorld::in_memory(),
@@ -9,7 +9,7 @@ fn markup_svg(source : String) -> String raise {
 }
 
 ///|
-test "Typst evaluation cannot tie a knot in a value" {
+async test "Typst evaluation cannot tie a knot in a value" {
   // The port's arrays and dictionaries are mutable objects, but pushing an
   // array into itself stores the value it had, as in Typst: the result is
   // finite (the engine's fingerprints, reprs and comparisons rely on it).

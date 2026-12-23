@@ -120,7 +120,10 @@ fn StoreWorld::edit(self : StoreWorld, path : String, text : String) -> Unit {
 ///|
 /// The file, the text and the place in it that a span points at in the
 /// world as it is.
-fn StoreWorld::place(self : StoreWorld, span : @syntax.DiagSpan) -> String {
+async fn StoreWorld::place(
+  self : StoreWorld,
+  span : @syntax.DiagSpan,
+) -> String noraise {
   guard span.id() is Some(id) else { return "nowhere" }
   let name = id.vpath().get_without_slash()
   let source = @library.World::source(self, id) catch {
@@ -151,10 +154,10 @@ priv struct Evaluated {
 ///|
 /// Evaluates a source of the world in a scope of its own, as a compilation
 /// evaluates its main file.
-fn StoreWorld::evaluate_source(
+async fn StoreWorld::evaluate_source(
   self : StoreWorld,
   source : @syntax.Source,
-) -> Evaluated {
+) -> Evaluated noraise {
   let before = module_memo_stats()
   let sink = @library.Sink::new()
   let text = try
@@ -169,14 +172,16 @@ fn StoreWorld::evaluate_source(
   catch {
     @library.SourceError(errors) =>
       "error: " +
-      errors
-      .map(error => {
-        let trace = error.trace.map(point => {
-          " [\{point.v} at \{self.place(@syntax.DiagSpan::from_span(point.span))}]"
-        })
-        "\{error.message} at \{self.place(error.span)}\{trace.join("")}"
-      })
-      .join(" | ")
+      [
+        for error in errors => {
+          let trace = [
+            for point in error.trace => {
+              " [\{point.v} at \{self.place(@syntax.DiagSpan::from_span(point.span))}]"
+            }
+          ]
+          "\{error.message} at \{self.place(error.span)}\{trace.join("")}"
+        }
+      ].join(" | ")
   } noraise {
     module_ => module_.content().plain_text()
   }
@@ -192,13 +197,13 @@ fn StoreWorld::evaluate_source(
 }
 
 ///|
-fn StoreWorld::evaluate(self : StoreWorld) -> Evaluated {
+async fn StoreWorld::evaluate(self : StoreWorld) -> Evaluated noraise {
   self.evaluate_source(self.main)
 }
 
 ///|
 /// [StoreWorld::evaluate] as one line.
-fn StoreWorld::evaluated(self : StoreWorld) -> String {
+async fn StoreWorld::evaluated(self : StoreWorld) -> String noraise {
   let result = self.evaluate()
   "\{result.text}: found \{result.found}, evaluated \{result.computed}"
 }
@@ -206,14 +211,14 @@ fn StoreWorld::evaluated(self : StoreWorld) -> String {
 ///|
 /// Runs a test with a store that is empty when it starts, and leaves no
 /// entry behind.
-fn[T] with_empty_store(f : () -> T raise) -> T raise {
+async fn[T] with_empty_store(f : async () -> T) -> T {
   @library.evict(0)
   defer @library.evict(0)
   f()
 }
 
 ///|
-test "module store: an entry is found in a later scope while its reads hold, the main file's too" {
+async test "module store: an entry is found in a later scope while its reads hold, the main file's too" {
   with_empty_store(() => {
     let world = store_world(
       "#import \"a.typ\": x\n#import \"b.typ\": y\n#x #y",
@@ -246,7 +251,7 @@ test "module store: an entry is found in a later scope while its reads hold, the
 }
 
 ///|
-test "module store: an entry has comemo's age" {
+async test "module store: an entry has comemo's age" {
   with_empty_store(() => {
     let world = store_world("#import \"a.typ\": x\n#import \"b.typ\": y\n#x", sources=[
       ("a.typ", "#let x = [a]\n"),
@@ -281,7 +286,7 @@ test "module store: an entry has comemo's age" {
 }
 
 ///|
-test "module store: a source has a limited number of entries without `evict`" {
+async test "module store: a source has a limited number of entries without `evict`" {
   with_empty_store(() => {
     // A file that reads another, which is different in every scope: one
     // entry per answer of the world, and `evict` is never called.
@@ -311,7 +316,7 @@ test "module store: a source has a limited number of entries without `evict`" {
 }
 
 ///|
-test "module store: with memoization off an entry ends with its scope" {
+async test "module store: with memoization off an entry ends with its scope" {
   with_empty_store(() => {
     let world = store_world(
       "#import \"a.typ\"\n#import \"a.typ\" as again\n#(a == again)",
@@ -347,7 +352,7 @@ test "module store: with memoization off an entry ends with its scope" {
 }
 
 ///|
-test "module store: a file is one module in a scope, whoever imports it first" {
+async test "module store: a file is one module in a scope, whoever imports it first" {
   // (The store is the process's: what the tests before left is dropped.)
   @library.evict(0)
   defer @library.evict(0)
@@ -367,7 +372,7 @@ test "module store: a file is one module in a scope, whoever imports it first" {
 let store_failing : String = "#let f() = panic(\"here\")\n#let later = [text]\n"
 
 ///|
-test "module store: the same text with other span numbers is another source (A, B, A)" {
+async test "module store: the same text with other span numbers is another source (A, B, A)" {
   with_empty_store(() => {
     let world = store_world("#import \"a.typ\": f\n#f()", sources=[
       ("a.typ", store_failing),
@@ -416,7 +421,7 @@ test "module store: the same text with other span numbers is another source (A, 
 }
 
 ///|
-test "module store: the library is part of what an entry is for" {
+async test "module store: the library is part of what an entry is for" {
   with_empty_store(() => {
     let world = store_world("#import \"a.typ\": x\n#x", sources=[
       ("a.typ", "#let x = sys.inputs.at(\"mode\", default: \"none\")\n"),
@@ -436,7 +441,7 @@ test "module store: the library is part of what an entry is for" {
 }
 
 ///|
-test "module store: a failed read and a file that appears" {
+async test "module store: a failed read and a file that appears" {
   with_empty_store(() => {
     let world = store_world("#import \"a.typ\": x\n#x", sources=[
       ("a.typ", "#let x = read(\"d.txt\")\n"),
@@ -451,7 +456,7 @@ test "module store: a failed read and a file that appears" {
 }
 
 ///|
-test "module store: the error an entry keeps is not the one an import adds its tracepoint to" {
+async test "module store: the error an entry keeps is not the one an import adds its tracepoint to" {
   with_empty_store(() => {
     let world = store_world("#import \"bad.typ\": x", sources=[
       ("bad.typ", "#let x = panic(\"bad\")\n"),
@@ -482,7 +487,7 @@ test "module store: the error an entry keeps is not the one an import adds its t
 }
 
 ///|
-test "module store: a caller that writes to the errors it got does not write to the entry" {
+async test "module store: a caller that writes to the errors it got does not write to the entry" {
   with_empty_store(() => {
     let world = store_world("#import \"bad.typ\": x", sources=[
       ("bad.typ", "#let x = panic(\"bad\")\n"),
@@ -533,7 +538,7 @@ test "module store: a caller that writes to the errors it got does not write to 
 }
 
 ///|
-test "module store: the warnings an entry keeps are not those of the sinks it is replayed into" {
+async test "module store: the warnings an entry keeps are not those of the sinks it is replayed into" {
   // (The store is the process's: what the tests before left is dropped.)
   @library.evict(0)
   defer @library.evict(0)
@@ -581,7 +586,7 @@ test "module store: the warnings an entry keeps are not those of the sinks it is
 }
 
 ///|
-test "module store: a call that is found again returns the module of the evaluation before" {
+async test "module store: a call that is found again returns the module of the evaluation before" {
   // (The store is the process's: what the tests before left is dropped.)
   @library.evict(0)
   defer @library.evict(0)
@@ -631,7 +636,7 @@ test "module store: a call that is found again returns the module of the evaluat
 }
 
 ///|
-test "module store: an entry of an outer scope is found in a scope inside it if its reads hold there" {
+async test "module store: an entry of an outer scope is found in a scope inside it if its reads hold there" {
   // (The store is the process's: what the tests before left is dropped.)
   @library.evict(0)
   defer @library.evict(0)
@@ -675,7 +680,7 @@ test "module store: an entry of an outer scope is found in a scope inside it if 
 }
 
 ///|
-test "module store: an outer scope keeps an entry that it took from a scope inside it" {
+async test "module store: an outer scope keeps an entry that it took from a scope inside it" {
   with_empty_store(() => {
     let world = store_world("#let v = 1\n")
     let outer = @library.TrackedWorld::new(world)
@@ -712,7 +717,7 @@ test "module store: an outer scope keeps an entry that it took from a scope insi
 }
 
 ///|
-test "module store: an entry is only taken for the source it was computed for" {
+async test "module store: an entry is only taken for the source it was computed for" {
   with_empty_store(() => {
     // Two sources of one file with two texts, to which a caller gave the
     // same two words (`Source::set_memo`, where the engine keeps the
@@ -742,7 +747,7 @@ test "module store: an entry is only taken for the source it was computed for" {
 }
 
 ///|
-test "module store: the recording check repeats an import with the module of the world at hand" {
+async test "module store: the recording check repeats an import with the module of the world at hand" {
   // (The store is the process's: what the tests before left is dropped.)
   @library.evict(0)
   defer @library.evict(0)
@@ -792,7 +797,7 @@ test "module store: the recording check repeats an import with the module of the
 }
 
 ///|
-test "module store: the depth of the route is among what an evaluation asked" {
+async test "module store: the depth of the route is among what an evaluation asked" {
   // (The store is the process's: what the tests before left is dropped.)
   @library.evict(0)
   defer @library.evict(0)

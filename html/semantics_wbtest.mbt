@@ -53,7 +53,7 @@ let location_counter : Ref[Int32] = Ref(1000)
 ///|
 /// A minimal realization: flattens sequences and styled content and applies
 /// native show rules (no paragraph grouping, no tags, no show rules).
-fn stub_realize(
+async fn stub_realize(
   _kind : @library.RealizationKind,
   engine : @library.Engine,
   _locator : @library.SplitLocator,
@@ -61,7 +61,7 @@ fn stub_realize(
   styles : @library.StyleChain,
 ) -> Array[@library.Pair] raise @library.SourceError {
   let out = []
-  fn visit(
+  async fn visit(
     c : @library.Content,
     styles : @library.StyleChain,
   ) -> Unit raise @library.SourceError {
@@ -140,7 +140,7 @@ fn seq(children : Array[@library.Content]) -> @library.Content {
 ///|
 /// Converts inline content (like the children of a paragraph) and encodes
 /// the resulting nodes.
-fn convert_inline(content : @library.Content) -> String raise {
+async fn convert_inline(content : @library.Content) -> String {
   let engine = test_engine()
   let locator = @library.Locator::root().split()
   let styles = @library.StyleChain::empty()
@@ -156,10 +156,10 @@ fn convert_inline(content : @library.Content) -> String raise {
 }
 
 ///|
-fn encode_document(
+async fn encode_document(
   content : @library.Content,
   styles~ : @library.Styles = @library.Styles::new(),
-) -> String raise {
+) -> String {
   let doc = html_document(
     test_engine(),
     content,
@@ -170,19 +170,19 @@ fn encode_document(
 
 ///|
 // html-space-collapsing: "No collapsing."
-test "space: single text" {
+async test "space: single text" {
   inspect(convert_inline(text("A B")), content="A B")
 }
 
 ///|
 // html-space-collapsing: "No collapsing, multiple text elements."
-test "space: multiple text elements" {
+async test "space: multiple text elements" {
   inspect(convert_inline(seq([text("A"), text(" "), text("B")])), content="A B")
 }
 
 ///|
 // html-space-collapsing: "With span in between."
-test "space: span in between" {
+async test "space: span in between" {
   inspect(
     convert_inline(seq([text("A "), span_elem(None), text(" B")])),
     content=(
@@ -193,7 +193,7 @@ test "space: span in between" {
 
 ///|
 // html-space-collapsing: "Within span."
-test "space: within span" {
+async test "space: within span" {
   inspect(
     convert_inline(seq([span_elem(Some(text("A "))), text("B")])),
     content="<span>A </span>B",
@@ -202,7 +202,7 @@ test "space: within span" {
 
 ///|
 // html-space-collapsing: "Single text element." (consecutive whitespace)
-test "space: consecutive" {
+async test "space: consecutive" {
   inspect(
     convert_inline(text("A  B   C")),
     content=(
@@ -213,7 +213,7 @@ test "space: consecutive" {
 
 ///|
 // html-space-collapsing: "Across span boundaries: 1-1."
-test "space: across span boundaries 1-1" {
+async test "space: across span boundaries 1-1" {
   inspect(
     convert_inline(
       seq([span_elem(Some(text("A "))), @library.SpaceElem::shared(), text("B")]),
@@ -226,7 +226,7 @@ test "space: across span boundaries 1-1" {
 
 ///|
 // html-space-collapsing: "Across span boundaries: 2-2."
-test "space: across span boundaries 2-2" {
+async test "space: across span boundaries 2-2" {
   inspect(
     convert_inline(seq([span_elem(Some(text("A  "))), text("  B")])),
     content=(
@@ -236,7 +236,7 @@ test "space: across span boundaries 2-2" {
 }
 
 ///|
-test "text: tabs, newlines and default ignorables" {
+async test "text: tabs, newlines and default ignorables" {
   inspect(
     convert_inline(text("A\tB\r\nC\u{200B} D")),
     content=(
@@ -246,7 +246,7 @@ test "text: tabs, newlines and default ignorables" {
 }
 
 ///|
-test "smart quotes" {
+async test "smart quotes" {
   let quote = (double : Bool) => {
     @library.SmartQuoteElem::new().with_double(double).pack()
   }
@@ -270,7 +270,7 @@ test "smart quotes" {
 }
 
 ///|
-test "unknown elements are ignored with a warning" {
+async test "unknown elements are ignored with a warning" {
   let engine = test_engine()
   let locator = @library.Locator::root().split()
   let pairs = [
@@ -287,7 +287,7 @@ test "unknown elements are ignored with a warning" {
 }
 
 ///|
-test "rules: inline elements" {
+async test "rules: inline elements" {
   inspect(
     convert_inline(
       seq([
@@ -309,7 +309,7 @@ test "rules: inline elements" {
 
 ///|
 // html-elem-attrs-fold
-test "document: attrs fold" {
+async test "document: attrs fold" {
   let set = (attrs : Array[(String, String)]) => {
     let a = @library.HtmlAttrs::new()
     for pair in attrs {
@@ -352,7 +352,7 @@ test "document: attrs fold" {
 
 ///|
 // html-elem-not-alone
-test "document: html element not alone" {
+async test "document: html element not alone" {
   let content = seq([
     @library.HtmlElem::new(@library.tag_html).pack(),
     @library.SpaceElem::shared(),
@@ -374,7 +374,7 @@ test "document: html element not alone" {
 
 ///|
 // html-elem-alone-context (without the context)
-test "document: html element alone" {
+async test "document: html element alone" {
   inspect(
     encode_document(@library.HtmlElem::new(@library.tag_html).pack()),
     content=(
@@ -386,7 +386,7 @@ test "document: html element alone" {
 }
 
 ///|
-test "document: metadata from document info" {
+async test "document: metadata from document info" {
   let content = text("Hi")
   let styles = @library.Styles::from_array([
     @library.DocumentElem::set_title(Some(text("My title"))),
@@ -418,7 +418,7 @@ test "document: metadata from document info" {
 }
 
 ///|
-test "document: pretty option from the document" {
+async test "document: pretty option from the document" {
   let doc = html_document(
     test_engine(),
     @library.HtmlElem::new(@library.tag_div).pack(),
@@ -551,7 +551,7 @@ test "link anchors" {
 }
 
 ///|
-test "routines: html_mathml_body and html_span_filled" {
+async test "routines: html_mathml_body and html_span_filled" {
   let math = @library.HtmlElem::new(@library.tag_mathml_math)
     .with_body(Some(text("x")))
     .pack()

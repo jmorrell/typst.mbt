@@ -277,8 +277,8 @@ pub fn[T] CompositeSite::arg(
 /// section 11.2): a callback description that is created while it runs is
 /// created inside a callback.
 fn scoped_callback(
-  invoke : (Ctx, @library.Args) -> Value raise,
-) -> (Ctx, @library.Args) -> Value raise {
+  invoke : async (Ctx, @library.Args) -> Value,
+) -> async (Ctx, @library.Args) -> Value {
   let site = composite_scope.val.map(scope => scope.site)
   (cx, args) => {
     let outer = composite_scope.val

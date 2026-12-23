@@ -35,7 +35,7 @@ fn new_store() -> @kit.FileStore[TestLoader] {
 }
 
 ///|
-test "file store: file then source" {
+async test "file store: file then source" {
   let store = new_store()
   inspect(@utf8.decode(store.file(id("a.typ"))), content="Hello from A")
   inspect(store.source(id("a.typ")).text(), content="Hello from A")
@@ -43,14 +43,14 @@ test "file store: file then source" {
 }
 
 ///|
-test "file store: BOM is kept in the file but stripped in the source" {
+async test "file store: BOM is kept in the file but stripped in the source" {
   let store = new_store()
   inspect(store.file(id("b.typ")).length(), content="15")
   inspect(store.source(id("b.typ")).text(), content="Hello from B")
 }
 
 ///|
-test "file store: invalid UTF-8 and missing files" {
+async test "file store: invalid UTF-8 and missing files" {
   let store = new_store()
   inspect(store.file(id("c.bin")).length(), content="5")
   let err = try store.source(id("c.bin")) catch {
@@ -74,7 +74,7 @@ test "file store: invalid UTF-8 and missing files" {
 }
 
 ///|
-test "file store: reset reloads and tracks dependencies" {
+async test "file store: reset reloads and tracks dependencies" {
   let store = new_store()
   let deps = () => {
     let names = store.dependencies().map(i => i.vpath().get_without_slash())
@@ -170,7 +170,7 @@ test "rust trim" {
 }
 
 ///|
-test "file store: a source after a reset shares the nodes outside of the edit" {
+async test "file store: a source after a reset shares the nodes outside of the edit" {
   let store = new_store()
   let before = store.source(id("f.typ"))
   let heading = before.root().children()[0]

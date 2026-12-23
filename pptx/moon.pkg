@@ -33,6 +33,7 @@ import {
   "moonbitlang/pptx/presentation",
   "moonbitlang/core/debug",
   "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/async",
 } for "test"
 
 import {
@@ -40,4 +41,5 @@ import {
   "moonbitlang/typst/doc/fonts" @edsl_fonts,
   "moonbitlang/typst/typst_assets/fonts" @assets_fonts,
   "moonbitlang/core/debug",
+  "moonbitlang/core/async",
 } for "wbtest"

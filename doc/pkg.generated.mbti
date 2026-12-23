@@ -246,11 +246,11 @@ pub struct CompileReport[T] {
 pub fn CompileReport::jump_from_click(Self[@layout.PagedDocument], Int32, Double, Double) -> Jump?
 pub fn CompileReport::origin_at(Self[@layout.PagedDocument], Int32, Double, Double) -> Origin?
 pub fn[T] CompileReport::output(Self[T]) -> T?
-pub fn CompileReport::pdf(Self[@layout.PagedDocument], options? : @pdf.PdfOptions) -> ExportReport[Bytes]
-pub fn CompileReport::pdf_with_source_map(Self[@layout.PagedDocument], @sourcemap.Mode, sources~ : (String, String) -> (String, String)?, options? : @pdf.PdfOptions) -> ExportReport[@sourcemap.Output]
-pub fn CompileReport::png_pages(Self[@layout.PagedDocument], ppi? : Double) -> ExportReport[Array[Bytes]]
-pub fn CompileReport::pptx(Self[@layout.PagedDocument], options? : @pptx.PptxOptions) -> ExportReport[Bytes]
-pub fn CompileReport::pptx_with_source_map(Self[@layout.PagedDocument], @sourcemap.Mode, sources~ : (String, String) -> (String, String)?, options? : @pptx.PptxOptions) -> ExportReport[@sourcemap.Output]
+pub async fn CompileReport::pdf(Self[@layout.PagedDocument], options? : @pdf.PdfOptions) -> ExportReport[Bytes] noraise
+pub async fn CompileReport::pdf_with_source_map(Self[@layout.PagedDocument], @sourcemap.Mode, sources~ : (String, String) -> (String, String)?, options? : @pdf.PdfOptions) -> ExportReport[@sourcemap.Output] noraise
+pub async fn CompileReport::png_pages(Self[@layout.PagedDocument], ppi? : Double) -> ExportReport[Array[Bytes]] noraise
+pub async fn CompileReport::pptx(Self[@layout.PagedDocument], options? : @pptx.PptxOptions) -> ExportReport[Bytes] noraise
+pub async fn CompileReport::pptx_with_source_map(Self[@layout.PagedDocument], @sourcemap.Mode, sources~ : (String, String) -> (String, String)?, options? : @pptx.PptxOptions) -> ExportReport[@sourcemap.Output] noraise
 pub fn CompileReport::review_html(Self[@layout.PagedDocument], title? : String, sources? : (String, String) -> String?) -> ExportReport[String]
 pub fn CompileReport::review_text(Self[@layout.PagedDocument], title? : String, sources? : (String, String) -> String?) -> ReviewText raise DocError
 pub fn CompileReport::svg_pages(Self[@layout.PagedDocument], options? : @svg.SvgOptions) -> ExportReport[Array[String]]
@@ -299,7 +299,7 @@ pub struct Context {
   // private fields
 }
 #callsite(autofill(args_loc, loc))
-pub fn Context::Context(loc~ : SourceLoc, args_loc~ : ArgsLoc, (Ctx) -> &IntoContent raise) -> Self
+pub fn Context::Context(loc~ : SourceLoc, args_loc~ : ArgsLoc, async (Ctx) -> &IntoContent) -> Self
 pub impl @builtin.Show for Context
 pub impl @debug.Debug for Context
 pub impl IntoContent for Context
@@ -322,13 +322,13 @@ pub struct CounterHandle {
   // private fields
 }
 #callsite(autofill(loc))
-pub fn[W] CounterHandle::at(Self, Selector[W], loc~ : SourceLoc) -> Array[Int64] raise
+pub async fn[W] CounterHandle::at(Self, Selector[W], loc~ : SourceLoc) -> Array[Int64]
 #callsite(autofill(loc))
-pub fn CounterHandle::display(Self, numbering? : Numbering, both? : Bool, loc~ : SourceLoc) -> Content raise
+pub async fn CounterHandle::display(Self, numbering? : Numbering, both? : Bool, loc~ : SourceLoc) -> Content
 #callsite(autofill(loc))
-pub fn CounterHandle::final_value(Self, loc~ : SourceLoc) -> Array[Int64] raise
+pub async fn CounterHandle::final_value(Self, loc~ : SourceLoc) -> Array[Int64]
 #callsite(autofill(loc))
-pub fn CounterHandle::get(Self, loc~ : SourceLoc) -> Array[Int64] raise
+pub async fn CounterHandle::get(Self, loc~ : SourceLoc) -> Array[Int64]
 
 pub struct CounterStep {
   // private fields
@@ -353,11 +353,11 @@ pub struct Ctx {
 }
 pub fn Ctx::counter(Self, Counter) -> CounterHandle
 #callsite(autofill(loc))
-pub fn Ctx::location(Self, loc~ : SourceLoc) -> @library.Location raise
+pub async fn Ctx::location(Self, loc~ : SourceLoc) -> @library.Location
 #callsite(autofill(loc))
-pub fn Ctx::measure(Self, &IntoContent, width? : Length, height? : Length, loc~ : SourceLoc) -> Size raise
+pub async fn Ctx::measure(Self, &IntoContent, width? : Length, height? : Length, loc~ : SourceLoc) -> Size
 #callsite(autofill(loc))
-pub fn[W] Ctx::query(Self, Selector[W], loc~ : SourceLoc) -> Array[W] raise
+pub async fn[W] Ctx::query(Self, Selector[W], loc~ : SourceLoc) -> Array[W]
 #callsite(autofill(loc))
 pub fn Ctx::styles(Self, loc~ : SourceLoc) -> @library.StyleChain raise
 
@@ -518,9 +518,9 @@ pub struct Document {
 }
 #callsite(autofill(args_loc, loc))
 pub fn Document::Document(Array[&IntoContent], dir? : String, loc~ : SourceLoc, args_loc~ : ArgsLoc) -> Self
-pub fn[T : @library.Output] Document::compile(Self, &@library.World, lints? : Bool) -> CompileReport[T]
-pub fn Document::compile_paged(Self, &@library.World, lints? : Bool) -> CompileReport[@layout.PagedDocument]
-pub fn Document::lower(Self, &@library.World, lints? : Bool) -> CompileReport[@library.Content]
+pub async fn[T : @library.Output] Document::compile(Self, &@library.World, lints? : Bool) -> CompileReport[T] noraise
+pub async fn Document::compile_paged(Self, &@library.World, lints? : Bool) -> CompileReport[@layout.PagedDocument] noraise
+pub async fn Document::lower(Self, &@library.World, lints? : Bool) -> CompileReport[@library.Content] noraise
 pub impl @debug.Debug for Document
 pub impl IntoContent for Document
 
@@ -922,7 +922,7 @@ pub struct Layout {
   // private fields
 }
 #callsite(autofill(args_loc, loc))
-pub fn Layout::Layout(loc~ : SourceLoc, args_loc~ : ArgsLoc, (LayoutSize, Ctx) -> &IntoContent raise) -> Self
+pub fn Layout::Layout(loc~ : SourceLoc, args_loc~ : ArgsLoc, async (LayoutSize, Ctx) -> &IntoContent) -> Self
 pub impl @builtin.Show for Layout
 pub impl @debug.Debug for Layout
 pub impl IntoContent for Layout
@@ -1154,7 +1154,7 @@ pub struct Numbering {
 }
 pub fn Numbering::Numbering(String) -> Self
 #callsite(autofill(args_loc, loc))
-pub fn Numbering::func(loc~ : SourceLoc, args_loc~ : ArgsLoc, (Array[Int64], Ctx) -> &IntoContent raise) -> Self
+pub fn Numbering::func(loc~ : SourceLoc, args_loc~ : ArgsLoc, async (Array[Int64], Ctx) -> &IntoContent) -> Self
 pub fn Numbering::none() -> Self
 pub impl ToValue for Numbering
 
@@ -2313,7 +2313,7 @@ pub struct Show {
   // private fields
 }
 #callsite(autofill(args_loc, loc))
-pub fn[W] Show::Show(Selector[W], loc~ : SourceLoc, args_loc~ : ArgsLoc, (W, Ctx) -> &IntoContent raise) -> Self
+pub fn[W] Show::Show(Selector[W], loc~ : SourceLoc, args_loc~ : ArgsLoc, async (W, Ctx) -> &IntoContent) -> Self
 pub impl @debug.Debug for Show
 pub impl IntoContent for Show
 
@@ -2577,7 +2577,7 @@ pub struct Supplement {
 pub fn Supplement::Supplement(&IntoContent) -> Self
 pub fn Supplement::auto() -> Self
 #callsite(autofill(args_loc, loc))
-pub fn Supplement::func(loc~ : SourceLoc, args_loc~ : ArgsLoc, (ContentView, Ctx) -> &IntoContent raise) -> Self
+pub fn Supplement::func(loc~ : SourceLoc, args_loc~ : ArgsLoc, async (ContentView, Ctx) -> &IntoContent) -> Self
 pub fn Supplement::none() -> Self
 pub impl ToValue for Supplement
 

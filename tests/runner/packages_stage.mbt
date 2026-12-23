@@ -154,12 +154,12 @@ let packages_font_book_cell : Ref[@library.FontBook?] = Ref(None)
 
 ///|
 /// The tracepoints of a diagnostic (the oracle's `eval::write_trace`).
-fn write_world_trace(
+async fn write_world_trace(
   out : StringBuilder,
   world : &@library.World,
   main : @syntax.FileId,
   diag : @library.SourceDiagnostic,
-) -> Unit {
+) -> Unit noraise {
   for point in diag.trace {
     let (kind, name) = match point.v {
       Call(name) => ("call", name)
@@ -222,7 +222,9 @@ async fn packages_reports(group : String, name : String) -> (String, String) {
     Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
   ] = @typst.compile(world)
   let warnings = @typst.deduplicate(warned.warnings)
-  let lines = (errors : Array[@library.SourceDiagnostic]) => {
+  async fn lines(
+    errors : Array[@library.SourceDiagnostic],
+  ) -> Array[String] noraise {
     let buf = StringBuilder()
     for diags in [errors, warnings] {
       for diag in diags {

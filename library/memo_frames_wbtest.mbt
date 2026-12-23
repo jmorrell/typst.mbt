@@ -54,7 +54,7 @@ fn frames_test_scribble(frame : Frame) -> Unit {
 }
 
 ///|
-test "owned: the frames of a kept layout are not the caller's" {
+async test "owned: the frames of a kept layout are not the caller's" {
   memo_test_begin()
   defer memo_test_end()
   let content = TextElem::packed("x")

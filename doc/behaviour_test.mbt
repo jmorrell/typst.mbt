@@ -4,10 +4,10 @@
 
 ///|
 /// Compile with the in-memory world.
-fn compile(
+async fn compile(
   children : Array[&@doc.IntoContent],
   files~ : Map[String, Bytes] = Map([]),
-) -> @doc.CompileReport[@layout.PagedDocument] {
+) -> @doc.CompileReport[@layout.PagedDocument] noraise {
   @doc.Document(children).compile_paged(@doc.DocWorld::in_memory(files~))
 }
 
@@ -76,7 +76,7 @@ fn text_origins(
 }
 
 ///|
-test "a rule outside `Document` and `Seq` is an error at the rule" {
+async test "a rule outside `Document` and `Seq` is an error at the rule" {
   let as_argument = compile([@doc.Par(@doc.SetText(size=Pt(9)))])
   inspect(
     error_messages(as_argument),
@@ -112,7 +112,7 @@ test "a rule outside `Document` and `Seq` is an error at the rule" {
 }
 
 ///|
-test "show rules: recipe checks and selector validation are Typst's" {
+async test "show rules: recipe checks and selector validation are Typst's" {
   let show_page = compile([
     @doc.Show(@doc.Select::page()) <| ((it, _) => it),
     "text",
@@ -142,7 +142,7 @@ test "show rules: recipe checks and selector validation are Typst's" {
 }
 
 ///|
-test "a callback description is one host function per compilation" {
+async test "a callback description is one host function per compilation" {
   let context = @doc.Context() <| _ => { "x" }
   let document = @doc.Document([
     context,
@@ -170,7 +170,7 @@ test "a callback description is one host function per compilation" {
 }
 
 ///|
-test "callbacks cannot be created inside a callback" {
+async test "callbacks cannot be created inside a callback" {
   let nested = compile([
     @doc.Context() <| _ => { @doc.Context() <| _ => { "inner" } },
   ])
@@ -196,7 +196,7 @@ test "callbacks cannot be created inside a callback" {
 }
 
 ///|
-test "a `Ctx` is only valid during its callback" {
+async test "a `Ctx` is only valid during its callback" {
   let stale : Array[@doc.Ctx] = []
   let report = compile([
     @doc.Context() <| cx => {
@@ -226,7 +226,7 @@ test "a `Ctx` is only valid during its callback" {
 }
 
 ///|
-test "context capabilities are the engine's, per callback kind" {
+async test "context capabilities are the engine's, per callback kind" {
   // `Context`: location and styles.
   let context = compile([
     @doc.Context() <| cx => {
@@ -268,7 +268,7 @@ test "context capabilities are the engine's, per callback kind" {
 }
 
 ///|
-test "any error raised by a callback is a diagnostic at the callback" {
+async test "any error raised by a callback is a diagnostic at the callback" {
   let report = compile([
     @doc.Context() <| _ => {
       if true {
@@ -283,7 +283,7 @@ test "any error raised by a callback is a diagnostic at the callback" {
 }
 
 ///|
-test "a query whose results hold host functions converges" {
+async test "a query whose results hold host functions converges" {
   // The headings carry a numbering callback; a context queries them. The
   // recorded query result contains the host function, which is the same
   // function in every iteration.
@@ -307,13 +307,13 @@ test "a query whose results hold host functions converges" {
 }
 
 ///|
-test "host functions do not add layout iterations" {
+async test "host functions do not add layout iterations" {
   // The absence of a convergence warning does not show convergence (equal
   // histories are not reported): count the runs of a context callback
   // instead. They are the same whether the queried headings are numbered
   // by a pattern or by a host function, and also if the query's selector
   // holds the host function.
-  let runs_of = (numbering : @doc.Numbering, by_numbering : Bool) => {
+  let runs_of = async fn(numbering : @doc.Numbering, by_numbering : Bool) {
     let runs = @ref.Ref::{ val: 0, }
     let found = @ref.Ref::{ val: 0, }
     let report = compile([
@@ -344,7 +344,7 @@ test "host functions do not add layout iterations" {
 }
 
 ///|
-test "a callback description used twice runs for each occurrence" {
+async test "a callback description used twice runs for each occurrence" {
   // One host function, but the content it returns belongs to the
   // occurrence it was invoked for.
   let plain = @doc.Context() <| _ => { "x" }
@@ -365,7 +365,7 @@ test "a callback description used twice runs for each occurrence" {
 }
 
 ///|
-test "plain strings in `Keyed` resolve to the enclosing argument under the key" {
+async test "plain strings in `Keyed` resolve to the enclosing argument under the key" {
   let report = compile([
     @doc.Keyed("a", "alpha"),
     @doc.Par(" "),
@@ -389,7 +389,7 @@ test "plain strings in `Keyed` resolve to the enclosing argument under the key" 
 }
 
 ///|
-test "glyphs resolve to their constructor calls, keys and callbacks" {
+async test "glyphs resolve to their constructor calls, keys and callbacks" {
   let rows = ["alpha", "beta"]
   let report = compile([
     @doc.Show(@doc.Select::emph()) <| ((it, _) => {
@@ -415,10 +415,10 @@ test "glyphs resolve to their constructor calls, keys and callbacks" {
 }
 
 ///|
-test "origins of one site are registered once across layout iterations" {
+async test "origins of one site are registered once across layout iterations" {
   // The outline forces several layout iterations; the show callback makes
   // new nodes in each of them.
-  let build = () => {
+  let build = async fn() {
     compile([
       @doc.Show(@doc.Select::heading()) <| ((it, _) => {
         @doc.Block(@doc.Seq([it, @doc.Emph("shown")]))
@@ -444,7 +444,7 @@ test "origins of one site are registered once across layout iterations" {
 }
 
 ///|
-test "a report keeps its locations after other compilations" {
+async test "a report keeps its locations after other compilations" {
   let failed = compile([@doc.Image("missing.png")])
   let before = failed.errors[0].render()
   // Other compilations reuse the virtual file ids.
@@ -466,7 +466,7 @@ test "a report keeps its locations after other compilations" {
 }
 
 ///|
-test "errors in files imported by markup are located in those files" {
+async test "errors in files imported by markup are located in those files" {
   let files : Map[String, Bytes] = {
     "lib.typ": b"#let f(x) = {\n  x + \"a\"\n}\n",
   }
@@ -500,7 +500,7 @@ test "errors in files imported by markup are located in those files" {
 }
 
 ///|
-test "text longer than the offset range reports no offset" {
+async test "text longer than the offset range reports no offset" {
   let long = "word ".repeat(14000)
   // Also for strings that reach text as values and as raw text.
   let report = compile([
@@ -536,7 +536,7 @@ test "text longer than the offset range reports no offset" {
 }
 
 ///|
-test "arguments of a generic call have distinct spans" {
+async test "arguments of a generic call have distinct spans" {
   // Found by converting the upstream suite (color-mix-bad-amount-type): a
   // function that reports one error per argument, with the same message.
   // The engine deduplicates diagnostics by span and message, so the
@@ -561,7 +561,7 @@ test "arguments of a generic call have distinct spans" {
 }
 
 ///|
-test "many arguments of one location keep distinct spans" {
+async test "many arguments of one location keep distinct spans" {
   // Beyond the sub-ranges of the shared location, occurrences get
   // registry entries of their own (found by review): one diagnostic per
   // argument survives the deduplication by span and message.

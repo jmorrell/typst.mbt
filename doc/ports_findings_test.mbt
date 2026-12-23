@@ -205,7 +205,7 @@ fn origin_of_trace(diagnostic : @doc.Diagnostic) -> @doc.Origin raise {
 // Section 2.1: wrong output without a diagnostic.
 
 ///|
-test "S1: adjacent inline items are one paragraph with nothing between them" {
+async test "S1: adjacent inline items are one paragraph with nothing between them" {
   let report = compile(
     [
       ..small_page(),
@@ -321,7 +321,7 @@ test "S1: adjacent inline items are one paragraph with nothing between them" {
 let five_lines : String = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen"
 
 ///|
-test "S2a: a fixed-height block that is split at a page break does not hold its content" {
+async test "S2a: a fixed-height block that is split at a page break does not hold its content" {
   let card = @doc.Block(five_lines, width=Pt(80), height=Pt(60), fill=Luma(220))
   // On one page the five baselines are inside the 60pt.
   let whole = compile([..small_page(), card])
@@ -368,7 +368,7 @@ test "S2a: a fixed-height block that is split at a page break does not hold its 
 }
 
 ///|
-test "S2b: a block or a box with a fixed height does not grow, which a lint reports" {
+async test "S2b: a block or a box with a fixed height does not grow, which a lint reports" {
   let words = "one two three four five six seven eight nine ten eleven twelve"
   let block = compile(
     [
@@ -426,7 +426,7 @@ test "S2b: a block or a box with a fixed height does not grow, which a lint repo
 }
 
 ///|
-test "S3: `Block(height=Pct(100))` in a grid cell takes the height of the region" {
+async test "S3: `Block(height=Pct(100))` in a grid cell takes the height of the region" {
   let report = compile(
     [
       ..small_page(),
@@ -461,7 +461,7 @@ test "S3: `Block(height=Pct(100))` in a grid cell takes the height of the region
 }
 
 ///|
-test "S4: a character no font covers is glyph 0, without a warning: a lint reports it" {
+async test "S4: a character no font covers is glyph 0, without a warning: a lint reports it" {
   // The embedded fonts have no CJK glyphs.
   let report = compile([..small_page(), "ab\u{4e2d}cd"])
   inspect(error_messages(report), content="")
@@ -503,7 +503,7 @@ test "S4: a character no font covers is glyph 0, without a warning: a lint repor
 }
 
 ///|
-test "S5: a long word of inline raw text does not break and leaves its table cell" {
+async test "S5: a long word of inline raw text does not break and leaves its table cell" {
   let report = compile(
     [
       ..small_page(),
@@ -585,8 +585,8 @@ test "S5: a long word of inline raw text does not break and leaves its table cel
 }
 
 ///|
-test "S6: `Prose` turns `'` after a digit into a prime" {
-  let line = (item : &@doc.IntoContent) => {
+async test "S6: `Prose` turns `'` after a digit into a prime" {
+  let line = async fn(item : &@doc.IntoContent) {
     of_kind(marks(compile([..small_page(), item])), "text")
     .map(run => run.text)
     .join("")
@@ -626,8 +626,8 @@ test "S6: `Prose` turns `'` after a digit into a prime" {
 // the ports used, which still works (the escapes stay).
 
 ///|
-test "T1: `Box(baseline=)` is typed; `outset` and `extra` still work" {
-  let line = (chip : @doc.Box) => {
+async test "T1: `Box(baseline=)` is typed; `outset` and `extra` still work" {
+  let line = async fn(chip : @doc.Box) {
     listing(marks(compile([..small_page(), @doc.Par(@doc.Seq(["Mg ", chip]))])))
   }
   // Insets on all sides: the text of the chip stays on the baseline, and
@@ -680,8 +680,8 @@ test "T1: `Box(baseline=)` is typed; `outset` and `extra` still work" {
 }
 
 ///|
-test "T2: `top_edge` and `bottom_edge` are typed; `extra` still reaches them" {
-  let shown = (item : &@doc.IntoContent) => {
+async test "T2: `top_edge` and `bottom_edge` are typed; `extra` still reaches them" {
+  let shown = async fn(item : &@doc.IntoContent) {
     listing(marks(compile([..small_page(), @doc.Par(item)])))
   }
   // A highlight is as high as the text's ascender and descender ...
@@ -768,8 +768,8 @@ test "T2: `top_edge` and `bottom_edge` are typed; `extra` still reaches them" {
 }
 
 ///|
-test "T3: the dash of a `Stroke` is a `Dash`; a `Value` goes through `RawValue`" {
-  let lines = (first : @doc.Dash, second : @doc.Dash) => {
+async test "T3: the dash of a `Stroke` is a `Dash`; a `Value` goes through `RawValue`" {
+  let lines = async fn(first : @doc.Dash, second : @doc.Dash) {
     let report = compile(
       [
         ..small_page(),
@@ -828,7 +828,7 @@ test "T3: the dash of a `Stroke` is a `Dash`; a `Value` goes through `RawValue`"
 }
 
 ///|
-test "T4: colour operations are methods of `Paint`, the calls of Typst's functions" {
+async test "T4: colour operations are methods of `Paint`, the calls of Typst's functions" {
   let swatch = (fill : @doc.Paint) => {
     @doc.Rect(width=Pt(20), height=Pt(10), fill~)
   }
@@ -887,7 +887,7 @@ test "T4: colour operations are methods of `Paint`, the calls of Typst's functio
   )
   // The typed and the untyped form lower to the same value (the typed
   // `mix` writes the weights out: half each by default).
-  let lowered = (fill : @doc.Paint) => {
+  let lowered = async fn(fill : @doc.Paint) {
     @doc.Document([@doc.Rect(fill~)])
     .lower(@doc.DocWorld::in_memory())
     .unwrap()
@@ -932,7 +932,7 @@ test "T4: colour operations are methods of `Paint`, the calls of Typst's functio
 }
 
 ///|
-test "T5: `Layout` gives the size of the enclosing region" {
+async test "T5: `Layout` gives the size of the enclosing region" {
   // A `Context` callback has the location and the styles, and `measure`
   // asks for the size of content, not of the region: `Layout` does.
   let report = compile(
@@ -967,7 +967,7 @@ test "T5: `Layout` gives the size of the enclosing region" {
 }
 
 ///|
-test "T6: a composed length is a `Sizing` or a `Spacing` by `sizing()`, `spacing()` or `Rel`" {
+async test "T6: a composed length is a `Sizing` or a `Spacing` by `sizing()`, `spacing()` or `Rel`" {
   // `Length`, `Sizing` and `Spacing` are three enums with the same cases;
   // a `Length` value (a sum, or the result of a helper) becomes one of
   // the others with `.sizing()` and `.spacing()`, which are `Rel(..)`.
@@ -1003,7 +1003,7 @@ test "T6: a composed length is a `Sizing` or a `Spacing` by `sizing()`, `spacing
 }
 
 ///|
-test "T7: upper case of content is `Upper(..)`, or `Call(\"upper\", ..)`" {
+async test "T7: upper case of content is `Upper(..)`, or `Call(\"upper\", ..)`" {
   let report = compile(
     [..small_page(), @doc.Upper(@doc.Seq(["quiet ", @doc.Emph("words")]))],
   )
@@ -1027,7 +1027,7 @@ test "T7: upper case of content is `Upper(..)`, or `Call(\"upper\", ..)`" {
 }
 
 ///|
-test "T8: `Sides::none()` as an inset is an error at the argument" {
+async test "T8: `Sides::none()` as an inset is an error at the argument" {
   let block = compile([@doc.Block("a", inset=@doc.Sides::none())])
   inspect(
     error_messages(block),
@@ -1093,8 +1093,8 @@ test "T8: `Sides::none()` as an inset is an error at the argument" {
 }
 
 ///|
-test "T9: an outline without a title is `title=NoneValue()`" {
-  let texts = (outline : @doc.Outline) => {
+async test "T9: an outline without a title is `title=NoneValue()`" {
+  let texts = async fn(outline : @doc.Outline) {
     of_kind(marks(compile([..small_page(), outline])), "text")
     .map(run => run.text)
     .join("|")
@@ -1131,7 +1131,7 @@ fn striped(
 }
 
 ///|
-test "T10: `Stroke(paint=None)` in a table is an error with a location" {
+async test "T10: `Stroke(paint=None)` in a table is an error with a location" {
   // The report was an error without a source location. It did not
   // reproduce: every way of passing the stroke gives a located error, at
   // the nearest argument that has a location (`Stroke`, `Sides` and
@@ -1244,7 +1244,7 @@ test "T10: `Stroke(paint=None)` in a table is an error with a location" {
 }
 
 ///|
-test "T11: `Ctx::measure` gives a width, a height and the baseline" {
+async test "T11: `Ctx::measure` gives a width, a height and the baseline" {
   let sizes : Array[String] = []
   let note = (size : String) => if !sizes.contains(size) { sizes.push(size) }
   let report = compile(

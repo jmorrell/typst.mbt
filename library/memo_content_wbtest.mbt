@@ -231,7 +231,7 @@ test "evict: results kept by content age like comemo's" {
 }
 
 ///|
-test "data_hash: once per object, dropped when the object is not asked for" {
+async test "data_hash: once per object, dropped when the object is not asked for" {
   memo_test_reset()
   let data = Bytes::makei(4096, i => (i * 5).to_byte())
   let copy = memo_test_copy(data)

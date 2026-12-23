@@ -19,7 +19,7 @@ fn collect_images(frame : @library.Frame, out : Array[@library.Image]) -> Unit {
 }
 
 ///|
-test "svg: an image is also which font was chosen for which text" {
+async test "svg: an image is also which font was chosen for which text" {
   // The first two texts name their fonts, so both fonts are loaded in this
   // order whatever is around the image. The third names none and gets the
   // font of the text around the image.

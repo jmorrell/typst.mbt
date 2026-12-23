@@ -29,7 +29,7 @@ fn has_joined_par(frame : @library.Frame) -> Bool {
 /// document: whether the strings are in one paragraph (so `item` is
 /// inline content) or not (`item` is a block of the flow or ends the
 /// paragraph).
-fn joins(item : &IntoContent) -> Bool raise {
+async fn joins(item : &IntoContent) -> Bool {
   let files : Map[String, Bytes] = Map([])
   files["refs.yaml"] = @utf8.encode(
     "probe:\n  type: Book\n  title: A plain title\n  author: Doe, Jane\n  date: 2020\n",
@@ -158,7 +158,7 @@ fn block_samples() -> Array[(String, String, Content)] {
 }
 
 ///|
-test "lint L1: the block list is what the engine keeps out of a paragraph, for the whole element table" {
+async test "lint L1: the block list is what the engine keeps out of a paragraph, for the whole element table" {
   let samples = block_samples()
   // Every constructor of the generator has a sample.
   for entry in generated_elements() {

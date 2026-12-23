@@ -58,7 +58,7 @@ fn sides_text(table : TablePlan, cell : CellPlan) -> String {
 }
 
 ///|
-test "a table is PowerPoint's table, with its grid, spans and text" {
+async test "a table is PowerPoint's table, with its grid, spans and text" {
   inspect(
     shapes(
       (
@@ -90,7 +90,7 @@ test "a table is PowerPoint's table, with its grid, spans and text" {
 }
 
 ///|
-test "fills, strokes and alignment are the cells'" {
+async test "fills, strokes and alignment are the cells'" {
   inspect(
     shapes(
       (
@@ -139,7 +139,7 @@ test "fills, strokes and alignment are the cells'" {
 }
 
 ///|
-test "a table broken across pages is a table on each, its header repeated" {
+async test "a table broken across pages is a table on each, its header repeated" {
   inspect(
     shapes(
       (
@@ -194,7 +194,7 @@ test "a table broken across pages is a table on each, its header repeated" {
 }
 
 ///|
-test "gutters, no strokes and colspans" {
+async test "gutters, no strokes and colspans" {
   inspect(
     shapes(
       (
@@ -225,7 +225,7 @@ test "gutters, no strokes and colspans" {
 }
 
 ///|
-test "a table in a cell, or turned, stays as it is laid out" {
+async test "a table in a cell, or turned, stays as it is laid out" {
   inspect(
     shapes(
       (
@@ -261,7 +261,7 @@ test "a table in a cell, or turned, stays as it is laid out" {
 }
 
 ///|
-test "a picture or a shape in a cell is drawn over the table" {
+async test "a picture or a shape in a cell is drawn over the table" {
   inspect(
     shapes(
       (
@@ -290,7 +290,7 @@ test "a picture or a shape in a cell is drawn over the table" {
 }
 
 ///|
-test "a row broken across pages" {
+async test "a row broken across pages" {
   inspect(
     shapes(
       (
@@ -328,7 +328,7 @@ test "a row broken across pages" {
 }
 
 ///|
-test "a footer row is the table's last row" {
+async test "a footer row is the table's last row" {
   inspect(
     shapes(
       (
@@ -352,7 +352,7 @@ test "a footer row is the table's last row" {
 }
 
 ///|
-test "a table whose frame layout inlined into a grid cell keeps its size" {
+async test "a table whose frame layout inlined into a grid cell keeps its size" {
   inspect(
     shapes(
       (
@@ -381,7 +381,7 @@ test "a table whose frame layout inlined into a grid cell keeps its size" {
 }
 
 ///|
-test "large text and any inset keep text in its cell" {
+async test "large text and any inset keep text in its cell" {
   // PowerPoint's line is taller than Typst's room for it at 16pt with the
   // default inset; a cell's margins are never negative.
   let page = "#set page(width: 300pt, height: 200pt, margin: 10pt)\n"
@@ -430,7 +430,7 @@ test "large text and any inset keep text in its cell" {
 }
 
 ///|
-test "a table on a filled block keeps its text in its cells" {
+async test "a table on a filled block keeps its text in its cells" {
   // The block is under the table, not under the cells' text.
   inspect(
     shapes(
@@ -456,7 +456,7 @@ test "a table on a filled block keeps its text in its cells" {
 }
 
 ///|
-test "spans over tracks that no cell starts in" {
+async test "spans over tracks that no cell starts in" {
   let page = "#set page(width: 300pt, height: 200pt, margin: 10pt)\n"
   inspect(
     shapes(
@@ -507,7 +507,7 @@ test "spans over tracks that no cell starts in" {
 }
 
 ///|
-test "thin fills and gutters are cells, not lines" {
+async test "thin fills and gutters are cells, not lines" {
   let page = "#set page(width: 300pt, height: 200pt, margin: 10pt)\n"
   inspect(
     shapes(
@@ -542,7 +542,7 @@ test "thin fills and gutters are cells, not lines" {
 }
 
 ///|
-test "a heading in a cell heads the cell, not the slide" {
+async test "a heading in a cell heads the cell, not the slide" {
   inspect(
     shapes(
       (
@@ -564,7 +564,7 @@ test "a heading in a cell heads the cell, not the slide" {
 }
 
 ///|
-test "a scaled table, and a table right to left" {
+async test "a scaled table, and a table right to left" {
   let page = "#set page(width: 300pt, height: 200pt, margin: 10pt)\n"
   inspect(
     shapes(
@@ -594,7 +594,7 @@ test "a scaled table, and a table right to left" {
 }
 
 ///|
-test "a cell's paragraphs, list and link are one text" {
+async test "a cell's paragraphs, list and link are one text" {
   inspect(
     shapes(
       (
@@ -622,7 +622,7 @@ test "a cell's paragraphs, list and link are one text" {
 }
 
 ///|
-test "what does not fit a cell stays as it is laid out" {
+async test "what does not fit a cell stays as it is laid out" {
   let page = "#set page(width: 300pt, height: 200pt, margin: 10pt)\n"
   inspect(
     // A word wider than its cell would wrap in PowerPoint's.
@@ -655,7 +655,7 @@ test "what does not fit a cell stays as it is laid out" {
 }
 
 ///|
-test "a row span broken across pages" {
+async test "a row span broken across pages" {
   inspect(
     shapes(
       (
@@ -705,7 +705,7 @@ test "a row span broken across pages" {
 }
 
 ///|
-test "a table continued in a filled block" {
+async test "a table continued in a filled block" {
   // On the second page the table's tags span the block's fill, drawn
   // before it; the row span from the first page has its sides, no cell.
   inspect(
@@ -742,7 +742,7 @@ test "a table continued in a filled block" {
 }
 
 ///|
-test "a continued page has all the table's columns" {
+async test "a continued page has all the table's columns" {
   inspect(
     // A footer spanning both columns, where the first page's row span
     // leaves only the first column a cell.
@@ -827,7 +827,7 @@ test "a continued page has all the table's columns" {
 }
 
 ///|
-test "a continued table leaves its block's strokes and fill alone" {
+async test "a continued table leaves its block's strokes and fill alone" {
   inspect(
     shapes(
       (
@@ -878,7 +878,7 @@ test "a continued table leaves its block's strokes and fill alone" {
 }
 
 ///|
-test "right to left on a continued page, and thin columns" {
+async test "right to left on a continued page, and thin columns" {
   inspect(
     shapes(
       (
@@ -933,7 +933,7 @@ test "right to left on a continued page, and thin columns" {
 }
 
 ///|
-test "cell text: small insets, inline fills, numbered lists, em insets" {
+async test "cell text: small insets, inline fills, numbered lists, em insets" {
   let page = "#set page(width: 300pt, height: 200pt, margin: 10pt)\n"
   inspect(
     shapes(

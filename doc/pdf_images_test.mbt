@@ -48,7 +48,7 @@ fn pdf_images(pdf : Bytes) -> Array[String] {
 }
 
 ///|
-test "pdf: raster images are embedded once per image, not once per data" {
+async test "pdf: raster images are embedded once per image, not once per data" {
   let data = Bytes::makei(240, i => (i * 37 % 256).to_byte())
   let files : Map[String, Bytes] = {
     "a.raw": data,
@@ -72,7 +72,9 @@ test "pdf: raster images are embedded once per image, not once per data" {
     #|#image("a.raw", format: (encoding: "rgba8", width: 10, height: 6))
     #|#image("b.raw", format: (encoding: "rgba8", width: 10, height: 6), scaling: "pixelated")
     #|
-  let exported = () => compile([@doc.Markup(source)], files~).pdf().unwrap()
+  let exported = async fn() {
+    compile([@doc.Markup(source)], files~).pdf().unwrap()
+  }
   let first = exported()
   // What upstream embeds (the last one is the alpha channel of the image
   // before it). The exporter took all images of the same bytes for one: it
@@ -107,7 +109,7 @@ test "pdf: raster images are embedded once per image, not once per data" {
 }
 
 ///|
-test "pdf: an image kept by one export is the same bytes in the next, whatever the standard" {
+async test "pdf: an image kept by one export is the same bytes in the next, whatever the standard" {
   // What an export keeps of an image is its compressed samples
   // (`pdf/image.mbt`, `convert_raster`). The standard, the version and the
   // errors of a document are not part of that: the exports below share the
@@ -139,7 +141,10 @@ test "pdf: an image kept by one export is the same bytes in the next, whatever t
     },
   }
   // What an export gives: the file, or its errors.
-  let exported = (text : String, standards : Array[@library.PdfStandard]) => {
+  let exported = async fn(
+    text : String,
+    standards : Array[@library.PdfStandard],
+  ) {
     let report = compile([@doc.Markup(text)]).pdf(options=options(standards))
     match report.output() {
       Some(bytes) => Ok(bytes)
@@ -168,7 +173,9 @@ test "pdf: an image kept by one export is the same bytes in the next, whatever t
   @library.set_layout_memo_enabled(false)
   let reference : Array[Result[Bytes, String]] = {
     defer @library.set_layout_memo_enabled(true)
-    cases.map(c => exported(c.0, c.1))
+    [
+      for c in cases => exported(c.0, c.1)
+    ]
   }
   inspect(
     reference

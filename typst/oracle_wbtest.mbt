@@ -12,7 +12,7 @@
 // `oracle_helpers_wbtest.mbt`.
 
 ///|
-test "oracle: raw: lines of markup, function and eval forms" {
+async test "oracle: raw: lines of markup, function and eval forms" {
   let source = "#show raw: it => metadata(repr((it.text, it.block, it.lines.len(), it.lines.map(l => (l.number, l.count, l.text)))))\n// Markup: without lines, with one empty line, with text.\n``\n``` ```\n```\n```\n```\n\n```\n`a`\n```\na\nb\n```\n`a\tb`\n// The function: a string, split into lines.\n#raw(\"\")\n#raw(\"a\\nb\")\n#raw(\"\\n\")\n#raw(\"a\\tb\")\n#raw(\"a\\u{2028}b\\r\\nc\")\n// Markup in an evaluated string: lines, with the span of the string.\n#eval(\"``\", mode: \"markup\")\n#eval(\"``` ```\", mode: \"markup\")\n#eval(\"```\\n```\", mode: \"markup\")\n#eval(\"```\\n\\n```\", mode: \"markup\")\n#eval(\"```\\na\\nb\\n```\", mode: \"markup\")\n#eval(\"``\", mode: \"code\")\n#eval(\"`a\\tb`\", mode: \"markup\")\n#eval(\"[``]\")\n"
   let expected = [
     "(\"\", false, 0, ())", "(\"\", false, 0, ())", "(\"\", true, 0, ())", "(\"\", true, 1, ((1, 1, \"\"),))",
@@ -28,7 +28,7 @@ test "oracle: raw: lines of markup, function and eval forms" {
 }
 
 ///|
-test "oracle: raw: equality is by lines, or by text against a string" {
+async test "oracle: raw: equality is by lines, or by text against a string" {
   let source = "#let e0 = ``\n#let e1 = ``` ```\n#let b0 = ```\n```\n#let b1 = ```\n\n```\n#let test(..args) = metadata(repr(args.pos()))\n// A raw without lines and a raw with one empty line have the same text.\n#test(b0.text, b1.text, b0.block, b1.block)\n#test(e0 == e1, b0 == b1, b1 == b1, b0 == b0)\n#test(e0 == raw(\"\", block: false), b0 == raw(\"\", block: true), b1 == raw(\"\", block: true))\n#test(raw(\"\", block: true) == b0, raw(\"\", block: true) == b1)\n#test(eval(\"``\") == e0, eval(\"```\\n```\") == b0, eval(\"```\\n```\") == b1)\n#test(eval(\"```\\n\\n```\") == b1, eval(\"```\\n\\n```\") == b0)\n#test(`a` == `a`, `a` == `b`, `a` == raw(\"a\", block: false), `a` == raw(\"a\"))\n#test((b0,).contains(b1), (b1,).contains(b1), (b0, b1).dedup().len())\n#test((b0, b1).position(x => x == b1), (a: b0) == (a: b1), (a: b0) == (a: b0))\n#test([#b0] == [#b1], [#b0 a] == [#b1 a], [#b1 a] == [#b1 a])\n"
   let expected = [
     "(\"\", \"\", true, true)", "(true, false, true, true)", "(true, true, true)",
@@ -39,7 +39,7 @@ test "oracle: raw: equality is by lines, or by text against a string" {
 }
 
 ///|
-test "oracle: raw: the text field is a string" {
+async test "oracle: raw: the text field is a string" {
   let source = "#let a = `abc`\n#let b = ```py\nx = 1\n\ty = 2\n```\n#let c = ```\n\n\n```\n#let d = ``\n#let info(it) = metadata(repr((\n  it.text,\n  it.text.len(),\n  it.text + \"!\",\n  type(it.text),\n  it.at(\"text\"),\n  it.fields(),\n  it,\n  it.has(\"text\"),\n  it == raw(it.text, block: it.block, ..if it.has(\"lang\") { (lang: it.lang) }),\n  it.text.split(\"\\n\"),\n  str(it.text),\n  json.encode(it.text),\n  \"x\" in it.text,\n)))\n#info(a)\n#info(b)\n#info(c)\n#info(d)\n\n// Selectors compare the text.\n#show raw.where(text: \"abc\"): it => metadata(repr((\"where abc\", it.lines.len())))\n#show raw.where(text: \"\"): it => metadata(repr((\"where empty\", it.lines.len())))\n#show raw.where(text: \"\\n\"): it => metadata(repr((\"where newline\", it.lines.len())))\n`abc` #raw(\"abc\") `` #raw(\"\") #c #eval(\"`abc`\", mode: \"markup\")\n\n// Values that hold raw content.\n#let s = state(\"s\", ``)\n#context metadata(repr((\"state\", s.get() == ``, s.get() == d, s.get().text, s.get())))\n#metadata(repr((\"array\", (a, b).contains(`abc`), (c,).contains(``), (a, d).map(x => x.text))))\n#metadata(repr((\"math\", $`x` + #a$.body.children)))\n#metadata(repr((\"join\", (a + d).children.map(x => x.text), [#a#d].children.len())))\n"
   let expected = [
     "(\n  \"abc\",\n  3,\n  \"abc!\",\n  str,\n  \"abc\",\n  (text: \"abc\", block: false),\n  raw(text: \"abc\", block: false),\n  true,\n  true,\n  (\"abc\",),\n  \"abc\",\n  \"\\\"abc\\\"\",\n  false,\n)",
@@ -55,7 +55,7 @@ test "oracle: raw: the text field is a string" {
 }
 
 ///|
-test "oracle: raw: lines of highlighted and tabbed raw" {
+async test "oracle: raw: lines of highlighted and tabbed raw" {
   let source = "#show raw.line: it => metadata(repr((it.number, it.count, it.text, it.body)))\n```py\nx = 1\n\ty = 2\n```\n```typ\n= A\n*b*\n```\n#raw(\"= A\\n*b*\", lang: \"typ\")\n#eval(\"```typ\\n= A\\n*b*\\n```\", mode: \"markup\")\n"
   let expected = [
     "(\n  1,\n  2,\n  \"x = 1\",\n  sequence(\n    [x],\n    styled(child: [ ], ..),\n    styled(child: [=], ..),\n    styled(child: [ ], ..),\n    styled(child: [1], ..),\n  ),\n)",
@@ -71,13 +71,13 @@ test "oracle: raw: lines of highlighted and tabbed raw" {
 }
 
 ///|
-test "oracle: raw: plain text of raw content" {
+async test "oracle: raw: plain text of raw content" {
   let source = "#set document(title: [a `b` c ```\nx\ny\n``` d #raw(\"e\\nf\") g `` h])\n"
   assert_eq(oracle_title(source), Some("a b c x\ny d e\nf g  h"))
 }
 
 ///|
-test "oracle: location keys: measurement finds an element by its key and order" {
+async test "oracle: location keys: measurement finds an element by its key and order" {
   let source = "#set page(width: 200pt, height: auto)\n#let c = counter(\"c\")\n#let width(body) = context metadata(repr(measure(body).width))\n// The width of a probe is the value of the counter where it is.\n#let probe = context box(width: c.get().first() * 10pt, height: 1pt)\n// One expression laid out twice: the two probes are equal including their\n// spans, so they share their key, and a measured probe is the closest one\n// after the measurement.\n#width(probe)\n#c.step()\n#probe\n#width(probe)\n#c.step()\n#probe\n#width(probe)\n// Two expressions: probes that differ in their spans only have keys of\n// their own, and a measured one is itself wherever it is measured.\n#let first = context box(width: c.get().first() * 10pt, height: 1pt)\n#let second = context box(width: c.get().first() * 10pt, height: 1pt)\n#width(first)\n#width(second)\n#c.step()\n#first\n#width(first)\n#width(second)\n#c.step()\n#second\n#width(first)\n#width(second)\n// A probe that is not in the document is measured where the measurement is.\n#c.step()\n#width(context box(width: c.get().first() * 10pt, height: 1pt))\n"
   let expected = [
     "10pt", "20pt", "10pt", "30pt", "40pt", "30pt", "40pt", "30pt", "40pt", "50pt",
@@ -86,7 +86,7 @@ test "oracle: location keys: measurement finds an element by its key and order" 
 }
 
 ///|
-test "oracle: location keys: the element's own location in measurement" {
+async test "oracle: location keys: the element's own location in measurement" {
   let source = "#set page(width: 200pt, height: auto)\n#let c = counter(\"c\")\n#let width(body) = context metadata(repr(measure(body).width))\n// The width of a probe is the value of the counter at the location of the\n// element that the show rule replaces.\n#let probe(it) = context box(width: c.at(it.location()).first() * 10pt, height: 1pt)\n// Raw text: two literals with the same text are two elements.\n#show raw: probe\n#let a = `x`\n#let b = `x`\n#width(a)\n#width(b)\n#c.step()\n#a\n#width(a)\n#width(b)\n#c.step()\n#b\n#width(a)\n#width(b)\n// One literal laid out twice is the closest one after the measurement.\n#c.step()\n#a\n#width(a)\n// Labelled text is located: two words that differ in their spans only,\n// and one word twice.\n#show <w>: probe\n#let u = [word<w>]\n#let v = [word<w>]\n#width(u)\n#width(v)\n#c.step()\n#u\n#width(u)\n#width(v)\n#c.step()\n#v\n#width(u)\n#width(v)\n#c.step()\n#u\n#width(u)\n#width(v)\n// Elements of one expression in a loop.\n#show emph: probe\n#let items = range(3).map(i => emph[item])\n#width(items.at(0))\n#for item in items {\n  c.step()\n  item\n  width(item)\n}\n"
   let expected = [
     "10pt", "20pt", "30pt", "20pt", "30pt", "20pt", "10pt", "40pt", "50pt", "60pt",
@@ -96,7 +96,7 @@ test "oracle: location keys: the element's own location in measurement" {
 }
 
 ///|
-test "oracle: location keys: strokes" {
+async test "oracle: location keys: strokes" {
   let source = "#set page(width: 200pt, height: auto)\n#let c = counter(\"c\")\n#let width(body) = context metadata(repr(measure(body).width))\n#let probe(it) = context box(width: c.at(it.location()).first() * 10pt, height: 1pt)\n#show <r>: probe\n#let check(items) = {\n  c.update(0)\n  for item in items { width(item) }\n  for item in items { c.step(); item }\n  for item in items { width(item) }\n}\n// Thickness, dash array, dash phase and miter limit beyond the digits of\n// the repr.\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#rect(stroke: s)<r>]))\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#rect(stroke: (dash: (s, 2pt)))<r>]))\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#rect(stroke: (dash: (array: (1pt, 2pt), phase: s)))<r>]))\n#check((1.001, 1.002, 1.001).map(s => [#rect(stroke: (miter-limit: s))<r>]))\n#check((1.001em, 1.002em, 1.001em).map(s => [#rect(stroke: s + 1pt)<r>]))\n// The paint, the cap and the join.\n#check((red, blue, red).map(s => [#rect(stroke: s)<r>]))\n#check((\"butt\", \"round\", \"square\", \"butt\").map(s => [#rect(stroke: (cap: s))<r>]))\n#check((\"miter\", \"round\", \"bevel\", \"miter\").map(s => [#rect(stroke: (join: s))<r>]))\n#check((auto, none, \"dotted\", auto).map(s => [#rect(stroke: (dash: s))<r>]))\n// Strokes in other elements: lines, the resolved lines of a table, and a\n// stroke as a value.\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#line(stroke: s)<r>]))\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#table(stroke: s)[]<r>]))\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#box(metadata(stroke(s)))<r>]))\n"
   let expected = [
     "10pt", "20pt", "10pt", "10pt", "20pt", "10pt", "10pt", "20pt", "10pt", "10pt",
@@ -112,7 +112,7 @@ test "oracle: location keys: strokes" {
 }
 
 ///|
-test "oracle: location keys: gradients" {
+async test "oracle: location keys: gradients" {
   let source = "#set page(width: 200pt, height: auto)\n#let c = counter(\"c\")\n#let width(body) = context metadata(repr(measure(body).width))\n#let probe(it) = context box(width: c.at(it.location()).first() * 10pt, height: 1pt)\n#show <r>: probe\n#let check(items) = {\n  c.update(0)\n  for item in items { width(item) }\n  for item in items { c.step(); item }\n  for item in items { width(item) }\n}\n// Stops beyond the digits of the repr: offsets and colours.\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: gradient.linear((red, 0%), (blue, s), (green, 100%)))<r>]))\n#check((10.0001%, 10.0002%, 10.0001%).map(s => [#rect(fill: gradient.linear(red, oklab(s, 0, 0)))<r>]))\n// Angles, centers and radii.\n#check((10.001deg, 10.002deg, 10.001deg).map(s => [#rect(fill: gradient.linear(red, blue, angle: s))<r>]))\n#check((10.001deg, 10.002deg, 10.001deg).map(s => [#rect(fill: gradient.conic(red, blue, angle: s))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: gradient.conic(red, blue, center: (s, 50%)))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: gradient.radial(red, blue, center: (50%, s)))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: gradient.radial(red, blue, radius: s))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: gradient.radial(red, blue, focal-center: (s, 50%)))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: gradient.radial(red, blue, focal-radius: s))<r>]))\n// The kind, the colour space and the relative placement.\n#check((gradient.linear, gradient.radial, gradient.conic, gradient.linear).map(s => [#rect(fill: s(red, blue))<r>]))\n#check((oklab, rgb, color.hsl, oklab).map(s => [#rect(fill: gradient.linear(red, blue, space: s))<r>]))\n#check((auto, \"self\", \"parent\", auto).map(s => [#rect(fill: gradient.linear(red, blue, relative: s))<r>]))\n// Sharp gradients, and a gradient as the paint of a stroke.\n#check((2, 3, 2).map(s => [#rect(fill: gradient.linear(red, blue).sharp(s))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(stroke: gradient.linear((red, 0%), (blue, s), (green, 100%)))<r>]))\n"
   let expected = [
     "10pt", "20pt", "10pt", "10pt", "20pt", "10pt", "10pt", "20pt", "10pt", "10pt",
@@ -129,7 +129,7 @@ test "oracle: location keys: gradients" {
 }
 
 ///|
-test "oracle: location keys: tilings" {
+async test "oracle: location keys: tilings" {
   let source = "#set page(width: 200pt, height: auto)\n#let c = counter(\"c\")\n#let width(body) = context metadata(repr(measure(body).width))\n#let probe(it) = context box(width: c.at(it.location()).first() * 10pt, height: 1pt)\n#show <r>: probe\n#let check(items) = {\n  c.update(0)\n  for item in items { width(item) }\n  for item in items { c.step(); item }\n  for item in items { width(item) }\n}\n// Tilings of the same size over different frames: fills, strokes and\n// geometry of the shapes, nested paints and groups.\n#check((red, blue, green, red).map(s => [#rect(fill: tiling(size: (10pt, 10pt), square(size: 5pt, fill: s)))<r>]))\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#rect(fill: tiling(size: (10pt, 10pt), line(length: 5pt, stroke: s)))<r>]))\n#check((4.001pt, 4.002pt, 4.001pt).map(s => [#rect(fill: tiling(size: (10pt, 10pt), square(size: s)))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: tiling(size: (10pt, 10pt), square(size: 5pt, fill: gradient.radial((red, 0%), (blue, s), (green, 100%)))))<r>]))\n#check((red, blue, red).map(s => [#rect(fill: tiling(size: (10pt, 10pt), square(size: 5pt, fill: tiling(size: (2pt, 2pt), square(size: 1pt, fill: s)))))<r>]))\n#check((10.001deg, 10.002deg, 10.001deg).map(s => [#rect(fill: tiling(size: (10pt, 10pt), rotate(s, square(size: 5pt))))<r>]))\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#rect(fill: tiling(size: (10pt, 10pt), move(dx: s, square(size: 5pt))))<r>]))\n#check((true, false, true).map(s => [#rect(fill: tiling(size: (10pt, 10pt), box(width: 4pt, height: 4pt, clip: s, square(size: 5pt))))<r>]))\n// The spacing and the relative placement.\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#rect(fill: tiling(size: (10pt, 10pt), spacing: (s, 1pt), square(size: 5pt)))<r>]))\n#check((auto, \"self\", \"parent\", auto).map(s => [#rect(fill: tiling(size: (10pt, 10pt), relative: s, square(size: 5pt)))<r>]))\n// A tiling as the paint of a stroke, and as a value.\n#check((red, blue, red).map(s => [#rect(stroke: tiling(size: (10pt, 10pt), square(size: 5pt, fill: s)))<r>]))\n#check((red, blue, red).map(s => [#box(metadata(tiling(size: (10pt, 10pt), square(size: 5pt, fill: s))))<r>]))\n"
   let expected = [
     "10pt", "20pt", "30pt", "10pt", "10pt", "20pt", "30pt", "10pt", "10pt", "20pt",
@@ -145,7 +145,7 @@ test "oracle: location keys: tilings" {
 }
 
 ///|
-test "oracle: location keys: colours and other dynamic values" {
+async test "oracle: location keys: colours and other dynamic values" {
   let source = "#set page(width: 200pt, height: auto)\n#let c = counter(\"c\")\n#let width(body) = context metadata(repr(measure(body).width))\n#let probe(it) = context box(width: c.at(it.location()).first() * 10pt, height: 1pt)\n#show <r>: probe\n#let check(items) = {\n  c.update(0)\n  for item in items { width(item) }\n  for item in items { c.step(); item }\n  for item in items { width(item) }\n}\n// Colours hash their components: sRGB colours that are equal (they compare\n// with 8 bits per channel) have keys of their own.\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: rgb(s, 0%, 0%))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: luma(s))<r>]))\n#check((10.0001%, 10.0002%, 10.0001%).map(s => [#rect(fill: oklab(s, 0, 0))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: cmyk(s, 0%, 0%, 0%))<r>]))\n#check((rgb, color.linear-rgb, rgb).map(s => [#rect(fill: s(10%, 20%, 30%))<r>]))\n#check((color.hsl, color.hsv, color.hsl).map(s => [#rect(fill: s(10deg, 20%, 30%))<r>]))\n// Spot colours and colorants.\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: color.spot(\"A\", cmyk(s, 0%, 0%, 0%)).tint(50%))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#rect(fill: color.spot(\"A\", cmyk(0%, 0%, 0%, 100%)).tint(s))<r>]))\n#check((\"A\", \"B\", \"A\").map(s => [#rect(fill: color.spot(s, cmyk(0%, 0%, 0%, 100%)).tint(50%))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#box(metadata(color.spot(\"A\", cmyk(s, 0%, 0%, 0%))))<r>]))\n// Paths.\n#check((\"a.typ\", \"b.typ\", \"a.typ\").map(s => [#box(metadata(path(s)))<r>]))\n"
   let expected = [
     "10pt", "20pt", "10pt", "10pt", "20pt", "10pt", "10pt", "20pt", "10pt", "10pt",
@@ -160,7 +160,7 @@ test "oracle: location keys: colours and other dynamic values" {
 }
 
 ///|
-test "oracle: location keys: closures" {
+async test "oracle: location keys: closures" {
   let source = "#set page(width: 200pt, height: auto)\n#let c = counter(\"c\")\n#let width(body) = context metadata(repr(measure(body).width))\n#let probe(it) = context box(width: c.at(it.location()).first() * 10pt, height: 1pt)\n#show <r>: probe\n#let check(items) = {\n  c.update(0)\n  for item in items { width(item) }\n  for item in items { c.step(); item }\n  for item in items { width(item) }\n}\n// Captured values.\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#box(metadata(() => stroke(s)))<r>]))\n#check((10.001%, 10.002%, 10.001%).map(s => [#box(metadata(() => gradient.linear((red, 0%), (blue, s), (green, 100%))))<r>]))\n#check((1, 1.0, 1).map(s => [#box(metadata(() => s))<r>]))\n// Captured modules.\n#check((std, calc, sym, std).map(s => [#box(metadata(() => s))<r>]))\n#check((std, calc, sym, std).map(s => [#box(metadata(s))<r>]))\n// Default values of named parameters.\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#box(metadata((x: stroke(s)) => x))<r>]))\n// Context expressions.\n#check((1.001pt, 1.002pt, 1.001pt).map(s => [#box(context stroke(s))<r>]))\n// The syntax tree: the nodes of an evaluated string have the span of the\n// call, and a closure is hashed with its tree. The list in the content\n// block of the first closure is nested (its marker is to the left of the\n// second one); in the other two it is not, and they are the same tree at\n// different offsets of their strings.\n#let code(s) = eval(s, mode: \"code\")\n#check((\n  \"(x => [- a\\n          - b])\",\n  \"     (x => [- a\\n          - b])\",\n  \"         (x => [- a\\n          - b])\",\n  \"(x => [- a\\n          - b])\",\n).map(s => [#box(metadata(code(s)))<r>]))\n// Closures with the same text in different strings of one call.\n#check((\"(x => x, 1)\", \"(x => x, 2)\", \"(x => x, 1)\").map(s => [#box(metadata(code(s).first()))<r>]))\n#check((\"(x => x)\", \"(x => y)\", \"(x => x)\").map(s => [#box(metadata(code(s)))<r>]))\n"
   let expected = [
     "10pt", "20pt", "10pt", "10pt", "20pt", "10pt", "10pt", "20pt", "10pt", "10pt",
@@ -175,7 +175,7 @@ test "oracle: location keys: closures" {
 }
 
 ///|
-test "oracle: location keys: other values" {
+async test "oracle: location keys: other values" {
   let source = "#set page(width: 200pt, height: auto)\n#let c = counter(\"c\")\n#let width(body) = context metadata(repr(measure(body).width))\n#let probe(it) = context box(width: c.at(it.location()).first() * 10pt, height: 1pt)\n#show <r>: probe\n#let check(items) = {\n  c.update(0)\n  for item in items { width(item) }\n  for item in items { c.step(); item }\n  for item in items { width(item) }\n}\n// Symbols (with their variants), decimals (with their scale), durations\n// and datetimes.\n#check((sym.arrow.r, symbol(\"\u{2192}\"), sym.arrow, sym.arrow.r, symbol(\"\u{2192}\", (\"r\", \"\u{2192}\")), symbol(\"\u{2192}\")).map(s => [#box(metadata(s))<r>]))\n// Symbols with the same accessible variants (and repr) that differ in the\n// variants their modifiers have ruled out.\n#let kept(..variants) = symbol(..variants, (\"keep\", \"K\")).keep\n#check((kept((\"a\", \"b\\u{301}\")), kept((\"ab\", \"\\u{301}\")), kept((\"a\", \"b\\u{301}\"))).map(s => [#box(metadata(s))<r>]))\n#check((sym.plus, symbol(\"+\"), $+$.body, sym.plus).map(s => [#box(metadata(s))<r>]))\n#check((decimal(\"1.0\"), decimal(\"1.00\"), decimal(\"1.0\")).map(s => [#box(metadata(s))<r>]))\n// Durations below one second (the repr shows whole seconds).\n#check((duration(seconds: 1) * 0.5, duration(seconds: 1) * 0.25, duration(seconds: 1) * 0.5, duration(seconds: 0)).map(s => [#box(metadata(s))<r>]))\n#check((duration(seconds: 1), duration(seconds: 2), duration(seconds: 1), duration(minutes: 1), duration(seconds: 60)).map(s => [#box(metadata(s))<r>]))\n#check((datetime(year: 2020, month: 1, day: 1), datetime(year: 2020, month: 1, day: 1, hour: 0, minute: 0, second: 0), datetime(year: 2020, month: 1, day: 1)).map(s => [#box(metadata(s))<r>]))\n// Alignments, directions, regular expressions, versions, bytes and labels.\n#check((left, start, left + top, left, ltr, rtl, ltr).map(s => [#box(metadata(s))<r>]))\n#check((regex(\"a\"), regex(\"b\"), regex(\"a\"), version(1, 0), version(1), version(1, 0)).map(s => [#box(metadata(s))<r>]))\n#check((bytes(\"a\"), bytes(\"b\"), bytes(\"a\"), \"a\", <a>, <b>, <a>).map(s => [#box(metadata(s))<r>]))\n// Lengths, relative lengths and fractions.\n#check((1em, 1.00001em, 1em, 1pt + 1em, 50% + 1pt, 50.00001% + 1pt, 50% + 1pt, 1fr, 1.00001fr, 1fr).map(s => [#box(metadata(s))<r>]))\n// Arguments, dictionaries, types, functions, selectors, counters, states.\n#check((arguments(1, a: 2), arguments(1, a: 3), arguments(1, a: 2), (a: 1), (a: 1, b: 2), (a: 1)).map(s => [#box(metadata(s))<r>]))\n#check((int, float, int, rect, circle, rect, calc.pow, calc.sin, calc.pow, rect.with(width: 1pt), rect.with(width: 2pt), rect.with(width: 1pt)).map(s => [#box(metadata(s))<r>]))\n#check((heading.where(level: 1), heading.where(level: 2), heading.where(level: 1), counter(\"a\"), counter(\"b\"), counter(\"a\"), state(\"a\", 1), state(\"a\", 2), state(\"a\", 1)).map(s => [#box(metadata(s))<r>]))\n"
   let expected = [
     "10pt", "20pt", "30pt", "10pt", "50pt", "20pt", "10pt", "20pt", "30pt", "10pt",
@@ -200,7 +200,7 @@ test "oracle: location keys: other values" {
 }
 
 ///|
-test "oracle: location keys: field values are hashed as they are cast" {
+async test "oracle: location keys: field values are hashed as they are cast" {
   let source = "#set page(width: 200pt, height: auto)\n#let c = counter(\"c\")\n#let width(body) = context metadata(repr(measure(body).width))\n#let probe(it) = context box(width: c.at(it.location()).first() * 10pt, height: 1pt)\n#show <r>: probe\n#let check(items) = {\n  c.update(0)\n  for item in items { width(item) }\n  for item in items { c.step(); item }\n  for item in items { width(item) }\n}\n// Field values that are spelled differently but cast to the same data.\n#check((10pt, 10pt + 0%, 10pt + 0em, 10pt).map(s => [#rect(width: s)<r>]))\n#check((1pt, stroke(1pt), (thickness: 1pt), 1pt + 0em, 1pt).map(s => [#rect(stroke: s)<r>]))\n#check((5pt, (rest: 5pt), (x: 5pt, y: 5pt), (left: 5pt, rest: 5pt), 5pt + 0%, 5pt).map(s => [#rect(inset: s)<r>]))\n#check((1pt, (rest: 1pt), (top: 1pt, bottom: 1pt), 1pt).map(s => [#rect(radius: s)<r>]))\n#check((red, rgb(\"#ff4136\"), rgb(255, 65, 54), red).map(s => [#rect(fill: s)<r>]))\n#check((2, (auto, auto), (auto,) * 2, 2).map(s => [#grid(columns: s)<r>]))\n#check((1pt, 1pt + 0%, 1pt).map(s => [#move(dx: s)[]<r>]))\n#check((1em, 1em + 0pt, 1em).map(s => [#h(s)<r>]))\n#check((100%, 100% + 0pt, 1fr, 100%).map(s => [#box(width: s)<r>]))\n#check((90deg, 1.5707963267948966rad, 90.0deg, 90deg).map(s => [#rotate(s)[]<r>]))\n#check((2, 2.0, 200%, 2).map(s => [#scale(x: s * 50%)[]<r>]))\n#check((\"1.\", numbering.with(\"1.\"), \"1.\").map(s => [#heading(numbering: s)[]<r>]))\n#check((3, 3.0).map(s => [#polygon.regular(vertices: 3, size: s * 1pt)<r>]))\n#check((\"https://a.b\", \"https://a.b\").map(s => [#link(s)[]<r>]))\n#check((1, 1.0, \"1\", 1).map(s => [#box(metadata(s))<r>]))\n#check((left, start, left).map(s => [#align(s)[]<r>]))\n#check(((x: 1pt), (left: 1pt, right: 1pt), (rest: 0pt, x: 1pt), (x: 1pt)).map(s => [#pad(..s)[]<r>]))\n#check(((1pt, 2pt), (1pt + 0%, 2pt), (1pt, 2pt)).map(s => [#line(end: (1pt, 2pt), start: s)<r>]))\n#check((0pt, 0pt + 0%, auto, 0pt).map(s => [#block(spacing: 1pt, above: s)[]<r>]))\n#check((1, 1.0, 1).map(s => [#box(v(s * 1pt, weak: true))<r>]))\n"
   let expected = [
     "10pt", "10pt", "10pt", "10pt", "10pt", "10pt", "10pt", "10pt", "10pt", "10pt",
@@ -223,7 +223,7 @@ test "oracle: location keys: field values are hashed as they are cast" {
 }
 
 ///|
-test "oracle: location keys: negative zeros and NaNs" {
+async test "oracle: location keys: negative zeros and NaNs" {
   let source = "#set page(width: 200pt, height: auto)\n#let c = counter(\"c\")\n#let width(body) = context metadata(repr(measure(body).width))\n#let probe(it) = context box(width: c.at(it.location()).first() * 10pt, height: 1pt)\n#show <r>: probe\n#let check(items) = {\n  c.update(0)\n  for item in items { width(item) }\n  for item in items { c.step(); item }\n  for item in items { width(item) }\n}\n// Negative zeros: equal values with different bits.\n#check((10pt, 10pt + -0%, 10pt - 0%, 10pt).map(s => [#rect(width: s)<r>]))\n#check((0pt, -0pt, 0pt, 0em, -0em, 0pt).map(s => [#h(s)<r>]))\n#check((0%, -0%, 0%).map(s => [#rect(width: s)<r>]))\n#check((0deg, -0deg, 0deg).map(s => [#rotate(s)[]<r>]))\n#check((0.0, -0.0, 0.0).map(s => [#box(metadata(s))<r>]))\n#check((0fr, -0fr, 0fr).map(s => [#h(s)<r>]))\n#check((10pt, 10pt + -0%, 10pt).map(s => [#grid(columns: (s,))[]<r>]))\n#check((10pt, 10pt + -0%, 10pt).map(s => [#move(dx: s)[]<r>]))\n#check((1pt, 1pt + -0em, 1pt).map(s => [#rect(stroke: s)<r>]))\n#check((10pt, 10pt + -0%, 10pt).map(s => [#rect(inset: s)<r>]))\n#check((10pt, 10pt + -0%, 10pt).map(s => [#rect(radius: s)<r>]))\n#check((10pt, 10pt + -0%, 10pt).map(s => [#box(metadata(s))<r>]))\n#check((rgb(0, 0, 0), rgb(-0%, 0%, 0%), rgb(0, 0, 0)).map(s => [#rect(fill: s)<r>]))\n#check((float.nan, -float.nan, float.inf - float.inf, float.nan).map(s => [#box(metadata(s))<r>]))\n"
   let expected = [
     "10pt", "10pt", "10pt", "10pt", "10pt", "10pt", "10pt", "10pt", "10pt", "20pt",
@@ -241,7 +241,7 @@ test "oracle: location keys: negative zeros and NaNs" {
 }
 
 ///|
-test "oracle: floats: the bits of NaN values" {
+async test "oracle: floats: the bits of NaN values" {
   let source = "#let b(x) = if type(x) == float { array(x.to-bytes(endian: \"big\")).map(v => str(v, base: 16)).join(\"\") } else { repr(x) }\n#let n = float.nan\n#let row(..xs) = metadata(xs.pos().map(b).join(\" \"))\n#row(float.nan, -float.nan, -n, float.inf - float.inf, 0.0 * float.inf, -(float.inf - float.inf))\n#row(float(\"nan\"), float(\"-nan\"), float(\"+nan\"), float(\"NaN\"), float(\"-NaN\"), float(\"NAN\"))\n#row(..yaml(bytes(\"[.nan, .NaN, .NAN, -.nan, +.nan, .inf, -.inf]\")))\n#row(..toml(bytes(\"a = [nan, -nan, +nan, inf, -inf]\")).a)\n#row(float.nan + 1, float.nan * -1, calc.abs(-float.nan), calc.pow(float.nan, 1), calc.abs(float.nan))\n#row(float.nan * 1%, float.nan / 2, calc.ln(float.nan), calc.sin(float.nan), calc.rem(float.nan, 2))\n#row(..cbor(cbor.encode((float.nan, -float.nan))))\n#row(eval(\"float.nan\"), eval(\"-float.nan\"), eval(\"float.inf * 0\", mode: \"code\"))\n"
   let expected = [
     "7ff8000000 fff8000000 fff8000000 7ff8000000 7ff8000000 fff8000000", "7ff8000000 fff8000000 7ff8000000 7ff8000000 fff8000000 7ff8000000",
@@ -253,7 +253,7 @@ test "oracle: floats: the bits of NaN values" {
 }
 
 ///|
-test "oracle: fields: an external field is not a field of the element" {
+async test "oracle: fields: an external field is not a field of the element" {
   let source = "// `text` and `page` declare `#[external] #[required] body`: documentation\n// only. Packages that walk content (touying's `shape-of`) rely on\n// `has(\"body\")` being false for a text element.\n#let t = [hello]\n#let s = [*x*]\n#let h = heading[T]\n#let r = raw(\"a\")\n#metadata(repr((t.func(), t.has(\"body\"), t.has(\"text\"), t.fields().keys(), t.at(\"body\", default: \"none\"))))\n#metadata(repr((s.has(\"body\"), s.has(\"delta\"), s.fields().keys())))\n#metadata(repr((h.has(\"body\"), h.has(\"level\"), h.has(\"numbering\"), h.fields().keys())))\n#metadata(repr((r.has(\"text\"), r.has(\"lang\"), r.has(\"lines\"), r.fields().keys())))\n#metadata(repr((text(red)[a].func(), text(red)[a].has(\"body\"), text(red)[a].has(\"child\"))))\n"
   let expected = [
     "(text, false, true, (\"text\",), \"none\")", "(true, false, (\"body\",))", "(true, false, false, (\"body\",))",
@@ -263,7 +263,7 @@ test "oracle: fields: an external field is not a field of the element" {
 }
 
 ///|
-test "oracle: closures: functions are equal if their hashes are" {
+async test "oracle: closures: functions are equal if their hashes are" {
   let source = "#let row(..args) = metadata(repr(args.pos()))\n#let f() = (x => x)\n#let g(a) = (x => x + a)\n#let h = f()\n// One closure expression evaluated twice with the same captured values.\n#row(f() == f(), g(1) == g(1), g(1) == g(2), g(1) == g(1.0), h == h, h == f())\n// Two expressions with the same text are two syntax nodes.\n#row((x => x) == (x => x), f() == (x => x))\n#row(range(3).map(i => (x => x)).dedup().len(), range(3).map(i => (x => x + i)).dedup().len())\n#row(range(4).map(i => (x => x + calc.rem(i, 2))).dedup().len(), range(4).map(i => { let j = calc.rem(i, 2); x => x + j }).dedup().len())\n// Through values that hold functions.\n#row(f().with(1) == f().with(1), f().with(1) == f().with(2), (f(),) == (f(),), (a: f()) == (a: f()), f() in (f(),))\n#row((f(), g(1), f(), g(1), g(2)).dedup().len(), (f(), g(1)).position(x => x == g(1)))\n// Named closures, defaults and context expressions.\n#let k(a) = { let n(x, y: a) = x; n }\n#let c() = context 1\n#row(k(1) == k(1), k(1) == k(2), [#context 1] == [#context 1], c() == c())\n// Captured functions and modules.\n#let m(p) = (x => p(x))\n#row(m(f()) == m(f()), m(g(1)) == m(g(2)), m(calc.abs) == m(calc.abs), m(calc.abs) == m(calc.max))\n// Element and native functions compare as before.\n#row(text == text, text == strong, calc.abs == calc.abs, text.with(red) == text.with(red))\n// State and show rules see equal functions as equal values.\n#let s = state(\"s\", f())\n#context row(s.get() == f(), s.final() == f())\n"
   let expected = [
     "(true, true, false, false, true, true)", "(false, false)", "(1, 3)", "(4, 2)",
@@ -274,7 +274,7 @@ test "oracle: closures: functions are equal if their hashes are" {
 }
 
 ///|
-test "oracle: closures: a repeated call gives an independent, equal result" {
+async test "oracle: closures: a repeated call gives an independent, equal result" {
   let source = "#let row(..args) = metadata(repr(args.pos()))\n// Upstream memoizes closure calls: the second call returns the value of\n// the first. Values that are mutated afterwards are copies.\n#let mk() = (1, 2)\n#let a = mk()\n#a.push(3)\n#row(a, mk(), mk() == mk())\n#let d() = (a: (1,), b: (c: 2))\n#let x = d()\n#x.a.push(2)\n#x.b.c = 5\n#x.insert(\"e\", 1)\n#row(x, d())\n#let nest() = ((1,), (2,))\n#let y = nest()\n#y.at(0).push(9)\n#row(y, nest())\n// Arguments that the callee changes.\n#let grow(v) = { v.push(0); v }\n#let base = (1,)\n#row(grow(base), grow(base), base)\n#let put(v) = { v.k = 1; v }\n#let dict = (j: 0)\n#row(put(dict), put(dict), dict)\n// The same call from one place, with equal and with different arguments.\n#let sq(v) = v * v\n#let rp(v) = repr(v)\n#row(range(4).map(i => sq(calc.rem(i, 2))), (1, 1.0, 1).map(sq), (0.0, -0.0, 0, 0.0).map(rp), (1, 1.0, 100%, 1).map(rp))\n// Calls that return functions and content.\n#let adder(n) = (v => v + n)\n#row((adder(1))(1), (adder(1))(2), adder(1) == adder(1), (adder(2))(1))\n#let wrap(body) = [*#body*]\n#row(wrap[a] == wrap[a], wrap[a] == wrap[b], wrap[a].body)\n// Recursion and sinks.\n#let fib(n) = if n < 2 { n } else { fib(n - 1) + fib(n - 2) }\n#row(fib(20), fib(20))\n#let all(..args) = args\n#row(all(1, a: 2), all(1, a: 2) == all(1, a: 2), all(1, a: 2).pos(), all(..(1, 2), ..(b: 3)).named())\n// Counters and state read in context: every call sees its own location.\n#let c = counter(\"c\")\n#let show-c() = context row(c.get(), c.final())\n#show-c()\n#c.step()\n#show-c()\n#c.step()\n#show-c()\n#let st = state(\"st\", 0)\n#let bump() = st.update(v => v + 1)\n#let read() = context row(st.get(), st.final())\n#read() #bump() #read() #bump() #read()\n"
   let expected = [
     "((1, 2, 3), (1, 2), true)", "((a: (1, 2), b: (c: 2), e: 1), (a: (1,), b: (c: 2)))",
@@ -287,7 +287,7 @@ test "oracle: closures: a repeated call gives an independent, equal result" {
 }
 
 ///|
-test "oracle: packages: a float without an alignment keeps the vertical alignment of its content" {
+async test "oracle: packages: a float without an alignment keeps the vertical alignment of its content" {
   let source = "// charged-ieee: a table in `figure(placement: auto)`. The body of a float\n// is laid out with `Alignment::CENTER` if its alignment is `auto`\n// (`PlacedChild::layout`), which is horizontal only: boxes and cells keep\n// the inherited vertical alignment.\n#set page(width: 200pt, height: 200pt, margin: 20pt)\n#let at(label) = context metadata(repr(locate(label).position()))\n#let mark(name) = box(width: 6pt, height: 6pt)[#metadata(name)#label(name)]\n#place(auto, float: true, box(width: 60pt, height: 40pt, mark(\"a\")))\n#place(top, float: true, box(width: 60pt, height: 40pt, mark(\"b\")))\n#place(auto, float: true, grid(columns: 2, mark(\"c\"), box(width: 6pt, height: 30pt)))\n#[\n  #set align(bottom)\n  #place(auto, float: true, box(width: 60pt, height: 40pt, mark(\"d\")))\n  #place(auto, float: true, table(columns: 2, mark(\"e\"), box(width: 6pt, height: 30pt)))\n]\n#at(<a>) #at(<b>) #at(<c>) #at(<d>) #at(<e>)\n"
   let expected = [
     "a", "b", "c", "d", "e", "(page: 1, x: 97pt, y: 20pt)", "(page: 1, x: 20pt, y: 76.5pt)",
@@ -297,7 +297,7 @@ test "oracle: packages: a float without an alignment keeps the vertical alignmen
 }
 
 ///|
-test "oracle: packages: the text of the predefined math operators" {
+async test "oracle: packages: the text of the predefined math operators" {
   let source = "// mitex: `\\limsup` is `math.limsup`, whose text has a thin space (U+2009),\n// like `math.liminf` (`ops!` in typst-library/src/math/op.rs).\n#let ops = dictionary(math).pairs().filter(((_, v)) => type(v) == content and v.func() == math.op)\n#metadata(repr(ops.len()))\n#for (name, v) in ops {\n  metadata(repr((name, v.text.text.codepoints().map(str.to-unicode), v.limits)))\n}\n"
   let expected = [
     "42", "(\"arccos\", (97, 114, 99, 99, 111, 115), false)", "(\"arcsin\", (97, 114, 99, 115, 105, 110), false)",
@@ -322,21 +322,21 @@ test "oracle: packages: the text of the predefined math operators" {
 }
 
 ///|
-test "oracle: memo: a reused call with a delayed error that goes away" {
+async test "oracle: memo: a reused call with a delayed error that goes away" {
   let source = "// The first layout finds no target: the show rule fails inside the\n// measurement, which the closure call keeps as a delayed error. The second\n// layout must not reuse that call.\n#let probe(b) = measure(b).width\n#show strong: it => box(width: query(<target>).first().value.first(), height: 1pt)\n#context metadata(repr((probe([*x*]), probe([*x*]))))\n#context metadata(repr(range(3).map(i => probe([*x*]))))\n#metadata((10pt,)) <target>\n"
   let expected = ["--", "(10pt, 10pt)", "(10pt, 10pt, 10pt)"]
   assert_eq(oracle_report(source), expected)
 }
 
 ///|
-test "oracle: memo: a reused call with a delayed error that stays" {
+async test "oracle: memo: a reused call with a delayed error that stays" {
   let source = "#let probe(b) = measure(b).width\n#show strong: it => panic(\"no\")\n#context metadata(repr((probe([*x*]), probe([*x*]))))\n#context metadata(repr(range(3).map(i => probe([*x*]))))\n"
   let expected = ["main.typ:2:20: error: panicked with: no"]
   assert_eq(oracle_report(source), expected)
 }
 
 ///|
-test "oracle: memo: reused calls with warnings, forwarded arguments, imports and delayed errors" {
+async test "oracle: memo: reused calls with warnings, forwarded arguments, imports and delayed errors" {
   let source = "#import \"lib.typ\": load, warnfont, width\n#show strong: it => box(width: query(<target>).first().value.first(), height: 1pt)\n// The second call is reused; `c.typ` reuses it from another route.\n#let both = (\"a.typ\", \"a.typ\").map(load)\n#import \"c.typ\": again\n// Forwarded arguments: the warning is the callee's, once per message.\n#let fw(..args) = warnfont(..args)\n#fw(\"Nope\") #fw(\"Nope\")\n#(1, 2).map(i => fw(\"Nope2\")).join()\n#(1, 2).map(i => fw(..(\"Nope3\",))).join()\n#context metadata(repr((width([*x*]), width([*x*]), both, again)))\n// A deprecation warning at the access inside the function.\n#let deprecated(v) = { let x = sym.prec.curly.eq; v }\n#metadata(repr((1, 1, 2).map(deprecated)))\n#metadata((10pt,)) <target>\n"
   let files = [
     (
@@ -358,7 +358,7 @@ test "oracle: memo: reused calls with warnings, forwarded arguments, imports and
 }
 
 ///|
-test "oracle: memo: a cyclic import through a reused function" {
+async test "oracle: memo: a cyclic import through a reused function" {
   let source = "#import \"lib.typ\": load\n#let once = (\"a.typ\", \"a.typ\").map(load)\n#metadata(repr(once))\n#import \"d.typ\": v\n"
   let files = [
     (
@@ -375,7 +375,7 @@ test "oracle: memo: a cyclic import through a reused function" {
 }
 
 ///|
-test "oracle: memo: a file that fails, imported twice: each error has the tracepoint of its import" {
+async test "oracle: memo: a file that fails, imported twice: each error has the tracepoint of its import" {
   let source = "// The errors are delayed (they are raised in `context`), so both imports\n// run. The second finds the evaluation of the first, with its error: the\n// tracepoint of the first import is not on it.\n#block[A #context { import \"bad.typ\": x; x }]\n\n#block[B #context { import \"bad.typ\": x; [again] }]\n"
   let files = [("bad.typ", "#let x = panic(\"bad\")\n")]
   let expected = [
@@ -385,7 +385,7 @@ test "oracle: memo: a file that fails, imported twice: each error has the tracep
 }
 
 ///|
-test "oracle: memo: a file that fails, imported through a function and directly" {
+async test "oracle: memo: a file that fails, imported through a function and directly" {
   let source = "#let f() = { import \"bad.typ\": x; x }\n#block[A #context f()]\n\n#block[B #context { import \"bad.typ\": x; [again] }]\n"
   let files = [("bad.typ", "#let x = panic(\"bad\")\n")]
   let expected = [
@@ -396,7 +396,7 @@ test "oracle: memo: a file that fails, imported through a function and directly"
 }
 
 ///|
-test "oracle: memo: a file is evaluated again where the route is too deep for its calls" {
+async test "oracle: memo: a file is evaluated again where the route is too deep for its calls" {
   let source = "// `deep.typ` calls 61 functions inside each other. Imported from inside 11\n// calls that is within the maximum call depth, and from inside 21 it is\n// not: the evaluation of the first import is not taken for the second\n// (comemo tracks `Route::within`).\n#let nest(n) = if n == 0 { import \"deep.typ\": v; v } else { nest(n - 1) }\n#nest(10) #nest(12) #nest(20)\n"
   let files = [
     (
@@ -421,7 +421,7 @@ test "oracle: memo: a file is evaluated again where the route is too deep for it
 }
 
 ///|
-test "oracle: memo: a file imported at two depths that both fit" {
+async test "oracle: memo: a file imported at two depths that both fit" {
   let source = "#let nest(n) = if n == 0 { import \"deep.typ\": v; v } else { nest(n - 1) }\n#metadata(repr((nest(10), nest(12), nest(3))))\n"
   let files = [
     (
@@ -433,7 +433,7 @@ test "oracle: memo: a file imported at two depths that both fit" {
 }
 
 ///|
-test "oracle: memo: modules of plugins without functions" {
+async test "oracle: memo: modules of plugins without functions" {
   let source = "// Two plugins that export their memory and nothing else: their modules\n// are equal in everything but their identity. (A memoized call takes one\n// for the other, as upstream's does: the next case.)\n#let wasm(pages) = bytes((0, 97, 115, 109, 1, 0, 0, 0, 5, 3, 1, 0, pages, 7, 10, 1, 6, 109, 101, 109, 111, 114, 121, 2, 0))\n#let pa = plugin(wasm(1))\n#let pb = plugin(wasm(2))\n#let row(..args) = metadata(repr(args.pos()))\n#row(pa == pb, pa == pa, pa == plugin(wasm(1)), pb == plugin(wasm(2)), pa, dictionary(pa))\n#row((pa, pb, pa).dedup().len(), (pa, pb).contains(pb), (pa,).contains(pb), (a: pa) == (a: pb))\n#let is-a(m) = m == pa\n#row(is-a(pa), is-a(pb))\n#let s = state(\"plugins\", pa)\n#s.update(pb)\n#context row(s.get() == pb, s.get() == pa, s.final() == pb)\n#metadata((pa,)) <first>\n#metadata((pb,)) <second>\n#context row(query(<first>).first().value.first() == pa, query(<second>).first().value.first() == pa, query(<second>).first().value.first() == pb)\n#let captured() = pa\n#let other() = pb\n#row(captured() == pa, other() == pa, captured == other, captured == captured)\n#context row(measure(box(width: if query(<second>).first().value.first() == pb { 10pt } else { 20pt })).width)\n"
   let expected = [
     "(false, true, true, true, <module>, (:))", "(2, true, false, false)", "(true, false)",
@@ -443,7 +443,7 @@ test "oracle: memo: modules of plugins without functions" {
 }
 
 ///|
-test "oracle: modules: two modules with one hash are two to `==` and one argument of a memoized call" {
+async test "oracle: modules: two modules with one hash are two to `==` and one argument of a memoized call" {
   let source = "// Two plugins that export their memory and nothing else. `Hash for Module`\n// is the name and what the module holds, so their modules have one hash,\n// and `==` compares the objects. A memoized call takes its arguments by\n// their hashes: at one call site (arguments with the same spans) the call\n// with the second module is answered with the result of the call with the\n// first.\n#let wasm(pages) = bytes((0, 97, 115, 109, 1, 0, 0, 0, 5, 3, 1, 0, pages, 7, 10, 1, 6, 109, 101, 109, 111, 114, 121, 2, 0))\n#let a = plugin(wasm(1))\n#let b = plugin(wasm(2))\n#let row(..args) = metadata(repr(args.pos()))\n#let capture(m) = () => m\n#let id(m) = m\n#let pick(d) = d.m\n#let same(m) = m == a\n// Two call sites are two calls: each gets its own module back.\n#row(a == b, capture(a) == capture(b), (capture(a))() == a, (capture(b))() == b)\n#row(id(a) == a, id(b) == b, id(b) == a, pick((m: a)) == a, pick((m: b)) == b)\n// One call site, called by a native function.\n#row((a, b).map(m => m == a), (a, b).map(same), (b, a).map(same), (b, a).map(m => m == a))\n#row((a, b).map(id).map(m => (m == a, m == b)), (b, a).map(id).map(m => (m == a, m == b)))\n// One call site in a loop.\n#let ids = ()\n#let getters = ()\n#let picks = ()\n#let nested = ()\n#for m in (a, b) {\n  ids.push(id(m) == m)\n  getters.push((capture(m))() == m)\n  picks.push(pick((m: m)) == m)\n  nested.push(id((m, (m: m))).at(1).m == m)\n}\n#row(ids, getters, picks, nested)\n// A context expression is a closure that captured the module.\n#for m in (b, a) {\n  context row(m == a, m == b)\n}\n// Through a function with arguments applied and through content.\n#let both(m, n) = m == n\n#row((a, b).map(both.with(a)), (a, b).map(both.with(b)))\n#let held(body) = body.value == a\n#row((a, b).map(m => held(metadata(m))))\n"
   let expected = [
     "(false, true, true, true)", "(true, true, false, true, true)", "(\n  (true, true),\n  (true, true),\n  (true, true),\n  (false, false),\n)",
@@ -455,14 +455,14 @@ test "oracle: modules: two modules with one hash are two to `==` and one argumen
 }
 
 ///|
-test "oracle: modules: closures that captured two modules with one hash are equal" {
+async test "oracle: modules: closures that captured two modules with one hash are equal" {
   let source = "// `capture(a) == capture(b)` is `true`: closures compare by their hash,\n// which covers what they captured as its hash.\n#let wasm(pages) = bytes((\n  0,97,115,109,1,0,0,0,5,3,1,0,pages,\n  7,10,1,6,109,101,109,111,114,121,2,0,\n))\n#let a = plugin(wasm(1))\n#let b = plugin(wasm(2))\n#let capture(m) = () => m\n#let fa = capture(a)\n#let fb = capture(b)\n#metadata(repr((a == b, fa == fb)))\n"
   let expected = ["(false, true)"]
   assert_eq(oracle_metadata(source), expected)
 }
 
 ///|
-test "oracle: images: a damaged PNG: a bit of the width (the CRC of the header)" {
+async test "oracle: images: a damaged PNG: a bit of the width (the CRC of the header)" {
   let source = "#image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 4, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))\n"
   let expected = [
     "main.typ:1:1: error: failed to decode image (Format error decoding Png: CRC error: expected 0x90916836 have 0x502802a0 while decoding ChunkType { type: IHDR, critical: true, private: false, reserved: false, safecopy: false } chunk.)",
@@ -471,7 +471,7 @@ test "oracle: images: a damaged PNG: a bit of the width (the CRC of the header)"
 }
 
 ///|
-test "oracle: images: a damaged PNG: another bit of the width" {
+async test "oracle: images: a damaged PNG: another bit of the width" {
   let source = "#image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 128, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))\n"
   let expected = [
     "main.typ:1:1: error: failed to decode image (Format error decoding Png: CRC error: expected 0x90916836 have 0x30fb4d21 while decoding ChunkType { type: IHDR, critical: true, private: false, reserved: false, safecopy: false } chunk.)",
@@ -480,7 +480,7 @@ test "oracle: images: a damaged PNG: another bit of the width" {
 }
 
 ///|
-test "oracle: images: a damaged PNG: a bit of the image data (the CRC of its chunk)" {
+async test "oracle: images: a damaged PNG: a bit of the image data (the CRC of its chunk)" {
   let source = "#image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 1, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))\n"
   let expected = [
     "main.typ:1:1: error: failed to decode image (Format error decoding Png: CRC error: expected 0x6168fe8d have 0xc2fed6c1 while decoding ChunkType { type: IDAT, critical: true, private: false, reserved: false, safecopy: false } chunk.)",
@@ -489,7 +489,7 @@ test "oracle: images: a damaged PNG: a bit of the image data (the CRC of its chu
 }
 
 ///|
-test "oracle: images: a damaged PNG: a file that ends in the image data" {
+async test "oracle: images: a damaged PNG: a file that ends in the image data" {
   let source = "#image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2)))\n"
   let expected = [
     "main.typ:1:1: error: failed to decode image (unexpected end of file)",
@@ -498,7 +498,7 @@ test "oracle: images: a damaged PNG: a file that ends in the image data" {
 }
 
 ///|
-test "oracle: images: a damaged PNG: a file that ends before its last chunk" {
+async test "oracle: images: a damaged PNG: a file that ends before its last chunk" {
   let source = "#image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141)))\n"
   let expected = [
     "main.typ:1:1: error: failed to decode image (unexpected end of file)",
@@ -507,21 +507,21 @@ test "oracle: images: a damaged PNG: a file that ends before its last chunk" {
 }
 
 ///|
-test "oracle: images: a damaged PNG: a wrong signature" {
+async test "oracle: images: a damaged PNG: a wrong signature" {
   let source = "#image(bytes((137, 112, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))\n"
   let expected = ["main.typ:1:1: error: unknown image format"]
   assert_eq(oracle_report(source), expected)
 }
 
 ///|
-test "oracle: images: a damaged PNG: a header that claims 2^32 - 1 pixels a side" {
+async test "oracle: images: a damaged PNG: a header that claims 2^32 - 1 pixels a side" {
   let source = "#image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 255, 255, 255, 255, 255, 255, 255, 255, 8, 2, 0, 0, 0, 93, 148, 185, 105, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))\n"
   let expected = ["main.typ:1:1: error: file is too large"]
   assert_eq(oracle_report(source), expected)
 }
 
 ///|
-test "oracle: images: a damaged PNG: a header that claims more rows than the data has" {
+async test "oracle: images: a damaged PNG: a header that claims more rows than the data has" {
   let source = "#image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 1, 0, 0, 8, 2, 0, 0, 0, 95, 237, 106, 51, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))\n"
   let expected = [
     "main.typ:1:1: error: failed to decode image (Format error decoding Png: IDAT or fDAT chunk does not have enough data for image.)",
@@ -530,7 +530,7 @@ test "oracle: images: a damaged PNG: a header that claims more rows than the dat
 }
 
 ///|
-test "oracle: images: a damaged PNG: a bit depth that the colour type does not have" {
+async test "oracle: images: a damaged PNG: a bit depth that the colour type does not have" {
   let source = "#image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 4, 2, 0, 0, 0, 85, 97, 133, 55, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))\n"
   let expected = [
     "main.typ:1:1: error: failed to decode image (Format error decoding Png: Invalid color/depth combination in header: Rgb/Four)",
@@ -539,7 +539,7 @@ test "oracle: images: a damaged PNG: a bit depth that the colour type does not h
 }
 
 ///|
-test "oracle: images: a damaged PNG: an unknown critical chunk" {
+async test "oracle: images: a damaged PNG: an unknown critical chunk" {
   let source = "#image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 0, 65, 66, 67, 68, 219, 23, 32, 165, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))\n"
   let expected = [
     "main.typ:1:1: error: failed to decode image (Format error decoding Png: Unrecognized critical chunk: ChunkType { type: ABCD, critical: true, private: false, reserved: false, safecopy: false })",
@@ -548,14 +548,14 @@ test "oracle: images: a damaged PNG: an unknown critical chunk" {
 }
 
 ///|
-test "oracle: images: damage that the PNG decoder accepts" {
+async test "oracle: images: damage that the PNG decoder accepts" {
   let source = "// the file\n#context metadata(repr(measure(image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))).width))\n// an ancillary chunk with a wrong CRC\n#context metadata(repr(measure(image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 4, 103, 65, 77, 65, 0, 1, 134, 160, 49, 232, 150, 94, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))).width))\n// a wrong Adler-32\n#context metadata(repr(measure(image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 190, 22, 111, 206, 27, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130)))).width))\n// eight bytes instead of the last chunk\n#context metadata(repr(measure(image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 0, 0, 0, 0)))).width))\n// bytes after the last chunk\n#context metadata(repr(measure(image(bytes((137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 144, 145, 104, 54, 0, 0, 0, 52, 73, 68, 65, 84, 120, 218, 99, 248, 79, 34, 96, 0, 226, 85, 198, 229, 64, 4, 225, 159, 217, 237, 2, 68, 16, 54, 86, 113, 178, 52, 144, 236, 36, 146, 53, 16, 116, 6, 178, 56, 89, 26, 104, 239, 135, 209, 120, 160, 122, 60, 0, 0, 211, 217, 161, 191, 97, 104, 254, 141, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130, 109, 111, 114, 101)))).width))\n"
   let expected = ["--", "16pt", "16pt", "16pt", "16pt", "16pt"]
   assert_eq(oracle_report(source), expected)
 }
 
 ///|
-test "oracle: sharing: state" {
+async test "oracle: sharing: state" {
   let source =
     #|#metadata("== state: initial array through get")
     #|#[
@@ -1895,7 +1895,7 @@ test "oracle: sharing: state" {
 }
 
 ///|
-test "oracle: sharing: counters" {
+async test "oracle: sharing: counters" {
   let source = "#metadata(\"== counter: custom counter through get\")\n#[\n#let c = counter(\"c-get\")\n#c.update((1, 2))\n#context {\n  let _ = (array.pop)(c.get())\n  let _ = (array.push)(c.get(), 0)\n  metadata(repr((c.get(),)))\n}\n#context {\n  { let pv = (); pv.push(c.get()); let _ = pv.at(0).pop() }\n  { let pv = (); pv.push(c.get()); pv.at(0).push(0) }\n  metadata(repr((c.get(),)))\n}\n#let get() = c.get()\n#context {\n  let _ = (array.pop)(get())\n  let _ = (array.push)(get(), 0)\n  metadata(repr((get(),)))\n}\n#context metadata(repr((c.get(),)))\n]\n#metadata(\"== counter: custom counter through at\")\n#[\n#let c = counter(\"c-at\")\n#c.update((1, 2))\n#context {\n  let _ = (array.pop)(c.at(here()))\n  let _ = (array.push)(c.at(here()), 0)\n  metadata(repr((c.at(here()),)))\n}\n#context {\n  { let pv = (); pv.push(c.at(here())); let _ = pv.at(0).pop() }\n  { let pv = (); pv.push(c.at(here())); pv.at(0).push(0) }\n  metadata(repr((c.at(here()),)))\n}\n#let get() = c.at(here())\n#context {\n  let _ = (array.pop)(get())\n  let _ = (array.push)(get(), 0)\n  metadata(repr((get(),)))\n}\n#context metadata(repr((c.at(here()),)))\n]\n#metadata(\"== counter: custom counter through final\")\n#[\n#let c = counter(\"c-final\")\n#c.update((1, 2))\n#context {\n  let _ = (array.pop)(c.final())\n  let _ = (array.push)(c.final(), 0)\n  metadata(repr((c.final(),)))\n}\n#context {\n  { let pv = (); pv.push(c.final()); let _ = pv.at(0).pop() }\n  { let pv = (); pv.push(c.final()); pv.at(0).push(0) }\n  metadata(repr((c.final(),)))\n}\n#let get() = c.final()\n#context {\n  let _ = (array.pop)(get())\n  let _ = (array.push)(get(), 0)\n  metadata(repr((get(),)))\n}\n#context metadata(repr((c.final(),)))\n]\n#metadata(\"== counter: headings and pages\")\n#[\n#set heading(numbering: \"1.1\")\n= A\n== B\n#context {\n  let _ = (array.pop)(counter(heading).get())\n  let _ = (array.push)(counter(heading).get(), 0)\n  metadata(repr((counter(heading).get(), counter(heading).final(), counter(page).get(), counter(page).final(),)))\n}\n#context {\n  { let pv = (); pv.push(counter(heading).get()); let _ = pv.at(0).pop() }\n  { let pv = (); pv.push(counter(heading).get()); pv.at(0).push(0) }\n  metadata(repr((counter(heading).get(), counter(heading).final(), counter(page).get(), counter(page).final(),)))\n}\n#let get() = counter(heading).get()\n#context {\n  let _ = (array.pop)(get())\n  let _ = (array.push)(get(), 0)\n  metadata(repr((get(), counter(heading).final(), counter(page).get(), counter(page).final(),)))\n}\n#context metadata(repr((counter(heading).get(), counter(heading).final(), counter(page).get(), counter(page).final(),)))\n]\n#metadata(\"== counter: the page counter\")\n#[\n#context {\n  let _ = (array.pop)(counter(page).get())\n  let _ = (array.push)(counter(page).get(), 0)\n  metadata(repr((counter(page).get(),)))\n}\n#context {\n  { let pv = (); pv.push(counter(page).get()); let _ = pv.at(0).pop() }\n  { let pv = (); pv.push(counter(page).get()); pv.at(0).push(0) }\n  metadata(repr((counter(page).get(),)))\n}\n#let get() = counter(page).get()\n#context {\n  let _ = (array.pop)(get())\n  let _ = (array.push)(get(), 0)\n  metadata(repr((get(),)))\n}\n#context metadata(repr((counter(page).get(),)))\n]\n"
   let expected = [
     "== counter: custom counter through get", "((1, 2),)", "((1, 2),)", "((1, 2),)",
@@ -1909,7 +1909,7 @@ test "oracle: sharing: counters" {
 }
 
 ///|
-test "oracle: sharing: element fields" {
+async test "oracle: sharing: element fields" {
   let source =
     #|#metadata("== element: children of a sequence")
     #|#[
@@ -2955,7 +2955,7 @@ test "oracle: sharing: element fields" {
 }
 
 ///|
-test "oracle: sharing: styles through contextual field access" {
+async test "oracle: sharing: styles through contextual field access" {
   let source =
     #|#metadata("== style: document.author and keywords")
     #|#set document(author: ("a", "b"), keywords: ("k", "l"))
@@ -3789,7 +3789,7 @@ test "oracle: sharing: styles through contextual field access" {
 }
 
 ///|
-test "oracle: sharing: functions" {
+async test "oracle: sharing: functions" {
   let source =
     #|#metadata("== function: the default of a named parameter")
     #|#[
@@ -4752,7 +4752,7 @@ test "oracle: sharing: functions" {
 }
 
 ///|
-test "oracle: sharing: modules" {
+async test "oracle: sharing: modules" {
   let source =
     #|#metadata("== module: a variable of an imported file")
     #|#[
@@ -5243,7 +5243,7 @@ test "oracle: sharing: modules" {
 }
 
 ///|
-test "oracle: sharing: arguments" {
+async test "oracle: sharing: arguments" {
   let source =
     #|#metadata("== arguments: positional values")
     #|#[
@@ -5889,7 +5889,7 @@ test "oracle: sharing: arguments" {
 }
 
 ///|
-test "oracle: sharing: loaded and computed data" {
+async test "oracle: sharing: loaded and computed data" {
   let source =
     #|#metadata("== data: json")
     #|#[
@@ -6360,7 +6360,7 @@ test "oracle: sharing: loaded and computed data" {
 }
 
 ///|
-test "oracle: sharing: methods that return parts of their receiver" {
+async test "oracle: sharing: methods that return parts of their receiver" {
   let source =
     #|#metadata("== accessor: array.first")
     #|#[
@@ -8571,7 +8571,7 @@ test "oracle: sharing: methods that return parts of their receiver" {
 }
 
 ///|
-test "oracle: sharing: memoized calls and layouts" {
+async test "oracle: sharing: memoized calls and layouts" {
   let source =
     #|#metadata("== memo: the result of a closure that reads a state")
     #|#[

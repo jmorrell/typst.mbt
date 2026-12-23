@@ -9,7 +9,7 @@
 ///|
 /// What Typst source is typeset as on a page of 200pt by 300pt with 10pt
 /// margins and 10pt text: the errors, the warnings and the marks.
-fn typeset(source : String) -> String {
+async fn typeset(source : String) -> String noraise {
   let report = compile([
     @doc.Markup(
       "#set page(width: 200pt, height: 300pt, margin: 10pt)\n#set text(size: 10pt)\n" +
@@ -25,7 +25,7 @@ fn typeset(source : String) -> String {
 }
 
 ///|
-test "engine: `par[..]` cannot hold a block" {
+async test "engine: `par[..]` cannot hold a block" {
   // A displayed formula (or any block) in the body of `par` is dropped,
   // with a warning. (Upstream `typst-layout/src/inline/collect.rs`: what
   // is not inline content is reported and skipped.)
@@ -49,7 +49,7 @@ test "engine: `par[..]` cannot hold a block" {
 }
 
 ///|
-test "engine: a block ends the paragraph, and the text after it is a paragraph that follows a block" {
+async test "engine: a block ends the paragraph, and the text after it is a paragraph that follows a block" {
   // Upstream `typst-realize`: a block interrupts the paragraph grouping;
   // `typst-layout/src/flow/collect.rs`: the paragraph after a block is in
   // the situation `Other`, the one after a paragraph `Consecutive`, and
@@ -101,7 +101,7 @@ test "engine: a block ends the paragraph, and the text after it is a paragraph t
 }
 
 ///|
-test "engine: paragraph breaks collapse, and one at the edge of a container is nothing" {
+async test "engine: paragraph breaks collapse, and one at the edge of a container is nothing" {
   let reference = typeset("One.\n\nTwo.\n\nThree.")
   assert_eq(
     typeset(
@@ -109,7 +109,7 @@ test "engine: paragraph breaks collapse, and one at the edge of a container is n
     ),
     reference,
   )
-  let framed = (body : String) => {
+  let framed = async fn(body : String) {
     typeset("#block(stroke: 1pt, inset: 3pt)[\{body}]After.")
   }
   assert_eq(framed("#parbreak()In.#parbreak()"), framed("#par[In.]"))
@@ -119,7 +119,7 @@ test "engine: paragraph breaks collapse, and one at the edge of a container is n
 }
 
 ///|
-test "engine: text between paragraph breaks is drawn like `par[..]`, in every container" {
+async test "engine: text between paragraph breaks is drawn like `par[..]`, in every container" {
   // (Compared: the text runs and shapes of the pages with their positions
   // to a tenth of a point, and that there is no error or warning.)
   let long = "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen."
@@ -167,7 +167,7 @@ test "engine: text between paragraph breaks is drawn like `par[..]`, in every co
   }
   assert_eq(compared, 85)
   // Both are `par` elements for a query (three with the two around).
-  let count = (paragraph : String) => {
+  let count = async fn(paragraph : String) {
     typeset("Before.\n\n\{paragraph}\n\nAfter. #context query(par).len()")
   }
   assert_eq(count("#par[\{long}]"), count("#[#parbreak()\{long}#parbreak()]"))
@@ -183,7 +183,7 @@ test "engine: text between paragraph breaks is drawn like `par[..]`, in every co
 }
 
 ///|
-test "engine: where text between paragraph breaks is not `par[..]`" {
+async test "engine: where text between paragraph breaks is not `par[..]`" {
   // 1. Options that are set reach the paragraphs inside the text (the
   // entry of a footnote, a box with paragraphs); the arguments of
   // `par(..)` are for that paragraph only.
@@ -292,7 +292,7 @@ test "engine: where text between paragraph breaks is not `par[..]`" {
 }
 
 ///|
-test "para: what it lowers to" {
+async test "para: what it lowers to" {
   // The pieces of the prose between two paragraph breaks.
   inspect(
     lowered([@doc.Para("say \"hi\" \{@doc.Emph("now")}")]),
@@ -365,7 +365,7 @@ test "para: what it lowers to" {
 
 ///|
 /// The marks of a document on the small page.
-fn marks_of(children : Array[&@doc.IntoContent]) -> String raise {
+async fn marks_of(children : Array[&@doc.IntoContent]) -> String {
   let report = compile([..small_page(), ..children])
   let errors = error_messages(report)
   let warnings = warning_messages(report)
@@ -376,7 +376,7 @@ fn marks_of(children : Array[&@doc.IntoContent]) -> String raise {
 }
 
 ///|
-test "para: for text without blocks, the frames of Par(Prose(..))" {
+async test "para: for text without blocks, the frames of Par(Prose(..))" {
   let text = () => {
     "It's \"\{3}\" \{@doc.Emph("fine")} words, and enough of them to need a second line of the paragraph."
   }
@@ -412,7 +412,7 @@ test "para: for text without blocks, the frames of Par(Prose(..))" {
 }
 
 ///|
-test "para: two of them are two paragraphs" {
+async test "para: two of them are two paragraphs" {
   let report = compile(
     [..small_page(), @doc.Para("One ends here."), @doc.Para("Two starts here.")],
   )
@@ -432,7 +432,7 @@ test "para: two of them are two paragraphs" {
 }
 
 ///|
-test "para: a list after it, an empty one, one inside a paragraph" {
+async test "para: a list after it, an empty one, one inside a paragraph" {
   // A tight list after a `Para` is set off like after a blank line; one
   // that belongs to the paragraph is interpolated, and attaches.
   inspect(
@@ -494,7 +494,7 @@ test "para: a list after it, an empty one, one inside a paragraph" {
 }
 
 ///|
-test "para: a blank line in the text is a paragraph break" {
+async test "para: a blank line in the text is a paragraph break" {
   // The text of a `Prose` has a paragraph break at a blank line. Between
   // the two breaks of a `Para` it is one more: two paragraphs, with the
   // options of the call, and no warning. (In `Par(Prose(..))` the `par`
@@ -538,7 +538,7 @@ test "para: a blank line in the text is a paragraph break" {
 ///|
 /// The text runs of a document with a first-line indent of 10pt (`all`:
 /// for every paragraph), as `x text`.
-fn indents(all : Bool, children : Array[&@doc.IntoContent]) -> String raise {
+async fn indents(all : Bool, children : Array[&@doc.IntoContent]) -> String {
   let report = compile(
     [
       ..small_page(),
@@ -563,7 +563,7 @@ fn indents(all : Bool, children : Array[&@doc.IntoContent]) -> String raise {
 }
 
 ///|
-test "para: a displayed formula inside is kept, and the text after it is not indented" {
+async test "para: a displayed formula inside is kept, and the text after it is not indented" {
   let paragraphs = () => {
     let out : Array[&@doc.IntoContent] = [
       @doc.Para("Zero."),
@@ -694,7 +694,7 @@ test "para: a displayed formula inside is kept, and the text after it is not ind
 }
 
 ///|
-test "para: one call site, whose first argument is the text" {
+async test "para: one call site, whose first argument is the text" {
   let line = line_here() + 1
   let para = compile([@doc.Para("alpha \"\{@doc.Emph("beta")}\" gamma")])
   let nested = compile([
@@ -747,7 +747,7 @@ test "para: one call site, whose first argument is the text" {
 }
 
 ///|
-test "para: every piece of the text has a span of its own, like the pieces of a Prose" {
+async test "para: every piece of the text has a span of its own, like the pieces of a Prose" {
   let text = () => "row \"row\" row\n\nrow \{@doc.Emph("row")} row"
   let para = @doc.Document([@doc.Para(text())])
     .lower(@doc.DocWorld::in_memory())
@@ -794,7 +794,7 @@ test "para: every piece of the text has a span of its own, like the pieces of a 
 }
 
 ///|
-test "para: under a key" {
+async test "para: under a key" {
   let row = (key : String) => @doc.Keyed(key, @doc.Para("keyed words"))
   let report = compile([row("a"), row("b")])
   // (The space between the words has no origin, as in a `Prose`.)
@@ -804,7 +804,7 @@ test "para: under a key" {
 }
 
 ///|
-test "para: misuse is reported at the Para call" {
+async test "para: misuse is reported at the Para call" {
   // A rule cannot be interpolated; a reserved character; a description
   // that another text took.
   let line = line_here() + 2
@@ -865,7 +865,7 @@ test "para: misuse is reported at the Para call" {
 }
 
 ///|
-test "para: the review text, feedback and positions of Par(Prose(..))" {
+async test "para: the review text, feedback and positions of Par(Prose(..))" {
   let para_line = line_here() + 2
   let para = compile_on_page([
     @doc.Para("One two \{@doc.Emph("three")} four, \"five\"."),

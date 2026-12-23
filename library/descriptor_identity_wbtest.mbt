@@ -70,7 +70,7 @@ test "descriptors: elements and types with the same texts are two values" {
 /// Mutation check 22 of `docs/incremental-design.md`, section 9.1: with the
 /// texts as the fingerprint, the second call below is answered with the
 /// result of the first, the other function.
-test "descriptors: a memoized call is not answered for a twin of what it captured" {
+async test "descriptors: a memoized call is not answered for a twin of what it captured" {
   memo_test_begin()
   defer memo_test_end()
   let (a, b) = descriptor_test_twins()

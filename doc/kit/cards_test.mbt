@@ -140,10 +140,10 @@ fn page(
 
 ///|
 /// Compile `children` after `setup` (the page of the tests by default).
-fn compile(
+async fn compile(
   children : Array[&IntoContent],
   setup~ : Array[&IntoContent] = page(),
-) -> @doc.CompileReport[@layout.PagedDocument] {
+) -> @doc.CompileReport[@layout.PagedDocument] noraise {
   Document([..setup, ..children]).compile_paged(@doc.DocWorld::in_memory())
 }
 
@@ -206,7 +206,7 @@ fn pages(report : @doc.CompileReport[@layout.PagedDocument]) -> Int32 raise {
 
 ///|
 /// The lowered content of a document, as Typst prints it.
-fn lowered(children : Array[&IntoContent]) -> String raise {
+async fn lowered(children : Array[&IntoContent]) -> String {
   Document(children).lower(@doc.DocWorld::in_memory()).unwrap().repr()
 }
 
@@ -319,7 +319,7 @@ fn items(texts : Array[String]) -> Array[&IntoContent] {
 }
 
 ///|
-test "cards: without a radius it is a grid whose cells draw the cards" {
+async test "cards: without a radius it is a grid whose cells draw the cards" {
   // The expansion: the items in cells that carry the fill, the stroke and
   // the inset; one `1fr` column per item unless `columns` says otherwise.
   assert_eq(
@@ -378,7 +378,7 @@ test "cards: without a radius it is a grid whose cells draw the cards" {
 }
 
 ///|
-test "cards: the cards of a row are equally high, in both forms" {
+async test "cards: the cards of a row are equally high, in both forms" {
   let cells = compile([
     "Before.",
     @kit.Cards(items(uneven), gutter=[Pt(6)], fill=Luma(230), inset~),
@@ -453,12 +453,12 @@ test "cards: the cards of a row are equally high, in both forms" {
 }
 
 ///|
-test "cards: several rows, a last row that is not full, and other tracks" {
+async test "cards: several rows, a last row that is not full, and other tracks" {
   let five = ["1", "2 two two two two two", "3", "4", "5 five five five five"]
   // (On a page that holds every row: where rows meet the end of a page the
   // two forms differ, see below.)
   let setup = page(height=Pt(400))
-  let both = (columns : Array[Sizing]) => {
+  let both = async fn(columns : Array[Sizing]) {
     let cells = compile(setup~, [
       @kit.Cards(
         items(five),
@@ -521,11 +521,11 @@ test "cards: several rows, a last row that is not full, and other tracks" {
 }
 
 ///|
-test "cards: inside containers the measured rows are the rows of the grid" {
+async test "cards: inside containers the measured rows are the rows of the grid" {
   // The width that the rows are measured at is the width that the grid
   // is laid out in: a block with an inset, a grid cell, a column, a pad.
   let setup = page(height=Pt(400))
-  let inside = (wrap : (&IntoContent) -> &IntoContent) => {
+  let inside = async fn(wrap : (&IntoContent) -> &IntoContent) {
     let cells = compile(setup~, [
       wrap(@kit.Cards(items(uneven), gutter=[Pt(4)], fill=Luma(230), inset~)),
     ])
@@ -578,7 +578,7 @@ test "cards: inside containers the measured rows are the rows of the grid" {
 }
 
 ///|
-test "cards: at the end of a page" {
+async test "cards: at the end of a page" {
   let six = [
     "1",
     "2 two two two two two two two",
@@ -637,7 +637,7 @@ test "cards: at the end of a page" {
 }
 
 ///|
-test "cards: a row that is higher than the page" {
+async test "cards: a row that is higher than the page" {
   let long = "word ".repeat(60)
   // The engine's fact: an unbreakable block that no page holds leaves the
   // page (finding S2), without a diagnostic.
@@ -681,11 +681,11 @@ test "cards: a row that is higher than the page" {
 }
 
 ///|
-test "cards: in a region without a width" {
+async test "cards: in a region without a width" {
   // A page as wide as its content. Tracks of a fixed width: both forms
   // are the same cards.
   let wide = page(width=Auto)
-  let both = (columns : Array[Sizing]) => {
+  let both = async fn(columns : Array[Sizing]) {
     let cells = compile(
       [@kit.Cards(items(uneven), columns~, fill=Luma(230), inset~)],
       setup=wide,
@@ -729,7 +729,7 @@ test "cards: in a region without a width" {
 }
 
 ///|
-test "cards: with a radius it is a callback, and cannot be built inside one" {
+async test "cards: with a radius it is a callback, and cannot be built inside one" {
   // Built inside a callback: the error of `Layout`, at the call.
   let line = line_here() + 1
   let inside = compile([Context(_ => @kit.Cards(["a", "b"], radius=round))])
@@ -757,7 +757,7 @@ test "cards: with a radius it is a callback, and cannot be built inside one" {
 }
 
 ///|
-test "cards: with a radius a column cannot be auto" {
+async test "cards: with a radius a column cannot be auto" {
   let line = line_here() + 2
   let auto = compile([
     @kit.Cards(["a", "b"], columns=[Auto, Fr(1)], radius=round),
@@ -805,7 +805,7 @@ test "cards: with a radius a column cannot be auto" {
 }
 
 ///|
-test "cards: rules of the document for grids, and the caller's arrays" {
+async test "cards: rules of the document for grids, and the caller's arrays" {
   let two = ["One.", "Two has more words than fit one line of a card."]
   let build = (radius : Corners[@doc.Length]?) => {
     @kit.Cards(
@@ -826,10 +826,10 @@ test "cards: rules of the document for grids, and the caller's arrays" {
     }
   })
   let setup = page(height=Pt(400))
-  let ruled = (radius : Corners[@doc.Length]?) => {
+  let ruled = async fn(radius : Corners[@doc.Length]?) {
     compile(setup~, [Seq([@doc.SetGrid(inset=by_row), build(radius)])])
   }
-  let plain = (radius : Corners[@doc.Length]?) => {
+  let plain = async fn(radius : Corners[@doc.Length]?) {
     compile(setup~, [build(radius)])
   }
   inspect(errors(ruled(None)) + errors(ruled(Some(round))), content="")
@@ -863,7 +863,7 @@ test "cards: rules of the document for grids, and the caller's arrays" {
 }
 
 ///|
-test "cards: provenance, in both forms" {
+async test "cards: provenance, in both forms" {
   let own = Emph("stressed")
   let line = line_here() + 2
   let cells = compile([

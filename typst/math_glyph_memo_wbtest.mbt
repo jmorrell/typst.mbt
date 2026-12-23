@@ -78,7 +78,7 @@ fn math_world(
 
 ///|
 /// The hashes of the pages of the world's document.
-fn math_page_hashes(world : MathWorld) -> Array[@library.U128] raise {
+async fn math_page_hashes(world : MathWorld) -> Array[@library.U128] {
   let warned : @library.Warned[
     Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
   ] = compile(world)
@@ -88,7 +88,7 @@ fn math_page_hashes(world : MathWorld) -> Array[@library.U128] raise {
 
 ///|
 /// The glyph plans that `f` found in the store and that it computed.
-fn math_glyph_delta(f : () -> Unit raise) -> (Int32, Int32) raise {
+async fn math_glyph_delta(f : async () -> Unit) -> (Int32, Int32) {
   let before = @layout.math_glyph_memo_stats()
   f()
   let after = @layout.math_glyph_memo_stats()
@@ -97,14 +97,14 @@ fn math_glyph_delta(f : () -> Unit raise) -> (Int32, Int32) raise {
 
 ///|
 /// The page hashes of a compilation without memoization.
-fn math_reference(world : MathWorld) -> Array[@library.U128] raise {
+async fn math_reference(world : MathWorld) -> Array[@library.U128] {
   @library.set_layout_memo_enabled(false)
   defer @library.set_layout_memo_enabled(true)
   math_page_hashes(world)
 }
 
 ///|
-test "math glyphs: planned once per styles and arguments, found elsewhere" {
+async test "math glyphs: planned once per styles and arguments, found elsewhere" {
   @library.evict(0)
   // Twelve `x`, eleven `+` and two stretched parentheses in one size, and
   // the same in a script size: a handful of plans.
@@ -126,7 +126,7 @@ test "math glyphs: planned once per styles and arguments, found elsewhere" {
 }
 
 ///|
-test "math glyphs: an entry is not found with other fonts" {
+async test "math glyphs: an entry is not found with other fonts" {
   @library.evict(0)
   let text = "$x + y = z$"
   let world = math_world(text)

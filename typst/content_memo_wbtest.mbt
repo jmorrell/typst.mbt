@@ -79,7 +79,7 @@ fn files_world(
 
 ///|
 /// The metadata strings of the world's document, or its errors.
-fn files_strings(world : FilesWorld) -> Array[String] {
+async fn files_strings(world : FilesWorld) -> Array[String] noraise {
   let warned : @library.Warned[
     Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
   ] = compile(world)
@@ -144,7 +144,7 @@ let files_raw_prelude : String =
   #|
 
 ///|
-test "raw: a theme and a syntax that change behind their paths" {
+async test "raw: a theme and a syntax that change behind their paths" {
   let reports = oracle_memo_on_off(() => {
     let world = files_world(
       [
@@ -200,7 +200,7 @@ test "raw: a theme and a syntax that change behind their paths" {
 }
 
 ///|
-test "raw: the same relative path in two directories" {
+async test "raw: the same relative path in two directories" {
   // The field says `theme.tmTheme` in both files: what was loaded is part
   // of the element and of the styles.
   let part =
@@ -260,7 +260,7 @@ test "raw: the same relative path in two directories" {
 }
 
 ///|
-test "raw: blocks that differ in one argument of highlighting" {
+async test "raw: blocks that differ in one argument of highlighting" {
   let theme = "bytes(\"" +
     @utf8.decode(files_theme("#ff0000")).replace_all(old="\"", new="\\\"") +
     "\")"
@@ -353,7 +353,7 @@ test "raw: blocks that differ in one argument of highlighting" {
 }
 
 ///|
-test "images: a file that changes behind its path, and a broken one" {
+async test "images: a file that changes behind its path, and a broken one" {
   let png = (seed : Int32) => {
     let pixels = Bytes::makei(4 * 3 * 3, i => ((seed + i) * 7).to_byte())
     @codecs.encode_png(pixels[:], 4, 3, Rgb)

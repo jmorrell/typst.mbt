@@ -3,7 +3,7 @@
 // estimates.
 
 ///|
-test "the report compiles in both versions, without warnings" {
+async test "the report compiles in both versions, without warnings" {
   let world = @doc.DocWorld::in_memory()
   for version in versions() {
     let compiled : @doc.CompileReport[@layout.PagedDocument] = (version.1)().compile_paged(
@@ -20,9 +20,9 @@ test "the report compiles in both versions, without warnings" {
 }
 
 ///|
-test "the hand-written helpers and the kit's elements are the same pages" {
+async test "the hand-written helpers and the kit's elements are the same pages" {
   let world = @doc.DocWorld::in_memory()
-  let svg = (build : () -> Document) => {
+  let svg = async fn(build : () -> Document) {
     build().compile_paged(world).svg_pages().unwrap()
   }
   // The cards, the chips and the table: the first two pages.
@@ -34,7 +34,7 @@ test "the hand-written helpers and the kit's elements are the same pages" {
   }
   // And the PDF, byte for byte, of the two versions with the same figures
   // (the third page is compared below).
-  let pdf = (document : Document) => {
+  let pdf = async fn(document : Document) {
     document.compile_paged(world).pdf().unwrap()
   }
   let by_hand = report(
@@ -154,7 +154,7 @@ fn on_page(
 /// The height of the capitals of the report's text at `size`: the height
 /// of a line of text, which is from the top of its capitals to its
 /// baseline.
-fn capitals(size : Double) -> Double raise {
+async fn capitals(size : Double) -> Double {
   let height : Ref[Double] = { val: 0.0, }
   let document = Document([
     Context(cx => {
@@ -167,9 +167,9 @@ fn capitals(size : Double) -> Double raise {
 }
 
 ///|
-test "the figures: the same shapes and the same text, the labels of the chart on another baseline" {
+async test "the figures: the same shapes and the same text, the labels of the chart on another baseline" {
   let world = @doc.DocWorld::in_memory()
-  let third = (build : () -> Document) => {
+  let third = async fn(build : () -> Document) {
     let compiled : @doc.CompileReport[@layout.PagedDocument] = build().compile_paged(
       world,
     )
@@ -232,11 +232,11 @@ test "the figures: the same shapes and the same text, the labels of the chart on
 }
 
 ///|
-test "the figures: the labels are where the kit's anchors say, and not where the estimate puts them" {
+async test "the figures: the labels are where the kit's anchors say, and not where the estimate puts them" {
   let world = @doc.DocWorld::in_memory()
   // The canvas of the chart on the third page: its top is where the grid
   // starts, and the middle of a bar is that of its rectangle.
-  let offsets = (build : () -> Document) => {
+  let offsets = async fn(build : () -> Document) {
     let compiled : @doc.CompileReport[@layout.PagedDocument] = build().compile_paged(
       world,
     )
@@ -328,11 +328,11 @@ fn drawn(
 }
 
 ///|
-test "where the table continues on the next page, the two differ by one rule" {
+async test "where the table continues on the next page, the two differ by one rule" {
   // The table of the beds alone, on a page that holds its header and seven
   // of its ten rows.
   let world = @doc.DocWorld::in_memory()
-  let on_short_page = (table : &IntoContent) => {
+  let on_short_page = async fn(table : &IntoContent) {
     let document = Document([
       SetPage(width=Pt(420), height=Pt(190), margin=Sides(all=Pt(18))),
       SetText(size=Pt(10), fill=ink),

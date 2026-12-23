@@ -314,7 +314,7 @@ let test_library_cell : Ref[@library.Library?] = Ref(None)
 
 ///|
 /// The library with test-only definitions.
-fn test_library() -> @library.Library {
+async fn test_library() -> @library.Library noraise {
   match test_library_cell.val {
     Some(lib) => lib
     None => {
@@ -360,7 +360,7 @@ fn define_test_styles(lib : @library.Library) -> Unit {
 /// evaluated from equivalent code so that the test world does not depend on
 /// the internals of the color port. Colors that cannot be evaluated yet are
 /// left undefined.
-fn define_test_colors(lib : @library.Library) -> Unit {
+async fn define_test_colors(lib : @library.Library) -> Unit noraise {
   let world : TestWorld = { main: @syntax.Source::detached(""), library: lib, }
   let engine : @library.Engine = {
     world: @library.TrackedWorld::new(world),
@@ -370,7 +370,7 @@ fn define_test_colors(lib : @library.Library) -> Unit {
     sink: @library.Sink::new(),
     route: @library.Route::root(),
   }
-  let color = (code : String) => {
+  async fn color(code : String) -> @library.Value? noraise {
     let value = @eval.eval_string(
       engine,
       @library.Context::none(),
@@ -466,35 +466,39 @@ fn define_test_globals(scope : @library.Scope) -> Unit {
   |> ignore
   // Generates `count` lines of text based on the numbering.
   scope.define_func(
-    @library.native_func("lines", (engine, context, args) => {
-      let count : @library.U64 = args.expect("count")
-      let numbering : @library.Numbering = match args.eat() {
-        Some(numbering) => numbering
-        None =>
-          Pattern(
-            @library.NumberingPattern::from_str("A") catch {
-              _ => abort("valid pattern")
-            },
-          )
-      }
-      args.take().finish()
-      let span = args.span
-      // `(1..=count).map(..).collect::<Array>().join(Some("\n"), None, None)`
-      let values = []
-      for n in 1L..<=count.get() {
-        values.push(numbering.apply(engine, context, span, [n]))
-      }
-      @library.at(span, () => {
-        let mut result : @library.Value = None
-        for i, value in values {
-          if i > 0 {
-            result = @library.join(result, Str("\n"))
-          }
-          result = @library.join(result, value)
+    @library.NativeFuncData::from_call(
+      name="lines",
+      title="lines",
+      Async((engine, context, args) => {
+        let count : @library.U64 = args.expect("count")
+        let numbering : @library.Numbering = match args.eat() {
+          Some(numbering) => numbering
+          None =>
+            Pattern(
+              @library.NumberingPattern::from_str("A") catch {
+                _ => abort("valid pattern")
+              },
+            )
         }
-        result
-      })
-    }),
+        args.take().finish()
+        let span = args.span
+        // `(1..=count).map(..).collect::<Array>().join(Some("\n"), None, None)`
+        let values = []
+        for n in 1L..<=count.get() {
+          values.push(numbering.apply(engine, context, span, [n]))
+        }
+        @library.at(span, () => {
+          let mut result : @library.Value = None
+          for i, value in values {
+            if i > 0 {
+              result = @library.join(result, Str("\n"))
+            }
+            result = @library.join(result, value)
+          }
+          result
+        })
+      }),
+    ),
   )
   |> ignore
   scope.define_func(
@@ -527,7 +531,7 @@ fn define_test_globals(scope : @library.Scope) -> Unit {
 
 ///|
 /// Evaluate a test case in the oracle's report format.
-fn eval_report(rel : String, tc : TestCase) -> String {
+async fn eval_report(rel : String, tc : TestCase) -> String noraise {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let id = source.id()
   let library = test_library()
@@ -584,23 +588,23 @@ fn parse_features(attrs : String) -> @library.Features? {
 }
 
 ///|
-fn write_source_diag(
+async fn write_source_diag(
   out : StringBuilder,
   world : TestWorld,
   main : @syntax.FileId,
   diag : @library.SourceDiagnostic,
-) -> Unit {
+) -> Unit noraise {
   write_world_diag(out, world as &@library.World, main, diag)
 }
 
 ///|
 /// [write_source_diag] in any world.
-fn write_world_diag(
+async fn write_world_diag(
   out : StringBuilder,
   world : &@library.World,
   main : @syntax.FileId,
   diag : @library.SourceDiagnostic,
-) -> Unit {
+) -> Unit noraise {
   let severity = match diag.severity {
     Error => "error"
     Warning => "warning"
@@ -616,11 +620,11 @@ fn write_world_diag(
 }
 
 ///|
-fn locate(
+async fn locate(
   world : &@library.World,
   main : @syntax.FileId,
   span : @syntax.DiagSpan,
-) -> String {
+) -> String noraise {
   let (id, start, end) = match span.get() {
     Detached => return "-"
     Number(id~, num~, sub_range~) => {
@@ -650,7 +654,7 @@ fn locate(
 ///|
 /// Compile a test case to HTML in the oracle's report format (see
 /// `oracle/src/html.rs`).
-fn html_report(rel : String, tc : TestCase) -> String {
+async fn html_report(rel : String, tc : TestCase) -> String noraise {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let main_id = source.id()
   let library = test_library()

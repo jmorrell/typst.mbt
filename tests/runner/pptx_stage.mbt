@@ -22,7 +22,7 @@
 // A case passes with `ok`; otherwise the report lists what is wrong.
 
 ///|
-fn pptx_report(rel : String, tc : TestCase) -> String {
+async fn pptx_report(rel : String, tc : TestCase) -> String noraise {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let library = test_library()
   let library = match parse_features(tc.attrs) {
@@ -42,7 +42,7 @@ fn pptx_report(rel : String, tc : TestCase) -> String {
 
 ///|
 /// What is wrong with the export of a document, or `ok`.
-fn pptx_check(document : @layout.PagedDocument) -> String {
+async fn pptx_check(document : @layout.PagedDocument) -> String noraise {
   let exported = @pptx.pptx(document, @pptx.PptxOptions::default())
   let issues = []
   for warning in exported.warnings {

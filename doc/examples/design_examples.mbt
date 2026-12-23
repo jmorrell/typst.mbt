@@ -327,7 +327,7 @@ pub fn report() -> Document {
 ///|
 /// Section 14.2: compile and export; the report carries diagnostics and
 /// origins on success and on failure.
-pub fn export_pdf(world : @doc.DocWorld) -> Bytes raise @doc.DocError {
+pub async fn export_pdf(world : @doc.DocWorld) -> Bytes raise @doc.DocError {
   let compiled = report().compile_paged(world)
   compiled.pdf().unwrap()
 }

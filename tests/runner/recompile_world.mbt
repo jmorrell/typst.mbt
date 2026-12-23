@@ -146,7 +146,10 @@ let recompile_inputs : ReadOnlyArray[ReadOnlyArray[(String, String)]] = [
 
 ///|
 /// A new library object of a flavor with one of the [recompile_inputs].
-fn Flavor::library(self : Flavor, inputs : Int32) -> @library.Library {
+async fn Flavor::library(
+  self : Flavor,
+  inputs : Int32,
+) -> @library.Library noraise {
   let dict = @library.Dict::new()
   for pair in recompile_inputs[inputs][:] {
     dict.insert(pair.0, Str(pair.1))
@@ -258,11 +261,11 @@ priv struct RecompileWorld {
 ///|
 /// A fresh world of `files` (which it keeps: edit them, then
 /// [RecompileWorld::reset]).
-fn RecompileWorld::new(
+async fn RecompileWorld::new(
   flavor : Flavor,
   files : FileSet,
   variant : Variant,
-) -> RecompileWorld {
+) -> RecompileWorld noraise {
   let library = flavor.library(variant.inputs)
   {
     flavor,
@@ -288,10 +291,10 @@ fn RecompileWorld::snapshot(self : RecompileWorld) -> Snapshot {
 
 ///|
 /// Changes what is not a file.
-fn RecompileWorld::set_variant(
+async fn RecompileWorld::set_variant(
   self : RecompileWorld,
   variant : Variant,
-) -> Unit {
+) -> Unit noraise {
   if variant.inputs != self.variant.inputs {
     self.library = match self.libraries.get(variant.inputs) {
       Some(library) => library
@@ -326,7 +329,9 @@ fn RecompileWorld::reset(self : RecompileWorld) -> Unit {
 /// not, upstream too). The compilation of such a tree is not comparable
 /// with a compilation from scratch. Only reads sources that the store
 /// already has, so it changes nothing.
-fn RecompileWorld::reparsed(self : RecompileWorld) -> Array[String] {
+async fn RecompileWorld::reparsed(
+  self : RecompileWorld,
+) -> Array[String] noraise {
   let out = []
   for id, _ in self.sourced {
     let source = self.files.source(id) catch { _ => continue }

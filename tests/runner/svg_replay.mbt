@@ -90,7 +90,7 @@ priv struct FrameDecoder {
   images : Map[Int32, Array[Json]]
   /// The images of the port's own document, for image resources the decoder
   /// can't build from the asset files (see [compiled_images]).
-  compiled : () -> Map[String, @library.ImageKind]
+  compiled : async () -> Map[String, @library.ImageKind] noraise
   /// Whether the exporter draws SVG images (PDF), so that they are parsed and
   /// taken from the port's document (see [FrameDecoder::image_kind]).
   svg_fonts : Bool
@@ -103,7 +103,7 @@ fn FrameDecoder::new(
   svg_fonts~ : Bool = false,
 ) -> FrameDecoder {
   let cell : Ref[Map[String, @library.ImageKind]?] = Ref(None)
-  let compiled = () => {
+  async fn compiled() -> Map[String, @library.ImageKind] noraise {
     match cell.val {
       Some(m) => m
       None => {
@@ -126,10 +126,10 @@ fn FrameDecoder::new(
 /// port's document of the test, but only if their record is the same as
 /// upstream's: same kind, data hash, PDF page index, size, DPI, EXIF rotation
 /// and ICC profile hash. Everything else still comes from upstream's frames.
-fn compiled_images(
+async fn compiled_images(
   rel : String,
   tc : TestCase,
-) -> Map[String, @library.ImageKind] {
+) -> Map[String, @library.ImageKind] noraise {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let library = test_library()
   let library = match parse_features(tc.attrs) {
@@ -166,12 +166,12 @@ fn same_fields(key : String, fields : Json) -> Bool {
 /// first SVG of a document stands for all with the same record (upstream's
 /// frame dump has one record for them too), so a document that places one
 /// SVG with different fonts can't be replayed.
-fn FrameDecoder::image_kind(
+async fn FrameDecoder::image_kind(
   self : FrameDecoder,
   rec : Array[Json],
 ) -> @library.ImageKind raise Unsupported {
   let fields = Json::array(rec[2:].to_owned())
-  let compiled = () => {
+  async fn compiled() -> @library.ImageKind? noraise {
     for key, kind in (self.compiled)() {
       if same_fields(key, fields) {
         return Some(kind)
@@ -192,7 +192,7 @@ fn FrameDecoder::image_kind(
 }
 
 ///|
-fn FrameDecoder::document(
+async fn FrameDecoder::document(
   self : FrameDecoder,
   records : Array[Array[Json]],
 ) -> @layout.PagedDocument raise Unsupported {
@@ -268,7 +268,7 @@ fn FrameDecoder::document(
 }
 
 ///|
-fn FrameDecoder::frame(
+async fn FrameDecoder::frame(
   self : FrameDecoder,
   r : String,
 ) -> @library.Frame raise Unsupported {
@@ -287,7 +287,7 @@ fn FrameDecoder::frame(
 }
 
 ///|
-fn FrameDecoder::item(
+async fn FrameDecoder::item(
   self : FrameDecoder,
   rec : Array[Json],
 ) -> @library.FrameItem raise Unsupported {
@@ -411,7 +411,7 @@ fn FrameDecoder::item(
 }
 
 ///|
-fn FrameDecoder::stroke(
+async fn FrameDecoder::stroke(
   self : FrameDecoder,
   json : Json,
 ) -> @library.FixedStroke? raise Unsupported {
@@ -439,7 +439,7 @@ fn FrameDecoder::stroke(
 }
 
 ///|
-fn FrameDecoder::paint(
+async fn FrameDecoder::paint(
   self : FrameDecoder,
   json : Json,
 ) -> @library.Paint raise Unsupported {
@@ -753,7 +753,10 @@ let image_asset_paths : Map[String, String] = Map([])
 ///|
 /// Decode an SVG asset like `ImageElem::decode` does (with the default font
 /// families, since the frames don't record the text style at the image).
-fn decode_svg_asset(sha : String, data : Bytes) -> @library.SvgImage? {
+async fn decode_svg_asset(
+  sha : String,
+  data : Bytes,
+) -> @library.SvgImage? noraise {
   let world : TestWorld = {
     main: @syntax.Source::detached(""),
     library: test_library(),
@@ -788,7 +791,7 @@ fn decode_svg_asset(sha : String, data : Bytes) -> @library.SvgImage? {
 /// Reconstruct an image from its `image-resource` record. With `draws_svg`
 /// (the PDF exporter), an SVG image is parsed; otherwise only its data is
 /// kept, which is all the SVG exporter reads.
-fn decode_image(
+async fn decode_image(
   rec : Array[Json],
   draws_svg~ : Bool,
 ) -> @library.ImageKind raise Unsupported {

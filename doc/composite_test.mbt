@@ -284,7 +284,7 @@ fn place(origin : @doc.Origin) -> String {
 }
 
 ///|
-test "composite: an argument resolves to its own range, not to the one with the constructor's index" {
+async test "composite: an argument resolves to its own range, not to the one with the constructor's index" {
   // The case of the third review of the proposal. `Grid` has `gutter` as
   // its parameter 3, which is `fill` here: with the constructor's own
   // indices an error in the gutter is reported at the fill. (This test was
@@ -328,7 +328,7 @@ test "composite: an argument resolves to its own range, not to the one with the 
 }
 
 ///|
-test "composite: one site, and what it lowers to" {
+async test "composite: one site, and what it lowers to" {
   let report = compile([titled("Title", "body text")])
   inspect(error_messages(report), content="")
   // One origin for the whole element: the constructors inside it have no
@@ -368,7 +368,7 @@ test "composite: one site, and what it lowers to" {
 }
 
 ///|
-test "composite: the caller's descriptions keep their origins" {
+async test "composite: the caller's descriptions keep their origins" {
   // A description that the caller built is at its own call, with or
   // without a mark; so are the words of a `Prose`.
   let report = compile([
@@ -391,7 +391,7 @@ test "composite: the caller's descriptions keep their origins" {
 }
 
 ///|
-test "composite: a click, a selection and a source line" {
+async test "composite: a click, a selection and a source line" {
   let line = line_here() + 2
   let report = compile_on_page([
     panel("in the panel", Luma(230)),
@@ -474,7 +474,7 @@ test "composite: a click, a selection and a source line" {
 }
 
 ///|
-test "composite: keys, of the caller and of the element" {
+async test "composite: keys, of the caller and of the element" {
   // An element under the keys of the caller: one origin per key.
   let keyed : Array[&@doc.IntoContent] = []
   for key in ["x", "y"] {
@@ -501,7 +501,7 @@ test "composite: keys, of the caller and of the element" {
 }
 
 ///|
-test "composite: one description used twice is two occurrences of one origin" {
+async test "composite: one description used twice is two occurrences of one origin" {
   let twice = titled("Title", "body text")
   let report = compile_on_page([twice, twice])
   inspect(error_messages(report), content="")
@@ -532,7 +532,7 @@ test "composite: one description used twice is two occurrences of one origin" {
 }
 
 ///|
-test "composite: a composite inside a composite is the outer one's" {
+async test "composite: a composite inside a composite is the outer one's" {
   let report = compile([framed("Caption", "body text")])
   inspect(error_messages(report), content="")
   // The arguments of the inner element are the outer arguments that they
@@ -559,7 +559,7 @@ test "composite: a composite inside a composite is the outer one's" {
 }
 
 ///|
-test "composite: content that is made in a callback of the element" {
+async test "composite: content that is made in a callback of the element" {
   // The callback was created when the element was: before the document
   // is compiled. What it returns is built by constructors of the element.
   let line = line_here() + 1
@@ -649,8 +649,8 @@ test "composite: content that is made in a callback of the element" {
 }
 
 ///|
-test "composite: where a mark counts" {
-  let args = (mode : String, a : String, b : String) => {
+async test "composite: where a mark counts" {
+  let args = async fn(mode : String, a : String, b : String) {
     text_args(compile([marked(mode, a, b)]))
   }
   // Marked where the value is passed to the constructor.
@@ -714,7 +714,7 @@ fn nothing_at_all(loc~ : SourceLoc, args_loc~ : ArgsLoc) -> @doc.Composite {
 }
 
 ///|
-test "composite: an element is what it is made of, also a rule or a value" {
+async test "composite: an element is what it is made of, also a rule or a value" {
   // A rule styles what follows it in the sequence.
   assert_eq(
     lowered([small(), "text"]),
@@ -736,7 +736,7 @@ test "composite: an element is what it is made of, also a rule or a value" {
 }
 
 ///|
-test "composite: the lint of adjacent text reads an element as what it is made of" {
+async test "composite: the lint of adjacent text reads an element as what it is made of" {
   // An element that is a block makes the array a flow, like the grid it
   // is made of.
   let flow = compile([tiles(["x"], 1), "one", "two"])
@@ -778,7 +778,7 @@ fn spans(cell : &@doc.IntoContent) -> String {
 /// What the engine does with `child` as the first child of a table of four
 /// columns of 30pt: the column of the cell after it (the columns that
 /// `child` takes, if it is placed first), or the error.
-fn column_after(child : &@doc.IntoContent) -> String raise {
+async fn column_after(child : &@doc.IntoContent) -> String {
   let report = compile(
     [
       ..small_page(),
@@ -792,11 +792,11 @@ fn column_after(child : &@doc.IntoContent) -> String raise {
 }
 
 ///|
-test "table_cell_spans: what a description takes as a cell of a table" {
+async test "table_cell_spans: what a description takes as a cell of a table" {
   // The answer for a description, and the column in which the engine puts
   // the next cell: they are the same number wherever the description is
   // placed in order.
-  let both = (cell : &@doc.IntoContent) => {
+  let both = async fn(cell : &@doc.IntoContent) {
     "\{spans(cell)}, next in column \{column_after(cell)}"
   }
   // What a table makes a cell of is one column and one row.

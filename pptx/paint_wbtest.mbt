@@ -26,7 +26,7 @@ fn FillPlan::describe(self : FillPlan) -> String {
 }
 
 ///|
-test "a radial gradient past the box is cut at its corner" {
+async test "a radial gradient past the box is cut at its corner" {
   inspect(
     shapes(
       (
@@ -44,7 +44,7 @@ test "a radial gradient past the box is cut at its corner" {
 }
 
 ///|
-test "flat fills and a user stop away from the midpoint keep their stops" {
+async test "flat fills and a user stop away from the midpoint keep their stops" {
   inspect(
     shapes(
       (
@@ -62,7 +62,7 @@ test "flat fills and a user stop away from the midpoint keep their stops" {
 }
 
 ///|
-test "a tiling of lines fills with its average colour" {
+async test "a tiling of lines fills with its average colour" {
   inspect(
     shapes(
       (
@@ -79,7 +79,7 @@ test "a tiling of lines fills with its average colour" {
 }
 
 ///|
-test "an odd dash array repeats, and caps close gaps narrower than the line" {
+async test "an odd dash array repeats, and caps close gaps narrower than the line" {
   inspect(
     shapes(
       (

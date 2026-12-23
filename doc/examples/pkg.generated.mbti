@@ -14,7 +14,7 @@ pub fn counter_updates() -> @doc.Seq
 
 pub fn escape_hatches() -> @doc.Seq
 
-pub fn export_pdf(@doc.DocWorld) -> Bytes raise @doc.DocError
+pub async fn export_pdf(@doc.DocWorld) -> Bytes raise @doc.DocError
 
 pub fn field_states() -> @doc.Seq
 

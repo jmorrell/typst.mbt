@@ -9,4 +9,5 @@ import {
 import {
   "moonbitlang/typst/library",
   "moonbitlang/typst/syntax",
+  "moonbitlang/core/async",
 } for "test"

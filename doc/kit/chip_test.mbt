@@ -13,7 +13,7 @@ using @doc {type Box, type Par, type Strong, type Table, type Text}
 let soft : @doc.Paint = Luma(220)
 
 ///|
-test "chip: a box with the padding to the sides as inset, above and below as outset" {
+async test "chip: a box with the padding to the sides as inset, above and below as outset" {
   // The expansion. The spaces of the label are no-break spaces.
   assert_eq(
     lowered([@kit.Chip("needs review", fill=soft)]),
@@ -72,7 +72,7 @@ test "chip: a box with the padding to the sides as inset, above and below as out
 }
 
 ///|
-test "chip: the label is on the baseline of its line, and the line keeps its height" {
+async test "chip: the label is on the baseline of its line, and the line keeps its height" {
   // Three lines of text, with and without a chip in the second.
   let words = "word ".repeat(7)
   let with_chip = compile([
@@ -142,9 +142,9 @@ test "chip: the label is on the baseline of its line, and the line keeps its hei
 }
 
 ///|
-test "chip: a label of several words stays on one line in a narrow column" {
+async test "chip: a label of several words stays on one line in a narrow column" {
   // A column of 70pt, of which a cell's inset leaves 60pt.
-  let in_cell = (chip : &IntoContent) => {
+  let in_cell = async fn(chip : &IntoContent) {
     compile([Table([chip, "next"], columns=[Pt(70), Fr(1)])])
   }
   // A box is laid out in the width of its line: the label is broken
@@ -233,7 +233,7 @@ test "chip: a label of several words stays on one line in a narrow column" {
 }
 
 ///|
-test "chip: a selection in the label, with and without the source" {
+async test "chip: a selection in the label, with and without the source" {
   let report = compile([Par(@kit.Chip("done")), Par(@kit.Chip("to do"))])
   inspect(errors(report), content="")
   // A selection in a label is the `text` argument: as a whole while the
@@ -303,9 +303,9 @@ test "chip: a selection in the label, with and without the source" {
 }
 
 ///|
-test "chip: the paddings follow the size of the text around it" {
+async test "chip: the paddings follow the size of the text around it" {
   let chip = @kit.Chip("chip", fill=soft)
-  let sized = (size : Double) => {
+  let sized = async fn(size : Double) {
     let report = compile([Par(Seq(["Mg ", Text(chip, size=Pt(size))]))])
     assert_eq(errors(report), "")
     let label = of_kind(drawn(report), "text").filter(run => run.text == "chip")[0]
@@ -334,7 +334,7 @@ test "chip: the paddings follow the size of the text around it" {
 }
 
 ///|
-test "chip: it has no callback, and can be built anywhere" {
+async test "chip: it has no callback, and can be built anywhere" {
   // In a show rule and in a `Context`, where an element that measures
   // cannot be built.
   let report = compile([
@@ -349,7 +349,7 @@ test "chip: it has no callback, and can be built anywhere" {
 }
 
 ///|
-test "chip: provenance" {
+async test "chip: provenance" {
   let own = Strong("strong")
   let line = line_here() + 3
   let report = compile([

@@ -71,7 +71,7 @@ priv struct PagesStep {
 }
 
 ///|
-fn PagesWorld::step(self : PagesWorld) -> PagesStep {
+async fn PagesWorld::step(self : PagesWorld) -> PagesStep noraise {
   let documents = @layout.document_memo_stats()
   let runs = @layout.page_run_memo_stats()
   let warned : @library.Warned[
@@ -100,7 +100,7 @@ fn PagesWorld::step(self : PagesWorld) -> PagesStep {
 /// The pages of a compilation from scratch of the world as it is, with
 /// memoization and without: what a recompilation must give
 /// ([document_prints]). It leaves the stores empty.
-fn PagesWorld::scratch(self : PagesWorld) -> Array[String] raise {
+async fn PagesWorld::scratch(self : PagesWorld) -> Array[String] {
   oracle_memo_on_off(() => {
     @library.evict(0)
     let prints = document_prints(self.step().document())
@@ -174,7 +174,7 @@ fn three_runs(first : String) -> String {
 }
 
 ///|
-test "pages: a document that is what it was is not laid out again" {
+async test "pages: a document that is what it was is not laid out again" {
   @library.evict(0)
   let world = pages_world(three_runs("#c.step()"))
   // Two iterations: the last page reads the counter, which the first
@@ -250,7 +250,7 @@ test "pages: a document that is what it was is not laid out again" {
 }
 
 ///|
-test "pages: a page run is found again when another run of the document changed" {
+async test "pages: a page run is found again when another run of the document changed" {
   @library.evict(0)
   let world = pages_world(three_runs("#c.step()"))
   let first = world.step()
@@ -287,7 +287,7 @@ test "pages: a page run is found again when another run of the document changed"
 }
 
 ///|
-test "pages: a document whose only change is a counter value read on page 3 is laid out again" {
+async test "pages: a document whose only change is a counter value read on page 3 is laid out again" {
   // Within one compilation: the document of the first iteration was laid
   // out against an empty introspector, and the second iteration asks for
   // the same content and styles against the introspector of that
@@ -336,7 +336,7 @@ test "pages: a document whose only change is a counter value read on page 3 is l
 }
 
 ///|
-test "pages: what a caller writes to a document it was handed is not written to the kept one" {
+async test "pages: what a caller writes to a document it was handed is not written to the kept one" {
   @library.evict(0)
   let source = "#set document(title: [Kept], author: (\"A\", \"B\"), keywords: (\"k\",))\n" +
     three_runs("#c.step()")
@@ -406,7 +406,7 @@ test "pages: what a caller writes to a document it was handed is not written to 
 }
 
 ///|
-test "pages: what a caller writes to the pages of a run it was handed is not written to the kept run" {
+async test "pages: what a caller writes to the pages of a run it was handed is not written to the kept run" {
   // `finalize_page` moves the frames of a run's pages into the frame of
   // the page, and whoever holds the document can write to them there.
   @library.evict(0)
@@ -471,7 +471,7 @@ fn scribble_groups(frame : @library.Frame, depth : Int32) -> (Int32, Int32) {
 }
 
 ///|
-test "pages: what a caller writes to a group inside a page it was handed is written to no kept layout" {
+async test "pages: what a caller writes to a group inside a page it was handed is written to no kept layout" {
   // A copy-on-write clone of a frame shares its groups with what it was
   // cloned from, and the frames of a document are clones of the frames
   // that the entries of the document, of its page runs and of its blocks
@@ -535,7 +535,7 @@ test "pages: what a caller writes to a group inside a page it was handed is writ
 }
 
 ///|
-test "pages: a document and a page run are those of their library" {
+async test "pages: a document and a page run are those of their library" {
   // Upstream hashes the library into the key of every memoized function
   // that builds an engine; here an entry is taken for the library object
   // it was computed with. Two libraries with the same styles and other
@@ -577,7 +577,7 @@ test "pages: a document and a page run are those of their library" {
 }
 
 ///|
-test "pages: runs with the same children are told apart by where they are" {
+async test "pages: runs with the same children are told apart by where they are" {
   // Empty pages one after the other are runs without children under the
   // same styles. What tells them apart is their locator, which the key
   // holds (upstream tracks it): the elements of their footers get their
@@ -614,7 +614,7 @@ test "pages: runs with the same children are told apart by where they are" {
 }
 
 ///|
-test "pages: the documents of a bundle are told apart by where they are" {
+async test "pages: the documents of a bundle are told apart by where they are" {
   // `layout_document_for_bundle` is given a locator (upstream tracks it,
   // `typst-layout/src/pages/mod.rs:102`; here the key holds it resolved):
   // two documents of a bundle with the same content and styles have
@@ -669,7 +669,7 @@ test "pages: the documents of a bundle are told apart by where they are" {
 }
 
 ///|
-test "pages: a document that is found says what its layout said" {
+async test "pages: a document that is found says what its layout said" {
   // A delayed error of a block's `context`, and a warning: the sink of
   // the layout, which a hit replays.
   @library.evict(0)
@@ -732,7 +732,7 @@ test "pages: a document that is found says what its layout said" {
 }
 
 ///|
-test "pages: blank pages, parity and two-sided margins of runs that are found" {
+async test "pages: blank pages, parity and two-sided margins of runs that are found" {
   // The pages of a run do not know their number: `finalize_page` gives a
   // page its margins by it. A run that is found after pages were added
   // before it is finalized on the other side.
@@ -788,7 +788,7 @@ test "pages: blank pages, parity and two-sided margins of runs that are found" {
 }
 
 ///|
-test "pages: a layout that failed inside a function read the file for its tracepoint" {
+async test "pages: a layout that failed inside a function read the file for its tracepoint" {
   // Upstream's `Trace::trace` asks the tracked world for the range of the
   // call (`world.range(span)`, a read of the source), so a memoized layout
   // in which a function call failed depends on the file of the call. The

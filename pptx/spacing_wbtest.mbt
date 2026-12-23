@@ -2,7 +2,7 @@
 // whole points, equations' lines and table rows.
 
 ///|
-fn planned(markup : String) -> (@layout.PagedDocument, DeckPlan) raise {
+async fn planned(markup : String) -> (@layout.PagedDocument, DeckPlan) {
   let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
     @doc.DocWorld::in_memory(),
   )
@@ -133,7 +133,7 @@ test "a line spaced by percentage grows above until its part below is a quarter"
 }
 
 ///|
-test "a long paragraph is set in whole points, as far off Typst at its first line as at its last" {
+async test "a long paragraph is set in whole points, as far off Typst at its first line as at its last" {
   let (document, plan) = planned(
     (
       #|#set page(width: 300pt, height: 300pt, margin: 10pt)
@@ -166,7 +166,7 @@ test "a long paragraph is set in whole points, as far off Typst at its first lin
 }
 
 ///|
-test "a cell's last baseline is Typst's, or as low as PowerPoint's row allows" {
+async test "a cell's last baseline is Typst's, or as low as PowerPoint's row allows" {
   let (document, plan) = planned(
     (
       #|#set page(width: 300pt, height: 300pt, margin: 10pt)
@@ -226,7 +226,7 @@ test "a cell's last baseline is Typst's, or as low as PowerPoint's row allows" {
 }
 
 ///|
-test "a long paragraph just under a heading leaves it the title" {
+async test "a long paragraph just under a heading leaves it the title" {
   // PowerPoint's whole-point lines move the paragraph's box up by half
   // its drift, past the heading's bottom.
   let out = boxes(
@@ -328,7 +328,7 @@ test "the spacing search finds what trying every percentage finds" {
 }
 
 ///|
-test "empty lines between all the lines keep Typst's baselines" {
+async test "empty lines between all the lines keep Typst's baselines" {
   // Every gap holds an empty line (`marked_span`): the pitch is a gap's
   // share of a line, and PowerPoint's lines, empty ones too, are a pitch
   // apart.
@@ -366,7 +366,7 @@ test "empty lines between all the lines keep Typst's baselines" {
 }
 
 ///|
-test "exactly spaced text fits repeated table rows including the last line's descent" {
+async test "exactly spaced text fits repeated table rows including the last line's descent" {
   // PowerPoint 16.78, Calibri at 24pt: about 6.85pt below 3/4 of
   // the exact pitch. Measure from the unrounded line, even for two lines.
   let (document, plan) = planned(
@@ -411,7 +411,7 @@ test "exactly spaced text fits repeated table rows including the last line's des
 }
 
 ///|
-test "tight table rows reserve space on the free side of each anchor" {
+async test "tight table rows reserve space on the free side of each anchor" {
   let (document, plan) = planned(
     (
       #|#set page(width: 300pt, height: 180pt, margin: 10pt)
@@ -447,7 +447,7 @@ test "tight table rows reserve space on the free side of each anchor" {
 }
 
 ///|
-test "a top-aligned label with too little descent only shares error with the final edge" {
+async test "a top-aligned label with too little descent only shares error with the final edge" {
   let (document, plan) = planned(
     (
       #|#set page(width: 300pt, height: 180pt, margin: 10pt)

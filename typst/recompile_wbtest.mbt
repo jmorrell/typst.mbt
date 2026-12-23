@@ -23,7 +23,7 @@ impl @library.Output for Texted with fn introspector(_) {
 
 ///|
 /// The text a world's document evaluates to, or its errors.
-fn evaluated_text(world : TestWorld) -> String {
+async fn evaluated_text(world : TestWorld) -> String noraise {
   let warned : @library.Warned[Result[Texted, Array[@library.SourceDiagnostic]]] = compile(
     world,
   )
@@ -47,7 +47,7 @@ fn edit_file(world : TestWorld, file : String, text : String) -> Unit raise {
 }
 
 ///|
-test "a later compilation sees the files of the world as they are then" {
+async test "a later compilation sees the files of the world as they are then" {
   let texts = oracle_memo_on_off(() => {
     let world = test_world("#import \"a.typ\": a\n#a", files=[
       ("a.typ", "#import \"b.typ\": b\n#let a = [a sees #b]\n"),
@@ -72,7 +72,7 @@ test "a later compilation sees the files of the world as they are then" {
 }
 
 ///|
-test "a file is evaluated once in a compilation" {
+async test "a file is evaluated once in a compilation" {
   // Modules compare by identity, so both imports must give the same one.
   let world = test_world(
     "#import \"a.typ\"\n#import \"a.typ\" as again\n#(a == again)",
@@ -83,7 +83,7 @@ test "a file is evaluated once in a compilation" {
 }
 
 ///|
-test "the main file is evaluated through the store of module evaluations" {
+async test "the main file is evaluated through the store of module evaluations" {
   // Upstream's `eval` is one memoized function for the main file and for
   // imports. A `context` block is laid out with the route of the layout,
   // which the main file is not on, so it can import the main file: that
@@ -105,7 +105,7 @@ test "the main file is evaluated through the store of module evaluations" {
 
 ///|
 /// The text a world's main file evaluates to, without a compilation.
-fn evaluated_directly(world : TestWorld) -> String {
+async fn evaluated_directly(world : TestWorld) -> String noraise {
   try
     @eval.eval_source(
       @library.TrackedWorld::new(world),
@@ -124,7 +124,7 @@ fn evaluated_directly(world : TestWorld) -> String {
 }
 
 ///|
-test "an evaluation outside of a compilation sees the files as they are then" {
+async test "an evaluation outside of a compilation sees the files as they are then" {
   let world = test_world("#import \"a.typ\": a\n#a", files=[
     ("a.typ", "#import \"b.typ\": b\n#let a = [a sees #b]\n"),
     ("b.typ", "#let b = [one]\n"),
@@ -142,7 +142,7 @@ test "an evaluation outside of a compilation sees the files as they are then" {
 ///|
 /// What a string evaluates to outside of a compilation, as a host evaluates
 /// one (`doc`'s `lower` for a fragment of Typst source).
-fn evaluated_string(world : TestWorld, code : String) -> String {
+async fn evaluated_string(world : TestWorld, code : String) -> String noraise {
   let engine : @library.Engine = {
     library: world.library,
     world: @library.TrackedWorld::new(world),
@@ -170,7 +170,7 @@ fn evaluated_string(world : TestWorld, code : String) -> String {
 }
 
 ///|
-test "a string evaluated outside of a compilation imports a file once" {
+async test "a string evaluated outside of a compilation imports a file once" {
   // The route of a string is the root, like that of a file evaluated on its
   // own: its imports must not each start an evaluation of their own, or the
   // module of `a.typ` is one object here and another inside `b.typ`

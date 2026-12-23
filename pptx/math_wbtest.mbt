@@ -2,7 +2,7 @@
 /// The equations of a page's text, in compact OMML: a run is its text,
 /// after its OMML style in brackets; a property with a value is
 /// `name=value`; DrawingML's run properties are left out. Warnings follow.
-fn equations(markup : String, fallback~ : Bool = false) -> String raise {
+async fn equations(markup : String, fallback~ : Bool = false) -> String {
   let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
     @doc.DocWorld::in_memory(),
   )
@@ -123,7 +123,7 @@ fn compact(element : @xml.XmlElement) -> String {
 }
 
 ///|
-test "scripts, primes and pre-scripts" {
+async test "scripts, primes and pre-scripts" {
   inspect(
     equations(
       (
@@ -143,7 +143,7 @@ test "scripts, primes and pre-scripts" {
 }
 
 ///|
-test "fractions and binomials" {
+async test "fractions and binomials" {
   inspect(
     equations(
       (
@@ -164,7 +164,7 @@ test "fractions and binomials" {
 }
 
 ///|
-test "large operators take what follows them up to a relation" {
+async test "large operators take what follows them up to a relation" {
   inspect(
     equations(
       (
@@ -191,7 +191,7 @@ test "large operators take what follows them up to a relation" {
 }
 
 ///|
-test "operators' names take the piece after them" {
+async test "operators' names take the piece after them" {
   inspect(
     equations(
       (
@@ -213,7 +213,7 @@ test "operators' names take the piece after them" {
 }
 
 ///|
-test "delimiters, separators and roots" {
+async test "delimiters, separators and roots" {
   inspect(
     equations(
       (
@@ -237,7 +237,7 @@ test "delimiters, separators and roots" {
 }
 
 ///|
-test "arguments are set at Typst's size, where PowerPoint's differs" {
+async test "arguments are set at Typst's size, where PowerPoint's differs" {
   // PowerPoint keeps a display equation's fractions at their size, nested
   // or in a script, and an inline one's a level smaller; it never scales a
   // matrix's cells. Typst sets fractions and cells a level smaller below
@@ -264,7 +264,7 @@ test "arguments are set at Typst's size, where PowerPoint's differs" {
 }
 
 ///|
-test "hidden pieces are phantoms that take their room" {
+async test "hidden pieces are phantoms that take their room" {
   // Touying hides what a later subslide shows (`#pause`). Typst lays the
   // hidden pieces out in their row, spaced by their classes, and draws
   // none of them; neighbouring hidden pieces are one phantom, which
@@ -321,7 +321,7 @@ test "hidden pieces are phantoms that take their room" {
 }
 
 ///|
-test "hidden pieces show nothing in the text for other viewers" {
+async test "hidden pieces show nothing in the text for other viewers" {
   inspect(
     equations(
       (
@@ -343,7 +343,7 @@ test "hidden pieces show nothing in the text for other viewers" {
 }
 
 ///|
-test "matrices, vectors and cases" {
+async test "matrices, vectors and cases" {
   inspect(
     equations(
       (
@@ -368,7 +368,7 @@ test "matrices, vectors and cases" {
 }
 
 ///|
-test "accents, lines, braces and cancels" {
+async test "accents, lines, braces and cancels" {
   inspect(
     equations(
       (
@@ -398,7 +398,7 @@ test "accents, lines, braces and cancels" {
 }
 
 ///|
-test "styles of letters and text" {
+async test "styles of letters and text" {
   inspect(
     equations(
       (
@@ -418,7 +418,7 @@ test "styles of letters and text" {
 }
 
 ///|
-test "spacing becomes Unicode's spaces" {
+async test "spacing becomes Unicode's spaces" {
   inspect(
     equations(
       (
@@ -433,7 +433,7 @@ test "spacing becomes Unicode's spaces" {
 }
 
 ///|
-test "lines of a display equation: aligned, or each its own" {
+async test "lines of a display equation: aligned, or each its own" {
   inspect(
     equations(
       (
@@ -454,7 +454,7 @@ test "lines of a display equation: aligned, or each its own" {
 }
 
 ///|
-test "an equation that PowerPoint cannot hold stays text" {
+async test "an equation that PowerPoint cannot hold stays text" {
   inspect(
     equations(
       (
@@ -470,7 +470,7 @@ test "an equation that PowerPoint cannot hold stays text" {
 }
 
 ///|
-test "set rules from outside an equation reach its delimiters" {
+async test "set rules from outside an equation reach its delimiters" {
   // Only the layout knows them; the formula takes the delimiters Typst
   // drew, and an equation that a show rule changes otherwise stays text.
   inspect(
@@ -496,7 +496,7 @@ test "set rules from outside an equation reach its delimiters" {
 }
 
 ///|
-test "operands and operators' names end at an alignment point" {
+async test "operands and operators' names end at an alignment point" {
   inspect(
     equations(
       (
@@ -516,7 +516,7 @@ test "operands and operators' names end at an alignment point" {
 }
 
 ///|
-test "operators keep out of text and bold runs" {
+async test "operators keep out of text and bold runs" {
   inspect(
     equations(
       (
@@ -533,7 +533,7 @@ test "operators keep out of text and bold runs" {
 }
 
 ///|
-test "cells are in a fraction's style: limits beside" {
+async test "cells are in a fraction's style: limits beside" {
   inspect(
     equations(
       (
@@ -548,7 +548,7 @@ test "cells are in a fraction's style: limits beside" {
 }
 
 ///|
-test "limits are where layout drew them" {
+async test "limits are where layout drew them" {
   // Styles from outside the equation decide; the drawing shows them.
   inspect(
     equations(
@@ -569,7 +569,7 @@ test "limits are where layout drew them" {
 }
 
 ///|
-test "a reversed cases' brace stays on the right" {
+async test "a reversed cases' brace stays on the right" {
   inspect(
     equations(
       (
@@ -585,7 +585,7 @@ test "a reversed cases' brace stays on the right" {
 }
 
 ///|
-test "equations from eval, empty matrices, nested attachments, dotless letters" {
+async test "equations from eval, empty matrices, nested attachments, dotless letters" {
   inspect(
     equations(
       (
@@ -607,7 +607,7 @@ test "equations from eval, empty matrices, nested attachments, dotless letters" 
 }
 
 ///|
-test "weak spacing goes at a row's edges" {
+async test "weak spacing goes at a row's edges" {
   inspect(
     equations(
       (
@@ -623,7 +623,7 @@ test "weak spacing goes at a row's edges" {
 }
 
 ///|
-test "the text of equations for other viewers" {
+async test "the text of equations for other viewers" {
   inspect(
     equations(
       (
@@ -649,7 +649,7 @@ test "the text of equations for other viewers" {
 }
 
 ///|
-test "letters that OMML's styles do not reach are as Typst styled them" {
+async test "letters that OMML's styles do not reach are as Typst styled them" {
   inspect(
     equations(
       (
@@ -664,7 +664,7 @@ test "letters that OMML's styles do not reach are as Typst styled them" {
 }
 
 ///|
-test "names with spaces, and limits through variables and stretch" {
+async test "names with spaces, and limits through variables and stretch" {
   inspect(
     equations(
       (
@@ -682,7 +682,7 @@ test "names with spaces, and limits through variables and stretch" {
 }
 
 ///|
-test "lr takes delimiters of any side; breaks stack sub-formulas" {
+async test "lr takes delimiters of any side; breaks stack sub-formulas" {
   inspect(
     equations(
       (
@@ -700,7 +700,7 @@ test "lr takes delimiters of any side; breaks stack sub-formulas" {
 }
 
 ///|
-test "set rules repair delimiters per element, not those set in place" {
+async test "set rules repair delimiters per element, not those set in place" {
   inspect(
     equations(
       (
@@ -717,7 +717,7 @@ test "set rules repair delimiters per element, not those set in place" {
 }
 
 ///|
-test "display equations in headings, numbers by function, right-aligned" {
+async test "display equations in headings, numbers by function, right-aligned" {
   inspect(
     equations(
       (
@@ -739,7 +739,7 @@ test "display equations in headings, numbers by function, right-aligned" {
 }
 
 ///|
-test "more text for other viewers: signs, primes, braces, colours" {
+async test "more text for other viewers: signs, primes, braces, colours" {
   inspect(
     equations(
       (
@@ -762,7 +762,7 @@ test "more text for other viewers: signs, primes, braces, colours" {
 }
 
 ///|
-test "a label under a brace is set below an empty row" {
+async test "a label under a brace is set below an empty row" {
   // PowerPoint sets a limit under a group character as if the brace were
   // half an em shallower than it draws it; the empty row clears it. A
   // label over one is not affected.
@@ -782,7 +782,7 @@ test "a label under a brace is set below an empty row" {
 }
 
 ///|
-test "spaces in an equation stay beside text, as Typst keeps them" {
+async test "spaces in an equation stay beside text, as Typst keeps them" {
   // Typst keeps a space only beside text, a box or a fence, and not where
   // it spaces operators itself.
   inspect(
@@ -809,7 +809,7 @@ test "spaces in an equation stay beside text, as Typst keeps them" {
 }
 
 ///|
-test "PowerPoint leaves leading above stacked parts, not beside them" {
+async test "PowerPoint leaves leading above stacked parts, not beside them" {
   let stacks = (markup : String) => {
     let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
       @doc.DocWorld::in_memory(),
@@ -870,7 +870,7 @@ test "PowerPoint leaves leading above stacked parts, not beside them" {
 }
 
 ///|
-test "how much smaller than its text an equation's largest glyphs are" {
+async test "how much smaller than its text an equation's largest glyphs are" {
   let levels = (markup : String) => {
     let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
       @doc.DocWorld::in_memory(),
@@ -931,7 +931,7 @@ test "how much smaller than its text an equation's largest glyphs are" {
 }
 
 ///|
-test "a size given to a part keeps its lines, operators and delimiters" {
+async test "a size given to a part keeps its lines, operators and delimiters" {
   // Each piece is marked with its size (`MathReader::sized_atoms`): line
   // breaks and alignment points stay, a sum's operand stops at a binary
   // operator inside `script(..)`, parentheses keep sizes set inside them,
@@ -959,7 +959,7 @@ test "a size given to a part keeps its lines, operators and delimiters" {
 }
 
 ///|
-test "sizes reach a large operator's limits, nested parts and fallback text" {
+async test "sizes reach a large operator's limits, nested parts and fallback text" {
   // A large operator in `sscript(..)` with its operand is set at its size;
   // one whose operand is outside keeps the size around it, its limits
   // theirs. A size set in a part set at another (`x^(display(a))`)
@@ -994,7 +994,7 @@ test "sizes reach a large operator's limits, nested parts and fallback text" {
 }
 
 ///|
-test "a display style from outside sets an inline equation's parts" {
+async test "a display style from outside sets an inline equation's parts" {
   // Typst sets the fraction's parts at its text's size, as `display(..)`
   // does: they are a level up from those of an inline fraction.
   let page = "#set text(size: 20pt)\n"
@@ -1012,7 +1012,7 @@ test "a display style from outside sets an inline equation's parts" {
 }
 
 ///|
-test "a display style from outside shows in delimiters and radicals" {
+async test "a display style from outside shows in delimiters and radicals" {
   // A matrix's, a binomial's and a vector's delimiters and a radical's
   // sign are drawn at the size around them, their parts smaller.
   let page = "#set text(size: 20pt)\n"
@@ -1035,7 +1035,7 @@ test "a display style from outside shows in delimiters and radicals" {
 }
 
 ///|
-test "an inline style from outside a display equation is read" {
+async test "an inline style from outside a display equation is read" {
   // `math.inline` on a display equation sets its fraction's parts a level
   // down, as an inline fraction's.
   inspect(

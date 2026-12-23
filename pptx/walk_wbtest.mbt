@@ -2,7 +2,7 @@
 // walker recovers from their frames and tags.
 
 ///|
-fn tree(markup : String) -> String raise {
+async fn tree(markup : String) -> String {
   let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
     @doc.DocWorld::in_memory(),
   )
@@ -132,7 +132,7 @@ fn kind_name(kind : BlockKind) -> String {
 }
 
 ///|
-test "headings and paragraphs" {
+async test "headings and paragraphs" {
   inspect(
     tree(
       (
@@ -156,7 +156,7 @@ test "headings and paragraphs" {
 }
 
 ///|
-test "nested lists, enums and terms" {
+async test "nested lists, enums and terms" {
   inspect(
     tree(
       (
@@ -208,7 +208,7 @@ test "nested lists, enums and terms" {
 }
 
 ///|
-test "a table with a header and a span" {
+async test "a table with a header and a span" {
   inspect(
     tree(
       (
@@ -247,7 +247,7 @@ test "a table with a header and a span" {
 }
 
 ///|
-test "figures, images, equations and raw" {
+async test "figures, images, equations and raw" {
   inspect(
     tree(
       (
@@ -284,7 +284,7 @@ test "figures, images, equations and raw" {
 }
 
 ///|
-test "an equation's number and hidden pieces are what layout marks" {
+async test "an equation's number and hidden pieces are what layout marks" {
   inspect(
     tree(
       (
@@ -336,7 +336,7 @@ test "an equation's number and hidden pieces are what layout marks" {
 }
 
 ///|
-test "a paragraph broken across pages continues on the next page" {
+async test "a paragraph broken across pages continues on the next page" {
   inspect(
     tree(
       (
@@ -365,7 +365,7 @@ test "a paragraph broken across pages continues on the next page" {
 }
 
 ///|
-test "footnotes and floats are detached where they are placed" {
+async test "footnotes and floats are detached where they are placed" {
   inspect(
     tree(
       (
@@ -401,7 +401,7 @@ test "footnotes and floats are detached where they are placed" {
 }
 
 ///|
-test "headers, footers and page numbers are artifacts" {
+async test "headers, footers and page numbers are artifacts" {
   inspect(
     tree(
       (
@@ -423,7 +423,7 @@ test "headers, footers and page numbers are artifacts" {
 }
 
 ///|
-test "a hidden heading keeps its tag, as touying titles do" {
+async test "a hidden heading keeps its tag, as touying titles do" {
   inspect(
     tree(
       (
@@ -445,7 +445,7 @@ test "a hidden heading keeps its tag, as touying titles do" {
 }
 
 ///|
-test "links and overlapping styled spans across a paragraph break" {
+async test "links and overlapping styled spans across a paragraph break" {
   inspect(
     tree(
       (
@@ -473,7 +473,7 @@ test "links and overlapping styled spans across a paragraph break" {
 }
 
 ///|
-test "untagged shapes stay in their block" {
+async test "untagged shapes stay in their block" {
   inspect(
     tree(
       (
@@ -494,7 +494,7 @@ test "untagged shapes stay in their block" {
 }
 
 ///|
-test "a table cell broken across pages resumes its open blocks" {
+async test "a table cell broken across pages resumes its open blocks" {
   inspect(
     tree(
       (
@@ -539,7 +539,7 @@ test "a table cell broken across pages resumes its open blocks" {
 }
 
 ///|
-test "a regex show rule inside a paragraph" {
+async test "a regex show rule inside a paragraph" {
   inspect(
     tree(
       (
@@ -560,7 +560,7 @@ test "a regex show rule inside a paragraph" {
 }
 
 ///|
-test "a footnote inside underlined text across a page break" {
+async test "a footnote inside underlined text across a page break" {
   inspect(
     tree(
       (
@@ -602,7 +602,7 @@ test "a footnote inside underlined text across a page break" {
 }
 
 ///|
-test "a float inside underlined text in a list across a page break" {
+async test "a float inside underlined text in a list across a page break" {
   inspect(
     tree(
       (
@@ -641,7 +641,7 @@ test "a float inside underlined text in a list across a page break" {
 }
 
 ///|
-test "blocks inside underlined text keep their structure" {
+async test "blocks inside underlined text keep their structure" {
   inspect(
     tree(
       (
@@ -680,7 +680,7 @@ test "blocks inside underlined text keep their structure" {
 }
 
 ///|
-test "a table inside underlined text across pages" {
+async test "a table inside underlined text across pages" {
   inspect(
     tree(
       (
@@ -713,7 +713,7 @@ test "a table inside underlined text across pages" {
 }
 
 ///|
-test "a repeated table header is marked on later pages" {
+async test "a repeated table header is marked on later pages" {
   inspect(
     tree(
       (
@@ -783,7 +783,7 @@ test "a repeated table header is marked on later pages" {
 }
 
 ///|
-test "page furniture stays apart from a paragraph across pages" {
+async test "page furniture stays apart from a paragraph across pages" {
   inspect(
     tree(
       (
@@ -822,7 +822,7 @@ test "page furniture stays apart from a paragraph across pages" {
 }
 
 ///|
-test "nested tables broken across pages" {
+async test "nested tables broken across pages" {
   inspect(
     tree(
       (
@@ -887,7 +887,7 @@ test "nested tables broken across pages" {
 }
 
 ///|
-test "a footnote entry broken across pages" {
+async test "a footnote entry broken across pages" {
   inspect(
     tree(
       (
@@ -925,7 +925,7 @@ test "a footnote entry broken across pages" {
 }
 
 ///|
-test "a bibliography broken across pages keeps its entries in it" {
+async test "a bibliography broken across pages keeps its entries in it" {
   // Typst lays a bibliography out in a grid, whose cells are not blocks;
   // a broken grid places its cells apart, naming a cell as their parent.
   let files : Map[String, Bytes] = {
@@ -986,7 +986,7 @@ test "a bibliography broken across pages keeps its entries in it" {
 }
 
 ///|
-test "an equation in a number has a number of its own" {
+async test "an equation in a number has a number of its own" {
   // What is open in the equation where its number starts goes on after
   // it, past the number's own equation and its number.
   inspect(
@@ -1034,7 +1034,7 @@ test "an equation in a number has a number of its own" {
 }
 
 ///|
-test "a shifted text's items are what its shift mark encloses" {
+async test "a shifted text's items are what its shift mark encloses" {
   // `MarkKind::Shift`: only a text whose baseline shift is not zero has
   // one; the text beside it, and text shifted by zero, have none. The mark
   // changes no frame upstream makes: the `paged`, SVG and PDF stages
@@ -1050,7 +1050,7 @@ test "a shifted text's items are what its shift mark encloses" {
 }
 
 ///|
-test "a column of a page or a `columns` element is what its marks enclose" {
+async test "a column of a page or a `columns` element is what its marks enclose" {
   // Layout inlines a column's frame (the first always: the frame around
   // the columns is still empty), so only its marks tell where it is: from
   // where, how wide (`PageModel::columns`).

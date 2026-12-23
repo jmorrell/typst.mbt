@@ -2,12 +2,12 @@
 // office.mbt.
 
 ///|
-fn export_markup(
+async fn export_markup(
   markup : String,
   options~ : @pptx.PptxOptions = @pptx.PptxOptions::default(),
   files~ : Map[String, Bytes] = {},
   fonts~ : Array[Bytes] = [],
-) -> (@presentation.Presentation?, Array[String], Array[String]) raise {
+) -> (@presentation.Presentation?, Array[String], Array[String]) {
   let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
     @doc.DocWorld::in_memory(files~, fonts~),
   )
@@ -36,7 +36,7 @@ fn background(deck : @presentation.Presentation, slide : Int32) -> String raise 
 }
 
 ///|
-test "every page becomes a slide of the page's size" {
+async test "every page becomes a slide of the page's size" {
   let (deck, warnings, errors) = export_markup(
     (
       #|#set page(width: 960pt, height: 540pt)
@@ -52,7 +52,7 @@ test "every page becomes a slide of the page's size" {
 }
 
 ///|
-test "a shared page fill becomes the master background" {
+async test "a shared page fill becomes the master background" {
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 960pt, height: 540pt, fill: rgb("#102030"))
@@ -75,7 +75,7 @@ test "a shared page fill becomes the master background" {
 }
 
 ///|
-test "page fills that differ stay on their slides" {
+async test "page fills that differ stay on their slides" {
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 960pt, height: 540pt, fill: rgb("#102030"))
@@ -111,7 +111,7 @@ test "page fills that differ stay on their slides" {
 }
 
 ///|
-test "two-stop linear fills keep Typst's midpoint in the editable gradient" {
+async test "two-stop linear fills keep Typst's midpoint in the editable gradient" {
   let (deck, warnings, errors) = export_markup(
     (
       #|#set page(width: 360pt, height: 200pt, margin: 10pt)
@@ -153,7 +153,7 @@ test "two-stop linear fills keep Typst's midpoint in the editable gradient" {
 }
 
 ///|
-test "a gradient page fill is a gradient background, a tiling its average" {
+async test "a gradient page fill is a gradient background, a tiling its average" {
   // Typst interpolates in Oklab and PowerPoint in sRGB: the gradient gets
   // stops between red and blue. A tiling without fills has no average and
   // leaves the master's background.
@@ -204,7 +204,7 @@ test "a gradient page fill is a gradient background, a tiling its average" {
 }
 
 ///|
-test "content that the export cannot carry is reported once per kind" {
+async test "content that the export cannot carry is reported once per kind" {
   let (deck, warnings, _) = export_markup(
     (
       #|Some text. #rect() #rect()
@@ -223,7 +223,7 @@ test "content that the export cannot carry is reported once per kind" {
 }
 
 ///|
-test "strict export turns warnings into errors" {
+async test "strict export turns warnings into errors" {
   let (deck, warnings, errors) = export_markup(
     "$ a #box[b] $",
     options=@pptx.PptxOptions::new(strict=true),
@@ -239,7 +239,7 @@ test "strict export turns warnings into errors" {
 }
 
 ///|
-test "document metadata goes into the core properties" {
+async test "document metadata goes into the core properties" {
   let (deck, _, _) = export_markup(
     (
       #|#set document(
@@ -278,7 +278,7 @@ test "document metadata goes into the core properties" {
 }
 
 ///|
-test "an auto date uses the timestamp option, and none is written without it" {
+async test "an auto date uses the timestamp option, and none is written without it" {
   let (deck, _, _) = export_markup("")
   guard deck is Some(deck) else { fail("no deck") }
   debug_inspect(deck.core_properties().created, content="None")
@@ -304,7 +304,7 @@ test "an auto date uses the timestamp option, and none is written without it" {
 }
 
 ///|
-test "the same document gives the same bytes" {
+async test "the same document gives the same bytes" {
   let compile = () => {
     @doc.Document([
       @doc.Markup(
@@ -323,7 +323,7 @@ test "the same document gives the same bytes" {
 }
 
 ///|
-test "warnings point at the content and strict errors keep the location" {
+async test "warnings point at the content and strict errors keep the location" {
   let report = @doc.Document([@doc.Markup("$ a #box[b] $\n\n#rect()")]).compile_paged(
     @doc.DocWorld::in_memory(),
   )
@@ -361,7 +361,7 @@ test "warnings point at the content and strict errors keep the location" {
 }
 
 ///|
-test "semibold uses either its named family or the bold flag, never both" {
+async test "semibold uses either its named family or the bold flag, never both" {
   // Simulate PingFang SC without requiring macOS fonts. In a private copy
   // of the bundled Semibold face, point the Windows legacy name records
   // (1, 2) at the typographic family and style (16, 17). Its OS/2 bold
@@ -406,7 +406,7 @@ test "semibold uses either its named family or the bold flag, never both" {
 }
 
 ///|
-test "content that draws nothing gives no warning" {
+async test "content that draws nothing gives no warning" {
   let (_, warnings, _) = export_markup(
     (
       #|#hide[Hidden words]
@@ -433,7 +433,7 @@ fn text_body_xml(xml : String, name : String) -> String {
 }
 
 ///|
-test "text outside nested clips is omitted in the clip's coordinates" {
+async test "text outside nested clips is omitted in the clip's coordinates" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 420pt, height: 320pt, margin: 40pt)
@@ -457,7 +457,7 @@ test "text outside nested clips is omitted in the clip's coordinates" {
 }
 
 ///|
-test "disjoint clips, stroked words and their spaces leave no stray runs" {
+async test "disjoint clips, stroked words and their spaces leave no stray runs" {
   let (deck, warnings, _) = export_markup(
     (
       #|#block(width: 40pt, height: 40pt, clip: true)[
@@ -476,7 +476,7 @@ test "disjoint clips, stroked words and their spaces leave no stray runs" {
 }
 
 ///|
-test "a visible underline survives its hidden text, but a hidden underline does not" {
+async test "a visible underline survives its hidden text, but a hidden underline does not" {
   let (deck, warnings, _) = export_markup(
     (
       #|#block(width: 80pt, height: 20pt, clip: true)[
@@ -492,7 +492,7 @@ test "a visible underline survives its hidden text, but a hidden underline does 
 }
 
 ///|
-test "a nonbreaking space between styled runs passes strict export" {
+async test "a nonbreaking space between styled runs passes strict export" {
   let (deck, _, errors) = export_markup(
     "#block(clip: true)[*a*~*b*]",
     options=@pptx.PptxOptions::new(strict=true),
@@ -503,7 +503,7 @@ test "a nonbreaking space between styled runs passes strict export" {
 }
 
 ///|
-test "a rounded corner can clip a run inside the rectangle" {
+async test "a rounded corner can clip a run inside the rectangle" {
   let (deck, warnings, _) = export_markup(
     (
       #|#block(width: 100pt, height: 100pt, radius: 50pt, clip: true)[
@@ -517,7 +517,7 @@ test "a rounded corner can clip a run inside the rectangle" {
 }
 
 ///|
-test "a partial clip keeps editable text and reports it once, also in strict mode" {
+async test "a partial clip keeps editable text and reports it once, also in strict mode" {
   let markup =
     #|#let cut = block(width: 30pt, height: 40pt, clip: true)[
     #|  #place(top + left, box(width: 140pt)[Overlapping])
@@ -537,7 +537,7 @@ test "a partial clip keeps editable text and reports it once, also in strict mod
 }
 
 ///|
-test "text becomes text boxes that PowerPoint can edit" {
+async test "text becomes text boxes that PowerPoint can edit" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 400pt, height: 300pt, margin: 20pt)
@@ -581,7 +581,7 @@ test "text becomes text boxes that PowerPoint can edit" {
 }
 
 ///|
-test "an underline keeps its stroke's colour and thickness" {
+async test "an underline keeps its stroke's colour and thickness" {
   // As layout draws it: set on the element or by a set rule, folded (a
   // thickness keeps the set rule's paint), a thickness in em at the
   // underline's size. Where it is PowerPoint's own (the text's colour,
@@ -635,7 +635,7 @@ test "an underline keeps its stroke's colour and thickness" {
 }
 
 ///|
-test "an underline is where layout draws it, on each run it underlines" {
+async test "an underline is where layout draws it, on each run it underlines" {
   // Layout says which text it underlines and with what: a line wrapped
   // under a background underline, a descender the line evades, lowered
   // text keep the stroke; a show rule that replaces the underline leaves
@@ -723,7 +723,7 @@ test "an underline is where layout draws it, on each run it underlines" {
 }
 
 ///|
-test "text properties stay within DrawingML's ranges" {
+async test "text properties stay within DrawingML's ranges" {
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 400pt, height: 300pt, margin: 21.37pt)
@@ -785,7 +785,7 @@ fn between(text : String, before : String, after : String) -> String {
 
 ///|
 /// Editable runs with their signed spacing in hundredths of a point.
-fn cjk_runs(body : String) -> String raise {
+async fn cjk_runs(body : String) -> String {
   let (deck, _, _) = export_markup(
     "#set text(lang: \"zh\", size: 24pt)\n" + body,
   )
@@ -808,7 +808,7 @@ fn cjk_runs(body : String) -> String raise {
 }
 
 ///|
-test "a mixed-font title keeps Latin and Chinese on one baseline" {
+async test "a mixed-font title keeps Latin and Chinese on one baseline" {
   // Force the font change with bundled faces. Separate text boxes would
   // let PowerPoint position each run according to its own font metrics.
   let (deck, _, _) = export_markup(
@@ -833,7 +833,7 @@ test "a mixed-font title keeps Latin and Chinese on one baseline" {
 }
 
 ///|
-test "CJK punctuation keeps the compression chosen by layout" {
+async test "CJK punctuation keeps the compression chosen by layout" {
   // This bundled font's fallback advance is half an em. The shrink is
   // half that advance, so a hard-coded half-em correction would fail.
   inspect(cjk_runs("#align(center)[对吗？]"), content="对吗[？-600]")
@@ -865,7 +865,7 @@ test "CJK punctuation keeps the compression chosen by layout" {
 }
 
 ///|
-test "CJK-Latin spacing stays on the preceding character without inserting spaces" {
+async test "CJK-Latin spacing stays on the preceding character without inserting spaces" {
   let runs = cjk_runs
   inspect(runs("AI时代 全球10%"), content="A[I+600]时代 全[球+600]10%")
   inspect(runs("A中B"), content="[A中+600]B")
@@ -920,7 +920,7 @@ fn layout_types(deck : @presentation.Presentation) -> Array[String] raise {
 }
 
 ///|
-test "slide titles go in the title placeholder of their layout" {
+async test "slide titles go in the title placeholder of their layout" {
   // Pages with a title and pages without, in runs, keep their order.
   let (deck, warnings, _) = export_markup(
     (
@@ -978,7 +978,7 @@ test "slide titles go in the title placeholder of their layout" {
 }
 
 ///|
-test "a title placeholder sets what its layout and master would" {
+async test "a title placeholder sets what its layout and master would" {
   // Neither bold nor italic, left aligned, no space around and no bullet,
   // and no geometry of its own: PowerPoint places it by its transform.
   let (deck, _, _) = export_markup(
@@ -1005,7 +1005,7 @@ test "a title placeholder sets what its layout and master would" {
 }
 
 ///|
-test "list markers become bullets and numbers PowerPoint keeps counting" {
+async test "list markers become bullets and numbers PowerPoint keeps counting" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 400pt, height: 300pt, margin: 20pt)
@@ -1032,7 +1032,7 @@ test "list markers become bullets and numbers PowerPoint keeps counting" {
 }
 
 ///|
-test "a bullet's font carries the hints of its character's slot" {
+async test "a bullet's font carries the hints of its character's slot" {
   // An Arabic digit in a font of its own: the bullet's font is for Arabic,
   // as a run's complex-script font would be.
   let (deck, warnings, _) = export_markup(
@@ -1068,7 +1068,7 @@ fn paragraph_properties(xml : String, name : String) -> String {
 }
 
 ///|
-test "centred text seated in a card keeps its centre" {
+async test "centred text seated in a card keeps its centre" {
   // A card with more room on one side (beside an accent stripe) holds its
   // centred, wrapped text only if the text loses as much room on both
   // sides: else every line moves.
@@ -1106,7 +1106,7 @@ test "centred text seated in a card keeps its centre" {
 }
 
 ///|
-test "shapes are PowerPoint's shapes, with their text and in drawing order" {
+async test "shapes are PowerPoint's shapes, with their text and in drawing order" {
   let (deck, warnings, errors) = export_markup(
     (
       #|#set page(width: 400pt, height: 300pt, margin: 20pt)
@@ -1173,7 +1173,7 @@ test "shapes are PowerPoint's shapes, with their text and in drawing order" {
 }
 
 ///|
-test "a title in a coloured bar is a title placeholder filled as the bar" {
+async test "a title in a coloured bar is a title placeholder filled as the bar" {
   let (deck, _, _) = export_markup(
     (
       #|#set page(width: 960pt, height: 540pt, margin: (x: 0pt, top: 0pt, bottom: 40pt))
@@ -1198,7 +1198,7 @@ test "a title in a coloured bar is a title placeholder filled as the bar" {
 }
 
 ///|
-test "radial fills, mirrored shapes and open freeforms are PowerPoint's own" {
+async test "radial fills, mirrored shapes and open freeforms are PowerPoint's own" {
   let (deck, _, errors) = export_markup(
     (
       #|#set page(width: 400pt, height: 300pt, margin: 20pt)
@@ -1239,7 +1239,7 @@ test "radial fills, mirrored shapes and open freeforms are PowerPoint's own" {
 }
 
 ///|
-test "pictures embed their media once, cropped, rounded and linked" {
+async test "pictures embed their media once, cropped, rounded and linked" {
   let (deck, warnings, errors) = export_markup(
     (
       #|#set page(width: 400pt, height: 300pt, margin: 20pt)
@@ -1301,7 +1301,7 @@ test "pictures embed their media once, cropped, rounded and linked" {
 }
 
 ///|
-test "a table is a graphic frame with PowerPoint's table, spans and borders" {
+async test "a table is a graphic frame with PowerPoint's table, spans and borders" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 300pt, height: 200pt, margin: 20pt)
@@ -1371,7 +1371,7 @@ test "a table is a graphic frame with PowerPoint's table, spans and borders" {
 }
 
 ///|
-test "a table's cells carry PowerPoint's merges, margins, anchors and borders" {
+async test "a table's cells carry PowerPoint's merges, margins, anchors and borders" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 300pt, height: 200pt, margin: 20pt)
@@ -1439,7 +1439,7 @@ test "a table's cells carry PowerPoint's merges, margins, anchors and borders" {
 }
 
 ///|
-test "a merged cell has the lines along its edges, even part of one" {
+async test "a merged cell has the lines along its edges, even part of one" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 300pt, height: 200pt, margin: 20pt)
@@ -1469,7 +1469,7 @@ test "a merged cell has the lines along its edges, even part of one" {
 }
 
 ///|
-test "a link in a table's cell is a hyperlink" {
+async test "a link in a table's cell is a hyperlink" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 300pt, height: 200pt, margin: 20pt)
@@ -1488,7 +1488,7 @@ test "a link in a table's cell is a hyperlink" {
 }
 
 ///|
-test "a link keeps its colour and has no underline Typst didn't draw" {
+async test "a link keeps its colour and has no underline Typst didn't draw" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 300pt, height: 200pt, margin: 20pt)
@@ -1527,7 +1527,7 @@ test "a link keeps its colour and has no underline Typst didn't draw" {
 }
 
 ///|
-test "a paragraph that ends in a link ends without its link properties" {
+async test "a paragraph that ends in a link ends without its link properties" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 300pt, height: 200pt, margin: 20pt)
@@ -1548,7 +1548,7 @@ test "a paragraph that ends in a link ends without its link properties" {
 }
 
 ///|
-test "a line break after a link has no link properties" {
+async test "a line break after a link has no link properties" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 300pt, height: 200pt, margin: 20pt)
@@ -1568,7 +1568,7 @@ test "a line break after a link has no link properties" {
 }
 
 ///|
-test "an equation is PowerPoint's, with its text for other viewers" {
+async test "an equation is PowerPoint's, with its text for other viewers" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 300pt, height: 200pt, margin: 20pt)
@@ -1613,7 +1613,7 @@ test "an equation is PowerPoint's, with its text for other viewers" {
 }
 
 ///|
-test "merged subslides appear on clicks, with notes, sections and links" {
+async test "merged subslides appear on clicks, with notes, sections and links" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 200pt, height: 300pt, margin: 10pt)
@@ -1685,7 +1685,7 @@ test "merged subslides appear on clicks, with notes, sections and links" {
 }
 
 ///|
-test "selected pages become the slides, and links to the others go nowhere" {
+async test "selected pages become the slides, and links to the others go nowhere" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 200pt, height: 120pt, margin: 10pt)
@@ -1721,7 +1721,7 @@ let step_marks : String =
   #|#set page(width: 200pt, height: 120pt, margin: 10pt)
 
 ///|
-test "selected pages and merged steps: links keep their pages" {
+async test "selected pages and merged steps: links keep their pages" {
   // Pages 1, 3, 4 and 5: the steps on pages 4 and 5 link to page 3, which
   // is exported, and stay links once merged.
   let (deck, warnings, _) = export_markup(
@@ -1762,7 +1762,7 @@ test "selected pages and merged steps: links keep their pages" {
 }
 
 ///|
-test "steps are not merged across a page left out" {
+async test "steps are not merged across a page left out" {
   // Three steps that merge, each adding a paragraph.
   let markup = step_marks +
     "\n" +
@@ -1802,7 +1802,7 @@ test "steps are not merged across a page left out" {
 }
 
 ///|
-test "a link to a page after the selection goes nowhere" {
+async test "a link to a page after the selection goes nowhere" {
   let (deck, warnings, _) = export_markup(
     (
       #|#set page(width: 200pt, height: 120pt, margin: 10pt)
@@ -1821,7 +1821,7 @@ test "a link to a page after the selection goes nowhere" {
 }
 
 ///|
-test "an equation broken across pages is told by all its rows" {
+async test "an equation broken across pages is told by all its rows" {
   // Its rows on pages left out still tell which lines the selected page
   // holds: the part there is an equation.
   let (deck, warnings, _) = export_markup(
@@ -1841,7 +1841,7 @@ test "an equation broken across pages is told by all its rows" {
 }
 
 ///|
-test "a selection of no pages" {
+async test "a selection of no pages" {
   // A deck without slides, which PowerPoint opens, as `--pages` past the
   // end exports no images for PNG.
   let (deck, warnings, errors) = export_markup(
@@ -1868,7 +1868,7 @@ test "a selection of no pages" {
 }
 
 ///|
-test "pages left out are not reported on" {
+async test "pages left out are not reported on" {
   let markup =
     #|#set page(width: 200pt, height: 200pt)
     #|#overline[One.]
@@ -1886,7 +1886,7 @@ test "pages left out are not reported on" {
 }
 
 ///|
-test "text of a negative size gets a box of a positive size" {
+async test "text of a negative size gets a box of a positive size" {
   // Typst draws it turned; PowerPoint takes no negative sizes.
   let (deck, _, _) = export_markup(
     (
@@ -1902,7 +1902,7 @@ test "text of a negative size gets a box of a positive size" {
 }
 
 ///|
-test "a bibliography's labels stay text before its entries" {
+async test "a bibliography's labels stay text before its entries" {
   let files : Map[String, Bytes] = {
     "/refs.bib": (
       #|@article{a, title={First}, author={Ann}, journal={J}, year={2020}}
@@ -1928,7 +1928,7 @@ test "a bibliography's labels stay text before its entries" {
 }
 
 ///|
-test "the space above a display equation is the space after the paragraph above" {
+async test "the space above a display equation is the space after the paragraph above" {
   // PowerPoint ignores the space before a display equation (measured in
   // PowerPoint 16.115), so a gap above one is written below the paragraph
   // above it, whether that is text or another equation.
@@ -1971,7 +1971,7 @@ test "the space above a display equation is the space after the paragraph above"
 }
 
 ///|
-test "text in an equation's scripts is set at their size" {
+async test "text in an equation's scripts is set at their size" {
   // Normal text is written at the size Typst sets it, which PowerPoint
   // keeps: smaller in scripts, inline fractions, a root's degree and an
   // inline matrix's cells; not in a display fraction. Typst scales by its
@@ -2016,7 +2016,7 @@ test "text in an equation's scripts is set at their size" {
 }
 
 ///|
-test "a display equation alone in its box is centred in it" {
+async test "a display equation alone in its box is centred in it" {
   // PowerPoint sets an equation to heights of its own; centred in a box of
   // Typst's ink, it stays beside its number.
   let (deck, _, _) = export_markup(
@@ -2050,7 +2050,7 @@ test "a display equation alone in its box is centred in it" {
 }
 
 ///|
-test "an empty line's breaks are at its line's largest text" {
+async test "an empty line's breaks are at its line's largest text" {
   // As the empty line is set (`set_lines`): the equation before the break
   // is smaller than the line's text.
   let (deck, _, _) = export_markup(
@@ -2072,7 +2072,7 @@ test "an empty line's breaks are at its line's largest text" {
 }
 
 ///|
-test "breaks after an equation alone are at its text's size" {
+async test "breaks after an equation alone are at its text's size" {
   // The fraction's parts are smaller; the empty line between is set at
   // the equation's size, as the paragraph's spacing counts it.
   let (deck, _, _) = export_markup(
@@ -2099,7 +2099,7 @@ test "breaks after an equation alone are at its text's size" {
 }
 
 ///|
-test "an empty line's breaks are at the size it was told by" {
+async test "an empty line's breaks are at the size it was told by" {
   // The line's break is at its text's size, the empty line's at the size
   // of the line below, whose top edge told it (`line_spacing`).
   let (deck, _, _) = export_markup(
@@ -2126,7 +2126,7 @@ test "an empty line's breaks are at the size it was told by" {
 }
 
 ///|
-test "an empty line's break is at the size layout set it at" {
+async test "an empty line's break is at the size layout set it at" {
   // The empty line is at the paragraph's 16pt, the lines beside it at 24pt:
   // layout tells its size (`@library.MarkKind::Line`).
   let (deck, _, _) = export_markup(
@@ -2153,7 +2153,7 @@ test "an empty line's break is at the size layout set it at" {
 }
 
 ///|
-test "an empty line's break is at its size, turned or with other edges" {
+async test "an empty line's break is at its size, turned or with other edges" {
   // Layout tells an empty line's size (`@library.MarkKind::Line`): 16pt
   // here, beside 24pt equations, in turned text, with its edges at its
   // bounds.
@@ -2187,7 +2187,7 @@ test "an empty line's break is at its size, turned or with other edges" {
 }
 
 ///|
-test "a marker is drawn as Typst draws it" {
+async test "a marker is drawn as Typst draws it" {
   // PowerPoint draws a number in the font of its paragraph's first run, so
   // a zero-width space in the number's font leads where the text's first
   // run is in another, or where no run comes first (an equation, a break),
@@ -2263,7 +2263,7 @@ test "a marker is drawn as Typst draws it" {
 }
 
 ///|
-test "an inline equation alone on its line stays inline" {
+async test "an inline equation alone on its line stays inline" {
   // PowerPoint would set it as a display equation, centred in its cell: a
   // zero-width space with no link follows an equation alone on its line,
   // and none follows one with text beside it or a display equation.
@@ -2317,7 +2317,7 @@ test "an inline equation alone on its line stays inline" {
 }
 
 ///|
-test "text reads in the order of the levels layout set it at" {
+async test "text reads in the order of the levels layout set it at" {
   // Typst sets a span in another direction (`text(lang:)`) as an embedding,
   // its brackets with it: they read in its order, though a bracket alone
   // has no direction of its own. An equation or a box in a span is where
@@ -2606,7 +2606,7 @@ test "text reads in the order of the levels layout set it at" {
 }
 
 ///|
-test "a paragraph's direction is its language's, whatever words it quotes" {
+async test "a paragraph's direction is its language's, whatever words it quotes" {
   // Layout sets a paragraph in the direction of its language (or `dir`),
   // not of most of its text: an English list item that ends in an Arabic
   // phrase keeps its bullet on the left, and an Arabic paragraph with an
@@ -2675,7 +2675,7 @@ test "a paragraph's direction is its language's, whatever words it quotes" {
 }
 
 ///|
-test "a list item is on its label's side" {
+async test "a list item is on its label's side" {
   // Typst places a list's labels by the list's direction, whatever the
   // direction of an item's body (code in an Arabic list) or of a marker's
   // own text (code). An item whose text reads in one direction is on its
@@ -2861,7 +2861,7 @@ test "a list item is on its label's side" {
 }
 
 ///|
-test "directional marks bracket each span of text read in another direction" {
+async test "directional marks bracket each span of text read in another direction" {
   // One span across lines PowerPoint wraps itself, closed before a forced
   // break and opened again after it; a mark is a run of its own, with no
   // link, tracking or decoration of the text beside it, and the closing
@@ -2915,40 +2915,41 @@ test "directional marks bracket each span of text read in another direction" {
   }
   inspect(
     [
-      (
-        #|#set page(width: 140pt, height: auto, margin: 10pt)
-        #|#set text(lang: "ar")
-        #|#set align(right)
-        #|- #text(lang: "en")[Hello world, hello world, hello world!]
-      ),
-      (
-        #|#set page(width: 300pt, height: auto)
-        #|#set text(lang: "ar")
-        #|#set align(right)
-        #|- #text(lang: "en")[inter#sym.hyph.soft;national \ #link("https://typst.app")[#underline[linked]] (#text(tracking: 2pt)[spaced])]
-      ),
-      (
-        #|#set text(lang: "ar")
-        #|#set align(right)
-        #|- #text(lang: "en")[Hello مرحبا everyone!]
-        #|- #text(lang: "en")[Buy #text(fill: red, size: 16pt)[tickets]]
-      ),
-      (
-        #|#set list(marker: [Note:])
-        #|- #text(dir: rtl)[שלום עולם!]
-      ),
-      (
-        #|#set text(lang: "ar")
-        #|#set align(right)
-        #|- #link("https://example.com")[`--help`]
-      ),
-      (
-        #|#set text(lang: "ar")
-        #|$ #text(lang: "en")[Note] \ x + y $
-      ),
-    ]
-    .map(show)
-    .join("\n"),
+      for
+        source in [
+          (
+            #|#set page(width: 140pt, height: auto, margin: 10pt)
+            #|#set text(lang: "ar")
+            #|#set align(right)
+            #|- #text(lang: "en")[Hello world, hello world, hello world!]
+          ),
+          (
+            #|#set page(width: 300pt, height: auto)
+            #|#set text(lang: "ar")
+            #|#set align(right)
+            #|- #text(lang: "en")[inter#sym.hyph.soft;national \ #link("https://typst.app")[#underline[linked]] (#text(tracking: 2pt)[spaced])]
+          ),
+          (
+            #|#set text(lang: "ar")
+            #|#set align(right)
+            #|- #text(lang: "en")[Hello مرحبا everyone!]
+            #|- #text(lang: "en")[Buy #text(fill: red, size: 16pt)[tickets]]
+          ),
+          (
+            #|#set list(marker: [Note:])
+            #|- #text(dir: rtl)[שלום עולם!]
+          ),
+          (
+            #|#set text(lang: "ar")
+            #|#set align(right)
+            #|- #link("https://example.com")[`--help`]
+          ),
+          (
+            #|#set text(lang: "ar")
+            #|$ #text(lang: "en")[Note] \ x + y $
+          ),
+        ] => show(source)
+    ].join("\n"),
     content=(
       #|<lrm>|Hello world, hello world, hello world!|<lrm> (0 br, end 1903)
       #|<lrm>|inter<shy>national|<lrm>|<lrm>|@_linked| (|~spaced)|<lrm> (1 br, end 1100)
@@ -2963,7 +2964,7 @@ test "directional marks bracket each span of text read in another direction" {
 }
 
 ///|
-test "list items whose margins differ by rounding share an indent" {
+async test "list items whose margins differ by rounding share an indent" {
   // The numbers of one level align at the widest's start.
   let (deck, _, _) = export_markup(
     (
@@ -2989,7 +2990,7 @@ test "list items whose margins differ by rounding share an indent" {
 }
 
 ///|
-test "a run's language is the direction PowerPoint reads it in" {
+async test "a run's language is the direction PowerPoint reads it in" {
   // PowerPoint sets a run in a right-to-left language as one right-to-left
   // unit: English words and numbers in Arabic take an English language,
   // or the runs of a styled number would read right to left one after the
@@ -3055,7 +3056,7 @@ test "a run's language is the direction PowerPoint reads it in" {
 }
 
 ///|
-test "a forced break stays where the next word would not have fitted" {
+async test "a forced break stays where the next word would not have fitted" {
   // Layout marks the lines that a mandatory break ends: such a line is
   // full (its box is as wide as its widest line, or the next word is
   // larger) and its text could break there, yet PowerPoint, setting text
@@ -3100,26 +3101,28 @@ test "a forced break stays where the next word would not have fitted" {
   }
   inspect(
     [
-      "#set text(lang: \"ja\", size: 20pt)\n#box[東京都 \\ 大阪府 \\ 京都府]",
-      "#box[Alpha \\ Gamma \\ Delta]", "#align(center, text(size: 40pt)[Thank you! \\ #text(size: 0.6em)[Questions?]])",
-      "#set page(width: 200pt)\nA paragraph that wraps over more than one line by itself.",
-      "#set text(lang: \"ja\", size: 20pt)\n会場：#box[東京 \\ 大阪]", "#set text(lang: \"ja\", size: 20pt)\n#box[#stack(spacing: 4pt, [東京都], [大阪府])]",
-      "#box[co\u{ad}#linebreak()operate]", "#box[co\u{ad} \\ \\ operate]", "#set text(lang: \"he\")\n#box[מקום:] #box(width: 35pt)[תל אביב יפו חיפה]",
-      "#set text(lang: \"he\")\nמקום: #box[תל- \\ אביב]", "#box[#stack(spacing: 4pt, [?], [$ 1 + 2 = 3 $], [答])]",
-      "#set text(lang: \"he\")\n#box[2026] #box(width: 35pt)[London—Paris]", "#set text(lang: \"he\")\n2026 #box[London \\ —Paris]",
-      "#set text(24pt)\n#let card = rect(width: 160pt, fill: red, inset: (x: 4pt, y: 12pt))[Phase 1 - \\ A survey of the proposal]\n#stack(dir: ltr, card, card)",
-      "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 5pt, [研究背景], [調査結果]))\n#set page(margin: (top: 60pt), header: t)\n#place(hide(heading(t)))\nBody",
-      "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(12pt)[第一部の研究背景], text(24pt)[調査結果], text(12pt)[詳細説明について]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
-      "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(24pt)[市場調査レポート], text(16pt)[調査方法 \\ 調査結果]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
-      "#let t = box(stack(spacing: 4pt, [Quarterly report –], [Results~\\ Outlook]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
-      "#let t = box(stack(spacing: 4pt, [Quarterly report –], [Q4~], [~]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
-      "#let t = box(stack(spacing: 4pt, [Chapter 1], [Part 1~], [Part 2]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
-      "#let t = box[~ \\ Hello]\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
-      "#let t = box[Quarterly results~\\ Outlook]\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
-      "#set text(24pt)\n#rect(width: 172pt, height: 100pt, fill: yellow, inset: (x: 10pt, y: 12pt))[#place(top + right, dx: 10pt, dy: -12pt, rect(width: 8pt, height: 100pt, fill: red))\nPhase 1 - \\ A survey of the proposal]",
-    ]
-    .map(show)
-    .join("\n"),
+      for
+        source in [
+          "#set text(lang: \"ja\", size: 20pt)\n#box[東京都 \\ 大阪府 \\ 京都府]",
+          "#box[Alpha \\ Gamma \\ Delta]", "#align(center, text(size: 40pt)[Thank you! \\ #text(size: 0.6em)[Questions?]])",
+          "#set page(width: 200pt)\nA paragraph that wraps over more than one line by itself.",
+          "#set text(lang: \"ja\", size: 20pt)\n会場：#box[東京 \\ 大阪]",
+          "#set text(lang: \"ja\", size: 20pt)\n#box[#stack(spacing: 4pt, [東京都], [大阪府])]",
+          "#box[co\u{ad}#linebreak()operate]", "#box[co\u{ad} \\ \\ operate]", "#set text(lang: \"he\")\n#box[מקום:] #box(width: 35pt)[תל אביב יפו חיפה]",
+          "#set text(lang: \"he\")\nמקום: #box[תל- \\ אביב]", "#box[#stack(spacing: 4pt, [?], [$ 1 + 2 = 3 $], [答])]",
+          "#set text(lang: \"he\")\n#box[2026] #box(width: 35pt)[London—Paris]",
+          "#set text(lang: \"he\")\n2026 #box[London \\ —Paris]", "#set text(24pt)\n#let card = rect(width: 160pt, fill: red, inset: (x: 4pt, y: 12pt))[Phase 1 - \\ A survey of the proposal]\n#stack(dir: ltr, card, card)",
+          "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 5pt, [研究背景], [調査結果]))\n#set page(margin: (top: 60pt), header: t)\n#place(hide(heading(t)))\nBody",
+          "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(12pt)[第一部の研究背景], text(24pt)[調査結果], text(12pt)[詳細説明について]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
+          "#set text(lang: \"ja\")\n#let t = box(stack(spacing: 4pt, text(24pt)[市場調査レポート], text(16pt)[調査方法 \\ 調査結果]))\n#set page(margin: (top: 100pt), header: t)\n#place(hide(heading(t)))\nBody",
+          "#let t = box(stack(spacing: 4pt, [Quarterly report –], [Results~\\ Outlook]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+          "#let t = box(stack(spacing: 4pt, [Quarterly report –], [Q4~], [~]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+          "#let t = box(stack(spacing: 4pt, [Chapter 1], [Part 1~], [Part 2]))\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+          "#let t = box[~ \\ Hello]\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+          "#let t = box[Quarterly results~\\ Outlook]\n#set page(margin: (top: 80pt), header: t)\n#place(hide(heading(t)))\nBody",
+          "#set text(24pt)\n#rect(width: 172pt, height: 100pt, fill: yellow, inset: (x: 10pt, y: 12pt))[#place(top + right, dx: 10pt, dy: -12pt, rect(width: 8pt, height: 100pt, fill: red))\nPhase 1 - \\ A survey of the proposal]",
+        ] => show(source)
+    ].join("\n"),
     content=(
       #|none: 東京都|大阪府|京都府 (1)
       #|square: Alpha|Gamma|Delta (1)

@@ -5,7 +5,7 @@
 // numbered in order of appearance.
 
 ///|
-fn realize_report(rel : String, tc : TestCase) -> String {
+async fn realize_report(rel : String, tc : TestCase) -> String noraise {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let id = source.id()
   let library = test_library()

@@ -11,7 +11,7 @@
 // (`tests/recompile/upstream/` has upstream's `typst watch` for that).
 
 ///|
-test "modules: a file that is evaluated twice gives two modules (tracing)" {
+async test "modules: a file that is evaluated twice gives two modules (tracing)" {
   // `a.typ` holds the traced span and is evaluated once with it, for the
   // document, and once without, for the evaluated string (which runs
   // without a traced span, upstream's `Traced::default()`): two module
@@ -37,11 +37,11 @@ test "modules: a file that is evaluated twice gives two modules (tracing)" {
 
 ///|
 /// The string values of the metadata of `source` compiled with `library`.
-fn modules_test_metadata(
+async fn modules_test_metadata(
   source : String,
   library : @library.Library,
   files~ : Array[(String, String)] = [],
-) -> Array[String] raise {
+) -> Array[String] {
   let world : TestWorld = { ..test_world(source, files~), library, }
   match compile(world).output {
     Ok(doc) => oracle_strings(doc)
@@ -50,7 +50,7 @@ fn modules_test_metadata(
 }
 
 ///|
-test "modules: the modules of two libraries are two modules, and one argument of a memoized call" {
+async test "modules: the modules of two libraries are two modules, and one argument of a memoized call" {
   // Every library builds its own `math`, with the same bindings: two
   // objects with one hash. A host can bring the one of another library
   // into an evaluation, through `sys.inputs`.

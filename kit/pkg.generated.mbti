@@ -15,9 +15,9 @@ pub fn data_dir() -> String?
 
 pub fn embedded() -> Array[(FontSource, @library.FontInfo)]
 
-pub fn emit(ColorWriter, Config, &Files, Diagnostic) -> Unit raise FilesError
+pub async fn emit(ColorWriter, Config, &Files, Diagnostic) -> Unit raise FilesError
 
-pub fn emit_diagnostics(ColorWriter, &DiagnosticWorld, Array[@library.SourceDiagnostic], DiagnosticFormat) -> Unit raise FilesError
+pub async fn emit_diagnostics(ColorWriter, &DiagnosticWorld, Array[@library.SourceDiagnostic], DiagnosticFormat) -> Unit raise FilesError
 
 pub fn env_allows_color() -> Bool
 
@@ -127,11 +127,11 @@ pub struct FileStore[L] {
   // private fields
 }
 pub fn[L] FileStore::dependencies(Self[L]) -> Array[@syntax.FileId]
-pub fn[L : FileLoader] FileStore::file(Self[L], @syntax.FileId) -> Bytes raise @library.FileError
+pub async fn[L : FileLoader] FileStore::file(Self[L], @syntax.FileId) -> Bytes raise @library.FileError
 pub fn[L] FileStore::loader(Self[L]) -> L
 pub fn[L] FileStore::new(L) -> Self[L]
 pub fn[L] FileStore::reset(Self[L]) -> Unit
-pub fn[L : FileLoader] FileStore::source(Self[L], @syntax.FileId) -> @syntax.Source raise @library.FileError
+pub async fn[L : FileLoader] FileStore::source(Self[L], @syntax.FileId) -> @syntax.Source raise @library.FileError
 
 pub(all) enum FontSource {
   Loaded(@library.Font)
@@ -230,14 +230,14 @@ pub(open) trait DiagnosticWorld : @library.World {
 }
 
 pub(open) trait FileLoader {
-  fn load(Self, @syntax.FileId) -> Bytes raise @library.FileError
+  async fn load(Self, @syntax.FileId) -> Bytes raise @library.FileError
 }
 
 pub(open) trait Files {
   fn name(Self, @syntax.FileId) -> String raise FilesError
-  fn lines(Self, @syntax.FileId) -> @syntax.Lines raise FilesError
-  fn line_index(Self, @syntax.FileId, Int32) -> Int32 raise FilesError
+  async fn lines(Self, @syntax.FileId) -> @syntax.Lines raise FilesError
+  async fn line_index(Self, @syntax.FileId, Int32) -> Int32 raise FilesError
   fn line_number(Self, @syntax.FileId, Int32) -> Int32 raise FilesError = _
-  fn column_number(Self, @syntax.FileId, Int32, Int32) -> Int32 raise FilesError
-  fn line_range(Self, @syntax.FileId, Int32) -> (Int32, Int32) raise FilesError
+  async fn column_number(Self, @syntax.FileId, Int32, Int32) -> Int32 raise FilesError
+  async fn line_range(Self, @syntax.FileId, Int32) -> (Int32, Int32) raise FilesError
 }

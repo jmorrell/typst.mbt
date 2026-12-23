@@ -1,5 +1,5 @@
 ///|
-test "the design examples compile to PDF, SVG and PNG" {
+async test "the design examples compile to PDF, SVG and PNG" {
   let world = @doc.DocWorld::in_memory()
   let compiled = @examples.report().compile_paged(world)
   for diagnostic in compiled.errors {
@@ -21,7 +21,7 @@ test "the design examples compile to PDF, SVG and PNG" {
 }
 
 ///|
-test "a missing resource is an error at the argument" {
+async test "a missing resource is an error at the argument" {
   let doc = @doc.Document([@examples.picture()])
   let compiled = doc.compile_paged(@doc.DocWorld::in_memory())
   assert_eq(compiled.errors.length(), 1)

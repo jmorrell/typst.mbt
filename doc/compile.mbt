@@ -160,7 +160,10 @@ priv struct Resolver {
 ///|
 /// The location of a span: an origin for spans of the session's virtual
 /// files, a file range for spans of the world's files.
-fn Resolver::locate(self : Resolver, span : @syntax.DiagSpan) -> Location? {
+async fn Resolver::locate(
+  self : Resolver,
+  span : @syntax.DiagSpan,
+) -> Location? noraise {
   if self.origins.resolve_range(span) is Some(origin) {
     return Some(Edsl(origin))
   }
@@ -211,35 +214,45 @@ fn Resolver::locate(self : Resolver, span : @syntax.DiagSpan) -> Location? {
 }
 
 ///|
-fn Resolver::diagnostic(
+async fn Resolver::diagnostic(
   self : Resolver,
   raw : @library.SourceDiagnostic,
-) -> Diagnostic {
+) -> Diagnostic noraise {
+  let hints : Array[Hint] = []
+  for hint in raw.hints {
+    hints.push({ message: hint.v, location: self.locate(hint.span), })
+  }
+  let location = self.locate(raw.span)
+  let trace : Array[TracePoint] = []
+  for point in raw.trace {
+    trace.push({
+      description: point.v.to_string(),
+      location: self.locate(@syntax.DiagSpan::from_span(point.span)),
+    })
+  }
   {
     severity: match raw.severity {
       Error => Error
       Warning => Warning
     },
     message: raw.message,
-    hints: raw.hints.map(hint => {
-      message: hint.v,
-      location: self.locate(hint.span),
-    }),
-    location: self.locate(raw.span),
-    trace: raw.trace.map(point => {
-      description: point.v.to_string(),
-      location: self.locate(@syntax.DiagSpan::from_span(point.span)),
-    }),
+    hints,
+    location,
+    trace,
     raw,
   }
 }
 
 ///|
-fn Resolver::diagnostics(
+async fn Resolver::diagnostics(
   self : Resolver,
   raw : Array[@library.SourceDiagnostic],
-) -> Array[Diagnostic] {
-  raw.map(d => self.diagnostic(d))
+) -> Array[Diagnostic] noraise {
+  let out = Array(capacity=raw.length())
+  for d in raw {
+    out.push(self.diagnostic(d))
+  }
+  out
 }
 
 ///|
@@ -315,7 +328,7 @@ pub fn[T] ExportReport::unwrap(self : ExportReport[T]) -> T raise DocError {
 ///|
 /// Initial lowering: runs in the evaluator's environment (`eval_source`),
 /// without an introspector and without context.
-fn Document::lower_initial(
+async fn Document::lower_initial(
   self : Document,
   session : Session,
   world : @library.TrackedWorld,
@@ -356,12 +369,12 @@ fn Document::lower_initial(
 
 ///|
 /// Build the report of a session.
-fn[T] Session::report(
+async fn[T] Session::report(
   self : Session,
   result : Result[T, Array[@library.SourceDiagnostic]],
   sink : @library.Sink,
   lints : Array[Lint],
-) -> CompileReport[T] {
+) -> CompileReport[T] noraise {
   let origins = self.registry.freeze()
   let resolver : Resolver = { origins, world: self.base, }
   let warnings = resolver.diagnostics(@typst.deduplicate(sink.warnings()))
@@ -420,16 +433,19 @@ fn compilation_done() -> Unit {
 /// (`CompileReport::lints`); `lints=false` turns them off. Here they are
 /// the lints of the description tree: the lints that read the pages need
 /// a paged document and are made by `compile_paged`.
-pub fn[T : @library.Output] Document::compile(
+pub async fn[T : @library.Output] Document::compile(
   self : Document,
   world : &@library.World,
   lints~ : Bool = true,
-) -> CompileReport[T] {
+) -> CompileReport[T] noraise {
   let session = Session::new(world, dir=self.dir, lints~)
   let session_world : SessionWorld = { session, }
   let sink = @library.Sink::new()
   let traced = @library.Traced::new()
-  let evaluate = (world, library) => {
+  let evaluate = async fn(
+    world,
+    library,
+  ) -> @library.Content raise @library.SourceError {
     self.lower_initial(session, world, library, traced, sink)
   }
   let result : Result[T, Array[@library.SourceDiagnostic]] = try
@@ -449,11 +465,11 @@ pub fn[T : @library.Output] Document::compile(
 /// Lower the document to engine content without laying it out: what the
 /// compiler would lay out. For tests and tools; callbacks in the content
 /// stay bound to this lowering's origins.
-pub fn Document::lower(
+pub async fn Document::lower(
   self : Document,
   world : &@library.World,
   lints~ : Bool = true,
-) -> CompileReport[@library.Content] {
+) -> CompileReport[@library.Content] noraise {
   let session = Session::new(world, dir=self.dir, lints~)
   let session_world : SessionWorld = { session, }
   let sink = @library.Sink::new()
@@ -485,11 +501,11 @@ pub fn Document::lower(
 /// also has the lints that read the pages (`lint_frames.mbt`: missing
 /// glyphs, content outside the page or outside a container of a fixed
 /// size), if the compilation succeeded.
-pub fn Document::compile_paged(
+pub async fn Document::compile_paged(
   self : Document,
   world : &@library.World,
   lints~ : Bool = true,
-) -> CompileReport[@layout.PagedDocument] {
+) -> CompileReport[@layout.PagedDocument] noraise {
   let report : CompileReport[@layout.PagedDocument] = self.compile(
     world,
     lints~,
@@ -512,12 +528,12 @@ fn[T, U] CompileReport::failed(self : CompileReport[T]) -> ExportReport[U] {
 }
 
 ///|
-fn[T] CompileReport::export_paged(
+async fn[T] CompileReport::export_paged(
   self : CompileReport[@layout.PagedDocument],
-  run : (@layout.PagedDocument) -> @library.Warned[
+  run : async (@layout.PagedDocument) -> @library.Warned[
     Result[T, Array[@library.SourceDiagnostic]],
-  ],
-) -> ExportReport[T] {
+  ] noraise,
+) -> ExportReport[T] noraise {
   guard self.output is Some(document) else { return self.failed() }
   let warned = run(document)
   let warnings = self.warnings.copy()
@@ -537,19 +553,19 @@ fn[T] CompileReport::export_paged(
 
 ///|
 /// Export to PDF. Explicit options override the document's settings.
-pub fn CompileReport::pdf(
+pub async fn CompileReport::pdf(
   self : CompileReport[@layout.PagedDocument],
   options~ : @pdf.PdfOptions = @pdf.PdfOptions::default(),
-) -> ExportReport[Bytes] {
+) -> ExportReport[Bytes] noraise {
   self.export_paged(document => @pdf.pdf(document, options))
 }
 
 ///|
 /// Export to an editable PowerPoint deck, one slide per page.
-pub fn CompileReport::pptx(
+pub async fn CompileReport::pptx(
   self : CompileReport[@layout.PagedDocument],
   options~ : @pptx.PptxOptions = @pptx.PptxOptions::default(),
-) -> ExportReport[Bytes] {
+) -> ExportReport[Bytes] noraise {
   self.export_paged(document => @pptx.pptx(document, options))
 }
 
@@ -645,12 +661,12 @@ fn Resolver::source_map(
 /// `sources(file, module_name)` looks up the compiler's source location.
 /// Return `(project_relative_path, source_text)` from the compilation snapshot
 /// or `None` to omit this file. The map does not include the source text.
-pub fn CompileReport::pdf_with_source_map(
+pub async fn CompileReport::pdf_with_source_map(
   self : CompileReport[@layout.PagedDocument],
   mode : @sourcemap.Mode,
   sources~ : (String, String) -> (String, String)?,
   options~ : @pdf.PdfOptions = @pdf.PdfOptions::default(),
-) -> ExportReport[@sourcemap.Output] {
+) -> ExportReport[@sourcemap.Output] noraise {
   self.export_paged(document => {
     @pdf.pdf_with_source_map(
       document,
@@ -663,12 +679,12 @@ pub fn CompileReport::pdf_with_source_map(
 ///|
 /// Export PowerPoint with an embedded or separate source map.
 /// `sources(file, module_name)` follows `pdf_with_source_map`.
-pub fn CompileReport::pptx_with_source_map(
+pub async fn CompileReport::pptx_with_source_map(
   self : CompileReport[@layout.PagedDocument],
   mode : @sourcemap.Mode,
   sources~ : (String, String) -> (String, String)?,
   options~ : @pptx.PptxOptions = @pptx.PptxOptions::default(),
-) -> ExportReport[@sourcemap.Output] {
+) -> ExportReport[@sourcemap.Output] noraise {
   self.export_paged(document => {
     @pptx.pptx_with_source_map(
       document,
@@ -697,10 +713,10 @@ pub fn CompileReport::svg_pages(
 
 ///|
 /// Export every page to PNG.
-pub fn CompileReport::png_pages(
+pub async fn CompileReport::png_pages(
   self : CompileReport[@layout.PagedDocument],
   ppi? : Double,
-) -> ExportReport[Array[Bytes]] {
+) -> ExportReport[Array[Bytes]] noraise {
   guard self.output is Some(document) else { return self.failed() }
   let options : @render.RenderOptions = {
     render_bleed: false,

@@ -4,7 +4,7 @@
 // and a font whose glyphs are what they were is not subset again.
 
 ///|
-test "pdf: the font subsets of an export are kept for the next, and its bytes are the same" {
+async test "pdf: the font subsets of an export are kept for the next, and its bytes are the same" {
   // One world for all exports: a font is found again as the font object
   // of the engine, and a world has its own.
   let world = @doc.DocWorld::in_memory()

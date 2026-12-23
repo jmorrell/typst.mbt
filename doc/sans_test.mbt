@@ -131,7 +131,7 @@ test "sans: the files are one family, in two releases" {
 }
 
 ///|
-test "sans: in the default world by name, with five variants" {
+async test "sans: in the default world by name, with five variants" {
   let world = @doc.DocWorld::in_memory()
   let book = @library.World::book(world)
   // After the Typst fonts, as one family, each entry without coverage.
@@ -190,7 +190,7 @@ test "sans: in the default world by name, with five variants" {
 }
 
 ///|
-test "sans: italic, bold and medium are the family's own faces" {
+async test "sans: italic, bold and medium are the family's own faces" {
   // Typst does not synthesize a style or a weight: each line is drawn by
   // the face that the book selects.
   let line = (text : String, style : String, weight : @doc.FontWeight) => {
@@ -256,7 +256,7 @@ fn fallback_probe() -> Array[&@doc.IntoContent] {
 }
 
 ///|
-test "sans: a document that does not name the family is laid out as without it" {
+async test "sans: a document that does not name the family is laid out as without it" {
   // The default world against a world of the Typst fonts alone.
   let with_sans = @doc.Document(fallback_probe()).compile_paged(
     @doc.DocWorld::in_memory(),
@@ -304,7 +304,7 @@ test "sans: a document that does not name the family is laid out as without it" 
 }
 
 ///|
-test "sans: Latin text with the punctuation of reports has no missing glyph" {
+async test "sans: Latin text with the punctuation of reports has no missing glyph" {
   let text = "\u{201C}Quoted\u{201D} and \u{2018}single\u{2019}, a dash \u{2013} or \u{2014}, an ellipsis\u{2026} 3 \u{00D7} 4 \u{2192} 12 \u{2264} 13 \u{2265} 2 \u{2260} 1 \u{2212} 0 \u{2022} \u{20AC}5 20\u{00B0}C \u{00B1}1 \u{00B7} \u{2190} \u{2191} \u{2193} \u{2248} \u{221E} \u{00B5}m 5\u{2030} \u{2116}1 \u{2122} \u{00A9} \u{00A7} \u{2020} 5\u{2032} \u{00AB}a\u{00BB} \u{00BD} m\u{00B2} H\u{2082}O \u{2713} \u{0394} \u{03C0} na\u{00EF}ve caf\u{00E9} \u{0141}\u{00F3}d\u{017A} \u{017D}i\u{017E}ek"
   let report = compile(
     [
@@ -330,7 +330,7 @@ test "sans: Latin text with the punctuation of reports has no missing glyph" {
 }
 
 ///|
-test "sans: what the family lacks comes from the Typst fonts" {
+async test "sans: what the family lacks comes from the Typst fonts" {
   // Symbols of reports that IBM Plex Sans does not have (a fallback, no
   // missing glyph), and of the characters that only the italics have (the
   // later release) the hyphens U+2010 and U+2011 and two spaces: the

@@ -33,7 +33,7 @@ impl @library.World for RunWorld with fn today(_, _) {
 }
 
 ///|
-test "page runs: the pages that a caller is handed are not the pages that the entry keeps" {
+async test "page runs: the pages that a caller is handed are not the pages that the entry keeps" {
   // `finalize_page` moves the frames of the pages it is handed into the
   // frame of a page. It does not write to them today, so that an entry
   // hands out copies cannot be seen from a document; it is seen here, by

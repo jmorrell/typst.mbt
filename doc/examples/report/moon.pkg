@@ -15,6 +15,7 @@ import {
 import {
   "moonbitlang/typst/layout",
   "moonbitlang/typst/library",
+  "moonbitlang/core/async",
 } for "wbtest"
 
 pkgtype(kind: "executable")

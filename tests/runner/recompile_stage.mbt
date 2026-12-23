@@ -411,7 +411,7 @@ async fn run_recompile_stage(
 
 ///|
 /// Prints what the first compilation of a document gives (`--list`).
-fn list_document(document : Document) -> Unit {
+async fn list_document(document : Document) -> Unit noraise {
   let files = FileSet::new(document.base, document.files)
   let variant : Variant = { main: document.main, inputs: 0, day: 0, fonts: 0, }
   let world = RecompileWorld::new(document.flavor, files, variant)

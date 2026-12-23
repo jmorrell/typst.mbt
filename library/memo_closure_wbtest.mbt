@@ -5,7 +5,7 @@
 
 ///|
 /// The body of a test call.
-type ClosureBody = (Func, Closure, Engine, Context, Args) -> Value raise SourceError
+type ClosureBody = async (Func, Closure, Engine, Context, Args) -> Value raise SourceError
 
 ///|
 /// A closure whose hash depends on `tag`.
@@ -18,7 +18,7 @@ fn memo_test_func(tag : Int32) -> Func {
 
 ///|
 /// Call `func` through the memoization.
-fn memo_call(
+async fn memo_call(
   func : Func,
   engine : Engine,
   context : Context,
@@ -91,7 +91,7 @@ fn memo_engine(
 }
 
 ///|
-test "closure memo: equal functions and arguments are one call" {
+async test "closure memo: equal functions and arguments are one call" {
   memo_test_begin()
   defer memo_test_end()
   let engine = memo_engine()
@@ -160,7 +160,7 @@ test "closure memo: equal functions and arguments are one call" {
 }
 
 ///|
-test "closure memo: a result depends on the traced span" {
+async test "closure memo: a result depends on the traced span" {
   memo_test_begin()
   defer memo_test_end()
   let span = @syntax.Span::from_range(memo_file("t.typ"), 1, 2)
@@ -193,7 +193,7 @@ test "closure memo: a result depends on the traced span" {
 }
 
 ///|
-test "closure memo: off outside of a compilation and when disabled" {
+async test "closure memo: off outside of a compilation and when disabled" {
   let engine = memo_engine()
   let mut runs = 0
   let body : ClosureBody = (_, _, _, _, _) => {
@@ -263,7 +263,7 @@ test "closure memo: off outside of a compilation and when disabled" {
 }
 
 ///|
-test "closure memo: errors are not kept" {
+async test "closure memo: errors are not kept" {
   memo_test_begin()
   defer memo_test_end()
   let engine = memo_engine()
@@ -288,7 +288,7 @@ test "closure memo: errors are not kept" {
 }
 
 ///|
-test "closure memo: a result depends on what the call asked of its context" {
+async test "closure memo: a result depends on what the call asked of its context" {
   memo_test_begin()
   defer memo_test_end()
   let engine = memo_engine()
@@ -424,7 +424,7 @@ test "closure memo: a result depends on what the call asked of its context" {
 }
 
 ///|
-test "closure memo: what is asked of the context can grow" {
+async test "closure memo: what is asked of the context can grow" {
   memo_test_begin()
   defer memo_test_end()
   let l1 = Location::new(hash128("one"))
@@ -465,7 +465,7 @@ test "closure memo: what is asked of the context can grow" {
 }
 
 ///|
-test "closure memo: a result depends on the answers of the depth checks" {
+async test "closure memo: a result depends on the answers of the depth checks" {
   memo_test_begin()
   defer memo_test_end()
   let mut runs = 0
@@ -576,7 +576,7 @@ test "closure memo: a result depends on the answers of the depth checks" {
 }
 
 ///|
-test "closure memo: a result depends on the answers of the route for files" {
+async test "closure memo: a result depends on the answers of the route for files" {
   memo_test_begin()
   defer memo_test_end()
   let a = memo_file("a.typ")
@@ -632,7 +632,7 @@ test "closure memo: a result depends on the answers of the route for files" {
 }
 
 ///|
-test "closure memo: sink effects and introspector reads are the caller's" {
+async test "closure memo: sink effects and introspector reads are the caller's" {
   memo_test_begin()
   defer memo_test_end()
   let elem = TextElem::packed("x")
@@ -695,7 +695,7 @@ test "closure memo: sink effects and introspector reads are the caller's" {
 }
 
 ///|
-test "closure memo: the limit per key is on what no eviction has seen yet" {
+async test "closure memo: the limit per key is on what no eviction has seen yet" {
   memo_test_begin()
   defer memo_test_end()
   // One function and arguments, and a result per introspector: the call

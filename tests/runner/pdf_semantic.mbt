@@ -101,10 +101,10 @@ let pdf_save_dir : Ref[String?] = Ref(None)
 ///|
 /// Compile a test case to a paged document like the oracle (setting the
 /// title to the test name if the document has none).
-fn pdf_compile(
+async fn pdf_compile(
   rel : String,
   tc : TestCase,
-) -> (TestWorld, @syntax.FileId, @layout.PagedDocument)? {
+) -> (TestWorld, @syntax.FileId, @layout.PagedDocument)? noraise {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let id = source.id()
   let library = test_library()
@@ -130,11 +130,11 @@ fn pdf_compile(
 
 ///|
 /// Like upstream `Pdf::make_live`.
-fn make_live(
+async fn make_live(
   doc : @layout.PagedDocument,
   untagged~ : Bool = false,
   pages? : @library.PageRanges?,
-) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] {
+) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise {
   let doc_opts = @pdf.PdfFormatOptions::get(doc.options())
   let standards = doc_opts.standard.v.standards()
   match standards {
@@ -145,12 +145,12 @@ fn make_live(
 }
 
 ///|
-fn generate_pdf(
+async fn generate_pdf(
   doc : @layout.PagedDocument,
   standards : Array[@library.PdfStandard]?,
   untagged~ : Bool = false,
   pages? : @library.PageRanges?,
-) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] {
+) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise {
   let standard = match standards {
     Some(s) =>
       Some(

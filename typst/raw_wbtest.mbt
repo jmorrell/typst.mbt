@@ -5,7 +5,7 @@
 
 ///|
 /// The raw elements of the evaluated content of a main source, in order.
-fn raw_elems(source : @syntax.Source) -> Array[@library.RawElem] raise {
+async fn raw_elems(source : @syntax.Source) -> Array[@library.RawElem] {
   let world : TestWorld = {
     main: source,
     library: library([]),
@@ -42,7 +42,7 @@ fn raw_nodes(node : @syntax.SyntaxNode, out : Array[@ast.Raw]) -> Unit {
 }
 
 ///|
-test "the evaluator stores the lines of raw syntax with their spans" {
+async test "the evaluator stores the lines of raw syntax with their spans" {
   // Upstream `impl Eval for ast::Raw`: `RawContent::Lines` of
   // `(line.get(), line.span())`, the block flag and the language.
   let source = @syntax.Source::detached(
@@ -125,7 +125,7 @@ test "raw content: lines and text are equal by text, lines by line" {
 }
 
 ///|
-test "raw content: the stored lines are no Typst value" {
+async test "raw content: the stored lines are no Typst value" {
   // The field stores the lines; every way a document reads the field gives
   // the string (upstream `RawContent`'s `IntoValue`).
   let source = @syntax.Source::detached("```\na\nb\n```")
@@ -148,7 +148,7 @@ test "raw content: the stored lines are no Typst value" {
 }
 
 ///|
-test "raw content: the hash covers the lines and their spans" {
+async test "raw content: the hash covers the lines and their spans" {
   // Upstream `#[derive(Hash)]` of `RawContent` (and so the keys of
   // locations and the memoization of layout): equal raw contents can
   // differ in their hash.
@@ -186,7 +186,7 @@ fn str_nodes(
 }
 
 ///|
-test "raw in an evaluated string: the lines have the span of the string" {
+async test "raw in an evaluated string: the lines have the span of the string" {
   // Upstream `eval` passes `SpanMode::Uniform` with the span of its source
   // argument: every node of the parsed string gets that span
   // (`root.synthesize(span)`), so the evaluator's lines carry it. (The
@@ -214,9 +214,9 @@ test "raw in an evaluated string: the lines have the span of the string" {
 ///|
 /// The synthesized lines of the raw elements of a compiled document: per
 /// element its span and the text and span of each line.
-fn synthesized_lines(
+async fn synthesized_lines(
   source : String,
-) -> Array[(@syntax.Span, Array[(String, @syntax.Span)])] raise {
+) -> Array[(@syntax.Span, Array[(String, @syntax.Span)])] {
   let doc = oracle_compile(source)
   let out = []
   for elem in doc.introspector().query(Elem(@library.raw_elem(), None)) {
@@ -231,7 +231,7 @@ fn synthesized_lines(
 }
 
 ///|
-test "raw lines: the spans of the syntax, or of the element after tabs" {
+async test "raw lines: the spans of the syntax, or of the element after tabs" {
   // Upstream `preprocess`: lines without a tab are used as they are, with
   // their spans; otherwise the text is joined, its tabs are aligned and it
   // is split again, and every line gets the span of the element. A string

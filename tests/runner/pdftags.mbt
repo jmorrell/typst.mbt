@@ -5,7 +5,7 @@
 
 ///|
 /// Compile a test case, export it to PDF and format its tag tree.
-fn pdftags_report(rel : String, tc : TestCase) -> String {
+async fn pdftags_report(rel : String, tc : TestCase) -> String noraise {
   let (world, id, doc) = match pdf_compile(rel, tc) {
     Some(r) => r
     None => return "<error>\n"

@@ -93,11 +93,11 @@ fn raw_test_dump(lines : Array[RawLine]) -> String {
 ///|
 /// Highlights with the cache and without it, checks that both give the same,
 /// and returns the lines of the cache.
-fn raw_test_highlight(
+async fn raw_test_highlight(
   elem : RawElem,
   engine : Engine,
   styles : StyleChain,
-) -> Array[RawLine] raise {
+) -> Array[RawLine] {
   let lines = elem.highlight(engine, styles)
   set_layout_memo_enabled(false)
   let plain = elem.highlight(engine, styles)
@@ -131,7 +131,7 @@ fn raw_test_reset() -> Unit {
 }
 
 ///|
-test "highlight: equal elements and styles are highlighted once" {
+async test "highlight: equal elements and styles are highlighted once" {
   raw_test_reset()
   let engine = memo_engine()
   let styles = StyleChain::empty()
@@ -172,7 +172,7 @@ test "highlight: equal elements and styles are highlighted once" {
 }
 
 ///|
-test "highlight: language, text, tab size, theme and syntaxes are in the key" {
+async test "highlight: language, text, tab size, theme and syntaxes are in the key" {
   raw_test_reset()
   let engine = memo_engine()
   let styles = StyleChain::empty()
@@ -246,7 +246,7 @@ test "highlight: language, text, tab size, theme and syntaxes are in the key" {
 }
 
 ///|
-test "highlight: the same path with another theme behind it" {
+async test "highlight: the same path with another theme behind it" {
   raw_test_reset()
   let engine = memo_engine()
   let styles = StyleChain::empty()
@@ -307,7 +307,7 @@ test "highlight: the same path with another theme behind it" {
 }
 
 ///|
-test "highlight: folded syntaxes, and derived data that is missing" {
+async test "highlight: folded syntaxes, and derived data that is missing" {
   raw_test_reset()
   let engine = memo_engine()
   let foo = raw_test_syntax("foo")
@@ -367,7 +367,7 @@ test "highlight: folded syntaxes, and derived data that is missing" {
 }
 
 ///|
-test "highlight: the styles around the text and the routines" {
+async test "highlight: the styles around the text and the routines" {
   raw_test_reset()
   let engine = memo_engine()
   let elem = RawElem::new(Text("let x = 1;")).with_lang(Some("rust"))
@@ -417,7 +417,7 @@ test "highlight: the styles around the text and the routines" {
 }
 
 ///|
-test "highlight: evict" {
+async test "highlight: evict" {
   raw_test_reset()
   let engine = memo_engine()
   let styles = StyleChain::empty()
@@ -441,7 +441,7 @@ test "highlight: evict" {
 }
 
 ///|
-test "highlight: derived data is only taken for the source it is of" {
+async test "highlight: derived data is only taken for the source it is of" {
   raw_test_reset()
   let engine = memo_engine()
   let styles = StyleChain::empty()

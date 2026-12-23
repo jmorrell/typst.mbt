@@ -685,7 +685,7 @@ pub fn Numbering::Numbering(pattern : String) -> Numbering {
 pub fn Numbering::func(
   loc~ : SourceLoc,
   args_loc~ : ArgsLoc,
-  f : (Array[Int64], Ctx) -> &IntoContent raise,
+  f : async (Array[Int64], Ctx) -> &IntoContent,
 ) -> Numbering {
   let site = Site::new("Numbering::func", loc, args_loc)
   let callback = Callback::new(site, (cx, args) => {
@@ -724,7 +724,7 @@ pub fn Supplement::Supplement(content : &IntoContent) -> Supplement {
 pub fn Supplement::func(
   loc~ : SourceLoc,
   args_loc~ : ArgsLoc,
-  f : (ContentView, Ctx) -> &IntoContent raise,
+  f : async (ContentView, Ctx) -> &IntoContent,
 ) -> Supplement {
   let site = Site::new("Supplement::func", loc, args_loc)
   let callback = Callback::new(site, (cx, args) => {

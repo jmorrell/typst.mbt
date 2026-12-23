@@ -15,7 +15,7 @@ fn outside_bib(title : String) -> Bytes {
 ///|
 /// The entries of the first bibliography of the engine's document, as the
 /// works of `engine` have them.
-fn outside_entries(
+async fn outside_entries(
   engine : @library.Engine,
 ) -> String raise @library.SourceError {
   let span = @syntax.Span::detached()
@@ -38,7 +38,7 @@ priv struct Cited {
 }
 
 ///|
-fn Cited::new(text : String, files : Array[(String, Bytes)]) -> Cited raise {
+async fn Cited::new(text : String, files : Array[(String, Bytes)]) -> Cited {
   let world = reading_world(text)
   for file in files {
     world.data[reading_id(file.0)] = file.1
@@ -73,20 +73,20 @@ fn Cited::set(self : Cited, path : String, data : Bytes) -> Unit {
 
 ///|
 /// The entries of the bibliography in a scope of its own.
-fn Cited::entries(self : Cited) -> String raise @library.SourceError {
+async fn Cited::entries(self : Cited) -> String raise @library.SourceError {
   self.tracked.scoped(() => outside_entries(self.engine))
 }
 
 ///|
 /// The same, with the number of times the works were generated for it.
-fn Cited::step(self : Cited) -> String raise @library.SourceError {
+async fn Cited::step(self : Cited) -> String raise @library.SourceError {
   let start = @library.works_generation_count()
   let entries = self.entries()
   "\{entries} (generated \{@library.works_generation_count() - start})"
 }
 
 ///|
-test "works: one engine in two scopes, with a bibliography that changes in between" {
+async test "works: one engine in two scopes, with a bibliography that changes in between" {
   // (The stores are the process's: the test starts with nothing.)
   @library.evict(0)
   // The works were kept in a cell and found by the engine's introspector
@@ -111,7 +111,7 @@ test "works: one engine in two scopes, with a bibliography that changes in betwe
 }
 
 ///|
-test "works: an entry of the store is found by its key and taken if the files answer the same" {
+async test "works: an entry of the store is found by its key and taken if the files answer the same" {
   // (The stores are the process's: the test starts with nothing.)
   @library.evict(0)
   let cited = Cited::new("@knuth\n#bibliography(\"refs.bib\")", [
@@ -164,7 +164,7 @@ test "works: an entry of the store is found by its key and taken if the files an
 }
 
 ///|
-test "works: math in an entry is evaluated on a route of its own" {
+async test "works: math in an entry is evaluated on a route of its own" {
   // (The stores are the process's: the test starts with nothing.)
   @library.evict(0)
   // The entry of the works tracks its route and is not kept if the call
@@ -190,7 +190,7 @@ test "works: math in an entry is evaluated on a route of its own" {
 }
 
 ///|
-test "works: a CSL style that changes behind its path" {
+async test "works: a CSL style that changes behind its path" {
   // (The stores are the process's: the test starts with nothing.)
   @library.evict(0)
   // The style is loaded from its source by the call that generates the
@@ -231,7 +231,7 @@ test "works: a CSL style that changes behind its path" {
 }
 
 ///|
-test "works: generated once for all the calls of an iteration that cite" {
+async test "works: generated once for all the calls of an iteration that cite" {
   // (The stores are the process's: the test starts with nothing.)
   @library.evict(0)
   // Every cell of the table is laid out by a memoized call with an
@@ -290,7 +290,7 @@ let outside_svg : String =
 /// The hashes of the pages of the world's document, as `typst watch` keeps
 /// them to decide whether a page is exported again (`internal/cli/compile.mbt`,
 /// `ExportCache`).
-fn outside_page_hashes(world : ReadingWorld) -> Array[@library.U128] raise {
+async fn outside_page_hashes(world : ReadingWorld) -> Array[@library.U128] {
   let warned : @library.Warned[
     Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
   ] = compile(world)
@@ -303,7 +303,7 @@ fn outside_page_hashes(world : ReadingWorld) -> Array[@library.U128] raise {
 }
 
 ///|
-test "svg: a linked image that changes is another page" {
+async test "svg: a linked image that changes is another page" {
   // Two compilations of one world. The SVG file is what it was; the image
   // it links is not. The pages hashed the same, so a watching compiler did
   // not export the page again and its PNG kept the old photo.
@@ -323,7 +323,7 @@ test "svg: a linked image that changes is another page" {
 }
 
 ///|
-test "svg: a tiling of an SVG is as good as the images the SVG links" {
+async test "svg: a tiling of an SVG is as good as the images the SVG links" {
   // A value that holds the decoded image: the tiling lays out its body
   // when it is made and keeps the frame. Whoever is handed the tiling (a
   // memoized closure call, for one) reads no file, so the tiling itself
@@ -358,7 +358,7 @@ test "svg: a tiling of an SVG is as good as the images the SVG links" {
 }
 
 ///|
-test "svg: the linked image is a read of every call that decodes the SVG" {
+async test "svg: the linked image is a read of every call that decodes the SVG" {
   // Upstream: `SvgImage::with_fonts_images` is memoized and tracks the
   // world, whose `file` the image resolver calls. Here the read is the
   // tracked world's, and the recording check compares what the entries

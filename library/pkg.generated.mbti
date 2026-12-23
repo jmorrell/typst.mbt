@@ -59,7 +59,7 @@ pub let alignment_start : Alignment
 
 pub let alignment_top : Alignment
 
-pub fn analyze(TrackedWorld, Library, Array[Introspector], ArrayView[Introspection]) -> Array[SourceDiagnostic]
+pub async fn analyze(TrackedWorld, Library, Array[Introspector], ArrayView[Introspection]) -> Array[SourceDiagnostic] noraise
 
 pub fn and_(Value, Value) -> Value raise HintedError
 
@@ -78,6 +78,8 @@ pub let asset_elem_data : Int32
 pub let asset_elem_path : Int32
 
 pub fn asset_unsupported_rule(AssetElem, Engine, StyleChain) -> Content raise SourceError
+
+pub async fn[T] async_at(@moonbitlang/typst/syntax.Span, async () -> T raise HintedError) -> T raise SourceError
 
 pub fn[T] at(@moonbitlang/typst/syntax.Span, () -> T raise HintedError) -> T raise SourceError
 
@@ -755,7 +757,7 @@ pub fn context_elem() -> Element
 
 pub let context_elem_func : Int32
 
-pub fn context_rule(ContextElem, Engine, StyleChain) -> Content raise SourceError
+pub async fn context_rule(ContextElem, Engine, StyleChain) -> Content raise SourceError
 
 pub fn convert_float_to_int(Double) -> Int64 raise HintedError
 
@@ -767,7 +769,7 @@ pub let counter_display_elem_counter : Int32
 
 pub let counter_display_elem_numbering : Int32
 
-pub fn counter_display_rule(CounterDisplayElem, Engine, StyleChain) -> Content raise SourceError
+pub async fn counter_display_rule(CounterDisplayElem, Engine, StyleChain) -> Content raise SourceError
 
 pub fn counter_update_elem() -> Element
 
@@ -967,7 +969,7 @@ pub fn exp10(Int32) -> Double
 
 pub fn families(StyleChain) -> Array[FontFamily]
 
-pub fn[T : FromValue + IntoValue] field_of(Ty[T], id~ : Int32, name~ : String, docs? : String, kind~ : FieldKind, positional? : Bool, required? : Bool, variadic? : Bool, internal? : Bool, default? : () -> Value, fold? : (Value, Value) -> Value, parse? : (Engine, Args, ParseLocals) -> Value? raise SourceError, output? : (Value) -> Value, eq? : (Value, Value) -> Bool) -> FieldInfo
+pub fn[T : FromValue + IntoValue] field_of(Ty[T], id~ : Int32, name~ : String, docs? : String, kind~ : FieldKind, positional? : Bool, required? : Bool, variadic? : Bool, internal? : Bool, default? : () -> Value, fold? : (Value, Value) -> Value, parse? : FieldParser, output? : (Value) -> Value, eq? : (Value, Value) -> Bool) -> FieldInfo
 
 pub fn fields_field(Value, String) -> Value raise HintedError
 
@@ -1207,7 +1209,7 @@ pub let grid_header_elem_level : Int32
 
 pub let grid_header_elem_repeat : Int32
 
-pub fn grid_to_cellgrid(GridElem, Engine, StyleChain) -> CellGrid raise SourceError
+pub async fn grid_to_cellgrid(GridElem, Engine, StyleChain) -> CellGrid raise SourceError
 
 pub fn grid_v_line_elem() -> Element
 
@@ -1435,7 +1437,7 @@ pub fn list_item_elem() -> Element
 
 pub let list_item_elem_body : Int32
 
-pub fn load_many(@moonbitlang/typst/syntax.Spanned[Array[DataSource]], TrackedWorld) -> Array[Loaded] raise SourceError
+pub async fn load_many(@moonbitlang/typst/syntax.Spanned[Array[DataSource]], TrackedWorld) -> Array[Loaded] raise SourceError
 
 pub fn localized_str(String, String?, String) -> String
 
@@ -1505,7 +1507,7 @@ pub let max_show_rule_depth : Int32
 
 pub fn memo_check_enabled() -> Bool
 
-pub fn memo_check_reads(() -> String, TrackedWorld, WorldReads, () -> Unit raise SourceError) -> Unit
+pub async fn memo_check_reads(() -> String, TrackedWorld, WorldReads, async () -> Unit raise SourceError) -> Unit noraise
 
 pub fn memo_check_running_now() -> Bool
 
@@ -1513,11 +1515,11 @@ pub fn memo_compilation() -> Int32
 
 pub fn memo_fingerprint((SipHasher128) -> Unit) -> MemoKey
 
-pub fn memoized_closure(Func, Closure, Engine, Context, Args, (Func, Closure, Engine, Context, Args) -> Value raise SourceError) -> Value raise SourceError
+pub async fn memoized_closure(Func, Closure, Engine, Context, Args, async (Func, Closure, Engine, Context, Args) -> Value raise SourceError) -> Value raise SourceError
 
-pub fn memoized_layout(Engine, MemoKey, Content, StyleChain, Content?, (Engine) -> Fragment raise SourceError) -> Fragment raise SourceError
+pub async fn memoized_layout(Engine, MemoKey, Content, StyleChain, Content?, async (Engine) -> Fragment raise SourceError) -> Fragment raise SourceError
 
-pub fn[T] memoized_pages(PageMemo[T], Engine, MemoKey, Content?, ArrayView[(Content, StyleChain)], StyleChain, (T) -> T, (T) -> Bool, (Engine) -> T raise SourceError) -> T raise SourceError
+pub async fn[T] memoized_pages(PageMemo[T], Engine, MemoKey, Content?, ArrayView[(Content, StyleChain)], StyleChain, (T) -> T, (T) -> Bool, async (Engine) -> T raise SourceError) -> T raise SourceError
 
 pub fn[T, I : Eq] memoized_styled(StyledMemo[T, I], Engine, MemoKey, StyleChain, I, (T) -> T, (T) -> Bool, (Engine) -> T) -> T
 
@@ -2559,11 +2561,11 @@ pub fn repr_rooted_path(@moonbitlang/typst/syntax.RootedPath) -> String
 
 pub fn repr_str(String) -> String
 
-pub fn[T : ResolvableCell] resolve_cellgrid(Axes[Array[Sizing]], Axes[Array[Sizing]], Array[ResolvableGridChild[T]], Celled[Paint?], Celled[Smart[Alignment]], Celled[Sides[Rel[Length]?]], ResolvedCelled, Engine, StyleChain, @moonbitlang/typst/syntax.Span) -> CellGrid raise SourceError
+pub async fn[T : ResolvableCell] resolve_cellgrid(Axes[Array[Sizing]], Axes[Array[Sizing]], Array[ResolvableGridChild[T]], Celled[Paint?], Celled[Smart[Alignment]], Celled[Sides[Rel[Length]?]], ResolvedCelled, Engine, StyleChain, @moonbitlang/typst/syntax.Span) -> CellGrid raise SourceError
 
 pub fn resolve_color_space(Smart[ColorSpace], Array[Color]) -> ColorSpace
 
-pub fn resolve_equation(EquationElem, Engine, Locator, StyleChain) -> MathItem raise SourceError
+pub async fn resolve_equation(EquationElem, Engine, Locator, StyleChain) -> MathItem raise SourceError
 
 pub fn root_elem() -> Element
 
@@ -2675,7 +2677,7 @@ pub let smart_quote_elem_quotes : Int32
 
 pub fn source_fingerprint(@moonbitlang/typst/syntax.Source) -> U128
 
-pub fn[T] source_result(() -> T raise SourceError) -> Result[T, Array[SourceDiagnostic]]
+pub async fn[T] source_result(async () -> T raise SourceError) -> Result[T, Array[SourceDiagnostic]] noraise
 
 pub fn space_elem() -> Element
 
@@ -2869,7 +2871,7 @@ pub let table_header_elem_level : Int32
 
 pub let table_header_elem_repeat : Int32
 
-pub fn table_to_cellgrid(TableElem, Engine, StyleChain) -> CellGrid raise SourceError
+pub async fn table_to_cellgrid(TableElem, Engine, StyleChain) -> CellGrid raise SourceError
 
 pub fn table_v_line_elem() -> Element
 
@@ -3293,7 +3295,7 @@ pub fn[T : ToCss] to_css(T, sink? : (HintedString) -> Unit) -> String
 
 pub fn to_style(Char, MathStyle) -> String
 
-pub fn[T] trace((@moonbitlang/typst/syntax.DiagSpan) -> (Int32, Int32)?, () -> Tracepoint, @moonbitlang/typst/syntax.Span, () -> T raise SourceError) -> T raise SourceError
+pub async fn[T] trace(async (@moonbitlang/typst/syntax.DiagSpan) -> (Int32, Int32)? noraise, () -> Tracepoint, @moonbitlang/typst/syntax.Span, async () -> T raise SourceError) -> T raise SourceError
 
 pub fn traced_answers_equal(Traced, Traced, ArrayView[@moonbitlang/typst/syntax.FileId]) -> Bool
 
@@ -3373,13 +3375,13 @@ pub let vec_elem_delim : Int32
 
 pub let vec_elem_gap : Int32
 
-pub fn[T] with_layout_memo(() -> T raise SourceError) -> T raise SourceError
+pub async fn[T] with_layout_memo(async () -> T raise SourceError) -> T raise SourceError
 
 pub fn[T] within(Loaded, () -> T raise LoadErr) -> T raise SourceError
 
 pub fn works_generation_count() -> Int32
 
-pub fn world_range(TrackedWorld, @moonbitlang/typst/syntax.DiagSpan) -> (Int32, Int32)?
+pub async fn world_range(TrackedWorld, @moonbitlang/typst/syntax.DiagSpan) -> (Int32, Int32)? noraise
 
 pub fn world_scope_open(Int32) -> Bool
 
@@ -3986,16 +3988,16 @@ pub fn Bibliography::iter(Self) -> Iter[(Label, @hayagriva.Entry)]
 pub impl Show for Bibliography
 
 pub struct BibliographyElem(Content)
-pub fn BibliographyElem::csl_style(Self, TrackedWorld) -> CslStyle
-pub fn BibliographyElem::database(Self, TrackedWorld) -> Bibliography
+pub async fn BibliographyElem::csl_style(Self, TrackedWorld) -> CslStyle noraise
+pub async fn BibliographyElem::database(Self, TrackedWorld) -> Bibliography noraise
 pub fn BibliographyElem::full(Self, StyleChain) -> Bool
 pub fn BibliographyElem::full_in(StyleChain) -> Bool
 pub fn BibliographyElem::full_local(Self) -> Bool?
 pub fn BibliographyElem::group(Self, StyleChain) -> Smart[String]?
 pub fn BibliographyElem::group_in(StyleChain) -> Smart[String]?
 pub fn BibliographyElem::group_local(Self) -> Smart[String]??
-pub fn BibliographyElem::has(Engine, Label, @moonbitlang/typst/syntax.Span) -> Bool
-pub fn BibliographyElem::keys(TrackedWorld, Introspector) -> Array[(Label, String?)]
+pub async fn BibliographyElem::has(Engine, Label, @moonbitlang/typst/syntax.Span) -> Bool noraise
+pub async fn BibliographyElem::keys(TrackedWorld, Introspector) -> Array[(Label, String?)] noraise
 pub fn BibliographyElem::lang(Self) -> Lang?
 pub fn BibliographyElem::new(OneOrMultiple[DataSource]) -> Self
 pub fn BibliographyElem::of(Content) -> Self?
@@ -4125,8 +4127,8 @@ pub fn BlockElem::height_local(Self) -> Sizing?
 pub fn BlockElem::inset(Self, StyleChain) -> Sides[Rel[Length]?]
 pub fn BlockElem::inset_in(StyleChain) -> Sides[Rel[Length]?]
 pub fn BlockElem::inset_local(Self) -> Sides[Rel[Length]?]?
-pub fn[T : NativeElement] BlockElem::multi_layouter(T, (T, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError) -> Self
-pub fn BlockElem::multi_layouter_content(Content, (Content, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError) -> Self
+pub fn[T : NativeElement] BlockElem::multi_layouter(T, async (T, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError) -> Self
+pub fn BlockElem::multi_layouter_content(Content, async (Content, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError) -> Self
 pub fn BlockElem::new() -> Self
 pub fn BlockElem::of(Content) -> Self?
 pub fn BlockElem::outset(Self, StyleChain) -> Sides[Rel[Length]?]
@@ -4150,7 +4152,8 @@ pub fn BlockElem::set_radius(Corners[Rel[Length]?]) -> Style
 pub fn BlockElem::set_sticky(Bool) -> Style
 pub fn BlockElem::set_stroke(Sides[Stroke??]) -> Style
 pub fn BlockElem::set_width(Smart[Rel[Length]]) -> Style
-pub fn[T : NativeElement] BlockElem::single_layouter(T, (T, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError) -> Self
+pub fn[T : NativeElement] BlockElem::single_layouter(T, async (T, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError) -> Self
+pub fn[T : NativeElement] BlockElem::single_layouter_sync(T, (T, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError) -> Self
 pub fn BlockElem::sticky(Self, StyleChain) -> Bool
 pub fn BlockElem::sticky_in(StyleChain) -> Bool
 pub fn BlockElem::sticky_local(Self) -> Bool?
@@ -4178,17 +4181,17 @@ pub impl NativeElement for BlockElem
 pub struct BlockMultiCallback {
   // private fields
 }
-pub fn BlockMultiCallback::call(Self, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError
+pub async fn BlockMultiCallback::call(Self, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError
 pub fn BlockMultiCallback::captured(Self) -> Content
-pub fn[T : NativeElement] BlockMultiCallback::new(T, (T, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError) -> Self
+pub fn[T : NativeElement] BlockMultiCallback::new(T, async (T, Engine, Locator, StyleChain, Regions) -> Fragment raise SourceError) -> Self
 pub impl Eq for BlockMultiCallback
 
 pub struct BlockSingleCallback {
   // private fields
 }
-pub fn BlockSingleCallback::call(Self, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError
+pub async fn BlockSingleCallback::call(Self, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError
 pub fn BlockSingleCallback::captured(Self) -> Content
-pub fn[T : NativeElement] BlockSingleCallback::new(T, (T, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError) -> Self
+pub fn[T : NativeElement] BlockSingleCallback::new(T, async (T, Engine, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError) -> Self
 pub impl Eq for BlockSingleCallback
 
 #derive(Eq, Hash)
@@ -4511,7 +4514,7 @@ pub(all) enum Celled[T] {
   CelledArray(Array[T])
 }
 pub fn[T : IntoValue] Celled::into_value(Self[T]) -> Value
-pub fn[T : FromValue] Celled::resolve(Self[T], Engine, StyleChain, Int32, Int32, T) -> T raise SourceError
+pub async fn[T : FromValue] Celled::resolve(Self[T], Engine, StyleChain, Int32, Int32, T) -> T raise SourceError
 pub impl[T : Default] Default for Celled[T]
 pub impl[T : Fold] Fold for Celled[T]
 pub impl[T : FromValue] FromValue for Celled[T]
@@ -4630,7 +4633,7 @@ pub fn CiteGroup::children(Self) -> Array[Content]
 pub fn CiteGroup::new(Array[Content]) -> Self
 pub fn CiteGroup::of(Content) -> Self?
 pub fn CiteGroup::pack(Self) -> Content
-pub fn CiteGroup::realize(Self, Engine) -> Content raise SourceError
+pub async fn CiteGroup::realize(Self, Engine) -> Content raise SourceError
 pub fn CiteGroup::with_children(Self, Array[Content]) -> Self
 pub impl NativeElement for CiteGroup
 
@@ -4946,7 +4949,7 @@ pub impl Reflect for Costs
 #derive(Eq)
 pub(all) struct Counter(CounterKey)
 pub fn Counter::castable(Value) -> Bool
-pub fn Counter::display_at(Self, Engine, Location, StyleChain, Numbering, @moonbitlang/typst/syntax.Span) -> Content raise SourceError
+pub async fn Counter::display_at(Self, Engine, Location, StyleChain, Numbering, @moonbitlang/typst/syntax.Span) -> Content raise SourceError
 pub fn Counter::input() -> CastInfo
 pub fn Counter::is_page(Self) -> Bool
 pub fn Counter::new(CounterKey) -> Self
@@ -4993,14 +4996,14 @@ pub impl Reflect for CounterKey
 pub(all) struct CounterState(Array[Int64])
 pub fn CounterState::castable(Value) -> Bool
 pub fn CounterState::copy(Self) -> Self
-pub fn CounterState::display(Self, Engine, Context, @moonbitlang/typst/syntax.Span, Numbering) -> Value raise SourceError
+pub async fn CounterState::display(Self, Engine, Context, @moonbitlang/typst/syntax.Span, Numbering) -> Value raise SourceError
 pub fn CounterState::first(Self) -> Int64
 pub fn CounterState::from_value(Value) -> Self raise HintedError
 pub fn CounterState::init(Bool) -> Self
 pub fn CounterState::input() -> CastInfo
 pub fn CounterState::output() -> CastInfo
 pub fn CounterState::step(Self, Int32, Int64) -> Unit
-pub fn CounterState::update(Self, Engine, CounterUpdate) -> Unit raise SourceError
+pub async fn CounterState::update(Self, Engine, CounterUpdate) -> Unit raise SourceError
 pub impl Fingerprint for CounterState
 pub impl FromValue for CounterState
 pub impl IntoValue for CounterState
@@ -5087,7 +5090,7 @@ pub struct CslStyle {
 pub fn CslStyle::from_archived(@hayagriva.ArchivedStyle) -> Self
 pub fn CslStyle::from_data(Bytes) -> Self raise LoadErr
 pub fn CslStyle::get(Self) -> @citationberg.IndependentStyle
-pub fn CslStyle::load(Engine, @moonbitlang/typst/syntax.Spanned[CslSource]) -> (CslSource, Self) raise SourceError
+pub async fn CslStyle::load(Engine, @moonbitlang/typst/syntax.Spanned[CslSource]) -> (CslSource, Self) raise SourceError
 
 #derive(Eq, Hash, @debug.Debug)
 pub(all) enum CssDisplay {
@@ -5319,7 +5322,7 @@ pub fn DataSource::castable(Value) -> Bool
 pub fn DataSource::from_value(Value) -> Self raise HintedError
 pub fn DataSource::input() -> CastInfo
 pub fn DataSource::into_value(Self) -> Value
-pub fn DataSource::load(Self, @moonbitlang/typst/syntax.Span, TrackedWorld) -> Loaded raise SourceError
+pub async fn DataSource::load(Self, @moonbitlang/typst/syntax.Span, TrackedWorld) -> Loaded raise SourceError
 pub fn DataSource::output() -> CastInfo
 pub impl FromValue for DataSource
 pub impl IntoValue for DataSource
@@ -5478,7 +5481,7 @@ pub(all) enum Destination {
   Position(PagedPosition)
   Location(Location)
 }
-pub fn Destination::alt_text(Self, Engine, StyleChain, @moonbitlang/typst/syntax.Span) -> String raise SourceError
+pub async fn Destination::alt_text(Self, Engine, StyleChain, @moonbitlang/typst/syntax.Span) -> String raise SourceError
 pub fn Destination::castable(Value) -> Bool
 pub fn Destination::from_value(Value) -> Self raise HintedError
 pub fn Destination::input() -> CastInfo
@@ -5727,7 +5730,7 @@ pub fn EarlyLinkResolver::resolve(Self, Engine, Location) -> ResolvedLink raise 
 pub struct Element(ElementData)
 pub fn Element::can(Self, String) -> Bool
 pub fn Element::castable(Value) -> Bool
-pub fn Element::construct(Self, Engine, Args) -> Content raise SourceError
+pub async fn Element::construct(Self, Engine, Args) -> Content raise SourceError
 pub fn Element::docs(Self) -> String
 pub fn Element::field(Self, Int32) -> FieldInfo?
 pub fn Element::field_id(Self, String) -> Int32?
@@ -5750,8 +5753,8 @@ pub fn Element::params(Self) -> Array[ParamInfo]
 pub fn Element::repr(Self) -> String
 pub fn Element::scope(Self) -> Scope
 pub fn Element::select(Self) -> Selector
-pub fn Element::set(Self, Engine, Args) -> Styles raise SourceError
-pub fn Element::set_fields(Self, Engine, Args) -> Styles raise SourceError
+pub async fn Element::set(Self, Engine, Args) -> Styles raise SourceError
+pub async fn Element::set_fields(Self, Engine, Args) -> Styles raise SourceError
 pub fn Element::settable_field_accessor(Self, String) -> ((StyleChain) -> Value)?
 pub fn Element::since(Self) -> Since?
 pub fn Element::title(Self) -> String
@@ -5763,6 +5766,12 @@ pub impl Fingerprint for Element
 pub impl FromValue for Element
 pub impl IntoValue for Element
 pub impl Reflect for Element
+
+pub(all) enum ElementConstructor {
+  Default
+  Forbidden
+  Custom(async (Engine, Args) -> Content raise SourceError)
+}
 
 pub struct ElementData {
   name : String
@@ -5778,12 +5787,12 @@ pub struct ElementData {
 }
 
 pub struct ElementHooks {
-  mut construct : ((Engine, Args) -> Content raise SourceError)?
+  mut construct : ElementConstructor
   mut set : ((Engine, Args) -> Styles raise SourceError)?
   mut repr : ((Content) -> String)?
   mut eq : ((Content, Content) -> Bool)?
   mut local_name : ((String, String?) -> String)?
-  mut synthesize : ((Engine, Content, StyleChain) -> Content raise SourceError)?
+  mut synthesize : Synthesis?
   mut show_set : ((Content, StyleChain) -> Styles)?
   mut plain_text : ((Content, StringBuilder) -> Unit)?
   mut scope : () -> Scope
@@ -5927,7 +5936,7 @@ pub(all) struct Engine {
   route : Route
 }
 pub fn Engine::binding_guard(Self, @moonbitlang/typst/syntax.Span) -> BindingGuard
-pub fn[T] Engine::delay(Self, () -> T raise SourceError, T) -> T
+pub async fn[T] Engine::delay(Self, async () -> T raise SourceError, T) -> T noraise
 pub fn[T : Fingerprint] Engine::introspect(Self, Introspect[T]) -> T
 pub fn Engine::routines(Self) -> Routines
 pub fn Engine::with_route(Self, Route) -> Self
@@ -6126,7 +6135,7 @@ pub struct FieldInfo {
   castable : (Value) -> Bool
   cast : (Value) -> Value raise HintedError
   fold : ((Value, Value) -> Value)?
-  parse : ((Engine, Args, ParseLocals) -> Value? raise SourceError)?
+  parse : FieldParser
   output : ((Value) -> Value)?
   eq : ((Value, Value) -> Bool)?
   // private fields
@@ -6144,6 +6153,12 @@ pub(all) enum FieldKind {
   External
 }
 
+pub(all) enum FieldParser {
+  Default
+  Sync((Engine, Args, ParseLocals) -> Value? raise SourceError)
+  Async(async (Engine, Args, ParseLocals) -> Value? raise SourceError)
+}
+
 #derive(Eq)
 pub(all) struct FigureCaption(Content)
 pub fn FigureCaption::body(Self) -> Content
@@ -6157,7 +6172,7 @@ pub fn FigureCaption::pack(Self) -> Content
 pub fn FigureCaption::position(Self, StyleChain) -> OuterVAlignment
 pub fn FigureCaption::position_in(StyleChain) -> OuterVAlignment
 pub fn FigureCaption::position_local(Self) -> OuterVAlignment?
-pub fn FigureCaption::realize(Self, Engine, StyleChain) -> Content raise SourceError
+pub async fn FigureCaption::realize(Self, Engine, StyleChain) -> Content raise SourceError
 pub fn FigureCaption::resolve_separator(Self, StyleChain) -> Content
 pub fn FigureCaption::separator(Self, StyleChain) -> Smart[Content]
 pub fn FigureCaption::separator_in(StyleChain) -> Smart[Content]
@@ -6588,7 +6603,7 @@ pub fn FootnoteElem::numbering_in(StyleChain) -> Numbering
 pub fn FootnoteElem::numbering_local(Self) -> Numbering?
 pub fn FootnoteElem::of(Content) -> Self?
 pub fn FootnoteElem::pack(Self) -> Content
-pub fn FootnoteElem::realize(Self, Engine, StyleChain) -> Content raise SourceError
+pub async fn FootnoteElem::realize(Self, Engine, StyleChain) -> Content raise SourceError
 pub fn FootnoteElem::set_numbering(Numbering) -> Style
 pub fn FootnoteElem::with_body(Self, FootnoteBody) -> Self
 pub fn FootnoteElem::with_content(Content) -> Self
@@ -6612,7 +6627,7 @@ pub fn FootnoteEntry::new(FootnoteElem) -> Self
 pub fn FootnoteEntry::note(Self) -> FootnoteElem
 pub fn FootnoteEntry::of(Content) -> Self?
 pub fn FootnoteEntry::pack(Self) -> Content
-pub fn FootnoteEntry::realize(Self, Engine, StyleChain) -> (Content, Content) raise SourceError
+pub async fn FootnoteEntry::realize(Self, Engine, StyleChain) -> (Content, Content) raise SourceError
 pub fn FootnoteEntry::separator(Self, StyleChain) -> Content
 pub fn FootnoteEntry::separator_in(StyleChain) -> Content
 pub fn FootnoteEntry::separator_local(Self) -> Content?
@@ -6831,8 +6846,8 @@ pub struct Func {
   inner : FuncInner
   span : @moonbitlang/typst/syntax.Span
 }
-pub fn Func::call(Self, Engine, Context, Args) -> Value raise SourceError
-pub fn Func::call_values(Self, Engine, Context, ArrayView[Value]) -> Value raise SourceError
+pub async fn Func::call(Self, Engine, Context, Args) -> Value raise SourceError
+pub async fn Func::call_values(Self, Engine, Context, ArrayView[Value]) -> Value raise SourceError
 pub fn Func::castable(Value) -> Bool
 pub fn Func::closure(Closure) -> Self
 pub fn Func::contextual(Self) -> Bool?
@@ -7364,10 +7379,11 @@ pub fn[T, U] History::map(Self[T], (T) -> U) -> Self[U]
 pub fn[T] History::values(Self[T]) -> Array[T]
 
 pub struct HostFunc {
-  call : (Engine, Context, Args) -> Value raise SourceError
+  call : NativeCall
   key : U128
 }
 pub fn HostFunc::new(U128, (Engine, Context, Args) -> Value raise SourceError) -> Self
+pub fn HostFunc::new_async(U128, async (Engine, Context, Args) -> Value raise SourceError) -> Self
 
 #derive(@debug.Debug)
 pub(all) struct Hsl {
@@ -7558,7 +7574,7 @@ pub struct ImageElem(Content)
 pub fn ImageElem::alt(Self, StyleChain) -> String?
 pub fn ImageElem::alt_in(StyleChain) -> String?
 pub fn ImageElem::alt_local(Self) -> String??
-pub fn ImageElem::decode(Self, Engine, StyleChain) -> Image raise SourceError
+pub async fn ImageElem::decode(Self, Engine, StyleChain) -> Image raise SourceError
 pub fn ImageElem::fit(Self, StyleChain) -> ImageFit
 pub fn ImageElem::fit_in(StyleChain) -> ImageFit
 pub fn ImageElem::fit_local(Self) -> ImageFit?
@@ -7660,11 +7676,11 @@ pub(all) enum Inherit {
 pub struct InlineCallback {
   // private fields
 }
-pub fn InlineCallback::call(Self, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError
+pub async fn InlineCallback::call(Self, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError
 pub fn InlineCallback::captured(Self) -> Content
 pub fn InlineCallback::castable(Value) -> Bool
 pub fn InlineCallback::input() -> CastInfo
-pub fn[T : NativeElement] InlineCallback::new(T, (T, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError) -> Self
+pub fn[T : NativeElement] InlineCallback::new(T, async (T, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError) -> Self
 pub fn InlineCallback::output() -> CastInfo
 pub impl Eq for InlineCallback
 pub impl FromValue for InlineCallback
@@ -7673,8 +7689,8 @@ pub impl Reflect for InlineCallback
 
 pub struct InlineElem(Content)
 pub fn InlineElem::body(Self) -> InlineCallback
-pub fn InlineElem::layout(Self, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError
-pub fn[T : NativeElement] InlineElem::layouter(T, (T, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError) -> Self
+pub async fn InlineElem::layout(Self, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError
+pub fn[T : NativeElement] InlineElem::layouter(T, async (T, Engine, Locator, StyleChain, Axes[Abs]) -> Array[InlineItem] raise SourceError) -> Self
 pub fn InlineElem::new(InlineCallback) -> Self
 pub fn InlineElem::of(Content) -> Self?
 pub fn InlineElem::pack(Self) -> Content
@@ -8295,7 +8311,7 @@ pub fn ManualPageCounter::logical(Self) -> Int64
 pub fn ManualPageCounter::new() -> Self
 pub fn ManualPageCounter::physical(Self) -> Int32
 pub fn ManualPageCounter::step(Self) -> Unit
-pub fn ManualPageCounter::visit(Self, Engine, Frame) -> Unit raise SourceError
+pub async fn ManualPageCounter::visit(Self, Engine, Frame) -> Unit raise SourceError
 
 #derive(Eq, Hash, @debug.Debug)
 pub(all) struct Margin[T] {
@@ -8789,8 +8805,13 @@ pub fn NamedNumeralSystem::name(Self) -> String
 pub fn NamedNumeralSystem::shorthand(Self) -> String?
 pub fn NamedNumeralSystem::system(Self) -> NumeralSystem
 
+pub(all) enum NativeCall {
+  Sync((Engine, Context, Args) -> Value raise SourceError)
+  Async(async (Engine, Context, Args) -> Value raise SourceError)
+}
+
 pub struct NativeFuncData {
-  function : (Engine, Context, Args) -> Value raise SourceError
+  function : NativeCall
   name : String
   title : String
   since : Since?
@@ -8801,6 +8822,7 @@ pub struct NativeFuncData {
   returns : () -> CastInfo
   // private fields
 }
+pub fn NativeFuncData::from_call(name~ : String, title~ : String, since? : Since, docs? : String, keywords? : Array[String], contextual? : Bool, scope? : () -> Scope, params? : Array[ParamInfo], returns? : () -> CastInfo, NativeCall) -> Self
 pub fn NativeFuncData::new(name~ : String, title~ : String, since? : Since, docs? : String, keywords? : Array[String], contextual? : Bool, scope? : () -> Scope, params? : Array[ParamInfo], returns? : () -> CastInfo, (Engine, Context, Args) -> Value raise SourceError) -> Self
 pub fn NativeFuncData::scope(Self) -> Scope
 
@@ -8811,13 +8833,14 @@ pub fn NativeRuleMap::get(Self, Target, Content) -> NativeShowRule?
 pub fn NativeRuleMap::len(Self) -> Int32
 pub fn NativeRuleMap::new() -> Self
 pub fn[T : NativeElement] NativeRuleMap::register(Self, Target, (T, Engine, StyleChain) -> Content raise SourceError) -> Unit
+pub fn[T : NativeElement] NativeRuleMap::register_async(Self, Target, async (T, Engine, StyleChain) -> Content raise SourceError) -> Unit
 pub fn[T : NativeElement] NativeRuleMap::replace(Self, Target, (T, Engine, StyleChain) -> Content raise SourceError) -> Unit
 pub impl Fingerprint for NativeRuleMap
 
 pub struct NativeShowRule {
   // private fields
 }
-pub fn NativeShowRule::apply(Self, Content, Engine, StyleChain) -> Content raise SourceError
+pub async fn NativeShowRule::apply(Self, Content, Engine, StyleChain) -> Content raise SourceError
 pub fn NativeShowRule::elem(Self) -> Element
 pub fn[T : NativeElement] NativeShowRule::new((T, Engine, StyleChain) -> Content raise SourceError) -> Self
 
@@ -8924,7 +8947,7 @@ pub(all) enum Numbering {
   Pattern(NumberingPattern)
   Func(Func)
 }
-pub fn Numbering::apply(Self, Engine, Context, @moonbitlang/typst/syntax.Span, ArrayView[Int64]) -> Value raise SourceError
+pub async fn Numbering::apply(Self, Engine, Context, @moonbitlang/typst/syntax.Span, ArrayView[Int64]) -> Value raise SourceError
 pub fn Numbering::castable(Value) -> Bool
 pub fn Numbering::input() -> CastInfo
 pub fn Numbering::into_value(Self) -> Value
@@ -9107,16 +9130,16 @@ pub fn OutlineEntry::element_location(Self) -> Location raise HintedError
 pub fn OutlineEntry::fill(Self, StyleChain) -> Content?
 pub fn OutlineEntry::fill_in(StyleChain) -> Content?
 pub fn OutlineEntry::fill_local(Self) -> Content??
-pub fn OutlineEntry::indented(Self, Engine, Context, @moonbitlang/typst/syntax.Span, Content?, Content, Length) -> Content raise SourceError
+pub async fn OutlineEntry::indented(Self, Engine, Context, @moonbitlang/typst/syntax.Span, Content?, Content, Length) -> Content raise SourceError
 pub fn OutlineEntry::input() -> CastInfo
 pub fn OutlineEntry::level(Self) -> NonZeroUSize
 pub fn OutlineEntry::new(NonZeroUSize, Content) -> Self
 pub fn OutlineEntry::of(Content) -> Self?
 pub fn OutlineEntry::output() -> CastInfo
 pub fn OutlineEntry::pack(Self) -> Content
-pub fn OutlineEntry::page(Self, Engine, Context, @moonbitlang/typst/syntax.Span) -> Content raise SourceError
+pub async fn OutlineEntry::page(Self, Engine, Context, @moonbitlang/typst/syntax.Span) -> Content raise SourceError
 pub fn OutlineEntry::parent_in(StyleChain) -> OutlineElem?
-pub fn OutlineEntry::prefix(Self, Engine, Context, @moonbitlang/typst/syntax.Span) -> Content? raise SourceError
+pub async fn OutlineEntry::prefix(Self, Engine, Context, @moonbitlang/typst/syntax.Span) -> Content? raise SourceError
 pub fn OutlineEntry::set_fill(Content?) -> Style
 pub fn OutlineEntry::set_parent(OutlineElem?) -> Style
 pub fn OutlineEntry::with_element(Self, Content) -> Self
@@ -10249,7 +10272,7 @@ pub struct Recipe {
   span : @moonbitlang/typst/syntax.Span
   outside : Bool
 }
-pub fn Recipe::apply(Self, Engine, Context, Content) -> Content raise SourceError
+pub async fn Recipe::apply(Self, Engine, Context, Content) -> Content raise SourceError
 pub fn Recipe::new(Selector?, Transformation, @moonbitlang/typst/syntax.Span) -> Self
 pub impl Eq for Recipe
 
@@ -10317,7 +10340,7 @@ pub fn RefElem::form_local(Self) -> RefForm?
 pub fn RefElem::new(Label) -> Self
 pub fn RefElem::of(Content) -> Self?
 pub fn RefElem::pack(Self) -> Content
-pub fn RefElem::realize(Self, Engine, StyleChain) -> Content raise SourceError
+pub async fn RefElem::realize(Self, Engine, StyleChain) -> Content raise SourceError
 pub fn RefElem::set_form(RefForm) -> Style
 pub fn RefElem::set_supplement(Smart[Supplement?]) -> Style
 pub fn RefElem::supplement(Self, StyleChain) -> Smart[Supplement?]
@@ -10524,7 +10547,7 @@ pub(all) struct ResolvedAugment {
 }
 
 pub struct ResolvedCelled(Celled[Sides[ResolvedStroke??]])
-pub fn ResolvedCelled::resolve(Self, Engine, StyleChain, Int32, Int32) -> Sides[ResolvedStroke??] raise SourceError
+pub async fn ResolvedCelled::resolve(Self, Engine, StyleChain, Int32, Int32) -> Sides[ResolvedStroke??] raise SourceError
 pub fn ResolvedCelled::resolve_from(Celled[Sides[Stroke??]], StyleChain) -> Self
 
 #derive(Eq)
@@ -10644,14 +10667,14 @@ pub fn RouteShifts::note_reused(Self, Int32) -> Unit
 
 pub(all) struct Routines {
   rules : () -> NativeRuleMap
-  eval_string : (Engine, Context, String, @moonbitlang/typst/syntax.Span, @moonbitlang/typst/syntax.SyntaxMode, Scope) -> Value raise SourceError
-  eval_closure : (Func, Closure, Engine, Context, Args) -> Value raise SourceError
-  realize : (RealizationKind, Engine, SplitLocator, Content, StyleChain) -> Array[(Content, StyleChain)] raise SourceError
-  layout_frame : (Engine, Content, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError
+  eval_string : async (Engine, Context, String, @moonbitlang/typst/syntax.Span, @moonbitlang/typst/syntax.SyntaxMode, Scope) -> Value raise SourceError
+  eval_closure : async (Func, Closure, Engine, Context, Args) -> Value raise SourceError
+  realize : async (RealizationKind, Engine, SplitLocator, Content, StyleChain) -> Array[(Content, StyleChain)] raise SourceError
+  layout_frame : async (Engine, Content, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError
   html_mathml_body : (Content, StyleChain) -> Content??
   html_span_filled : (Content, Color) -> Content
 }
-pub fn Routines::new(eval_string~ : (Engine, Context, String, @moonbitlang/typst/syntax.Span, @moonbitlang/typst/syntax.SyntaxMode, Scope) -> Value raise SourceError, eval_closure~ : (Func, Closure, Engine, Context, Args) -> Value raise SourceError, rules? : () -> NativeRuleMap, realize? : (RealizationKind, Engine, SplitLocator, Content, StyleChain) -> Array[(Content, StyleChain)] raise SourceError, layout_frame? : (Engine, Content, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError, html_mathml_body? : (Content, StyleChain) -> Content??, html_span_filled? : (Content, Color) -> Content) -> Self
+pub fn Routines::new(eval_string~ : async (Engine, Context, String, @moonbitlang/typst/syntax.Span, @moonbitlang/typst/syntax.SyntaxMode, Scope) -> Value raise SourceError, eval_closure~ : async (Func, Closure, Engine, Context, Args) -> Value raise SourceError, rules? : () -> NativeRuleMap, realize? : async (RealizationKind, Engine, SplitLocator, Content, StyleChain) -> Array[(Content, StyleChain)] raise SourceError, layout_frame? : async (Engine, Content, Locator, StyleChain, LayoutRegion) -> Frame raise SourceError, html_mathml_body? : (Content, StyleChain) -> Content??, html_span_filled? : (Content, Color) -> Content) -> Self
 
 #derive(Eq, Hash, @debug.Debug)
 pub(all) struct RowRange {
@@ -10853,7 +10876,7 @@ pub struct SharedFenceSizing {
   // private fields
 }
 pub fn SharedFenceSizing::new(Array[MathItem], StyleChain) -> Self
-pub fn SharedFenceSizing::try_get_or_update(Self, (ArrayView[MathItem], StyleChain) -> Abs raise SourceError) -> Abs raise SourceError
+pub async fn SharedFenceSizing::try_get_or_update(Self, async (ArrayView[MathItem], StyleChain) -> Abs raise SourceError) -> Abs raise SourceError
 
 #derive(Eq, Hash)
 pub(all) struct ShiftSettings {
@@ -11701,7 +11724,7 @@ pub(all) enum Supplement {
 pub fn Supplement::castable(Value) -> Bool
 pub fn Supplement::input() -> CastInfo
 pub fn Supplement::output() -> CastInfo
-pub fn Supplement::resolve(Self, Engine, StyleChain, ArrayView[Value]) -> Content raise SourceError
+pub async fn Supplement::resolve(Self, Engine, StyleChain, ArrayView[Value]) -> Content raise SourceError
 pub impl FromValue for Supplement
 pub impl IntoValue for Supplement
 pub impl Reflect for Supplement
@@ -11728,7 +11751,7 @@ pub fn SvgImage::selections(Self) -> ArrayView[Int32]
 pub fn SvgImage::synthetic(Bytes, Double, Double) -> Self
 pub fn SvgImage::tree(Self) -> @usvg.Tree
 pub fn SvgImage::width(Self) -> Double
-pub fn SvgImage::with_fonts_images(Bytes, TrackedWorld, Array[String], @moonbitlang/typst/syntax.FileId?) -> (Self, Array[HintedString]) raise LoadErr
+pub async fn SvgImage::with_fonts_images(Bytes, TrackedWorld, Array[String], @moonbitlang/typst/syntax.FileId?) -> (Self, Array[HintedString]) raise LoadErr
 pub impl Eq for SvgImage
 pub impl Hash for SvgImage
 
@@ -11767,6 +11790,11 @@ pub fn SymbolVariant::input() -> CastInfo
 pub fn SymbolVariant::output() -> CastInfo
 pub impl FromValue for SymbolVariant
 pub impl Reflect for SymbolVariant
+
+pub(all) enum Synthesis {
+  Sync((Engine, Content, StyleChain) -> Content raise SourceError)
+  Async(async (Engine, Content, StyleChain) -> Content raise SourceError)
+}
 
 pub struct TableCell(Content)
 pub fn TableCell::align(Self, StyleChain) -> Smart[Alignment]
@@ -12469,7 +12497,7 @@ pub struct TrackedWorld {
   // private fields
 }
 pub fn TrackedWorld::book(Self) -> FontBook
-pub fn TrackedWorld::file(Self, @moonbitlang/typst/syntax.FileId) -> Bytes raise FileError
+pub async fn TrackedWorld::file(Self, @moonbitlang/typst/syntax.FileId) -> Bytes raise FileError
 pub fn TrackedWorld::font(Self, Int32) -> Font?
 pub fn TrackedWorld::in_scope(Self) -> Bool
 pub fn TrackedWorld::is_volatile(Self, @moonbitlang/typst/syntax.FileId) -> Bool
@@ -12478,10 +12506,10 @@ pub fn TrackedWorld::reads_abort(Self, WorldReadsMark) -> Unit
 pub fn TrackedWorld::reads_begin(Self) -> WorldReadsMark
 pub fn TrackedWorld::reads_end(Self, WorldReadsMark) -> WorldReads
 pub fn TrackedWorld::scope_token(Self) -> Int32
-pub fn[T] TrackedWorld::scoped(Self, () -> T raise SourceError) -> T raise SourceError
-pub fn TrackedWorld::source(Self, @moonbitlang/typst/syntax.FileId) -> @moonbitlang/typst/syntax.Source raise FileError
+pub async fn[T] TrackedWorld::scoped(Self, async () -> T raise SourceError) -> T raise SourceError
+pub async fn TrackedWorld::source(Self, @moonbitlang/typst/syntax.FileId) -> @moonbitlang/typst/syntax.Source raise FileError
 pub fn TrackedWorld::today(Self, Duration?) -> Datetime?
-pub fn TrackedWorld::validate(Self, WorldReads) -> Bool
+pub async fn TrackedWorld::validate(Self, WorldReads) -> Bool noraise
 
 #derive(Eq, Hash)
 pub(all) struct Transform {
@@ -12985,7 +13013,7 @@ pub struct Works {
 }
 pub fn Works::bibliography(Self, Location, @moonbitlang/typst/syntax.Span) -> RenderedBibliography raise SourceError
 pub fn Works::citation(Self, Location, @moonbitlang/typst/syntax.Span) -> Content raise SourceError
-pub fn Works::generate(Engine, @moonbitlang/typst/syntax.Span) -> Self raise SourceError
+pub async fn Works::generate(Engine, @moonbitlang/typst/syntax.Span) -> Self raise SourceError
 
 pub struct WorldReads {
   // private fields
@@ -13007,6 +13035,10 @@ pub impl IntoValue for WritingScript
 pub impl Reflect for WritingScript
 
 // Type aliases
+pub type AsyncNativeFn = async (Engine, Context, Args) -> Value raise SourceError
+
+pub type AsyncShowFn[T] = async (T, Engine, StyleChain) -> Content raise SourceError
+
 pub type NativeFn = (Engine, Context, Args) -> Value raise SourceError
 
 pub using @ast {type NumericUnit}
@@ -13137,7 +13169,7 @@ pub(open) trait Numeric : Add + Sub + Neg + Eq {
 
 pub(open) trait Output {
   fn target() -> Target
-  fn create(Engine, Content, StyleChain) -> Self raise SourceError
+  async fn create(Engine, Content, StyleChain) -> Self raise SourceError
   fn introspector(Self) -> Introspector
 }
 
@@ -13177,8 +13209,8 @@ pub impl ToCss for String
 pub(open) trait World {
   fn library(Self) -> Library
   fn main(Self) -> @moonbitlang/typst/syntax.FileId
-  fn source(Self, @moonbitlang/typst/syntax.FileId) -> @moonbitlang/typst/syntax.Source raise FileError
-  fn file(Self, @moonbitlang/typst/syntax.FileId) -> Bytes raise FileError
+  async fn source(Self, @moonbitlang/typst/syntax.FileId) -> @moonbitlang/typst/syntax.Source raise FileError
+  async fn file(Self, @moonbitlang/typst/syntax.FileId) -> Bytes raise FileError
   fn book(Self) -> FontBook = _
   fn font(Self, Int32) -> Font? = _
   fn today(Self, Duration?) -> Datetime?

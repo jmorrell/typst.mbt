@@ -13,3 +13,7 @@ import {
   "moonbitlang/core/cmp",
   "moonbitlang/core/int64",
 }
+
+import {
+  "moonbitlang/core/async",
+} for "wbtest"

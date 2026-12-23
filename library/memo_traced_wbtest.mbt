@@ -5,7 +5,7 @@
 // `memo_closure_wbtest.mbt`.
 
 ///|
-test "closure memo: the files asked of the traced span reach the evaluation around" {
+async test "closure memo: the files asked of the traced span reach the evaluation around" {
   memo_test_begin()
   defer memo_test_end()
   let a = memo_file("ta.typ")
@@ -75,7 +75,7 @@ test "closure memo: the files asked of the traced span reach the evaluation arou
 }
 
 ///|
-test "memo: a layout result depends on the traced span" {
+async test "memo: a layout result depends on the traced span" {
   memo_test_begin()
   defer memo_test_end()
   let span = @syntax.Span::from_range(memo_file("t.typ"), 1, 2)

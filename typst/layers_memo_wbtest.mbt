@@ -10,7 +10,7 @@
 ///|
 /// A step of a world with what it asked of the store of blocks besides:
 /// "documents: ..; page runs: ..; blocks: found, computed".
-fn PagesWorld::layers(self : PagesWorld) -> PagesStep {
+async fn PagesWorld::layers(self : PagesWorld) -> PagesStep noraise {
   let blocks = @layout.block_memo_stats()
   let step = self.step()
   let (found, computed) = @layout.block_memo_stats()
@@ -35,7 +35,7 @@ fn layered(tail : Int32, steps : String) -> String {
 }
 
 ///|
-test "layers: the reads of a block that is found are those of the run and of the document around it" {
+async test "layers: the reads of a block that is found are those of the run and of the document around it" {
   @library.evict(0)
   let world = pages_world(layered(20, "#c.step()"))
   let first = world.layers()
@@ -80,7 +80,7 @@ test "layers: the reads of a block that is found are those of the run and of the
 }
 
 ///|
-test "layers: a block found inside a run found inside a document found says what a compilation from scratch says" {
+async test "layers: a block found inside a run found inside a document found says what a compilation from scratch says" {
   // A block whose layout warns, a block that reads the document, and a
   // second run. Whichever level is found, the warning is reported once.
   let source = (tail : Int32, other : Int32) => {
@@ -153,7 +153,7 @@ test "layers: a block found inside a run found inside a document found says what
 }
 
 ///|
-test "layers: what a caller writes to the groups of a document is written to no kept block" {
+async test "layers: what a caller writes to the groups of a document is written to no kept block" {
   // The frames of a document are made of the frames that the entries of
   // blocks keep, as clones, which share their groups. The document that a
   // caller gets has groups of its own at every depth, so a run that is
@@ -204,7 +204,7 @@ fn html_frames(node : @html.HtmlNode, frames : Array[@library.Frame]) -> Unit {
 }
 
 ///|
-test "layers: the frame of an HTML document is not the frame of the kept layout" {
+async test "layers: the frame of an HTML document is not the frame of the kept layout" {
   // `html.frame` lays its body out as a fragment, which is a kept layout,
   // and the frame becomes a node of the document that a host is handed.
   @library.evict(0)

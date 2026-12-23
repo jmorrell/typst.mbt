@@ -345,13 +345,13 @@ let callback_serial : @ref.Ref[Int32] = { val: 0, }
 priv struct Callback {
   serial : Int32
   origin : Site
-  invoke : (Ctx, @library.Args) -> Value raise
+  invoke : async (Ctx, @library.Args) -> Value
 }
 
 ///|
 fn Callback::new(
   origin : Site,
-  invoke : (Ctx, @library.Args) -> Value raise,
+  invoke : async (Ctx, @library.Args) -> Value,
 ) -> Callback {
   let serial = callback_serial.val
   callback_serial.val = serial + 1

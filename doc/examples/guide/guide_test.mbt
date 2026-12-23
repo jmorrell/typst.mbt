@@ -114,10 +114,10 @@ priv struct Pages {
 ///|
 /// Compile `children` on the small page, with the embedded fonts or in
 /// `world`.
-fn pages(
+async fn pages(
   children : Array[&@doc.IntoContent],
   world~ : @doc.DocWorld = @doc.DocWorld::in_memory(),
-) -> Pages {
+) -> Pages noraise {
   let all : Array[&@doc.IntoContent] = [
     @doc.SetPage(width=Pt(200), height=Pt(120), margin=@doc.Sides(all=Pt(10))),
     @doc.SetText(size=Pt(10)),
@@ -209,7 +209,7 @@ fn place(origin : @doc.Origin) -> String {
 }
 
 ///|
-test "the samples compile to PDF without warnings" {
+async test "the samples compile to PDF without warnings" {
   let world = @doc.DocWorld::in_memory()
   for document in [@guide.first_document(), @guide.guide()] {
     let compiled = document.compile_paged(world)
@@ -226,7 +226,7 @@ test "the samples compile to PDF without warnings" {
 }
 
 ///|
-test "section 2: inline items in a sequence are one paragraph, `Para` separates them" {
+async test "section 2: inline items in a sequence are one paragraph, `Para` separates them" {
   let joined = pages([@guide.run_together()])
   inspect(joined.errors(), content="")
   inspect(joined.warnings(), content="")
@@ -409,7 +409,7 @@ fn broken_note(
 }
 
 ///|
-test "section 3: a helper with `#callsite` gives its element the caller's location" {
+async test "section 3: a helper with `#callsite` gives its element the caller's location" {
   let notes = pages([@guide.notes()])
   inspect(notes.errors(), content="")
   let before = notes.origin("before")
@@ -440,7 +440,7 @@ test "section 3: a helper with `#callsite` gives its element the caller's locati
 }
 
 ///|
-test "section 3: what the location of a helper covers" {
+async test "section 3: what the location of a helper covers" {
   let here = @guide.note("marker")
   let marker = pages([here]).origin("marker")
   let this_file = "guide_test.mbt"
@@ -524,7 +524,7 @@ test "section 3: what the location of a helper covers" {
 }
 
 ///|
-test "section 4: conversions, `Call`, `NoneValue()`, typed and untyped fields, `Layout`" {
+async test "section 4: conversions, `Call`, `NoneValue()`, typed and untyped fields, `Layout`" {
   // 4.1: the first column is 50% of 180pt less 10pt, and the block is 11pt
   // and half of the font size (10pt) below the grid.
   let lengths = pages([@guide.composed_lengths()])
@@ -748,7 +748,7 @@ async test "section 5: fonts come from the world" {
 }
 
 ///|
-test "section 6: auto columns take their content's width" {
+async test "section 6: auto columns take their content's width" {
   // The region is 180pt wide. The short text is 64.8pt wide and has 10pt
   // of insets: its column gets that, the other one the rest, where the
   // long text takes three lines.
@@ -777,7 +777,7 @@ test "section 6: auto columns take their content's width" {
 }
 
 ///|
-test "section 6: a sticky block stays with the block after it" {
+async test "section 6: a sticky block stays with the block after it" {
   // 40pt are taken; the heading and the line under it fit the rest of the
   // page, the block after them does not.
   let next = @doc.Block(
@@ -819,8 +819,8 @@ test "section 6: a sticky block stays with the block after it" {
 }
 
 ///|
-test "section 6: the size of raw text" {
-  let size = (children : Array[&@doc.IntoContent]) => {
+async test "section 6: the size of raw text" {
+  let size = async fn(children : Array[&@doc.IntoContent]) {
     let raw = pages(children).marks.filter(m => m.text.contains("code"))[0]
     pt(raw.h)
   }
@@ -866,10 +866,10 @@ test "section 6: the size of raw text" {
 }
 
 ///|
-test "section 6: the sides of a stroke that are not named" {
+async test "section 6: the sides of a stroke that are not named" {
   let cells : Array[&@doc.IntoContent] = ["a", "b", "c", "d"]
   let rule = @doc.Stroke(thickness=Pt(0.5), paint=Luma(120))
-  let lines = (table : &@doc.IntoContent) => {
+  let lines = async fn(table : &@doc.IntoContent) {
     let mut across = 0
     let mut down = 0
     for line in pages([table]).of_kind("line") {
@@ -919,8 +919,8 @@ test "section 6: the sides of a stroke that are not named" {
 }
 
 ///|
-test "section 6: the apostrophe" {
-  let text = (item : &@doc.IntoContent) => {
+async test "section 6: the apostrophe" {
+  let text = async fn(item : &@doc.IntoContent) {
     pages([item]).of_kind("text").map(run => run.text).join("|")
   }
   inspect(
@@ -938,7 +938,7 @@ test "section 6: the apostrophe" {
 }
 
 ///|
-test "section 7: the cards of a row are equally high" {
+async test "section 7: the cards of a row are equally high" {
   let short = "One."
   let long = "Two, with more text than the first card has, so that it needs three lines."
   let cards = pages([@guide.cards([short, long])])
@@ -986,7 +986,7 @@ test "section 7: the cards of a row are equally high" {
   assert_eq(origin.param, Some(0))
   // With a radius it cannot be built inside a callback, and a column
   // cannot be `Auto`; without one both are fine.
-  let late = (radius : @doc.Corners[@doc.Length]?) => {
+  let late = async fn(radius : @doc.Corners[@doc.Length]?) {
     pages([@doc.Layout((_, _) => @kit.Cards([short, long], radius?))]).errors()
   }
   inspect(late(None), content="")
@@ -994,7 +994,7 @@ test "section 7: the cards of a row are equally high" {
     late(Some(@doc.Corners(all=Pt(4)))),
     content="callbacks cannot be created inside a callback",
   )
-  let auto = (radius : @doc.Corners[@doc.Length]?) => {
+  let auto = async fn(radius : @doc.Corners[@doc.Length]?) {
     pages([@kit.Cards([short, long], columns=[Auto, Fr(1)], radius?)]).errors()
   }
   inspect(auto(None), content="")
@@ -1034,7 +1034,7 @@ fn Pages::lines(self : Pages) -> String {
 }
 
 ///|
-test "section 7: a table of data is given by rows, and every row is checked" {
+async test "section 7: a table of data is given by rows, and every row is checked" {
   let rows : Array[Array[&@doc.IntoContent]] = [
     ["North", "Beans", "4.5"],
     ["South", "Chard", "12.0"],
@@ -1136,7 +1136,7 @@ fn rounded_fills(frame : @library.Frame, out : Array[String]) -> Unit {
 }
 
 ///|
-test "section 7: the looks of a table of data" {
+async test "section 7: the looks of a table of data" {
   let rows : Array[Array[&@doc.IntoContent]] = [
     ["North", "Beans", "4.5"],
     ["South", "Chard", "12.0"],
@@ -1229,9 +1229,9 @@ test "section 7: the looks of a table of data" {
 }
 
 ///|
-test "section 7: inline code in a cell breaks where it has soft breaks" {
+async test "section 7: inline code in a cell breaks where it has soft breaks" {
   let name = "garden_bed_watering_schedule"
-  let table = (cell : &@doc.IntoContent) => {
+  let table = async fn(cell : &@doc.IntoContent) {
     pages([
       @kit.DataTable(["Name", "Bed"], [[cell, "North"]], columns=[Pt(80), Fr(1)]),
     ])
@@ -1256,9 +1256,9 @@ test "section 7: inline code in a cell breaks where it has soft breaks" {
 }
 
 ///|
-test "section 7: a chip is on the baseline of its line and stays on one line" {
+async test "section 7: a chip is on the baseline of its line and stays on one line" {
   let words = "word ".repeat(7)
-  let line = (item : &@doc.IntoContent) => {
+  let line = async fn(item : &@doc.IntoContent) {
     let out : Array[String] = []
     for
       run in pages([@doc.Par(@doc.Seq([words, item, " ", words, words]))]).of_kind(
@@ -1298,7 +1298,7 @@ test "section 7: a chip is on the baseline of its line and stays on one line" {
     ),
   )
   // In a column of 50pt the label is one line, where a box breaks it.
-  let cell = (item : &@doc.IntoContent) => {
+  let cell = async fn(item : &@doc.IntoContent) {
     pages([@doc.Table([item, "x"], columns=[Pt(50), Fr(1)])])
     .of_kind("text")
     .filter(run => run.text != "x")
@@ -1319,7 +1319,7 @@ test "section 7: a chip is on the baseline of its line and stays on one line" {
 }
 
 ///|
-test "section 7: a chart on a canvas is as wide as its container, its labels at their anchors" {
+async test "section 7: a chart on a canvas is as wide as its container, its labels at their anchors" {
   let beds = [("North", 4.5), ("South", 12.0)]
   // In a pad of 20pt to each side of the region's 180pt: a canvas of
   // 140pt, from 30pt to 170pt of the page.
@@ -1387,7 +1387,7 @@ test "section 7: a chart on a canvas is as wide as its container, its labels at 
 }
 
 ///|
-test "section 7: arrows on a canvas, and labels on one baseline" {
+async test "section 7: arrows on a canvas, and labels on one baseline" {
   let year = pages([@guide.year()])
   inspect(year.errors() + year.warnings(), content="")
   // A click on the head of the first arrow, whose tip is at (65, 10) of
@@ -1437,7 +1437,7 @@ test "section 7: arrows on a canvas, and labels on one baseline" {
 }
 
 ///|
-test "section 8: a callback cannot be created inside a callback" {
+async test "section 8: a callback cannot be created inside a callback" {
   let nested = pages([@guide.stripes_in_show()])
   inspect(
     nested.errors(),
@@ -1497,7 +1497,7 @@ test "section 8: a callback cannot be created inside a callback" {
 }
 
 ///|
-test "section 9: the lints of the pages" {
+async test "section 9: the lints of the pages" {
   let small = (item : &@doc.IntoContent) => {
     @doc.Document([
       @doc.SetPage(width=Pt(200), height=Pt(120), margin=@doc.Sides(all=Pt(10))),

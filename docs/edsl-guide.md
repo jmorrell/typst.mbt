@@ -246,7 +246,7 @@ lints, in the `lints` of the report (`warnings` are the engine's). Print
 them like the warnings (`lints_of`):
 
 ```moonbit
-pub fn lints_of(document : Document) -> Array[String] {
+pub async fn lints_of(document : Document) -> Array[String] noraise {
   let compiled = document.compile_paged(DocWorld::in_memory())
   compiled.lints.map(lint => lint.render())
 }

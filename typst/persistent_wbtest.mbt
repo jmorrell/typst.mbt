@@ -8,7 +8,7 @@
 
 ///|
 /// The module of a file of the world, as it is now.
-fn evaluated_module(world : TestWorld, file : String) -> @library.Module raise {
+async fn evaluated_module(world : TestWorld, file : String) -> @library.Module {
   for id, source in world.files {
     if id.vpath().get_without_slash() == file {
       return @eval.eval_source(
@@ -26,12 +26,12 @@ fn evaluated_module(world : TestWorld, file : String) -> @library.Module raise {
 
 ///|
 /// What the function `name` of a module returns for an integer, as text.
-fn called(
+async fn called(
   world : TestWorld,
   module_ : @library.Module,
   name : String,
   arg : Int64,
-) -> String raise {
+) -> String {
   let engine : @library.Engine = {
     library: world.library,
     world: @library.TrackedWorld::new(world),
@@ -52,12 +52,12 @@ fn called(
 
 ///|
 /// What the three functions of a module return for 1.
-fn called_all(world : TestWorld, module_ : @library.Module) -> String raise {
-  ["f", "g", "h"].map(name => called(world, module_, name, 1L)).join(", ")
+async fn called_all(world : TestWorld, module_ : @library.Module) -> String {
+  [ for name in ["f", "g", "h"] => called(world, module_, name, 1L) ].join(", ")
 }
 
 ///|
-test "a closure of an earlier evaluation runs the body it was made from" {
+async test "a closure of an earlier evaluation runs the body it was made from" {
   let results = oracle_memo_on_off(() => {
     let world = test_world("", files=[
       (

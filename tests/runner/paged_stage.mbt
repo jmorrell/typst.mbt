@@ -27,7 +27,7 @@ let font_manifest_sha : Ref[String] = Ref("")
 
 ///|
 /// Compile a single test case to a paged document and encode it.
-fn paged_report(rel : String, tc : TestCase) -> String {
+async fn paged_report(rel : String, tc : TestCase) -> String noraise {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let main_id = source.id()
   let library = test_library()
@@ -42,7 +42,9 @@ fn paged_report(rel : String, tc : TestCase) -> String {
     Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
   ] = @typst.compile(world)
   let warnings = @typst.deduplicate(warned.warnings)
-  let lines = (errors : Array[@library.SourceDiagnostic]) => {
+  async fn lines(
+    errors : Array[@library.SourceDiagnostic],
+  ) -> Array[String] noraise {
     let buf = StringBuilder()
     for diag in errors {
       write_source_diag(buf, world, main_id, diag)
@@ -71,13 +73,16 @@ fn paged_report(rel : String, tc : TestCase) -> String {
 ///|
 /// A span as `null` (detached) or `[path,start,end]` (`null`s if the range
 /// cannot be resolved).
-fn encode_span(world : TestWorld, span : @syntax.Span) -> String {
+async fn encode_span(world : TestWorld, span : @syntax.Span) -> String noraise {
   encode_world_span(world as &@library.World, span)
 }
 
 ///|
 /// [encode_span] in any world.
-fn encode_world_span(world : &@library.World, span : @syntax.Span) -> String {
+async fn encode_world_span(
+  world : &@library.World,
+  span : @syntax.Span,
+) -> String noraise {
   let diag = @syntax.DiagSpan::from_span(span)
   match diag.get() {
     Detached => "null"

@@ -30,75 +30,75 @@ pub fn grow(@library.Frame, @library.Sides[@library.Rel[@library.Abs]]) -> Unit
 
 pub fn language(@library.StyleChain) -> @shape.Language
 
-pub fn[R : FrameModify] layout_and_modify(@library.StyleChain, (@library.StyleChain) -> R raise @library.SourceError) -> R raise @library.SourceError
+pub async fn[R : FrameModify] layout_and_modify(@library.StyleChain, async (@library.StyleChain) -> R raise @library.SourceError) -> R raise @library.SourceError
 
-pub fn layout_box(@library.BoxElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Axes[@library.Abs]) -> @library.Frame raise @library.SourceError
+pub async fn layout_box(@library.BoxElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Axes[@library.Abs]) -> @library.Frame raise @library.SourceError
 
-pub fn layout_cell(@library.Cell, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions, Bool) -> @library.Fragment raise @library.SourceError
+pub async fn layout_cell(@library.Cell, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions, Bool) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_circle(@library.CircleElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_circle(@library.CircleElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_columns(@library.ColumnsElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_columns(@library.ColumnsElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
 pub fn layout_curve(@library.CurveElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_document(@library.Engine, @library.Content, @library.StyleChain) -> PagedDocument raise @library.SourceError
+pub async fn layout_document(@library.Engine, @library.Content, @library.StyleChain) -> PagedDocument raise @library.SourceError
 
-pub fn layout_document_for_bundle(@library.Engine, @library.Content, @library.Locator, @library.StyleChain) -> PagedDocument raise @library.SourceError
+pub async fn layout_document_for_bundle(@library.Engine, @library.Content, @library.Locator, @library.StyleChain) -> PagedDocument raise @library.SourceError
 
-pub fn layout_ellipse(@library.EllipseElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_ellipse(@library.EllipseElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_enum(@library.EnumElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_enum(@library.EnumElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_equation_block(@library.EquationElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_equation_block(@library.EquationElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_equation_inline(@library.EquationElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Axes[@library.Abs]) -> Array[@library.InlineItem] raise @library.SourceError
+pub async fn layout_equation_inline(@library.EquationElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Axes[@library.Abs]) -> Array[@library.InlineItem] raise @library.SourceError
 
-pub fn layout_flow(@library.Engine, ArrayView[(@library.Content, @library.StyleChain)], @library.SplitLocator, @library.StyleChain, @library.Regions, ColumnOptions, FlowMode) -> @library.Fragment raise @library.SourceError
+pub async fn layout_flow(@library.Engine, ArrayView[(@library.Content, @library.StyleChain)], @library.SplitLocator, @library.StyleChain, @library.Regions, ColumnOptions, FlowMode) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_fragment(@library.Engine, @library.Content, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_fragment(@library.Engine, @library.Content, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_frame(@library.Engine, @library.Content, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_frame(@library.Engine, @library.Content, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_grid(@library.GridElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_grid(@library.GridElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_image(@library.ImageElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_image(@library.ImageElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_inline(@library.Engine, ArrayView[(@library.Content, @library.StyleChain)], @library.SplitLocator, @library.StyleChain, @library.Axes[@library.Abs], Bool) -> @library.Fragment raise @library.SourceError
+pub async fn layout_inline(@library.Engine, ArrayView[(@library.Content, @library.StyleChain)], @library.SplitLocator, @library.StyleChain, @library.Axes[@library.Abs], Bool) -> @library.Fragment raise @library.SourceError
 
 pub fn layout_line(@library.LineElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_list(@library.ListElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_list(@library.ListElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_move(@library.MoveElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_move(@library.MoveElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_multi_block(@library.BlockElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_multi_block(@library.BlockElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_pad(@library.PadElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_pad(@library.PadElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_par(@library.ParElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Axes[@library.Abs], Bool, ParSituation) -> @library.Fragment raise @library.SourceError
+pub async fn layout_par(@library.ParElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Axes[@library.Abs], Bool, ParSituation) -> @library.Fragment raise @library.SourceError
 
 pub fn layout_polygon(@library.PolygonElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_rect(@library.RectElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_rect(@library.RectElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_repeat(@library.RepeatElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_repeat(@library.RepeatElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_rotate(@library.RotateElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_rotate(@library.RotateElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_scale(@library.ScaleElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_scale(@library.ScaleElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_single_block(@library.BlockElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_single_block(@library.BlockElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_skew(@library.SkewElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_skew(@library.SkewElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_square(@library.SquareElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
+pub async fn layout_square(@library.SquareElem, @library.Engine, @library.Locator, @library.StyleChain, @library.LayoutRegion) -> @library.Frame raise @library.SourceError
 
-pub fn layout_stack(@library.StackElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_stack(@library.StackElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_stack_internal(Array[StackLayoutChild], @syntax.Span, @library.Spacing?, @library.Dir, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_stack_internal(Array[StackLayoutChild], @syntax.Span, @library.Spacing?, @library.Dir, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
-pub fn layout_table(@library.TableElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
+pub async fn layout_table(@library.TableElem, @library.Engine, @library.Locator, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError
 
 pub fn math_glyph_memo_stats() -> (Int32, Int32)
 
@@ -193,7 +193,7 @@ pub(all) enum ParSituation {
 
 pub enum StackLayoutChild {
   StackChild(@library.StackChild)
-  CustomLayouter((@library.Engine, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError)
+  CustomLayouter(async (@library.Engine, @library.StyleChain, @library.Regions) -> @library.Fragment raise @library.SourceError)
 }
 
 // Type aliases

@@ -36,7 +36,7 @@ pub fn kept_title(&@doc.IntoContent) -> @doc.Seq
 
 pub fn labelled_bar() -> @kit.Canvas
 
-pub fn lints_of(@doc.Document) -> Array[String]
+pub async fn lints_of(@doc.Document) -> Array[String] noraise
 
 pub fn loose_title(&@doc.IntoContent) -> @doc.Seq
 

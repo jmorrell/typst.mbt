@@ -59,7 +59,7 @@ let owned_test_expected : String = "careful: 0 hints, 0 tracepoints; later: 0 hi
 /// Mutation check 18 of the design, for the sinks: with the kept sink
 /// replayed as it is, every caller after the first sees what the first did
 /// to its diagnostics.
-test "owned: the sink of a kept closure call is not shared with the sinks it is replayed into" {
+async test "owned: the sink of a kept closure call is not shared with the sinks it is replayed into" {
   memo_test_begin()
   defer memo_test_end()
   let mut runs = 0
@@ -91,7 +91,7 @@ test "owned: the sink of a kept closure call is not shared with the sinks it is 
 }
 
 ///|
-test "owned: the sink of a kept layout is not shared with the sinks it is replayed into" {
+async test "owned: the sink of a kept layout is not shared with the sinks it is replayed into" {
   memo_test_begin()
   defer memo_test_end()
   let content = TextElem::packed("x")
@@ -119,7 +119,7 @@ test "owned: the sink of a kept layout is not shared with the sinks it is replay
 }
 
 ///|
-test "owned: a call without effects keeps no sink" {
+async test "owned: a call without effects keeps no sink" {
   memo_test_begin()
   defer memo_test_end()
   let content = TextElem::packed("x")
@@ -144,7 +144,7 @@ test "owned: a call without effects keeps no sink" {
 /// (`Args::eat`, `named`, `finish`: the way native code takes arguments),
 /// and it has no mark that makes a writer copy it. A store keeps a copy
 /// and hands out copies ([kept_value]).
-test "owned: arguments that a kept call returned or traced are copies" {
+async test "owned: arguments that a kept call returned or traced are copies" {
   memo_test_begin()
   defer memo_test_end()
   let mut runs = 0
@@ -245,7 +245,7 @@ test "owned: an error that a plugin cache keeps is raised as a copy" {
 }
 
 ///|
-test "owned: an entry knows its introspector by a number, not by the object" {
+async test "owned: an entry knows its introspector by a number, not by the object" {
   let backend = FixedBackend([TextElem::packed("x")])
   let one = Introspector::new(backend)
   // Recording and not recording are the same introspector.

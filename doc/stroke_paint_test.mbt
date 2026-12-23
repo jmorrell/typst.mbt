@@ -33,7 +33,7 @@ test "Stroke::paint: the paint that a stroke was made with" {
 }
 
 ///|
-test "Stroke::paint: a shape that is filled with it is drawn in what the stroke draws" {
+async test "Stroke::paint: a shape that is filled with it is drawn in what the stroke draws" {
   let pen = @doc.Stroke(paint=@doc.Paint::mix(Red, Blue), thickness=Pt(2))
   let report = compile([
     @doc.Rect(width=Pt(20), height=Pt(10), stroke=@doc.Sides(all=pen)),

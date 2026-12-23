@@ -23,7 +23,7 @@ fn memo_test_host(key : String, answer : Int64) -> HostFunc {
 }
 
 ///|
-test "identity: a closure call with a host closure in its key ends with its compilation" {
+async test "identity: a closure call with a host closure in its key ends with its compilation" {
   memo_test_begin()
   defer memo_test_end()
   let engine = memo_engine()
@@ -106,7 +106,7 @@ test "identity: a closure call with a host closure in its key ends with its comp
 }
 
 ///|
-test "identity: what ends with its compilation is dropped when the outermost compilation ends" {
+async test "identity: what ends with its compilation is dropped when the outermost compilation ends" {
   evict(0)
   let engine = memo_engine()
   let host = memo_test_host("h", 1)
@@ -161,7 +161,7 @@ test "identity: what ends with its compilation is dropped when the outermost com
 }
 
 ///|
-test "identity: a layout with a host closure in its key ends with its compilation" {
+async test "identity: a layout with a host closure in its key ends with its compilation" {
   memo_test_begin()
   defer memo_test_end()
   let engine = memo_engine()
@@ -197,7 +197,7 @@ test "identity: a layout with a host closure in its key ends with its compilatio
 }
 
 ///|
-test "identity: highlighted raw text under styles with a host closure ends with its compilation" {
+async test "identity: highlighted raw text under styles with a host closure ends with its compilation" {
   raw_test_reset()
   let host = memo_test_host("h", 1)
   let recipe : Style = Recipe({
@@ -248,7 +248,7 @@ test "identity: highlighted raw text under styles with a host closure ends with 
 /// A closure's hash has the key of a host closure it captured. An entry
 /// does not take the key's word for which function that is: it compares
 /// the objects, as it does for a host closure that is an argument itself.
-test "identity: closures that captured two host closures with one key are two arguments" {
+async test "identity: closures that captured two host closures with one key are two arguments" {
   let one = memo_test_host("same", 1)
   let other = memo_test_host("same", 2)
   let node = @syntax.parse_code("x")
@@ -378,7 +378,7 @@ test "identity: tilings and strokes that hold two host closures with one key are
 /// port follows. Only a host program can show this for modules that have
 /// something in them (a document gets two modules with one hash from two
 /// plugins without functions: `typst/oracle_wbtest.mbt`, "modules: ..").
-test "identity: two modules with one fingerprint are one argument, as upstream's" {
+async test "identity: two modules with one fingerprint are one argument, as upstream's" {
   let module_ = () => {
     let scope = Scope::new()
     scope.define_("v", Int(1)) |> ignore

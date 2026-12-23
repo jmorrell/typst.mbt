@@ -11,9 +11,9 @@ import {
 }
 
 // Values
-pub fn bundle(@library.Engine, @library.Content, @library.StyleChain) -> Bundle raise @library.SourceError
+pub async fn bundle(@library.Engine, @library.Content, @library.StyleChain) -> Bundle raise @library.SourceError
 
-pub fn export_bundle(Bundle, BundleOptions) -> @library.Warned[Result[Map[@syntax.VirtualPath, @library.BytesValue], Array[@library.SourceDiagnostic]]]
+pub async fn export_bundle(Bundle, BundleOptions) -> @library.Warned[Result[Map[@syntax.VirtualPath, @library.BytesValue], Array[@library.SourceDiagnostic]]] noraise
 
 // Errors
 
@@ -47,7 +47,7 @@ pub impl @library.IntrospectorBackend for BundleIntrospector
 
 pub(all) struct BundleOptions {
   html : @html.HtmlOptions
-  pdf : ((@layout.PagedDocument, Array[(@library.Location, String)], @library.LateLinkResolver) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]])?
+  pdf : (async (@layout.PagedDocument, Array[(@library.Location, String)], @library.LateLinkResolver) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise)?
   png : ((@layout.PagedDocument) -> Bytes raise @library.SourceError)?
   svg : @svg.SvgOptions
 }
@@ -59,7 +59,7 @@ pub(all) struct PagedExtras {
 }
 
 // Type aliases
-pub type PdfExport = (@layout.PagedDocument, Array[(@library.Location, String)], @library.LateLinkResolver) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]]
+pub type PdfExport = async (@layout.PagedDocument, Array[(@library.Location, String)], @library.LateLinkResolver) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise
 
 pub type PngExport = (@layout.PagedDocument) -> Bytes raise @library.SourceError
 

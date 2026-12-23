@@ -313,7 +313,7 @@ test "captures: a name known in one mode only" {
 }
 
 ///|
-test "captures: kept per node for one compilation" {
+async test "captures: kept per node for one compilation" {
   let root = @syntax.parse_code("{ let f = x => x + y; let g = x => x + y }")
   let nodes = []
   capture_nodes(root, nodes)

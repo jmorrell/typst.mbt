@@ -91,7 +91,7 @@ priv struct Checked {
 }
 
 ///|
-fn checked_compile(world : ReadingWorld) -> Checked {
+async fn checked_compile(world : ReadingWorld) -> Checked noraise {
   @library.set_memo_check(true)
   defer @library.set_memo_check(false)
   @library.take_memo_check_report() |> ignore
@@ -118,7 +118,7 @@ fn checked_compile(world : ReadingWorld) -> Checked {
 }
 
 ///|
-test "recording: a module's reads are those of the call that imports it, computed or found" {
+async test "recording: a module's reads are those of the call that imports it, computed or found" {
   // `f` imports a module that the main file has evaluated already: the
   // call finds the module, and its entry has what the module read.
   let world = reading_world(
@@ -143,7 +143,7 @@ test "recording: a module's reads are those of the call that imports it, compute
 }
 
 ///|
-test "recording: a module that failed is found with its reads" {
+async test "recording: a module that failed is found with its reads" {
   // Errors inside `context` are delayed, so the blocks are laid out and
   // kept (a block realizes its body inside its layout; the `context` of a
   // paragraph at the top level runs before the paragraph is laid out, in
@@ -163,7 +163,7 @@ test "recording: a module that failed is found with its reads" {
 }
 
 ///|
-test "recording: a module that failed at the top level is checked too" {
+async test "recording: a module that failed at the top level is checked too" {
   // No closure call or layout is around the import: the entry of the
   // module, which keeps the error, and that of the main file, which failed
   // with it, are the two that have the read.
@@ -180,7 +180,7 @@ test "recording: a module that failed at the top level is checked too" {
 }
 
 ///|
-test "recording: the second run of the check sees the modules of the first" {
+async test "recording: the second run of the check sees the modules of the first" {
   // Modules compare by identity. The call that is repeated holds the
   // module of the first run in its argument; the import inside it must
   // give that module again, or the repeated call reads another file.
@@ -203,7 +203,7 @@ test "recording: the second run of the check sees the modules of the first" {
 }
 
 ///|
-test "recording: reads at every level, of files that are there and files that are not" {
+async test "recording: reads at every level, of files that are there and files that are not" {
   let world = reading_world(
     (
       #|#let pick(name) = read(name)
@@ -225,7 +225,7 @@ test "recording: reads at every level, of files that are there and files that ar
 }
 
 ///|
-test "recording: a function that reads a file, called from the history of a document that does not converge" {
+async test "recording: a function that reads a file, called from the history of a document that does not converge" {
   // The update function runs inside `History::compute`, whose engines
   // hold the compilation's tracked world.
   let world = reading_world(
@@ -249,7 +249,7 @@ test "recording: a function that reads a file, called from the history of a docu
 }
 
 ///|
-test "recording: the manifest of a package is a read of the call that imports it" {
+async test "recording: the manifest of a package is a read of the call that imports it" {
   let world = reading_world(
     (
       #|#let f() = { import "@preview/example:0.1.0": x; x }
@@ -283,7 +283,7 @@ test "recording: the manifest of a package is a read of the call that imports it
 
 ///|
 /// Evaluates code outside of a compilation, as `typst eval` does.
-fn evaluated_code(world : ReadingWorld, code : String) -> String {
+async fn evaluated_code(world : ReadingWorld, code : String) -> String noraise {
   let engine : @library.Engine = {
     world: @library.TrackedWorld::new(world),
     library: world.library,
@@ -312,7 +312,10 @@ fn evaluated_code(world : ReadingWorld, code : String) -> String {
 ///|
 /// The text a world's main file evaluates to in a compilation in which the
 /// file `changing` changes during the scope.
-fn evaluated_with_volatile(world : ReadingWorld, changing : String) -> String {
+async fn evaluated_with_volatile(
+  world : ReadingWorld,
+  changing : String,
+) -> String noraise {
   let sink = @library.Sink::new()
   let traced = @library.Traced::new()
   let file = reading_id(changing)
@@ -342,7 +345,7 @@ fn evaluated_with_volatile(world : ReadingWorld, changing : String) -> String {
 }
 
 ///|
-test "volatile files: the module of a file that changes during the scope is not kept" {
+async test "volatile files: the module of a file that changes during the scope is not kept" {
   // A file is evaluated once in a compilation, so two imports of it are
   // one module. Not if it is declared to change during the compilation:
   // its source is read before the reads of a module entry start, so no
@@ -361,7 +364,7 @@ test "volatile files: the module of a file that changes during the scope is not 
 }
 
 ///|
-test "scopes: an evaluated string outside of a compilation is a scope of its own" {
+async test "scopes: an evaluated string outside of a compilation is a scope of its own" {
   let world = reading_world(
     "",
     sources=[("a.typ", "#let x = read(\"d.txt\")\n")],
@@ -376,12 +379,12 @@ test "scopes: an evaluated string outside of a compilation is a scope of its own
 }
 
 ///|
-test "scopes: a compilation inside a host function has its own answers, and is not kept" {
+async test "scopes: a compilation inside a host function has its own answers, and is not kept" {
   // The inner world has the same sources and another data file.
   let inner = reading_world("#metadata(read(\"d.txt\"))", data=[
     ("d.txt", "inner"),
   ])
-  let compile_inner : @library.NativeFn = (_, _, args) => {
+  let compile_inner : @library.AsyncNativeFn = (_, _, args) => {
     args.finish()
     let warned : @library.Warned[
       Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
@@ -405,7 +408,10 @@ test "scopes: a compilation inside a host function has its own answers, and is n
         "inner",
         Func(
           @library.Func::host(
-            @library.HostFunc::new(@library.hash128("inner"), compile_inner),
+            @library.HostFunc::new_async(
+              @library.hash128("inner"),
+              compile_inner,
+            ),
           ),
         ),
       )
@@ -429,7 +435,7 @@ test "scopes: a compilation inside a host function has its own answers, and is n
   // does not): when that world changes during the outer compilation, the
   // next call sees it.
   let mut calls = 0
-  let peek : @library.NativeFn = (_, _, args) => {
+  let peek : @library.AsyncNativeFn = (_, _, args) => {
     args.finish()
     calls += 1
     inner.data[reading_id("d.txt")] = @utf8.encode("inner \{calls}")
@@ -444,7 +450,7 @@ test "scopes: a compilation inside a host function has its own answers, and is n
         "peek",
         Func(
           @library.Func::host(
-            @library.HostFunc::new(@library.hash128("peek"), peek),
+            @library.HostFunc::new_async(@library.hash128("peek"), peek),
           ),
         ),
       )
@@ -477,7 +483,7 @@ test "scopes: a compilation inside a host function has its own answers, and is n
 }
 
 ///|
-test "the recording check: a call of the second run answers what the first run was answered" {
+async test "the recording check: a call of the second run answers what the first run was answered" {
   // A call that is found returns the module of an earlier evaluation,
   // which `==` tells from the module of now (upstream's rule, and its
   // watch's). This document reads one file or the other by that

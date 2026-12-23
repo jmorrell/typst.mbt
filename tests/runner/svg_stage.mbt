@@ -19,7 +19,7 @@
 
 ///|
 /// Compile a single test case and export it to SVG.
-fn svg_report(rel : String, tc : TestCase) -> String {
+async fn svg_report(rel : String, tc : TestCase) -> String noraise {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let library = test_library()
   let library = match parse_features(tc.attrs) {

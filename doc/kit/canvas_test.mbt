@@ -172,7 +172,7 @@ let anchors_y : Array[(String, @kit.AnchorY, Double)] = [
 ]
 
 ///|
-test "canvas: an unbreakable block of its size around its items" {
+async test "canvas: an unbreakable block of its size around its items" {
   // The expansion. (`Keyed` does not change what is lowered.)
   assert_eq(
     lowered([@kit.Canvas(100.0, 60.0, ["plain", Emph("own")])]),
@@ -239,7 +239,7 @@ test "canvas: an unbreakable block of its size around its items" {
 }
 
 ///|
-test "canvas items: what each expands to" {
+async test "canvas items: what each expands to" {
   let pen = Stroke(paint=Blue, thickness=Pt(0.5))
   // `place`: the alignment that the anchor names, and the offset that
   // takes back the share of the container that the alignment added.
@@ -436,7 +436,7 @@ test "canvas items: what each expands to" {
 }
 
 ///|
-test "canvas: the nine anchors put that side of the body at the point" {
+async test "canvas: the nine anchors put that side of the body at the point" {
   // A slab of 20pt by 10pt at (50, 30) of the canvas, by each anchor: its
   // corner is at `50 - 20 × side` and `30 - 10 × side`, the side being 0,
   // a half or 1.
@@ -495,11 +495,11 @@ test "canvas: the nine anchors put that side of the body at the point" {
 }
 
 ///|
-test "canvas: a label by its anchors" {
+async test "canvas: a label by its anchors" {
   // A line of text is as high as its capitals (the default edges of text:
   // from the cap height to the baseline), so `Top` has its baseline that
   // far below the point, `Horizon` half of that, and `Bottom` on it.
-  let at = (anchor : (@kit.AnchorX, @kit.AnchorY)) => {
+  let at = async fn(anchor : (@kit.AnchorX, @kit.AnchorY)) {
     let report = compile([
       @kit.Canvas(100.0, 60.0, [
         @kit.Canvas::place((50.0, 30.0), "Tag", anchor~),
@@ -526,7 +526,7 @@ test "canvas: a label by its anchors" {
   // The alignment is also that of the lines of the body: a label of two
   // lines that is anchored at its centre has its lines centred on the
   // point, and one that is anchored at its right ends there.
-  let two = (anchor : (@kit.AnchorX, @kit.AnchorY)) => {
+  let two = async fn(anchor : (@kit.AnchorX, @kit.AnchorY)) {
     let report = compile([
       @kit.Canvas(100.0, 60.0, [
         @kit.Canvas::place(
@@ -561,7 +561,7 @@ test "canvas: a label by its anchors" {
 }
 
 ///|
-test "canvas: the anchor `Baseline` puts the first baseline at the point" {
+async test "canvas: the anchor `Baseline` puts the first baseline at the point" {
   // The baseline of a text run in the frames is where the engine draws
   // it. A body whose baseline is not its bottom: text with its descenders
   // in its box, a block with an inset, a body of two lines.
@@ -665,7 +665,7 @@ test "canvas: the anchor `Baseline` puts the first baseline at the point" {
 }
 
 ///|
-test "canvas: at the end of a page it moves as a whole" {
+async test "canvas: at the end of a page it moves as a whole" {
   // A drawing of 50pt: a frame, a line across its middle and a label on
   // the line.
   let drawing : Array[&IntoContent] = [
@@ -798,7 +798,7 @@ fn check_head(
 }
 
 ///|
-test "canvas: the head of an arrow points along its path, in the eight directions" {
+async test "canvas: the head of an arrow points along its path, in the eight directions" {
   let start = (50.0, 30.0)
   let lines : Array[String] = []
   let directions : Array[(String, Double, Double)] = [
@@ -846,7 +846,7 @@ test "canvas: the head of an arrow points along its path, in the eight direction
 }
 
 ///|
-test "canvas: the head of an arrow on a curve, a bend and a short line" {
+async test "canvas: the head of an arrow on a curve, a bend and a short line" {
   let geometry = (
     start : (Double, Double),
     segments : Array[@kit.Segment],
@@ -994,8 +994,8 @@ test "canvas: the head of an arrow on a curve, a bend and a short line" {
 }
 
 ///|
-test "canvas: the paint and the stroke of an arrow, and what is not one" {
-  let drawn_arrow = (stroke : Stroke?) => {
+async test "canvas: the paint and the stroke of an arrow, and what is not one" {
+  let drawn_arrow = async fn(stroke : Stroke?) {
     let report = compile([
       @kit.Canvas(100.0, 60.0, [
         @kit.Canvas::arrow((10.0, 30.0), [LineTo((60.0, 30.0))], stroke?),
@@ -1121,7 +1121,7 @@ test "canvas: the paint and the stroke of an arrow, and what is not one" {
 }
 
 ///|
-test "canvas: in a table cell, in a card, and in callbacks" {
+async test "canvas: in a table cell, in a card, and in callbacks" {
   // A drawing of 40pt by 20pt: a frame and a label in its middle.
   let drawing = () => {
     @kit.Canvas(40.0, 20.0, [
@@ -1213,7 +1213,7 @@ test "canvas: in a table cell, in a card, and in callbacks" {
 }
 
 ///|
-test "canvas: an item with the anchor `Baseline` is a callback, and cannot be built inside one" {
+async test "canvas: an item with the anchor `Baseline` is a callback, and cannot be built inside one" {
   // Built inside a callback: the error of `Layout`, at the call of the
   // item.
   let line = line_here() + 4
@@ -1285,7 +1285,7 @@ test "canvas: an item with the anchor `Baseline` is a callback, and cannot be bu
 }
 
 ///|
-test "canvas: what is outside of it, and what is not an item" {
+async test "canvas: what is outside of it, and what is not an item" {
   // An item outside the canvas is drawn where it is placed: over what is
   // before, beside and after the canvas. With `clip` it is cut off.
   let items : Array[&IntoContent] = [
@@ -1432,7 +1432,7 @@ test "canvas: what is outside of it, and what is not an item" {
 }
 
 ///|
-test "canvas: a drawing in other units is scaled" {
+async test "canvas: a drawing in other units is scaled" {
   // A drawing in the units of a picture 200 wide, at 40% of its size: the
   // canvas takes 80pt by 20pt, and its strokes and its text are scaled
   // with it.
@@ -1512,7 +1512,7 @@ test "canvas: a drawing in other units is scaled" {
 }
 
 ///|
-test "canvas: provenance" {
+async test "canvas: provenance" {
   let own = Emph("own")
   let line = line_here() + 3
   let report = compile([
@@ -1545,7 +1545,7 @@ test "canvas: provenance" {
   assert_eq(origin.start_line, line)
   // Items that one line makes are told apart by their keys: by the index,
   // or by the key of the caller.
-  let bars = (key : ((Int32) -> String)?) => {
+  let bars = async fn(key : ((Int32) -> String)?) {
     let items : Array[&IntoContent] = []
     for i in 0..<3 {
       items.push(
@@ -1643,7 +1643,7 @@ test "canvas: provenance" {
 }
 
 ///|
-test "canvas: an error in an argument of an item is at that argument" {
+async test "canvas: an error in an argument of an item is at that argument" {
   let paint : @doc.Paint = Value(@doc.Value::str("x"))
   let stroke = Stroke(paint~)
   let radius : Corners[@doc.Length] = Corners(all=Auto)

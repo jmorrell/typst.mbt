@@ -108,7 +108,7 @@ pub fn with_display() -> Seq {
 
 ///|
 /// Section 2: what the lints say of a document.
-pub fn lints_of(document : Document) -> Array[String] {
+pub async fn lints_of(document : Document) -> Array[String] noraise {
   let compiled = document.compile_paged(DocWorld::in_memory())
   compiled.lints.map(lint => lint.render())
 }

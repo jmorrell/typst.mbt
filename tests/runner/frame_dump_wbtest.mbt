@@ -63,13 +63,8 @@ fn rgb(r : Float, g : Float, b : Float) -> @library.Color {
 }
 
 ///|
-fn span_null(_ : @syntax.Span) -> String {
-  "null"
-}
-
-///|
-fn encode_doc(doc : @layout.PagedDocument) -> String {
-  let enc = FrameEncoder::new(span_null)
+async fn encode_doc(doc : @layout.PagedDocument) -> String noraise {
+  let enc = FrameEncoder::new(_ => "null")
   enc.header("rev", "sha", "synthetic")
   enc.diagnostics("ok", ["warning - \"hi\""])
   enc.document(doc)
@@ -108,7 +103,7 @@ test "primitives" {
 }
 
 ///|
-test "frame records" {
+async test "frame records" {
   let face = FakeFace::{ upem: 1000.0, }
   let font = @library.Font::new(b"fake font data", 0, face)
   let wght : @library.FontVariations = [

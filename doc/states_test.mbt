@@ -2,7 +2,7 @@
 // states a field accepts is the engine's cast, reported at the argument.
 
 ///|
-test "an explicit state the field does not accept is the engine's cast error" {
+async test "an explicit state the field does not accept is the engine's cast error" {
   // `text.size` is a length: no `auto`.
   let auto_size = compile([@doc.Text("x", size=Auto)])
   inspect(error_messages(auto_size), content="expected length, found auto")
@@ -34,7 +34,7 @@ test "an explicit state the field does not accept is the engine's cast error" {
 }
 
 ///|
-test "`extra` passes named arguments after the typed ones" {
+async test "`extra` passes named arguments after the typed ones" {
   // A field without a typed parameter yet (`text.stretch`).
   let stretched = compile([
     @doc.Text("x", extra=[("stretch", @doc.Value::length(Pct(75)))]),
@@ -55,7 +55,7 @@ test "`extra` passes named arguments after the typed ones" {
 }
 
 ///|
-test "`extra` supplies optional positional fields in their positional place" {
+async test "`extra` supplies optional positional fields in their positional place" {
   // `enum.item.number` is positional only: `enum.item(auto, body)`.
   let reset = compile([
     @doc.Enum([@doc.EnumItem("x", extra=[("number", @doc.Value::auto())])]),

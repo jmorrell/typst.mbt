@@ -7,7 +7,7 @@
 /// and hints to it (`@library.trace`), and the cell raised the errors it
 /// kept, so a second layout with the same region reported what the first
 /// caller had made of them.
-test "cached cell: an error that it keeps is raised as a copy" {
+async test "cached cell: an error that it keeps is raised as a copy" {
   let cell : CachedCell[Int32, Int32] = CachedCell::new()
   let span = @syntax.Span::detached()
   let mut runs = 0

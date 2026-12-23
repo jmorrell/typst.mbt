@@ -18,7 +18,7 @@ using @doc {
 }
 
 ///|
-test "a small document compiles to SVG" {
+async test "a small document compiles to SVG" {
   let doc = Document([
     SetPage(width=Pt(200), height=Pt(120), margin=Sides(all=Pt(10))),
     SetText(size=Pt(10)),

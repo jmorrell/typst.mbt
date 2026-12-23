@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub fn realize(@library.RealizationKind, @library.Engine, @library.SplitLocator, @library.Content, @library.StyleChain) -> Array[(@library.Content, @library.StyleChain)] raise @library.SourceError
+pub async fn realize(@library.RealizationKind, @library.Engine, @library.SplitLocator, @library.Content, @library.StyleChain) -> Array[(@library.Content, @library.StyleChain)] raise @library.SourceError
 
 // Errors
 

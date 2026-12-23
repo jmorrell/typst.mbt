@@ -187,11 +187,11 @@ fn sizes_container(call : CallNode) -> Bool {
 ///|
 /// Run `f`, adding a call trace point to its errors (the evaluator's
 /// `trace_call`).
-fn[T] Lowering::trace_call(
+async fn[T] Lowering::trace_call(
   self : Lowering,
   name : String?,
   span : @syntax.Span,
-  f : () -> T raise @library.SourceError,
+  f : async () -> T raise @library.SourceError,
 ) -> T raise @library.SourceError {
   @library.trace(
     s => self.trace_range(s),
@@ -215,10 +215,10 @@ fn[T] Lowering::trace_call(
 /// value, which are taken after the call's own span, are inside that. The
 /// range is a real range of the origin's own line, so no span outside that
 /// line contains it.
-fn Lowering::trace_range(
+async fn Lowering::trace_range(
   self : Lowering,
   span : @syntax.DiagSpan,
-) -> (Int32, Int32)? {
+) -> (Int32, Int32)? noraise {
   let range = @library.world_range(self.engine.world, span)
   let registry = self.session.registry
   guard span.get() is Range(id~, start~, end~) && id == registry.origins else {
@@ -264,7 +264,7 @@ fn Lowering::trace_range(
 /// Lower a description to engine content. `fallback` is the span for nodes
 /// without a location of their own (plain strings): the span of the
 /// argument they were passed in.
-fn Lowering::content(
+async fn Lowering::content(
   self : Lowering,
   content : Content,
   fallback : @syntax.Span,
@@ -461,7 +461,7 @@ fn Lowering::piece_span(
 /// children are the pieces of the argument with the span `fallback`, and
 /// each child without a location of its own takes a span of `self.pieces`;
 /// otherwise there is one child, an inserted expression with that span.
-fn Lowering::sequence(
+async fn Lowering::sequence(
   self : Lowering,
   children : ArrayView[Content],
   fallback : @syntax.Span,
@@ -611,7 +611,7 @@ fn Lowering::param_span(
 ///|
 /// The value and the span of an inserted expression (`is_inserted`),
 /// evaluated under the keys of its `Keyed` wrappers.
-fn Lowering::inserted(
+async fn Lowering::inserted(
   self : Lowering,
   content : Content,
   fallback : @syntax.Span,
@@ -687,7 +687,7 @@ fn Lowering::mark_long(
 
 ///|
 /// Attach a label like markup does to one inserted expression result.
-fn Lowering::labelled(
+async fn Lowering::labelled(
   self : Lowering,
   body : @library.Content,
   name : String,
@@ -773,7 +773,7 @@ fn Lowering::func(
 /// (`entry < 0` or `param < 0`: the call's span). `site` is the site of
 /// the entry: the parameters of a constructor inside a composite are those
 /// of the composite that they were marked as (`Site::param`).
-fn Lowering::args(
+async fn Lowering::args(
   self : Lowering,
   args : Array[ArgNode],
   entry : Int32,
@@ -858,7 +858,7 @@ fn Lowering::args(
 
 ///|
 /// Call a function like the evaluator's `call_func`.
-fn Lowering::call(
+async fn Lowering::call(
   self : Lowering,
   func : Callee,
   args : Array[ArgNode],
@@ -882,7 +882,7 @@ fn Lowering::call(
 ///|
 /// Lower a value description. `span` is the span of the argument it is
 /// passed in.
-fn Lowering::value(
+async fn Lowering::value(
   self : Lowering,
   value : Value,
   span : @syntax.Span,
@@ -986,7 +986,7 @@ fn Lowering::value(
 
 ///|
 /// Lower a set rule like the evaluator's `eval_set_rule`.
-fn Lowering::set_rule(
+async fn Lowering::set_rule(
   self : Lowering,
   set : SetNode,
 ) -> @library.Styles raise @library.SourceError {
@@ -1011,7 +1011,7 @@ fn Lowering::set_rule(
 
 ///|
 /// Lower a show rule like the evaluator's `eval_show_rule`.
-fn Lowering::show_rule(
+async fn Lowering::show_rule(
   self : Lowering,
   show : ShowNode,
 ) -> @library.Recipe raise @library.SourceError {
@@ -1066,7 +1066,7 @@ fn Lowering::show_rule(
 
 ///|
 /// Evaluate Typst source with the front end (`Markup`, `Equation`).
-fn Lowering::eval(
+async fn Lowering::eval(
   self : Lowering,
   node : EvalNode,
 ) -> @library.Content raise @library.SourceError {

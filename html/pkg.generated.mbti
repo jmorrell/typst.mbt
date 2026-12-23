@@ -11,25 +11,25 @@ import {
 // Values
 pub fn convert_math_to_nodes(@library.MathItem, @library.Engine, @library.StyleChain, Bool) -> Array[@library.Content] raise @library.SourceError
 
-pub fn convert_to_nodes(@library.Engine, @library.SplitLocator, ArrayView[(@library.Content, @library.StyleChain)], ConversionLevel, Whitespace) -> Array[HtmlNode] raise @library.SourceError
+pub async fn convert_to_nodes(@library.Engine, @library.SplitLocator, ArrayView[(@library.Content, @library.StyleChain)], ConversionLevel, Whitespace) -> Array[HtmlNode] raise @library.SourceError
 
 pub fn create_link_anchors(HtmlDocument, @hashset.HashSet[@library.Location]) -> Map[@library.Location, String]
 
 pub fn html(HtmlDocument, HtmlOptions) -> String raise @library.SourceError
 
-pub fn html_block_fragment(@library.Engine, @library.Content, @library.Locator, @library.StyleChain, Whitespace) -> Array[HtmlNode] raise @library.SourceError
+pub async fn html_block_fragment(@library.Engine, @library.Content, @library.Locator, @library.StyleChain, Whitespace) -> Array[HtmlNode] raise @library.SourceError
 
-pub fn html_document(@library.Engine, @library.Content, @library.StyleChain) -> HtmlDocument raise @library.SourceError
+pub async fn html_document(@library.Engine, @library.Content, @library.StyleChain) -> HtmlDocument raise @library.SourceError
 
-pub fn html_document_for_bundle(@library.Engine, @library.Content, @library.Locator, @library.StyleChain) -> HtmlDocument raise @library.SourceError
+pub async fn html_document_for_bundle(@library.Engine, @library.Content, @library.Locator, @library.StyleChain) -> HtmlDocument raise @library.SourceError
 
 pub fn html_encode(HtmlElement, pretty? : Bool, link_resolver? : @library.LateLinkResolver) -> String raise @library.SourceError
 
 pub fn html_in_bundle(HtmlElement, CompleteHtmlOptions, @library.LateLinkResolver) -> String raise @library.SourceError
 
-pub fn html_inline_fragment(@library.Engine, @library.Content, @library.SplitLocator, @library.SmartQuoter, @library.StyleChain, Whitespace) -> Array[HtmlNode] raise @library.SourceError
+pub async fn html_inline_fragment(@library.Engine, @library.Content, @library.SplitLocator, @library.SmartQuoter, @library.StyleChain, Whitespace) -> Array[HtmlNode] raise @library.SourceError
 
-pub fn html_math_fragment(@library.Engine, @library.Content, @library.SplitLocator, @library.SmartQuoter, @library.StyleChain, Whitespace) -> Array[HtmlNode] raise @library.SourceError
+pub async fn html_math_fragment(@library.Engine, @library.Content, @library.SplitLocator, @library.SmartQuoter, @library.StyleChain, Whitespace) -> Array[HtmlNode] raise @library.SourceError
 
 pub fn html_mathml_body(@library.Content, @library.StyleChain) -> @library.Content??
 

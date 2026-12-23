@@ -29,7 +29,7 @@ fn nz(v : Int32) -> NonZeroUSize {
 /// Resolves a table and renders its entries row by row: `text@x,y` for
 /// cells (`-` for empty ones, with `/CxR` for spans) and `^parent` for
 /// merged positions.
-fn render_table(
+async fn render_table(
   columns : Int32,
   children : Array[TableChild],
   gutter~ : Bool = false,
@@ -97,7 +97,7 @@ fn render_table(
 }
 
 ///|
-fn render_err(f : () -> String raise SourceError) -> String {
+async fn render_err(f : async () -> String raise SourceError) -> String {
   f() catch {
     SourceError(errors) =>
       errors
@@ -107,7 +107,7 @@ fn render_err(f : () -> String raise SourceError) -> String {
 }
 
 ///|
-test "auto placement fills rows" {
+async test "auto placement fills rows" {
   inspect(
     render_table(2, [tc("a"), tc("b"), tc("c")]),
     content="a@0,0 b@1,0 | c@0,1 -@1,1",
@@ -115,7 +115,7 @@ test "auto placement fills rows" {
 }
 
 ///|
-test "fixed positions are skipped by auto cells" {
+async test "fixed positions are skipped by auto cells" {
   inspect(
     render_table(2, [
       tcell("x", c => c.with_x(usize(0)).with_y(usize(0))),
@@ -135,7 +135,7 @@ test "fixed positions are skipped by auto cells" {
 }
 
 ///|
-test "colspan and rowspan merge positions" {
+async test "colspan and rowspan merge positions" {
   inspect(
     render_table(3, [
       tcell("a", c => c.with_colspan(nz(2))),
@@ -148,7 +148,7 @@ test "colspan and rowspan merge positions" {
 }
 
 ///|
-test "headers and footers" {
+async test "headers and footers" {
   inspect(
     render_table(2, [
       Header(TableHeader::new([titem("h1"), titem("h2")]).0),
@@ -182,7 +182,7 @@ test "headers and footers" {
 }
 
 ///|
-test "header after a partially filled row starts a new row" {
+async test "header after a partially filled row starts a new row" {
   inspect(
     render_table(2, [tc("a"), Header(TableHeader::new([titem("h")]).0)]),
     content="a@0,0 -@1,0 | h@0,1 -@1,1 H1..2!",
@@ -190,7 +190,7 @@ test "header after a partially filled row starts a new row" {
 }
 
 ///|
-test "auto hlines go below the last auto cell" {
+async test "auto hlines go below the last auto cell" {
   inspect(
     render_table(2, [
       Item(HLine(TableHLine::new().0)),
@@ -204,7 +204,7 @@ test "auto hlines go below the last auto cell" {
 }
 
 ///|
-test "placement errors" {
+async test "placement errors" {
   inspect(
     render_err(() => {
       render_table(2, [

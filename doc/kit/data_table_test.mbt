@@ -53,7 +53,7 @@ fn page_texts(
 }
 
 ///|
-test "data table: a table with a header, a rule under each row, and a frame" {
+async test "data table: a table with a header, a rule under each row, and a frame" {
   // The expansion without a frame.
   assert_eq(
     lowered([
@@ -172,7 +172,7 @@ test "data table: a table with a header, a rule under each row, and a frame" {
 }
 
 ///|
-test "data table: every row has to fill the columns" {
+async test "data table: every row has to fill the columns" {
   // A row with a cell too few, in a table of three columns.
   let line = line_here() + 4
   let short = compile([
@@ -211,7 +211,7 @@ test "data table: every row has to fill the columns" {
   }
   assert_eq(column(shifted, "f"), column(shifted, "C"))
   // The messages: too many cells, a head that does not fit, no columns.
-  let message = (table : @kit.DataTable) => {
+  let message = async fn(table : @kit.DataTable) {
     let report = compile([table])
     "\{errors(report)} [\{error_place(report)}]"
   }
@@ -250,7 +250,7 @@ test "data table: every row has to fill the columns" {
 }
 
 ///|
-test "data table: cells that span columns and rows are counted" {
+async test "data table: cells that span columns and rows are counted" {
   // A cell over two columns, and one over two rows, whose column the next
   // row leaves out.
   let report = compile([
@@ -323,7 +323,10 @@ test "data table: cells that span columns and rows are counted" {
     ),
   )
   // What does not fit, with the spans counted.
-  let message = (head : Array[&IntoContent], rows : Array[Array[&IntoContent]]) => {
+  let message = async fn(
+    head : Array[&IntoContent],
+    rows : Array[Array[&IntoContent]],
+  ) {
     let report = compile([
       @kit.DataTable(head, rows, columns=[Auto, Auto, Auto]),
     ])
@@ -436,7 +439,7 @@ test "data table: cells that span columns and rows are counted" {
 }
 
 ///|
-test "data table: the header is on every page, and a row is not split" {
+async test "data table: the header is on every page, and a row is not split" {
   // Rows of one line: five fit a page under the header.
   let report = compile([
     @kit.DataTable(head, two_columns(8), columns=[Fr(1), Fr(1)]),
@@ -496,7 +499,7 @@ test "data table: the header is on every page, and a row is not split" {
 }
 
 ///|
-test "data table: a row that is higher than the page" {
+async test "data table: a row that is higher than the page" {
   // The engine's fact: a row of unbreakable cells that no page holds
   // leaves the page, without a diagnostic.
   let tall = "word ".repeat(60)
@@ -516,7 +519,7 @@ test "data table: a row that is higher than the page" {
 }
 
 ///|
-test "data table: the only lines are the rules under the rows" {
+async test "data table: the only lines are the rules under the rows" {
   let report = compile([
     @kit.DataTable(head, two_columns(2), columns=[Fr(1), Fr(1)], stroke=rule),
   ])
@@ -602,7 +605,7 @@ test "data table: the only lines are the rules under the rows" {
 }
 
 ///|
-test "data table: the frame, and the end of a page" {
+async test "data table: the frame, and the end of a page" {
   let framed = compile([
     @kit.DataTable(
       head,
@@ -736,7 +739,7 @@ fn frame_on(
 /// A page that holds nothing but a white rounded box with the outline of
 /// `frame`, at its place and of its size: what the frame of a table is
 /// without the table.
-fn box_alone(frame : Drawn) -> Pixels raise {
+async fn box_alone(frame : Drawn) -> Pixels {
   let report = compile(
     [
       Pad(
@@ -769,10 +772,10 @@ fn box_alone(frame : Drawn) -> Pixels raise {
 /// of the table meets it. (A rule is between two rows: one on the top or
 /// the bottom side of the frame would take that side out of the
 /// comparison, and is a failure.)
-fn frame_differences(
+async fn frame_differences(
   report : @doc.CompileReport[@layout.PagedDocument],
   page : Int32,
-) -> String raise {
+) -> String {
   let frame = frame_on(report, page)
   let lines = of_kind(drawn(report), "line").filter(d => d.page == page)
   for line in lines {
@@ -807,7 +810,7 @@ fn surfaced(
 }
 
 ///|
-test "data table: the surface of a frame" {
+async test "data table: the surface of a frame" {
   // The expansion: the fill of the block that is the frame.
   assert_eq(
     lowered([
@@ -971,12 +974,15 @@ test "data table: the surface of a frame" {
     setup=tinted_page(),
   )
   inspect(
-    [1, 2]
-    .map(page => {
-      frame_differences(long_cells, page).split("\n").collect().length()
-    })
-    .map(count => count.to_string())
-    .join(" "),
+    [
+      for page in [1, 2] => {
+        frame_differences(long_cells, page)
+        .split("\n")
+        .collect()
+        .length()
+        .to_string()
+      }
+    ].join(" "),
     content="1210 814",
   )
   // The cells that differ from the surface keep their fill (a header, a
@@ -1028,7 +1034,7 @@ test "data table: the surface of a frame" {
   assert_eq(errors(unframed_none), errors(unframed))
   // Without `frame_fill` the frame has the fill of the document's blocks,
   // if a rule sets one; `None` is no fill whatever the rules say.
-  let ruled = (frame_fill : @doc.Paint?) => {
+  let ruled = async fn(frame_fill : @doc.Paint?) {
     let report = compile([
       Seq([
         @doc.SetBlock(fill=Luma(200)),
@@ -1075,7 +1081,7 @@ test "data table: the surface of a frame" {
 }
 
 ///|
-test "data table: alignment, fills and insets are the table's, per cell" {
+async test "data table: alignment, fills and insets are the table's, per cell" {
   // Numbers to the right: an alignment per column.
   let rows : Array[Array[&IntoContent]] = [
     ["first", "7"],
@@ -1130,7 +1136,7 @@ test "data table: alignment, fills and insets are the table's, per cell" {
 }
 
 ///|
-test "data table: the text is styled by the rules of the document" {
+async test "data table: the text is styled by the rules of the document" {
   // The size of the table's text, the header and a column: rules before
   // the element, which reach its cells.
   let report = compile([
@@ -1213,7 +1219,7 @@ test "data table: the text is styled by the rules of the document" {
 }
 
 ///|
-test "data table: it has no callback, and can be built anywhere" {
+async test "data table: it has no callback, and can be built anywhere" {
   let report = compile([
     Show(Select::heading()) <| ((it, _) => {
       @kit.DataTable(["Heading"], [[it]], columns=[Fr(1)], radius=round)
@@ -1274,7 +1280,7 @@ test "data table: it has no callback, and can be built anywhere" {
 }
 
 ///|
-test "data table: it is a block for what reads descriptions" {
+async test "data table: it is a block for what reads descriptions" {
   // The lint of adjacent text reports two neighbouring texts in an array
   // that holds a block: the table is one, with a frame (a block) and
   // without (a table under a rule of its own).
@@ -1306,10 +1312,10 @@ test "data table: it is a block for what reads descriptions" {
 }
 
 ///|
-test "data table: a long word in a narrow column, with soft breaks" {
+async test "data table: a long word in a narrow column, with soft breaks" {
   // Finding S5: inline code without a place to break leaves its cell.
   let name = "garden_bed_watering_schedule"
-  let table = (cell : &IntoContent) => {
+  let table = async fn(cell : &IntoContent) {
     compile([
       @kit.DataTable(["Name", "Use"], [[cell, "x"]], columns=[Pt(80), Fr(1)]),
     ])
@@ -1335,7 +1341,7 @@ test "data table: a long word in a narrow column, with soft breaks" {
 }
 
 ///|
-test "data table: provenance" {
+async test "data table: provenance" {
   let own = Emph("stressed")
   let line = line_here() + 2
   let report = compile([

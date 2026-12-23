@@ -14,7 +14,7 @@ let marks : String =
   #|#set page(width: 200pt, height: 120pt, margin: 10pt)
 
 ///|
-fn deck(markup : String, merge~ : Bool = false) -> String raise {
+async fn deck(markup : String, merge~ : Bool = false) -> String {
   let report = @doc.Document([@doc.Markup(marks + "\n" + markup)]).compile_paged(
     @doc.DocWorld::in_memory(),
   )
@@ -91,7 +91,7 @@ fn deck(markup : String, merge~ : Bool = false) -> String raise {
 }
 
 ///|
-test "speaker notes are the slide's notes, a paragraph each line" {
+async test "speaker notes are the slide's notes, a paragraph each line" {
   inspect(
     deck(
       (
@@ -117,7 +117,7 @@ test "speaker notes are the slide's notes, a paragraph each line" {
 }
 
 ///|
-test "other pdfpc metadata and metadata without the label are not notes" {
+async test "other pdfpc metadata and metadata without the label are not notes" {
   inspect(
     deck(
       (
@@ -137,7 +137,7 @@ test "other pdfpc metadata and metadata without the label are not notes" {
 }
 
 ///|
-test "headings above the slides' titles are sections" {
+async test "headings above the slides' titles are sections" {
   inspect(
     deck(
       (
@@ -170,7 +170,7 @@ test "headings above the slides' titles are sections" {
 }
 
 ///|
-test "headings that title every slide are not sections" {
+async test "headings that title every slide are not sections" {
   // One level: every heading is a slide's title.
   inspect(
     deck(
@@ -230,7 +230,7 @@ let steps : String =
   #|Done.
 
 ///|
-test "subslides stay slides unless merging is asked for" {
+async test "subslides stay slides unless merging is asked for" {
   inspect(
     deck(steps),
     content=(
@@ -257,7 +257,7 @@ test "subslides stay slides unless merging is asked for" {
 }
 
 ///|
-test "merged subslides show each step's paragraphs on a click" {
+async test "merged subslides show each step's paragraphs on a click" {
   inspect(
     deck(steps, merge=true),
     content=(
@@ -276,7 +276,7 @@ test "merged subslides show each step's paragraphs on a click" {
 }
 
 ///|
-test "a shape that a step adds appears whole, with its text" {
+async test "a shape that a step adds appears whole, with its text" {
   inspect(
     deck(
       (
@@ -303,7 +303,7 @@ test "a shape that a step adds appears whole, with its text" {
 }
 
 ///|
-test "steps that change, move or hide what was shown stay slides" {
+async test "steps that change, move or hide what was shown stay slides" {
   // `#alternatives`: the text changes.
   inspect(
     deck(
@@ -413,7 +413,7 @@ test "steps that change, move or hide what was shown stay slides" {
 }
 
 ///|
-test "links go to the slide that shows the page" {
+async test "links go to the slide that shows the page" {
   inspect(
     deck(
       (
@@ -441,7 +441,7 @@ test "links go to the slide that shows the page" {
 }
 
 ///|
-test "a display equation keeps its place as text appears under it" {
+async test "a display equation keeps its place as text appears under it" {
   // Alone, its box hugs it; with text under it, the box spans the column.
   inspect(
     deck(
@@ -465,7 +465,7 @@ test "a display equation keeps its place as text appears under it" {
 }
 
 ///|
-test "a slide's hidden title on its first subslide titles them all" {
+async test "a slide's hidden title on its first subslide titles them all" {
   // Touying hides the slide's heading on its first subslide only, and
   // shows the title in the page's header.
   inspect(
@@ -494,7 +494,7 @@ test "a slide's hidden title on its first subslide titles them all" {
 }
 
 ///|
-test "unmerged subslides each have the slide's title" {
+async test "unmerged subslides each have the slide's title" {
   inspect(
     deck(
       (
@@ -522,7 +522,7 @@ test "unmerged subslides each have the slide's title" {
 }
 
 ///|
-test "a slide counter that stays put does not merge slides" {
+async test "a slide counter that stays put does not merge slides" {
   // Touying freezes its counter on a focus slide and in an appendix: the
   // subslides start over on each slide.
   inspect(
@@ -549,7 +549,7 @@ test "a slide counter that stays put does not merge slides" {
 }
 
 ///|
-test "a pause before a heading keeps the slide's title" {
+async test "a pause before a heading keeps the slide's title" {
   inspect(
     deck(
       (
@@ -583,7 +583,7 @@ test "a pause before a heading keeps the slide's title" {
 }
 
 ///|
-test "shapes that change their stacking do not merge" {
+async test "shapes that change their stacking do not merge" {
   inspect(
     deck(
       (
@@ -610,7 +610,7 @@ test "shapes that change their stacking do not merge" {
 }
 
 ///|
-test "a footnote on a slide with a pause merges" {
+async test "a footnote on a slide with a pause merges" {
   // Touying restores counters on each subslide.
   inspect(
     deck(
@@ -639,7 +639,7 @@ test "a footnote on a slide with a pause merges" {
 }
 
 ///|
-test "headings in page furniture start no section" {
+async test "headings in page furniture start no section" {
   inspect(
     deck(
       (

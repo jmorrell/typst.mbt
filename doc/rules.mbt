@@ -31,7 +31,7 @@ pub fn[W] Show::Show(
   selector : Selector[W],
   loc~ : SourceLoc,
   args_loc~ : ArgsLoc,
-  f : (W, Ctx) -> &IntoContent raise,
+  f : async (W, Ctx) -> &IntoContent,
 ) -> Show {
   let site = Site::new("Show", loc, args_loc)
   let wrap = selector.wrap

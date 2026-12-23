@@ -206,14 +206,14 @@ fn part(title : String, loc~ : SourceLoc, args_loc~ : ArgsLoc) -> Heading {
 const SHORT_TITLE : String = "The Foundation of the Generalised Theory of Relativity"
 
 ///|
-fn page_number(cx : Ctx) -> Int64 raise {
+async fn page_number(cx : Ctx) -> Int64 {
   cx.counter(Counter::page()).get()[0]
 }
 
 ///|
 /// The running header: the page number at the outer edge, the author on
 /// even pages and the title on odd ones; nothing on the first page.
-fn running_header(cx : Ctx) -> &IntoContent raise {
+async fn running_header(cx : Ctx) -> &IntoContent {
   let page = page_number(cx)
   if page == 1 {
     return Seq([])
@@ -239,7 +239,7 @@ fn running_header(cx : Ctx) -> &IntoContent raise {
 
 ///|
 /// The first page has its number at the foot.
-fn first_page_footer(cx : Ctx) -> &IntoContent raise {
+async fn first_page_footer(cx : Ctx) -> &IntoContent {
   if page_number(cx) != 1 {
     return Seq([])
   }

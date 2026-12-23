@@ -247,11 +247,11 @@ let this_file : String = "doc/examples/review/review_wbtest.mbt"
 ///|
 /// The feedback for an occurrence of `needle` in a small document that is
 /// written in this file, with the sources read from disk.
-fn feedback_in(
+async fn feedback_in(
   children : Array[&@doc.IntoContent],
   needle : String,
   nth~ : Int32 = 0,
-) -> @doc.Feedback raise {
+) -> @doc.Feedback {
   let text = @doc.Document(children)
     .compile_paged(@doc.DocWorld::in_memory())
     .review_text(sources=@system.sources())
@@ -276,7 +276,7 @@ fn chars_of(feedback : @doc.Feedback, anchor : String) -> String raise {
 }
 
 ///|
-test "source characters: literals, escapes, array elements, prose" {
+async test "source characters: literals, escapes, array elements, prose" {
   // A plain literal: the selected words, at their columns.
   let plain = feedback_in([@doc.Par("Hello brave new world")], "brave new")
   assert_eq(plain.origins[0].tier, 3)
@@ -340,9 +340,15 @@ test "source characters: literals, escapes, array elements, prose" {
     ),
   )
   // A heading is on the page twice with an outline: both are the literal.
-  let twice = [0, 1].map(nth => {
-    feedback_in([@doc.Outline(), @doc.Heading("Repeated title")], "title", nth~).origins[0]
-  })
+  let twice = [
+    for nth in [0, 1] => {
+      feedback_in(
+        [@doc.Outline(), @doc.Heading("Repeated title")],
+        "title",
+        nth~,
+      ).origins[0]
+    }
+  ]
   assert_eq(twice.map(o => o.tier), [3, 3])
   assert_eq(twice[0].source_ranges[0].text, "title")
   assert_eq(twice[0].source_ranges[0].start, twice[1].source_ranges[0].start)
@@ -387,7 +393,7 @@ test "source characters: literals, escapes, array elements, prose" {
 }
 
 ///|
-test "source characters are not claimed where the literal is not the text" {
+async test "source characters are not claimed where the literal is not the text" {
   let note = (feedback : @doc.Feedback) => {
     let origin = feedback.origins[0]
     assert_true(origin.source_ranges.is_empty())
@@ -471,7 +477,7 @@ test "source characters are not claimed where the literal is not the text" {
 }
 
 ///|
-test "source characters: the text of a Para resolves like the text of a Prose" {
+async test "source characters: the text of a Para resolves like the text of a Prose" {
   // (docs/edsl-ports.md, section 3.1.) The same text as `Para(..)` and
   // as `Par(Prose(..))`: the origin of its words is the text argument of
   // the one call, and what is known of that argument is the same.
@@ -579,7 +585,7 @@ test "source characters: the text of a Para resolves like the text of a Prose" {
       lines.push(i + 1)
     }
   }
-  let boxes = (children : Array[&@doc.IntoContent], line : Int32) => {
+  let boxes = async fn(children : Array[&@doc.IntoContent], line : Int32) {
     let text = @doc.Document(children)
       .compile_paged(@doc.DocWorld::in_memory())
       .review_text(sources=@system.sources())

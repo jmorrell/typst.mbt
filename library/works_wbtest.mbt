@@ -6,12 +6,12 @@
 // (`typst/state_outside_wbtest.mbt`).
 
 ///|
-test "memoize: a call that tracks its route is found on every route, unless it asked one" {
+async test "memoize: a call that tracks its route is found on every route, unless it asked one" {
   memo_test_begin()
   defer memo_test_end()
   let store : MemoStore[Int32, Int32] = MemoStore::new()
   let mut runs = 0
-  let call = (depth : Int32, tag : Int32, body : (Engine) -> Unit) => {
+  let call = (depth : Int32, tag : Int32, body : async (Engine) -> Unit noraise) => {
     let engine = { ..memo_engine(), route: memo_route(depth), }
     let key = memo_fingerprint(state => state.write_usize(tag))
     memoize(
@@ -69,7 +69,7 @@ test "memoize: a call that tracks its route is found on every route, unless it a
 }
 
 ///|
-test "memoize: an entry that tracks its route, and the depth bounds of a module evaluation" {
+async test "memoize: an entry that tracks its route, and the depth bounds of a module evaluation" {
   // The two things that note what is asked of routes besides closure
   // calls: an entry of `memoize` that tracks its route (the works of a
   // bibliography) and the evaluation of a source file, which keeps the
@@ -80,7 +80,7 @@ test "memoize: an entry that tracks its route, and the depth bounds of a module 
   defer memo_test_end()
   let store : MemoStore[Int32, Int32] = MemoStore::new()
   let mut runs = 0
-  let call = (tag : Int32, body : (Engine) -> Unit) => {
+  let call = (tag : Int32, body : async (Engine) -> Unit noraise) => {
     let engine = { ..memo_engine(), route: memo_route(3), }
     let key = memo_fingerprint(state => state.write_usize(tag))
     memoize(
@@ -184,7 +184,7 @@ test "memoize: an entry that tracks its route, and the depth bounds of a module 
 }
 
 ///|
-test "memoize: a route of its own leaves what the calls around it collected" {
+async test "memoize: a route of its own leaves what the calls around it collected" {
   let a = memo_file("a.typ")
   let b = memo_file("b.typ")
   let c = memo_file("c.typ")
@@ -205,11 +205,15 @@ test "memoize: a route of its own leaves what the calls around it collected" {
 }
 
 ///|
-test "memoize: what is asked of a route inside a tracking call is the caller's too" {
+async test "memoize: what is asked of a route inside a tracking call is the caller's too" {
   memo_test_begin()
   defer memo_test_end()
   let store : MemoStore[Int32, Int32] = MemoStore::new()
-  let inner = (engine : Engine, tag : Int32, body : (Engine) -> Unit) => {
+  let inner = (
+    engine : Engine,
+    tag : Int32,
+    body : async (Engine) -> Unit noraise,
+  ) => {
     let key = memo_fingerprint(state => state.write_usize(tag))
     memoize(
       store,
@@ -229,7 +233,7 @@ test "memoize: what is asked of a route inside a tracking call is the caller's t
   let outer = (
     func : Func,
     depth : Int32,
-    body : (Engine) -> Unit raise SourceError,
+    body : async (Engine) -> Unit raise SourceError,
   ) => {
     let engine = { ..memo_engine(), route: memo_route(depth), }
     let closure : ClosureBody = (_, _, engine, _, _) => {

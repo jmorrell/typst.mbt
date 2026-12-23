@@ -5,12 +5,12 @@
 ///|
 /// The message of the first error of the Typst source `call` after the
 /// definitions of the functions; `""` if it compiles.
-fn canvas_error(call : String) -> String {
+async fn canvas_error(call : String) -> String noraise {
   first_error(Document([Markup(canvas_typ + call)]))
 }
 
 ///|
-test "canvas: the functions reject what the element and its items reject, in their words" {
+async test "canvas: the functions reject what the element and its items reject, in their words" {
   let nan = 0.0 / 0.0
   let inf = 1.0 / 0.0
   let to : Array[@kit.Segment] = [LineTo((9.0, 9.0))]

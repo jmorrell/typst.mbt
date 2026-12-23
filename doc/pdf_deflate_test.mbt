@@ -33,12 +33,12 @@ fn deflate_test_source(last : String) -> String {
 
 ///|
 /// The file of [deflate_test_source].
-fn deflate_test_file(
+async fn deflate_test_file(
   last : String,
   standards~ : Array[@library.PdfStandard] = [],
   pretty~ : Bool = false,
   world~ : @doc.DocWorld = @doc.DocWorld::in_memory(),
-) -> Bytes raise {
+) -> Bytes {
   let options = @pdf.PdfOptions::{
     ..@pdf.PdfOptions::default(),
     format: {
@@ -54,7 +54,7 @@ fn deflate_test_file(
 }
 
 ///|
-test "pdf: the content streams of an export are kept for the next, and its bytes are the same" {
+async test "pdf: the content streams of an export are kept for the next, and its bytes are the same" {
   // The words of the last page in two orders: the same glyphs (so the same
   // fonts and ToUnicode CMaps), another content stream.
   let before = "alpha beta gamma delta"

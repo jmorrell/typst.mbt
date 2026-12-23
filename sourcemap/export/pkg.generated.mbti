@@ -17,10 +17,10 @@ pub fn path_transform(@library.Transform) -> @tiny_skia_path.Transform
 pub struct Canvas {
   // private fields
 }
-pub fn Canvas::add_box(Self, @syntax.Span, (Double, Double, Double, Double)) -> Unit
-pub fn Canvas::add_path(Self, @syntax.Span, @tiny_skia_path.Path, rule? : @library.FillRule, transform? : @tiny_skia_path.Transform, stroke? : @tiny_skia_path.Stroke, clips? : Clips) -> Unit
-pub fn Canvas::add_rect(Self, @syntax.Span, @library.Rect, @library.Transform, Clips) -> Unit
-pub fn Canvas::add_text(Self, @library.TextItem, @library.Transform, clips? : Clips) -> Unit
+pub async fn Canvas::add_box(Self, @syntax.Span, (Double, Double, Double, Double)) -> Unit noraise
+pub async fn Canvas::add_path(Self, @syntax.Span, @tiny_skia_path.Path, rule? : @library.FillRule, transform? : @tiny_skia_path.Transform, stroke? : @tiny_skia_path.Stroke, clips? : Clips) -> Unit noraise
+pub async fn Canvas::add_rect(Self, @syntax.Span, @library.Rect, @library.Transform, Clips) -> Unit noraise
+pub async fn Canvas::add_text(Self, @library.TextItem, @library.Transform, clips? : Clips) -> Unit noraise
 pub fn Canvas::cell(Double, Double) -> Self
 pub fn Canvas::cell_painted(Self) -> Bool
 

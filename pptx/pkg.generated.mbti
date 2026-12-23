@@ -9,9 +9,9 @@ import {
 }
 
 // Values
-pub fn pptx(@layout.PagedDocument, PptxOptions) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]]
+pub async fn pptx(@layout.PagedDocument, PptxOptions) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise
 
-pub fn pptx_with_source_map(@layout.PagedDocument, PptxOptions, @export.Request) -> @library.Warned[Result[@sourcemap.Output, Array[@library.SourceDiagnostic]]]
+pub async fn pptx_with_source_map(@layout.PagedDocument, PptxOptions, @export.Request) -> @library.Warned[Result[@sourcemap.Output, Array[@library.SourceDiagnostic]]] noraise
 
 // Errors
 

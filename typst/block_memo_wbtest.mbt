@@ -12,7 +12,7 @@
 ///|
 /// The block layouts that `f` found in the store and that it computed
 /// (`@layout.block_memo_stats`).
-fn block_memo_delta(f : () -> Unit raise) -> (Int32, Int32) raise {
+async fn block_memo_delta(f : async () -> Unit) -> (Int32, Int32) {
   let before = @layout.block_memo_stats()
   f()
   let after = @layout.block_memo_stats()
@@ -30,7 +30,7 @@ fn block_memo_edit(world : ReadingWorld, text : String) -> ReadingWorld {
 ///|
 /// The hashes of the pages of a compilation without memoization, which
 /// asks no store and leaves nothing in one.
-fn block_memo_reference(world : ReadingWorld) -> Array[@library.U128] raise {
+async fn block_memo_reference(world : ReadingWorld) -> Array[@library.U128] {
   @library.set_layout_memo_enabled(false)
   defer @library.set_layout_memo_enabled(true)
   outside_page_hashes(world)
@@ -61,7 +61,7 @@ let block_memo_document : String =
   #|
 
 ///|
-test "blocks: a table and a block are found again by the next compilation" {
+async test "blocks: a table and a block are found again by the next compilation" {
   @library.evict(0)
   let world = reading_world(block_memo_document)
   let pages = []
@@ -99,7 +99,7 @@ test "blocks: a table and a block are found again by the next compilation" {
 }
 
 ///|
-test "blocks: found by the later iterations of one compilation" {
+async test "blocks: found by the later iterations of one compilation" {
   @library.evict(0)
   // The page count is known in the second iteration; the table does not
   // ask for it and is laid out once: its page run is laid out again (the
@@ -128,7 +128,7 @@ test "blocks: found by the later iterations of one compilation" {
 /// One table that stays and one that changes in one thing. Every variant
 /// is another key: its table is laid out, the other table is found, and
 /// the pages are those of a compilation without memoization.
-test "blocks: tables that differ in one cell, stroke, track or header flag are different keys" {
+async test "blocks: tables that differ in one cell, stroke, track or header flag are different keys" {
   @library.evict(0)
   let document = (second : String) => {
     (
@@ -238,7 +238,7 @@ test "blocks: tables that differ in one cell, stroke, track or header flag are d
 /// Upstream tracks the locator of a block layout; here the resolved locator
 /// is in the key. One call gives one content with one span: what tells
 /// the three layouts apart is where they are.
-test "blocks: the same block at three places is three layouts" {
+async test "blocks: the same block at three places is three layouts" {
   @library.evict(0)
   let world = reading_world(
     (
@@ -270,7 +270,7 @@ test "blocks: the same block at three places is three layouts" {
 ///|
 /// The style chain is in the key: a block whose text did not change is
 /// another layout under another set rule before it.
-test "blocks: the same block under other styles is another layout" {
+async test "blocks: the same block under other styles is another layout" {
   @library.evict(0)
   let document = (inset : Int32) => {
     "#set page(width: 160pt, height: auto, margin: 10pt)\n" +
@@ -300,7 +300,7 @@ test "blocks: the same block under other styles is another layout" {
 /// the regions after the first: a block that spills onto a page with less
 /// room than the page before promised (a footnote of its own) is laid out
 /// again for the regions as they are.
-test "blocks: a block that breaks is laid out for the regions it gets" {
+async test "blocks: a block that breaks is laid out for the regions it gets" {
   @library.evict(0)
   let world = reading_world(
     (
@@ -331,7 +331,7 @@ test "blocks: a block that breaks is laid out for the regions it gets" {
 /// has another key under each besides: the closure of a `context` block
 /// captured what it uses of the standard library, `sys` with the inputs
 /// among it.
-test "blocks: a block is laid out again under another library" {
+async test "blocks: a block is laid out again under another library" {
   @library.evict(0)
   let text =
     #|#set page(width: 160pt, height: auto, margin: 10pt)
@@ -382,12 +382,12 @@ test "blocks: a block is laid out again under another library" {
 /// child of a flow from a root locator, on a route of a given depth and
 /// under a given library. Returns the height of the frame in whole points,
 /// or the message of the error.
-fn block_memo_probe(
+async fn block_memo_probe(
   world : ReadingWorld,
   library : @library.Library,
   depth : Int32,
   block : @library.Content,
-) -> String {
+) -> String noraise {
   let tracked = @library.TrackedWorld::new(world)
   let mut route = @library.Route::root()
   for _ in 0..<depth {
@@ -427,7 +427,7 @@ fn block_memo_probe(
 /// is nested, and what is nested differently has another locator, so this
 /// takes a host: one block, one locator, two depths, one of them a level
 /// too deep for the callback.
-test "blocks: a block is laid out for the route it is on" {
+async test "blocks: a block is laid out for the route it is on" {
   @library.evict(0)
   let world = reading_world("")
   let mut calls = 0
@@ -474,7 +474,7 @@ test "blocks: a block is laid out for the route it is on" {
 /// libraries apart has another key under each (the test above this one's
 /// neighbour, with `sys.inputs`); a callback that asks the library does
 /// not.
-test "blocks: a block whose callback asks the library is laid out per library" {
+async test "blocks: a block whose callback asks the library is laid out per library" {
   @library.evict(0)
   let world = reading_world("")
   let plain = library_builder([])
@@ -507,7 +507,7 @@ test "blocks: a block whose callback asks the library is laid out per library" {
 ///|
 /// A warning of the layout of a block is a warning of every compilation
 /// that finds the layout.
-test "blocks: the warnings of a block that is found are reported again" {
+async test "blocks: the warnings of a block that is found are reported again" {
   @library.evict(0)
   let world = reading_world(
     (
@@ -554,7 +554,7 @@ test "blocks: the warnings of a block that is found are reported again" {
 }
 
 ///|
-test "blocks: a block that reads a file is laid out again when the file changes" {
+async test "blocks: a block that reads a file is laid out again when the file changes" {
   @library.evict(0)
   // The file is read while the block is laid out (a `context` expression
   // is evaluated by the layout of what it is in), so the read is one of
@@ -592,7 +592,7 @@ test "blocks: a block that reads a file is laid out again when the file changes"
 }
 
 ///|
-test "blocks: a block whose content queries the document is laid out again when the answer changes" {
+async test "blocks: a block whose content queries the document is laid out again when the answer changes" {
   @library.evict(0)
   let document = (headings : Int32) => {
     (
@@ -636,7 +636,7 @@ test "blocks: a block whose content queries the document is laid out again when 
 /// `layout_document` returns has frames and groups of its own at every
 /// depth (`Frame::deep_clone`); `typst/layers_memo_wbtest.mbt` writes to
 /// them.
-test "blocks: the frames of a kept layout are not those of the document" {
+async test "blocks: the frames of a kept layout are not those of the document" {
   @library.evict(0)
   let world = reading_world(block_memo_document)
   let compile_pages = (world : ReadingWorld) => {

@@ -6,12 +6,12 @@
 ///|
 /// The lints of a document built from `children`, one line each
 /// (`lint_lines`), without compiling more than the lowering.
-fn lints_of(children : Array[&@doc.IntoContent]) -> String {
+async fn lints_of(children : Array[&@doc.IntoContent]) -> String noraise {
   lint_lines(compile(children))
 }
 
 ///|
-test "lint L1: neighbours that are text, in an array that holds a block" {
+async test "lint L1: neighbours that are text, in an array that holds a block" {
   // Text: a string, a `Prose`, and `Text`, `Strong`, `Emph` and `Link`
   // around one. Each pair of neighbours is reported at the text of its
   // second item.
@@ -39,7 +39,7 @@ test "lint L1: neighbours that are text, in an array that holds a block" {
   // a table, a spacing, a paragraph, a display equation, raw text as a
   // block, an alignment (which ends the paragraph).
   let pair : Array[&@doc.IntoContent] = ["One.", @doc.Text("Two.")]
-  let with_block = (block : &@doc.IntoContent) => {
+  let with_block = async fn(block : &@doc.IntoContent) {
     let items : Array[&@doc.IntoContent] = [..pair, block]
     @doc.Document(items).lower(@doc.DocWorld::in_memory()).lints.length()
   }
@@ -82,7 +82,7 @@ test "lint L1: neighbours that are text, in an array that holds a block" {
 }
 
 ///|
-test "lint L1: two neighbouring `Prose`, in any array" {
+async test "lint L1: two neighbouring `Prose`, in any array" {
   // A `Prose` drops the white space at its edges: two in a row never
   // have anything between them, with or without a block in the array.
   inspect(
@@ -136,7 +136,7 @@ test "lint L1: two neighbouring `Prose`, in any array" {
 }
 
 ///|
-test "lint L1: what is not reported" {
+async test "lint L1: what is not reported" {
   // An array without a block: it may be the body of one paragraph, which
   // is written like this. (So a document of nothing but strings and
   // wrapped text is not reported either: the lint's false negative.)
@@ -173,7 +173,7 @@ test "lint L1: what is not reported" {
   // is what the translator writes markup with), inline code and boxes, a
   // symbol, quoted content, a nested sequence, a wrapper around something
   // else or without a body, a value, the generic call.
-  let beside = (item : &@doc.IntoContent) => {
+  let beside = async fn(item : &@doc.IntoContent) {
     lints_of([@doc.Heading("Title"), @doc.Prose("One."), item, "two."])
   }
   inspect(beside(@doc.Lit("literal")), content="")
@@ -210,14 +210,14 @@ test "lint L1: what is not reported" {
 }
 
 ///|
-test "lint L1: every array of `Document` and `Seq`, wherever it is" {
+async test "lint L1: every array of `Document` and `Seq`, wherever it is" {
   // An array with the defect; `count` is the number of lints of a
   // document that has it in one place (each document is linted on its
   // own, so a place that is not walked gives 0).
   let section = () => {
     @doc.Seq([@doc.Heading("H"), @doc.Prose("First."), @doc.Prose("Second.")])
   }
-  let count = (item : &@doc.IntoContent) => {
+  let count = async fn(item : &@doc.IntoContent) {
     @doc.Document([item]).lower(@doc.DocWorld::in_memory()).lints.length()
   }
   let content = (body : &@doc.IntoContent) => @doc.Value::content(body)
@@ -281,7 +281,7 @@ test "lint L1: every array of `Document` and `Seq`, wherever it is" {
 }
 
 ///|
-test "lint L1: an empty string, and a block at the seam" {
+async test "lint L1: an empty string, and a block at the seam" {
   // An empty string is nothing on the page: no text item.
   inspect(lints_of([@doc.Heading("H"), "", "x"]), content="")
   // A `Prose` that ends (or starts) with an interpolated block is
@@ -309,7 +309,7 @@ test "lint L1: an empty string, and a block at the seam" {
 }
 
 ///|
-test "lint L1: the place of a lint is the origin that the review loop gives" {
+async test "lint L1: the place of a lint is the origin that the review loop gives" {
   let report = compile([
     @doc.SetPage(width=Pt(200), height=Pt(120), margin=@doc.Sides(all=Pt(10))),
     @doc.Heading("T"),
@@ -373,7 +373,7 @@ test "lint L1: the place of a lint is the origin that the review loop gives" {
 }
 
 ///|
-test "lints: on by default, off with `lints=false`, and there when the compilation fails" {
+async test "lints: on by default, off with `lints=false`, and there when the compilation fails" {
   let doc = @doc.Document([
     @doc.Heading("T"),
     @doc.Prose("One."),

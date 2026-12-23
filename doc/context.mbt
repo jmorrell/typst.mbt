@@ -35,7 +35,7 @@ fn Ctx::enter(
 
 ///|
 /// Call a native function with positional and named value arguments.
-fn Ctx::native(
+async fn Ctx::native(
   self : Ctx,
   func : @library.NativeFuncData,
   positional : Array[Value],
@@ -48,7 +48,7 @@ fn Ctx::native(
 ///|
 /// The current location (`here()`).
 #callsite(autofill(loc))
-pub fn Ctx::location(self : Ctx, loc~ : SourceLoc) -> @library.Location raise {
+pub async fn Ctx::location(self : Ctx, loc~ : SourceLoc) -> @library.Location {
   let span = self.enter("Ctx::location", loc)
   let value = self.native(@library.native_here(), [], [], span)
   @library.at(span, () => value.cast())
@@ -65,11 +65,11 @@ pub fn Ctx::styles(self : Ctx, loc~ : SourceLoc) -> @library.StyleChain raise {
 ///|
 /// All elements matching the selector (`query(selector)`).
 #callsite(autofill(loc))
-pub fn[W] Ctx::query(
+pub async fn[W] Ctx::query(
   self : Ctx,
   selector : Selector[W],
   loc~ : SourceLoc,
-) -> Array[W] raise {
+) -> Array[W] {
   let span = self.enter("Ctx::query", loc)
   let value = self.native(@library.native_query(), [selector.value], [], span)
   let items : Array[@library.Content] = @library.at(span, () => value.cast())
@@ -97,13 +97,13 @@ pub struct Size {
 ///|
 /// The size `body` would have when laid out (`measure(body, ..)`).
 #callsite(autofill(loc))
-pub fn Ctx::measure(
+pub async fn Ctx::measure(
   self : Ctx,
   body : &IntoContent,
   width? : Length,
   height? : Length,
   loc~ : SourceLoc,
-) -> Size raise {
+) -> Size {
   let span = self.enter("Ctx::measure", loc)
   let named : Array[(String, Value)] = []
   if width is Some(width) {
@@ -187,10 +187,10 @@ fn counter_state(
 ///|
 /// The value of the counter at the current location (`counter.get()`).
 #callsite(autofill(loc))
-pub fn CounterHandle::get(
+pub async fn CounterHandle::get(
   self : CounterHandle,
   loc~ : SourceLoc,
-) -> Array[Int64] raise {
+) -> Array[Int64] {
   let span = self.cx.enter("CounterHandle::get", loc)
   let value = self.cx.native(
     @library.native_counter_get(),
@@ -205,10 +205,10 @@ pub fn CounterHandle::get(
 /// The value of the counter at the end of the document
 /// (`counter.final()`).
 #callsite(autofill(loc))
-pub fn CounterHandle::final_value(
+pub async fn CounterHandle::final_value(
   self : CounterHandle,
   loc~ : SourceLoc,
-) -> Array[Int64] raise {
+) -> Array[Int64] {
   let span = self.cx.enter("CounterHandle::final_value", loc)
   let value = self.cx.native(
     @library.native_counter_final(),
@@ -223,11 +223,11 @@ pub fn CounterHandle::final_value(
 /// The value of the counter at the element the selector matches
 /// (`counter.at(selector)`).
 #callsite(autofill(loc))
-pub fn[W] CounterHandle::at(
+pub async fn[W] CounterHandle::at(
   self : CounterHandle,
   selector : Selector[W],
   loc~ : SourceLoc,
-) -> Array[Int64] raise {
+) -> Array[Int64] {
   let span = self.cx.enter("CounterHandle::at", loc)
   let value = self.cx.native(
     @library.native_counter_at(),
@@ -242,12 +242,12 @@ pub fn[W] CounterHandle::at(
 /// The counter formatted with a numbering (`counter.display(numbering,
 /// both: ..)`); without a numbering, the one of the counted element.
 #callsite(autofill(loc))
-pub fn CounterHandle::display(
+pub async fn CounterHandle::display(
   self : CounterHandle,
   numbering? : Numbering,
   both? : Bool,
   loc~ : SourceLoc,
-) -> Content raise {
+) -> Content {
   let span = self.cx.enter("CounterHandle::display", loc)
   let positional = [ToValue::to_value(self.counter)]
   if numbering is Some(numbering) {
@@ -354,7 +354,7 @@ pub struct Context {
 pub fn Context::Context(
   loc~ : SourceLoc,
   args_loc~ : ArgsLoc,
-  f : (Ctx) -> &IntoContent raise,
+  f : async (Ctx) -> &IntoContent,
 ) -> Context {
   let site = Site::new("Context", loc, args_loc)
   let callback = Callback::new(site, (cx, _) => Value::content(f(cx)))
@@ -405,7 +405,7 @@ pub struct Layout {
 pub fn Layout::Layout(
   loc~ : SourceLoc,
   args_loc~ : ArgsLoc,
-  f : (LayoutSize, Ctx) -> &IntoContent raise,
+  f : async (LayoutSize, Ctx) -> &IntoContent,
 ) -> Layout {
   let site = Site::new("Layout", loc, args_loc)
   let callback = Callback::new(site, (cx, args) => {

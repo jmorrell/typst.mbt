@@ -69,7 +69,7 @@ let halves_jpeg_exif6 : Bytes = unhex(
 let blue_pdf : Bytes = b"%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 20 10]/Contents 4 0 R>>\nendobj\n4 0 obj\n<</Length 23>>\nstream\n0 0 1 rg 0 0 20 10 re f\nendstream\nendobj\nxref\n0 5\n0000000000 65535 f \n0000000009 00000 n \n0000000054 00000 n \n0000000105 00000 n \n0000000183 00000 n \ntrailer\n<</Size 5/Root 1 0 R>>\nstartxref\n254\n%%EOF\n"
 
 ///|
-fn pictures(markup : String) -> String raise {
+async fn pictures(markup : String) -> String {
   shapes(
     markup,
     files=Map::from_array([
@@ -103,7 +103,7 @@ test "only images that need conversion enter the media cache" {
 }
 
 ///|
-test "an image or a shape in a line keeps its room in the text" {
+async test "an image or a shape in a line keeps its room in the text" {
   let files = Map::from_array([("halves.png", halves_png)])
   inspect(
     boxes(
@@ -140,7 +140,7 @@ test "an image or a shape in a line keeps its room in the text" {
 }
 
 ///|
-test "an image is a picture in its place" {
+async test "an image is a picture in its place" {
   inspect(
     pictures(
       (
@@ -160,7 +160,7 @@ test "an image is a picture in its place" {
 }
 
 ///|
-test "a frame that clips an image crops the picture" {
+async test "a frame that clips an image crops the picture" {
   inspect(
     pictures(
       (
@@ -184,7 +184,7 @@ test "a frame that clips an image crops the picture" {
 }
 
 ///|
-test "a JPEG's orientation is its picture's turn" {
+async test "a JPEG's orientation is its picture's turn" {
   inspect(
     pictures(
       (
@@ -289,7 +289,7 @@ test "a JPEG's orientation is read only from well-formed EXIF" {
 }
 
 ///|
-test "a PNG's EXIF orientation turns its pixels, as Typst shows them" {
+async test "a PNG's EXIF orientation turns its pixels, as Typst shows them" {
   let exif6_png = unhex(
     (
       #|89504e470d0a1a0a0000000d4948445200000005000000030802000000d45452af0000001a655849664d4d002a00000008000101120003000000010006000000000000d6674b69000000097048597300000ec400000ec301da6a98dc0000001d4944415478da013000cfff00a4effe97eebfdad6265cb80e0a17a90130f7f8191a7bc2c1500000001e49444154758b2f405c7b01c2b0e300deafd8801a9495b5fcceaa8bb068fc583d19779b3fec0f0000000049454e44ae426082
@@ -319,7 +319,7 @@ test "a PNG's EXIF orientation turns its pixels, as Typst shows them" {
 }
 
 ///|
-test "raw pixels, SVG and PDF images become what PowerPoint reads" {
+async test "raw pixels, SVG and PDF images become what PowerPoint reads" {
   inspect(
     pictures(
       (
@@ -342,7 +342,7 @@ test "raw pixels, SVG and PDF images become what PowerPoint reads" {
 }
 
 ///|
-test "an SVG image's PNG is as sharp as where the deck shows it largest" {
+async test "an SVG image's PNG is as sharp as where the deck shows it largest" {
   // The icon is largest where it is scaled, 30 points wide: 160 pixels
   // at 384 ppi, on every slide.
   let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='10'><rect width='20' height='10' fill='green'/></svg>"
@@ -392,7 +392,7 @@ test "an SVG image's PNG is as sharp as where the deck shows it largest" {
 }
 
 ///|
-test "links on text, shapes and pictures go to URLs and slides" {
+async test "links on text, shapes and pictures go to URLs and slides" {
   inspect(
     pictures(
       (
@@ -421,7 +421,7 @@ test "links on text, shapes and pictures go to URLs and slides" {
 }
 
 ///|
-test "text over a picture over its shape stays a text box over both" {
+async test "text over a picture over its shape stays a text box over both" {
   inspect(
     pictures(
       (
@@ -439,7 +439,7 @@ test "text over a picture over its shape stays a text box over both" {
 }
 
 ///|
-test "a clip around the whole image cuts nothing, turned or not" {
+async test "a clip around the whole image cuts nothing, turned or not" {
   inspect(
     pictures(
       (
@@ -457,7 +457,7 @@ test "a clip around the whole image cuts nothing, turned or not" {
 }
 
 ///|
-test "clips and transforms PowerPoint cannot crop to are reported" {
+async test "clips and transforms PowerPoint cannot crop to are reported" {
   inspect(
     pictures(
       (

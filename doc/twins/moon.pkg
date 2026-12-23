@@ -2,3 +2,7 @@ import {
   "moonbitlang/typst/doc",
   "moonbitlang/typst/doc/kit",
 }
+
+import {
+  "moonbitlang/core/async",
+} for "wbtest"

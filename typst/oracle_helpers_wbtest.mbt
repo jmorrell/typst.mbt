@@ -4,7 +4,7 @@
 
 ///|
 /// The result of compiling a main source (with other files of the project).
-fn oracle_result(
+async fn oracle_result(
   source : String,
   files : Array[(String, String)],
 ) -> (
@@ -12,17 +12,17 @@ fn oracle_result(
   @library.Warned[
     Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
   ],
-) {
+) noraise {
   let world = test_world(source, files~)
   (world, compile(world))
 }
 
 ///|
 /// The paged document of a main source.
-fn oracle_compile(
+async fn oracle_compile(
   source : String,
   files~ : Array[(String, String)] = [],
-) -> @layout.PagedDocument raise {
+) -> @layout.PagedDocument {
   match oracle_result(source, files).1.output {
     Ok(doc) => doc
     Err(errors) => fail(errors.map(e => e.message).join(" | "))
@@ -32,7 +32,7 @@ fn oracle_compile(
 ///|
 /// Runs `f` with memoization (`library/memo.mbt`) and without it: it must
 /// not change what a document is.
-fn[T : Eq + @debug.Debug] oracle_memo_on_off(f : () -> T raise) -> T raise {
+async fn[T : Eq + @debug.Debug] oracle_memo_on_off(f : async () -> T) -> T {
   let memoized = f()
   @library.set_layout_memo_enabled(false)
   let plain = {
@@ -47,10 +47,10 @@ fn[T : Eq + @debug.Debug] oracle_memo_on_off(f : () -> T raise) -> T raise {
 /// The values of the metadata elements of a document that are strings (the
 /// documents' own metadata holds other values), with memoization and
 /// without.
-fn oracle_metadata(
+async fn oracle_metadata(
   source : String,
   files~ : Array[(String, String)] = [],
-) -> Array[String] raise {
+) -> Array[String] {
   oracle_memo_on_off(() => oracle_strings(oracle_compile(source, files~)))
 }
 
@@ -61,10 +61,10 @@ fn oracle_metadata(
 /// memoization off every call is computed and the document says something
 /// else, which upstream has no way to say; that the two differ is checked,
 /// so that a case of this kind is one that needs it.
-fn oracle_memoized(
+async fn oracle_memoized(
   source : String,
   files~ : Array[(String, String)] = [],
-) -> Array[String] raise {
+) -> Array[String] {
   let memoized = oracle_strings(oracle_compile(source, files~))
   @library.set_layout_memo_enabled(false)
   let plain = {
@@ -90,7 +90,10 @@ fn oracle_strings(doc : @layout.PagedDocument) -> Array[String] {
 ///|
 /// Where a span points in the world: `file:line:column`, as the CLI
 /// prints it.
-fn oracle_place(world : TestWorld, span : @syntax.DiagSpan) -> String? {
+async fn oracle_place(
+  world : TestWorld,
+  span : @syntax.DiagSpan,
+) -> String? noraise {
   guard span.id() is Some(id) else { return None }
   guard @library.world_range(@library.TrackedWorld::new(world), span)
     is Some((start, _)) else {
@@ -109,10 +112,10 @@ fn oracle_place(world : TestWorld, span : @syntax.DiagSpan) -> String? {
 /// severity: message` (the errors first), each followed by its tracepoints
 /// (`  while importing `a.typ` at file:line:column`); with memoization and
 /// without.
-fn oracle_traces(
+async fn oracle_traces(
   source : String,
   files~ : Array[(String, String)] = [],
-) -> Array[String] raise {
+) -> Array[String] {
   oracle_memo_on_off(() => {
     let (world, warned) = oracle_result(source, files)
     let out = []
@@ -146,10 +149,10 @@ fn oracle_traces(
 /// `--diagnostic-format short` (`file:line:column: severity: message`
 /// without the hints, the errors first), then `--`
 /// and the metadata strings if it compiled; with memoization and without.
-fn oracle_report(
+async fn oracle_report(
   source : String,
   files~ : Array[(String, String)] = [],
-) -> Array[String] raise {
+) -> Array[String] {
   oracle_memo_on_off(() => {
     let (world, warned) = oracle_result(source, files)
     let out = []
@@ -194,6 +197,6 @@ fn oracle_report(
 
 ///|
 /// The title of a document: the plain text of the title's content.
-fn oracle_title(source : String) -> String? raise {
+async fn oracle_title(source : String) -> String? {
   oracle_compile(source).info().title
 }

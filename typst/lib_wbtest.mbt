@@ -255,7 +255,7 @@ impl @library.Output for HtmlLike with fn introspector(_) {
 }
 
 ///|
-test "compile converges once the introspector stabilizes" {
+async test "compile converges once the introspector stabilizes" {
   creations.val = 0
   let warned : @library.Warned[Result[Capped, Array[@library.SourceDiagnostic]]] = compile(
     test_world("Hello"),
@@ -267,7 +267,7 @@ test "compile converges once the introspector stabilizes" {
 }
 
 ///|
-test "compile gives up after five iterations" {
+async test "compile gives up after five iterations" {
   creations.val = 0
   let warned : @library.Warned[
     Result[Growing, Array[@library.SourceDiagnostic]],
@@ -278,7 +278,7 @@ test "compile gives up after five iterations" {
 }
 
 ///|
-test "compile promotes delayed errors of the final iteration only" {
+async test "compile promotes delayed errors of the final iteration only" {
   creations.val = 0
   let warned : @library.Warned[
     Result[Delaying, Array[@library.SourceDiagnostic]],
@@ -294,7 +294,7 @@ test "compile promotes delayed errors of the final iteration only" {
 }
 
 ///|
-test "compile checks the html feature" {
+async test "compile checks the html feature" {
   let world = test_world("Hello")
   let warned : @library.Warned[
     Result[HtmlLike, Array[@library.SourceDiagnostic]],
@@ -323,7 +323,7 @@ test "compile checks the html feature" {
 }
 
 ///|
-test "compile reports evaluation errors" {
+async test "compile reports evaluation errors" {
   let warned : @library.Warned[Result[Capped, Array[@library.SourceDiagnostic]]] = compile(
     test_world("#nope #nope"),
   )
@@ -378,7 +378,7 @@ impl @library.World for WrongMainWorld with fn today(_, _) {
 }
 
 ///|
-test "a main file that cannot be read is reported with hints" {
+async test "a main file that cannot be read is reported with hints" {
   let id = (path : String) => {
     let vpath = @syntax.VirtualPath::new(path) catch {
       _ => abort("invalid path")

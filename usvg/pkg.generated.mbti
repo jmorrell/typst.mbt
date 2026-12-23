@@ -1233,6 +1233,7 @@ pub fn Tree::from_data(Bytes, Options) -> Self raise UsvgError
 pub fn Tree::from_data_nested(Bytes, Options) -> Self raise UsvgError
 pub fn Tree::from_str(String, Options) -> Self raise UsvgError
 pub fn Tree::from_xmltree(@xml.Document, Options) -> Self raise UsvgError
+pub async fn Tree::from_xmltree_async(@xml.Document, Options, async (String, Options) -> ImageKind? noraise) -> Self raise UsvgError
 pub fn Tree::has_defs_nodes(Self) -> Bool
 pub fn Tree::has_text_nodes(Self) -> Bool
 pub fn Tree::linear_gradients(Self) -> Array[LinearGradient]

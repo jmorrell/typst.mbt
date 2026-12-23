@@ -322,7 +322,10 @@ async fn CaseChecks::add(
 ///|
 /// The normalized frames of a document for the suite: spans and glyph span
 /// offsets erased, the elements of tags in the structural dump.
-fn suite_frames(doc : @layout.PagedDocument, dumper : StructDumper) -> String {
+async fn suite_frames(
+  doc : @layout.PagedDocument,
+  dumper : StructDumper,
+) -> String noraise {
   let enc = FrameEncoder::new(
     _ => "null",
     zero_span_offsets=true,
@@ -438,7 +441,7 @@ async fn check_case(document : @doc.Document, case_ : SuiteCase) -> CaseChecks {
       doc.pages().map(page => @svg.svg(page, svg_options)).join("\n")
     }
     checks.add("svg", svg(a), svg(b))
-    let pdf = (doc : @layout.PagedDocument) => {
+    async fn pdf(doc : @layout.PagedDocument) -> String noraise {
       let warned = @pdf.pdf(doc, @pdf.PdfOptions::default())
       let result = match warned.output {
         Ok(bytes) => "ok \{bytes.length()} bytes \{sha256_hex(bytes[:])}\n"

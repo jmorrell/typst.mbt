@@ -11,11 +11,11 @@ import {
 // Values
 pub fn deflate_memo_stats() -> (Int32, Int32)
 
-pub fn pdf(@layout.PagedDocument, PdfOptions) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]]
+pub async fn pdf(@layout.PagedDocument, PdfOptions) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise
 
-pub fn pdf_in_bundle(@layout.PagedDocument, PdfOptions, Array[(@library.Location, String)], @library.LateLinkResolver) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]]
+pub async fn pdf_in_bundle(@layout.PagedDocument, PdfOptions, Array[(@library.Location, String)], @library.LateLinkResolver) -> @library.Warned[Result[Bytes, Array[@library.SourceDiagnostic]]] noraise
 
-pub fn pdf_with_source_map(@layout.PagedDocument, PdfOptions, @export.Request) -> @library.Warned[Result[@sourcemap.Output, Array[@library.SourceDiagnostic]]]
+pub async fn pdf_with_source_map(@layout.PagedDocument, PdfOptions, @export.Request) -> @library.Warned[Result[@sourcemap.Output, Array[@library.SourceDiagnostic]]] noraise
 
 pub fn subset_memo_stats() -> (Int32, Int32)
 

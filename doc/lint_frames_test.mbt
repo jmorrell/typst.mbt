@@ -24,14 +24,14 @@ fn page_lints(report : @doc.CompileReport[@layout.PagedDocument]) -> String {
 
 ///|
 /// `page_lints` of a document of `children` on the small page.
-fn lints_on_page(children : Array[&@doc.IntoContent]) -> String {
+async fn lints_on_page(children : Array[&@doc.IntoContent]) -> String noraise {
   page_lints(compile([..small_page(), ..children]))
 }
 
 // L2: missing glyphs.
 
 ///|
-test "lint L2: a character that no font has, at the call that has it" {
+async test "lint L2: a character that no font has, at the call that has it" {
   // The case of the ports: an emoji in a card, with the embedded fonts.
   let report = compile(
     [
@@ -84,7 +84,7 @@ fn rendered(lint : @doc.Lint) -> String {
 }
 
 ///|
-test "lint L2: the origin is the glyph's, the text the cluster's" {
+async test "lint L2: the origin is the glyph's, the text the cluster's" {
   // One text item with glyphs of two calls: each glyph has its own span.
   inspect(
     lints_on_page([
@@ -147,7 +147,7 @@ test "lint L2: the origin is the glyph's, the text the cluster's" {
 }
 
 ///|
-test "lint L2: what is not a missing glyph" {
+async test "lint L2: what is not a missing glyph" {
   // Characters that are ignored by default (a soft hyphen, joiners, a
   // zero width space, a word joiner, a byte order mark, variation
   // selectors) have no glyph in the frames at all, and a tab, a line
@@ -183,7 +183,7 @@ test "lint L2: what is not a missing glyph" {
 }
 
 ///|
-test "lint L2: one lint per call site and character, with a count" {
+async test "lint L2: one lint per call site and character, with a count" {
   // A table of 100 rows that a function builds, each with the same
   // missing character, under keys.
   let row = (i : Int32) => {
@@ -220,7 +220,7 @@ test "lint L2: one lint per call site and character, with a count" {
 }
 
 ///|
-test "lint L2: beyond 65,535 bytes of an item the character is not known" {
+async test "lint L2: beyond 65,535 bytes of an item the character is not known" {
   // The ranges of glyphs are 16-bit offsets into the text of their item:
   // in one line of more than 65,535 bytes they all end there, and the
   // lint has the item's text instead.
@@ -240,7 +240,7 @@ test "lint L2: beyond 65,535 bytes of an item the character is not known" {
 }
 
 ///|
-test "lint L2: in a world without fonts there is no text to look at" {
+async test "lint L2: in a world without fonts there is no text to look at" {
   // Nothing is shaped: the page has no text, so there is nothing to find,
   // and the engine has a warning only for a family that is named.
   let fontless = @doc.DocWorld::in_memory(embedded_fonts=false)
@@ -273,7 +273,7 @@ fn slab(w : Double, h : Double) -> @doc.Rect {
 }
 
 ///|
-test "lint L3: text, a shape and an image that leave the page" {
+async test "lint L3: text, a shape and an image that leave the page" {
   // A word that cannot break is wider than the page: its glyphs beyond
   // the edge are found, at the argument that has the word.
   let report = compile(
@@ -312,7 +312,7 @@ test "lint L3: text, a shape and an image that leave the page" {
   )
   // The stroke counts: a line of 4pt along the edge has 2pt outside, a
   // line of 1pt half a point, which is inside the tolerance of 1pt.
-  let edge = (thickness : Double) => {
+  let edge = async fn(thickness : Double) {
     lints_on_page([
       @doc.Place(
         @doc.Line(
@@ -362,7 +362,7 @@ test "lint L3: text, a shape and an image that leave the page" {
 }
 
 ///|
-test "lint L3: the margin is the page, and so is the bleed" {
+async test "lint L3: the margin is the page, and so is the bleed" {
   // In the margin: a header, a footer with the page number, a footnote,
   // and what is placed there.
   inspect(
@@ -401,7 +401,7 @@ test "lint L3: the margin is the page, and so is the bleed" {
   // With a bleed the engine lays them out on the page with the bleed, and
   // what the document places into the bleed is on that page, too. Beyond
   // the bleed it is outside.
-  let bled = (dx : Double) => {
+  let bled = async fn(dx : Double) {
     page_lints(
       compile([
         @doc.SetPage(
@@ -426,7 +426,7 @@ test "lint L3: the margin is the page, and so is the bleed" {
 }
 
 ///|
-test "lint L3: the bounds of what is rotated, scaled and clipped" {
+async test "lint L3: the bounds of what is rotated, scaled and clipped" {
   // 40pt by 10pt at the right edge would be 5pt outside; turned by a
   // quarter around its middle it is 10pt wide and inside.
   inspect(
@@ -516,7 +516,7 @@ test "lint L3: the bounds of what is rotated, scaled and clipped" {
 }
 
 ///|
-test "lint L3: what the engine draws without a location is at its element" {
+async test "lint L3: what the engine draws without a location is at its element" {
   // The marker of a list item is the engine's: it has no span. Its place
   // is the item that it belongs to, and the lint says so.
   let report = compile(
@@ -592,7 +592,7 @@ fn skeleton(frame : @library.Frame, depth : Int32, out : Array[String]) -> Unit 
 
 ///|
 /// `skeleton` of the pages of a document on the small page.
-fn skeleton_of(children : Array[&@doc.IntoContent]) -> String raise {
+async fn skeleton_of(children : Array[&@doc.IntoContent]) -> String {
   let out : Array[String] = []
   for i, page in compile([..small_page(), ..children]).unwrap().pages() {
     out.push("page \{i + 1}")
@@ -602,7 +602,7 @@ fn skeleton_of(children : Array[&@doc.IntoContent]) -> String raise {
 }
 
 ///|
-test "engine: the frame of a block or box is hard and has its size, and no item says whose it is" {
+async test "engine: the frame of a block or box is hard and has its size, and no item says whose it is" {
   // What the lint of containers rests on. A block and a box are a group
   // with a hard frame of their size (a hard frame is never dissolved into
   // the frame around it), with what is in them inside it: also what is
@@ -658,7 +658,7 @@ test "engine: the frame of a block or box is hard and has its size, and no item 
 }
 
 ///|
-test "lint L3: content below a block or a box of a fixed height" {
+async test "lint L3: content below a block or a box of a fixed height" {
   let words = "one two three four five six seven eight nine ten eleven twelve"
   let report = compile(
     [
@@ -736,7 +736,7 @@ fn drawing(
 }
 
 ///|
-test "lint L3: a label that leaves its drawing, also one built in a callback" {
+async test "lint L3: a label that leaves its drawing, also one built in a callback" {
   // The case of the ports: the label of a bar of a chart is placed where
   // the bar ends, and the last one is past the edge of the drawing.
   let chart = (width : Double) => {
@@ -786,7 +786,7 @@ test "lint L3: a label that leaves its drawing, also one built in a callback" {
     content="",
   )
   // Every side: a square of 8pt in a drawing of 60pt by 30pt.
-  let square = (dx : Double, dy : Double) => {
+  let square = async fn(dx : Double, dy : Double) {
     lints_on_page([
       @doc.V(Pt(20)),
       drawing(60, 30, [@doc.Place(slab(8, 8), dx=Pt(dx), dy=Pt(dy))]),
@@ -822,7 +822,7 @@ test "lint L3: a label that leaves its drawing, also one built in a callback" {
 }
 
 ///|
-test "lint L3: only the sides that the container fixed" {
+async test "lint L3: only the sides that the container fixed" {
   // A width alone: a word that cannot break leaves at the right, and
   // nothing is said of the height, which is the content's.
   inspect(
@@ -850,7 +850,7 @@ test "lint L3: only the sides that the container fixed" {
 }
 
 ///|
-test "lint L3: what a container draws itself, and what the engine lets hang" {
+async test "lint L3: what a container draws itself, and what the engine lets hang" {
   // The fill and the stroke of the container are not its content: an
   // outset puts them outside on purpose.
   inspect(
@@ -921,7 +921,7 @@ test "lint L3: what a container draws itself, and what the engine lets hang" {
 }
 
 ///|
-test "lint L3: which frame is a container's" {
+async test "lint L3: which frame is a container's" {
   let long = "an_identifier_that_is_too_long"
   // A block that is split at the end of a page has two frames, neither
   // of its size: not seen (finding S2a).
@@ -1041,7 +1041,7 @@ fn swatch(
 }
 
 ///|
-test "lint L3: frames of one size, call sites in several places, and what an element builds" {
+async test "lint L3: frames of one size, call sites in several places, and what an element builds" {
   // A box of the size of the block around it, scaled to a half: each
   // frame is the frame of its own call, by the order in which they were
   // lowered. The box's fill with its outset is its own.
@@ -1155,11 +1155,11 @@ test "lint L3: frames of one size, call sites in several places, and what an ele
 }
 
 ///|
-test "lint L3: dashes, and the pieces of a tall delimiter" {
+async test "lint L3: dashes, and the pieces of a tall delimiter" {
   // A dashed line is drawn where its dashes are: one dash of 10pt and a
   // gap of 10pt along 18pt end at the dash. The same line without dashes
   // is 8pt outside.
-  let line = (dash : @doc.Dash) => {
+  let line = async fn(dash : @doc.Dash) {
     page_lints(
       compile([
         @doc.SetPage(
@@ -1206,7 +1206,7 @@ test "lint L3: dashes, and the pieces of a tall delimiter" {
 // The report.
 
 ///|
-test "lints of the pages: where they run" {
+async test "lints of the pages: where they run" {
   let doc = @doc.Document(
     [
       ..small_page(),

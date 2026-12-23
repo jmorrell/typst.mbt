@@ -15,11 +15,11 @@ priv struct Pixels {
 ///|
 /// Page `page` (from 1) of a compiled document at `ppi` pixels per inch,
 /// through the PNG that `png_pages` exports.
-fn pixels(
+async fn pixels(
   report : @doc.CompileReport[@layout.PagedDocument],
   page~ : Int32 = 1,
   ppi~ : Double = 110.0,
-) -> Pixels raise {
+) -> Pixels {
   let png = report.png_pages(ppi~).unwrap()[page - 1]
   let (info, data) = @codecs.decode_png(png)
   {

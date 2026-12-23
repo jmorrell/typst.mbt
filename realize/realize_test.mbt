@@ -53,7 +53,7 @@ fn test_engine() -> @library.Engine {
 ///|
 /// Realize content and render the resulting pairs (content repr and the
 /// number of style links).
-fn run(
+async fn run(
   content : @library.Content,
   kind~ : @library.RealizationKind = Fragment(kind=Ref(Block)),
 ) -> String raise @library.SourceError {
@@ -84,7 +84,7 @@ fn seq(children : Array[@library.Content]) -> @library.Content {
 }
 
 ///|
-test "paragraph grouping and parbreaks" {
+async test "paragraph grouping and parbreaks" {
   let content = seq([
     text("a"),
     space(),
@@ -130,7 +130,7 @@ test "paragraph grouping and parbreaks" {
 }
 
 ///|
-test "spaces collapse at the edges and between each other" {
+async test "spaces collapse at the edges and between each other" {
   let content = seq([space(), text("a"), space(), space(), text("b"), space()])
   inspect(
     run(content),
@@ -143,7 +143,7 @@ test "spaces collapse at the edges and between each other" {
 }
 
 ///|
-test "fully inline fragment" {
+async test "fully inline fragment" {
   let kind = Ref(@library.FragmentKind::Block)
   let content = seq([text("a"), space(), text("b")])
   inspect(
@@ -158,7 +158,7 @@ test "fully inline fragment" {
 }
 
 ///|
-test "list grouping" {
+async test "list grouping" {
   let item = (s : String) => @library.ListItem::new(text(s)).pack()
   let content = seq([item("a"), space(), item("b")])
   inspect(
@@ -205,7 +205,7 @@ test "list grouping" {
 }
 
 ///|
-test "symbols become text outside of math" {
+async test "symbols become text outside of math" {
   inspect(
     run(@library.SymbolElem::packed("x")),
     content=(
@@ -215,7 +215,7 @@ test "symbols become text outside of math" {
 }
 
 ///|
-test "regex show rule" {
+async test "regex show rule" {
   let regex = @library.Regex::new("wor") catch { _ => abort("regex") }
   let recipe = @library.Recipe::new(
     Some(Regex(regex)),
@@ -234,7 +234,7 @@ test "regex show rule" {
 }
 
 ///|
-test "show-set rule on an element" {
+async test "show-set rule on an element" {
   let strong = @library.StrongElem::new(text("a")).pack()
   let recipe = @library.Recipe::new(
     Some(@library.strong_elem().select()),

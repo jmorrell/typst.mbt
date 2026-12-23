@@ -19,12 +19,12 @@ fn metadata_values(
 }
 
 ///|
-test "a function that reads the origin listing is not answered from an earlier call" {
+async test "a function that reads the origin listing is not answered from an earlier call" {
   // `n()` is called before and after a show callback makes nodes, whose
   // origins are appended to the listing, both times from the same place
   // (a call is found again by its function, its arguments and their
   // spans). It must not be kept here.
-  let build = () => {
+  let build = async fn() {
     compile_paged([
       @doc.Show(@doc.Select::heading()) <| ((it, _) => {
         @doc.Block(@doc.Seq([it, @doc.Emph("shown")]))
@@ -55,14 +55,14 @@ test "a function that reads the origin listing is not answered from an earlier c
 }
 
 ///|
-fn compile_paged(
+async fn compile_paged(
   children : Array[&@doc.IntoContent],
-) -> @doc.CompileReport[@layout.PagedDocument] {
+) -> @doc.CompileReport[@layout.PagedDocument] noraise {
   @doc.Document(children).compile_paged(@doc.DocWorld::in_memory())
 }
 
 ///|
-test "the fragments of one lowering are one scope; two lowerings are two" {
+async test "the fragments of one lowering are one scope; two lowerings are two" {
   // A world that counts how often a data file is read.
   let mut reads = 0
   let mut data = "one"
@@ -80,7 +80,7 @@ test "the fragments of one lowering are one scope; two lowerings are two" {
     book=@library.FontBook::new(),
     font=_ => Option::None,
   )
-  let lowered = () => {
+  let lowered = async fn() {
     let report = @doc.Document([
       @doc.Markup("#import \"a.typ\": x\n#x"),
       @doc.Markup("#import \"a.typ\": x\n#x!"),

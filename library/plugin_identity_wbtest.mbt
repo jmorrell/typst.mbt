@@ -68,7 +68,7 @@ fn plugin_test_frame(value : Value) -> Frame {
 /// (upstream's hashes too). `==` tells them apart, a memoized call does
 /// not: what upstream does (`typst/oracle_wbtest.mbt`, "modules: ..", has
 /// its answers for documents).
-test "plugin modules without functions: two to `==`, one argument to a memoized call" {
+async test "plugin modules without functions: two to `==`, one argument to a memoized call" {
   let a = plugin_test_load(plugin_test_memory_only(1))
   let b = plugin_test_load(plugin_test_memory_only(2))
   // One module per plugin content (upstream memoizes `Plugin::module`).
@@ -153,7 +153,7 @@ test "plugin modules without functions: two to `==`, one argument to a memoized 
 /// of the plugin, its bytes and its transitions, whatever object holds
 /// them. To `==` the new module is another one, as it is upstream once
 /// comemo has dropped `Plugin::module`'s result.
-test "a plugin's module after its cache was dropped: the same argument, another object" {
+async test "a plugin's module after its cache was dropped: the same argument, another object" {
   let bytes = plugin_test_unhex(grow_plugin_hex)
   let before = plugin_test_load(bytes)
   assert_true(before == plugin_test_load(bytes))

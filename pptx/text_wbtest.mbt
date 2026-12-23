@@ -63,7 +63,7 @@ test "clip decisions use stroke extents and a font box for missing outlines" {
 }
 
 ///|
-fn boxes(markup : String, files? : Map[String, Bytes]) -> String raise {
+async fn boxes(markup : String, files? : Map[String, Bytes]) -> String {
   let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
     @doc.DocWorld::in_memory(files?),
   )
@@ -274,7 +274,7 @@ fn num(x : Double) -> String {
 }
 
 ///|
-test "a paragraph keeps its words and wraps where Typst did" {
+async test "a paragraph keeps its words and wraps where Typst did" {
   inspect(
     boxes(
       (
@@ -292,7 +292,7 @@ test "a paragraph keeps its words and wraps where Typst did" {
 }
 
 ///|
-test "a forced line break is kept, a soft one is left to PowerPoint" {
+async test "a forced line break is kept, a soft one is left to PowerPoint" {
   inspect(
     boxes(
       (
@@ -313,7 +313,7 @@ test "a forced line break is kept, a soft one is left to PowerPoint" {
 }
 
 ///|
-test "a forced break between letters stays forced where the next word would not fit" {
+async test "a forced break between letters stays forced where the next word would not fit" {
   // In a cell the column is the widest line, so the next word never fits;
   // PowerPoint could not break between the letters anyway.
   inspect(
@@ -338,7 +338,7 @@ test "a forced break between letters stays forced where the next word would not 
 }
 
 ///|
-test "hyphenation and breaks without a space are soft" {
+async test "hyphenation and breaks without a space are soft" {
   inspect(
     boxes(
       (
@@ -363,7 +363,7 @@ test "hyphenation and breaks without a space are soft" {
 }
 
 ///|
-test "alignment comes from where the lines are" {
+async test "alignment comes from where the lines are" {
   // The justified paragraph needs a wider box, which would move the
   // centred and right-aligned ones: it gets a box of its own.
   inspect(
@@ -397,7 +397,7 @@ test "alignment comes from where the lines are" {
 }
 
 ///|
-test "a paragraph that starts with an inline box wraps in its column" {
+async test "a paragraph that starts with an inline box wraps in its column" {
   // The box is a frame of its own; the paragraph's frame holds all its
   // text. Loose text goes on out of the box on the same line.
   inspect(
@@ -421,7 +421,7 @@ test "a paragraph that starts with an inline box wraps in its column" {
 }
 
 ///|
-test "a ragged line that reaches the column's end is not justified" {
+async test "a ragged line that reaches the column's end is not justified" {
   // Only stretched or shrunk spaces show that layout justified a line.
   inspect(
     boxes(
@@ -440,7 +440,7 @@ test "a ragged line that reaches the column's end is not justified" {
 }
 
 ///|
-test "first-line and hanging indents" {
+async test "first-line and hanging indents" {
   inspect(
     boxes(
       (
@@ -464,7 +464,7 @@ test "first-line and hanging indents" {
 }
 
 ///|
-test "paragraphs of a block share a box and headings have their own" {
+async test "paragraphs of a block share a box and headings have their own" {
   inspect(
     boxes(
       (
@@ -494,7 +494,7 @@ test "paragraphs of a block share a box and headings have their own" {
 }
 
 ///|
-test "runs carry the face, size, colour and language" {
+async test "runs carry the face, size, colour and language" {
   inspect(
     boxes(
       (
@@ -527,7 +527,7 @@ test "runs carry the face, size, colour and language" {
 }
 
 ///|
-test "tracking becomes character spacing, and kerning is not tracking" {
+async test "tracking becomes character spacing, and kerning is not tracking" {
   // Layout adds tracking to every glyph but the last; kerned pairs change
   // by different amounts. A hyphen is too short to tell and keeps the
   // tracking of its line.
@@ -554,7 +554,7 @@ test "tracking becomes character spacing, and kerning is not tracking" {
 }
 
 ///|
-test "decorations become run properties" {
+async test "decorations become run properties" {
   inspect(
     boxes(
       (
@@ -584,7 +584,7 @@ test "decorations become run properties" {
 }
 
 ///|
-test "subscripts and superscripts keep the size of the text around them" {
+async test "subscripts and superscripts keep the size of the text around them" {
   inspect(
     boxes(
       (
@@ -613,7 +613,7 @@ test "subscripts and superscripts keep the size of the text around them" {
 }
 
 ///|
-test "text in a block uses the block's width; a box that hugs does not wrap" {
+async test "text in a block uses the block's width; a box that hugs does not wrap" {
   inspect(
     boxes(
       (
@@ -639,7 +639,7 @@ test "text in a block uses the block's width; a box that hugs does not wrap" {
 }
 
 ///|
-test "turned and scaled text" {
+async test "turned and scaled text" {
   inspect(
     boxes(
       (
@@ -666,7 +666,7 @@ test "turned and scaled text" {
 }
 
 ///|
-test "right-to-left paragraphs" {
+async test "right-to-left paragraphs" {
   inspect(
     boxes(
       (
@@ -685,7 +685,7 @@ test "right-to-left paragraphs" {
 }
 
 ///|
-test "equations are PowerPoint's: inline in their paragraph, display ones centred" {
+async test "equations are PowerPoint's: inline in their paragraph, display ones centred" {
   inspect(
     boxes(
       (
@@ -708,7 +708,7 @@ test "equations are PowerPoint's: inline in their paragraph, display ones centre
 }
 
 ///|
-test "a slide's title is its topmost heading or the text of its hidden heading" {
+async test "a slide's title is its topmost heading or the text of its hidden heading" {
   // Touying hides the slide's heading and draws its title in the header:
   // the header's box with the heading's text is the title. A heading
   // below other text is not a title, nor a heading of a column beside
@@ -814,7 +814,7 @@ test "a slide's title is its topmost heading or the text of its hidden heading" 
 }
 
 ///|
-test "a hidden heading's title matches whatever its quotes, case or number" {
+async test "a hidden heading's title matches whatever its quotes, case or number" {
   // The page's last hidden heading is the slide's; its text may be shown
   // with curly quotes, in capitals or after its number. Headings side by
   // side are columns', not the slide's title.
@@ -866,7 +866,7 @@ test "a hidden heading's title matches whatever its quotes, case or number" {
 }
 
 ///|
-test "list items get PowerPoint's bullets and numbers" {
+async test "list items get PowerPoint's bullets and numbers" {
   // The label becomes the first paragraph's marker, with a hanging indent
   // to the item's text; nested lists go a level down; the paragraphs of an
   // item after its first have no marker. Numbers count on across deeper
@@ -944,7 +944,7 @@ test "list items get PowerPoint's bullets and numbers" {
 }
 
 ///|
-test "a label without a paragraph in its list's box stays text" {
+async test "a label without a paragraph in its list's box stays text" {
   // An empty item, or one that starts with a figure, a table, a display
   // equation or a nested list: the label is a paragraph of its own, as
   // PowerPoint shows no marker on an empty paragraph.
@@ -994,7 +994,7 @@ test "a label without a paragraph in its list's box stays text" {
 }
 
 ///|
-test "labels that PowerPoint numbers differently stay text" {
+async test "labels that PowerPoint numbers differently stay text" {
   // Numbers from 0, with leading zeros, past z, counting down, or in a
   // face unlike the text after them; a marker scaled unlike its text
   // stays with it. Upper-case Roman numerals and a single letter that
@@ -1073,7 +1073,7 @@ test "labels that PowerPoint numbers differently stay text" {
 }
 
 ///|
-test "a term starts its description's first line" {
+async test "a term starts its description's first line" {
   inspect(
     boxes(
       (
@@ -1098,7 +1098,7 @@ test "a term starts its description's first line" {
 }
 
 ///|
-test "table cells, headers and footers get boxes of their own" {
+async test "table cells, headers and footers get boxes of their own" {
   inspect(
     boxes(
       (
@@ -1138,7 +1138,7 @@ test "table cells, headers and footers get boxes of their own" {
 }
 
 ///|
-test "a page of another size is scaled and centred on the slide" {
+async test "a page of another size is scaled and centred on the slide" {
   inspect(
     boxes(
       (
@@ -1164,7 +1164,7 @@ test "a page of another size is scaled and centred on the slide" {
 }
 
 ///|
-test "gradient and stroked text degrade with a warning" {
+async test "gradient and stroked text degrade with a warning" {
   inspect(
     boxes(
       (
@@ -1186,7 +1186,7 @@ test "gradient and stroked text degrade with a warning" {
 }
 
 ///|
-test "a line ending in punctuation stays centred" {
+async test "a line ending in punctuation stays centred" {
   inspect(
     boxes(
       (
@@ -1204,7 +1204,7 @@ test "a line ending in punctuation stays centred" {
 }
 
 ///|
-test "page margins need not be round numbers and margins are never negative" {
+async test "page margins need not be round numbers and margins are never negative" {
   inspect(
     boxes(
       (
@@ -1226,7 +1226,7 @@ test "page margins need not be round numbers and margins are never negative" {
 }
 
 ///|
-test "text in grid cells keeps to its cell" {
+async test "text in grid cells keeps to its cell" {
   inspect(
     boxes(
       (
@@ -1247,7 +1247,7 @@ test "text in grid cells keeps to its cell" {
 }
 
 ///|
-test "a cell inlined into its row keeps to its lines, not the row's width" {
+async test "a cell inlined into its row keeps to its lines, not the row's width" {
   // Layout inlines the first cell of a row into the row's frame, which is
   // as wide as the grid; the cell beside it has a frame of its own.
   inspect(
@@ -1283,7 +1283,7 @@ test "a cell inlined into its row keeps to its lines, not the row's width" {
 }
 
 ///|
-test "stacked pieces of an equation read in a line" {
+async test "stacked pieces of an equation read in a line" {
   // A fraction (pieces above and below its bar) reads num/den, limits
   // become a subscript and a superscript, and a line of an equation alone
   // sits on its baseline, not on its numerator's. Scripts and a radical's
@@ -1323,7 +1323,7 @@ test "stacked pieces of an equation read in a line" {
 }
 
 ///|
-test "an inline box's inset is no space, and a gap's space is plain and as wide as Typst's" {
+async test "an inline box's inset is no space, and a gap's space is plain and as wide as Typst's" {
   inspect(
     boxes(
       (
@@ -1350,7 +1350,7 @@ test "an inline box's inset is no space, and a gap's space is plain and as wide 
 }
 
 ///|
-test "a gap that starts a line is a no-break space as wide as it, a right-to-left word none" {
+async test "a gap that starts a line is a no-break space as wide as it, a right-to-left word none" {
   inspect(
     boxes(
       (
@@ -1383,7 +1383,7 @@ test "a gap that starts a line is a no-break space as wide as it, a right-to-lef
 }
 
 ///|
-test "inline equations and quotes continue the text around them" {
+async test "inline equations and quotes continue the text around them" {
   inspect(
     boxes(
       (
@@ -1403,7 +1403,7 @@ test "inline equations and quotes continue the text around them" {
 }
 
 ///|
-test "runs against the paragraph's direction keep their reading order" {
+async test "runs against the paragraph's direction keep their reading order" {
   inspect(
     boxes(
       (
@@ -1430,7 +1430,7 @@ test "runs against the paragraph's direction keep their reading order" {
 }
 
 ///|
-test "parts of a line set apart get boxes of their own" {
+async test "parts of a line set apart get boxes of their own" {
   inspect(
     boxes(
       (
@@ -1454,7 +1454,7 @@ test "parts of a line set apart get boxes of their own" {
 }
 
 ///|
-test "text in a block or cell keeps inside its inset" {
+async test "text in a block or cell keeps inside its inset" {
   // A frame includes its inset; the lines show where the column is inside.
   inspect(
     boxes(
@@ -1484,7 +1484,7 @@ test "text in a block or cell keeps inside its inset" {
 }
 
 ///|
-test "CJK text keeps to its block, breaking between ideographs" {
+async test "CJK text keeps to its block, breaking between ideographs" {
   // No space shows these breaks (the bundled fonts have no CJK glyphs, so
   // layout uses their fallback advances); the block's width keeps them.
   inspect(
@@ -1506,7 +1506,7 @@ test "CJK text keeps to its block, breaking between ideographs" {
 }
 
 ///|
-test "loose text far apart is not one paragraph" {
+async test "loose text far apart is not one paragraph" {
   // One paragraph would need a line spacing as tall as the gap, which puts
   // its box's top far above the slide.
   inspect(
@@ -1529,7 +1529,7 @@ test "loose text far apart is not one paragraph" {
 }
 
 ///|
-test "content placed in an inline box off its line is apart from its paragraph" {
+async test "content placed in an inline box off its line is apart from its paragraph" {
   // A diagram's labels on a canvas in a line of text: each is where it is
   // placed, a box of its own, not a line of the paragraph or of the label
   // beside it; the paragraph goes on after the canvas. Placed text on the
@@ -1831,7 +1831,7 @@ test "content placed in an inline box off its line is apart from its paragraph" 
 }
 
 ///|
-test "a word wider than its block widens the box, which keeps its lines" {
+async test "a word wider than its block widens the box, which keeps its lines" {
   inspect(
     boxes(
       (
@@ -1857,7 +1857,7 @@ test "a word wider than its block widens the box, which keeps its lines" {
 }
 
 ///|
-test "raised and lowered text stays on its line" {
+async test "raised and lowered text stays on its line" {
   // On the line's baseline, with a warning: DrawingML's baseline offset
   // makes text a superscript or a subscript, smaller (`shifted`).
   inspect(
@@ -1878,7 +1878,7 @@ test "raised and lowered text stays on its line" {
 }
 
 ///|
-test "a hyphen repeated at the start of a line is dropped" {
+async test "a hyphen repeated at the start of a line is dropped" {
   inspect(
     boxes(
       (
@@ -1897,7 +1897,7 @@ test "a hyphen repeated at the start of a line is dropped" {
 }
 
 ///|
-test "a justified paragraph with a forced break stays justified" {
+async test "a justified paragraph with a forced break stays justified" {
   inspect(
     boxes(
       (
@@ -1919,7 +1919,7 @@ test "a justified paragraph with a forced break stays justified" {
 }
 
 ///|
-test "empty lines between forced breaks are kept" {
+async test "empty lines between forced breaks are kept" {
   inspect(
     boxes(
       (
@@ -1942,7 +1942,7 @@ test "empty lines between forced breaks are kept" {
 }
 
 ///|
-test "turned text in a line is a box of its own, and the line keeps its place" {
+async test "turned text in a line is a box of its own, and the line keeps its place" {
   inspect(
     boxes(
       (
@@ -1970,7 +1970,7 @@ test "turned text in a line is a box of its own, and the line keeps its place" {
 }
 
 ///|
-test "scripts take the size of the text next to them" {
+async test "scripts take the size of the text next to them" {
   inspect(
     boxes(
       (
@@ -1991,7 +1991,7 @@ test "scripts take the size of the text next to them" {
 }
 
 ///|
-test "formatting across paragraphs" {
+async test "formatting across paragraphs" {
   inspect(
     boxes(
       (
@@ -2023,7 +2023,7 @@ test "formatting across paragraphs" {
 }
 
 ///|
-test "a heading's number keeps its space; an outline's dots are not spaced" {
+async test "a heading's number keeps its space; an outline's dots are not spaced" {
   inspect(
     boxes(
       (
@@ -2058,7 +2058,7 @@ test "a heading's number keeps its space; an outline's dots are not spaced" {
 }
 
 ///|
-test "a centred heading spans its column and wraps" {
+async test "a centred heading spans its column and wraps" {
   inspect(
     boxes(
       (
@@ -2081,7 +2081,7 @@ test "a centred heading spans its column and wraps" {
 }
 
 ///|
-test "a title slide whose lines are all centred" {
+async test "a title slide whose lines are all centred" {
   inspect(
     boxes(
       (
@@ -2104,7 +2104,7 @@ test "a title slide whose lines are all centred" {
 }
 
 ///|
-test "a wide leading is not taken for empty lines" {
+async test "a wide leading is not taken for empty lines" {
   inspect(
     boxes(
       (
@@ -2123,7 +2123,7 @@ test "a wide leading is not taken for empty lines" {
 }
 
 ///|
-test "an inline equation that layout breaks stays in order" {
+async test "an inline equation that layout breaks stays in order" {
   inspect(
     boxes(
       (
@@ -2144,7 +2144,7 @@ test "an inline equation that layout breaks stays in order" {
 }
 
 ///|
-test "paragraphs laid out far apart get their own boxes" {
+async test "paragraphs laid out far apart get their own boxes" {
   inspect(
     boxes(
       (
@@ -2167,7 +2167,7 @@ test "paragraphs laid out far apart get their own boxes" {
 }
 
 ///|
-test "a right-to-left paragraph that starts with code" {
+async test "a right-to-left paragraph that starts with code" {
   inspect(
     boxes(
       (
@@ -2187,7 +2187,7 @@ test "a right-to-left paragraph that starts with code" {
 }
 
 ///|
-test "a justified paragraph with a hanging indent" {
+async test "a justified paragraph with a hanging indent" {
   inspect(
     boxes(
       (
@@ -2206,7 +2206,7 @@ test "a justified paragraph with a hanging indent" {
 }
 
 ///|
-test "margins of different widths keep the line breaks" {
+async test "margins of different widths keep the line breaks" {
   // Both paragraphs have the same first line: it shows one edge, not two.
   // With the right margin unknown, the box reaches the widest line.
   inspect(
@@ -2248,7 +2248,7 @@ test "margins of different widths keep the line breaks" {
 }
 
 ///|
-test "hyphenated left-aligned text wraps at its soft hyphens" {
+async test "hyphenated left-aligned text wraps at its soft hyphens" {
   inspect(
     boxes(
       (
@@ -2267,7 +2267,7 @@ test "hyphenated left-aligned text wraps at its soft hyphens" {
 }
 
 ///|
-test "a link inside a link is the inner one's, and the rest the outer one's" {
+async test "a link inside a link is the inner one's, and the rest the outer one's" {
   inspect(
     boxes(
       (
@@ -2302,7 +2302,7 @@ test "a link inside a link is the inner one's, and the rest the outer one's" {
 }
 
 ///|
-test "a box whose text is all one link is clicked as a whole, and links to its own slide are dropped" {
+async test "a box whose text is all one link is clicked as a whole, and links to its own slide are dropped" {
   inspect(
     boxes(
       (
@@ -2348,7 +2348,7 @@ test "a URL's spaces and other letters a URI cannot hold are encoded" {
 }
 
 ///|
-test "links are on their runs, and point to URLs or slides" {
+async test "links are on their runs, and point to URLs or slides" {
   inspect(
     boxes(
       (
@@ -2383,7 +2383,7 @@ test "links are on their runs, and point to URLs or slides" {
 }
 
 ///|
-test "a display equation's number stays text beside it" {
+async test "a display equation's number stays text beside it" {
   inspect(
     boxes(
       (
@@ -2412,7 +2412,7 @@ test "a display equation's number stays text beside it" {
 }
 
 ///|
-test "a display equation rebuilt at one call site keeps its number apart" {
+async test "a display equation rebuilt at one call site keeps its number apart" {
   // A package that rebuilds the equation and its content (touying) gives
   // the content the equation's span, which layout gives the number too:
   // the formula tells the number's text, drawn last, from the content's.
@@ -2440,7 +2440,7 @@ test "a display equation rebuilt at one call site keeps its number apart" {
 }
 
 ///|
-test "an inline fraction has its text's size; tall delimiters keep a display equation centred" {
+async test "an inline fraction has its text's size; tall delimiters keep a display equation centred" {
   inspect(
     boxes(
       (
@@ -2463,7 +2463,7 @@ test "an inline fraction has its text's size; tall delimiters keep a display equ
 }
 
 ///|
-test "a code block is monospace text in its block, a paragraph per line" {
+async test "a code block is monospace text in its block, a paragraph per line" {
   let markup =
     #|#set page(width: 300pt, height: 200pt, margin: 10pt)
     #|#show raw.where(block: true): block.with(fill: luma(240), inset: 8pt, radius: 4pt, width: 100%)
@@ -2516,7 +2516,7 @@ test "a code block is monospace text in its block, a paragraph per line" {
 }
 
 ///|
-test "a line of code that Typst wrapped wraps in PowerPoint too" {
+async test "a line of code that Typst wrapped wraps in PowerPoint too" {
   inspect(
     shapes(
       (
@@ -2536,7 +2536,7 @@ test "a line of code that Typst wrapped wraps in PowerPoint too" {
 }
 
 ///|
-test "a rebuilt equation's number of several pieces stays apart" {
+async test "a rebuilt equation's number of several pieces stays apart" {
   // A numbering function's pieces are texts of their own, after the
   // content's.
   inspect(
@@ -2563,7 +2563,7 @@ test "a rebuilt equation's number of several pieces stays apart" {
 }
 
 ///|
-test "the number of an equation of several lines has a box of its own" {
+async test "the number of an equation of several lines has a box of its own" {
   // Layout centres the number beside the lines, in the equation's frame:
   // it is not a line of the equation's paragraph, nor of the next one.
   inspect(
@@ -2592,7 +2592,7 @@ test "the number of an equation of several lines has a box of its own" {
 }
 
 ///|
-test "a rebuilt equation's number of several runs stays apart" {
+async test "a rebuilt equation's number of several runs stays apart" {
   // Latin and Greek are shaped apart, and so are scripts a font lacks: each
   // run has the equation's span.
   inspect(
@@ -2622,7 +2622,7 @@ test "a rebuilt equation's number of several runs stays apart" {
 }
 
 ///|
-test "numbers on the left, right to left, or as equations stay apart" {
+async test "numbers on the left, right to left, or as equations stay apart" {
   // Layout adds the number after the content wherever it puts it; right
   // to left, the bidi algorithm splits "(1)" into three runs.
   inspect(
@@ -2666,7 +2666,7 @@ test "numbers on the left, right to left, or as equations stay apart" {
 }
 
 ///|
-test "the number of an equation that stays text has a box of its own" {
+async test "the number of an equation that stays text has a box of its own" {
   // PowerPoint's equations cannot hold a box: the spans tell the number.
   // A numbering is not taken for delimiters a set rule left out.
   inspect(
@@ -2705,7 +2705,7 @@ test "the number of an equation that stays text has a box of its own" {
 }
 
 ///|
-test "what a show rule or context makes in an equation is not its number" {
+async test "what a show rule or context makes in an equation is not its number" {
   // Their glyphs have spans of their own, as a numbering function's do;
   // the number is apart, a line of its own. A rebuilt equation's number in
   // runs of several colours keeps them all, not taken for delimiters.
@@ -2760,7 +2760,7 @@ test "what a show rule or context makes in an equation is not its number" {
 }
 
 ///|
-test "an equation's number is what layout marks as its number" {
+async test "an equation's number is what layout marks as its number" {
   // A numbering that shows nothing leaves all to the equation; one in
   // several runs, raised, spaced or with an equation, is all number, from
   // a helper too; what a show rule leaves of the formula stays its; a
@@ -2846,7 +2846,7 @@ test "an equation's number is what layout marks as its number" {
 }
 
 ///|
-test "an equation's number needs no span of its own" {
+async test "an equation's number needs no span of its own" {
   // Text a numbering function makes from a string, content it shares with
   // the equation, a function with arguments, a rule drawn in it, and a
   // rebuilt equation's number made by a function.
@@ -2913,7 +2913,7 @@ test "an equation's number needs no span of its own" {
 }
 
 ///|
-test "a breakable equation has a number in each region" {
+async test "a breakable equation has a number in each region" {
   // Layout numbers each region the equation is in; each is a number.
   inspect(
     boxes(
@@ -2944,7 +2944,7 @@ test "a breakable equation has a number in each region" {
 }
 
 ///|
-test "hidden pieces of a one-line equation are on its line" {
+async test "hidden pieces of a one-line equation are on its line" {
   // A hidden numerator or limit is far from the baseline; the text after
   // the equation stays on the line, at its place.
   inspect(
@@ -2968,7 +2968,7 @@ test "hidden pieces of a one-line equation are on its line" {
 }
 
 ///|
-test "spacing at an equation's ends is the equation's" {
+async test "spacing at an equation's ends is the equation's" {
   // Shown or hidden, spacing at the end of an equation is in PowerPoint's
   // equation, and no space beside it stands for it again; nor beside a
   // picture, after a hidden piece.
@@ -3025,7 +3025,7 @@ test "spacing at an equation's ends is the equation's" {
 }
 
 ///|
-test "each region's part of a broken equation is an equation of its own" {
+async test "each region's part of a broken equation is an equation of its own" {
   // A tag that spans a line break spans the regions too: it goes on in the
   // next part, and the number takes nothing from it. A line that holds
   // what the reader cannot read tells nothing of its row (`context` may
@@ -3160,7 +3160,7 @@ test "each region's part of a broken equation is an equation of its own" {
 }
 
 ///|
-test "a hidden piece of an equation of several rows is on the row it spans" {
+async test "a hidden piece of an equation of several rows is on the row it spans" {
   inspect(
     boxes(
       (
@@ -3178,7 +3178,7 @@ test "a hidden piece of an equation of several rows is on the row it spans" {
 }
 
 ///|
-test "the number of an equation that shows nothing has a box of its own" {
+async test "the number of an equation that shows nothing has a box of its own" {
   // A subslide before the equation's (touying's `#pause`) hides all of it.
   inspect(
     boxes(
@@ -3198,7 +3198,7 @@ test "the number of an equation that shows nothing has a box of its own" {
 }
 
 ///|
-test "the number of an equation in a heading has a box of its own" {
+async test "the number of an equation in a heading has a box of its own" {
   // The heading goes on after it.
   inspect(
     boxes(
@@ -3226,7 +3226,7 @@ test "the number of an equation in a heading has a box of its own" {
 }
 
 ///|
-test "the number of an equation in a grid cell hugs it" {
+async test "the number of an equation in a grid cell hugs it" {
   inspect(
     boxes(
       (
@@ -3251,7 +3251,7 @@ test "the number of an equation in a grid cell hugs it" {
 }
 
 ///|
-test "hidden pieces of an equation take their room" {
+async test "hidden pieces of an equation take their room" {
   // A display equation is centred with what it hides, and an inline one
   // is as wide: no space stands for what it hides. A row that is all
   // hidden widens none of the others.
@@ -3283,7 +3283,7 @@ test "hidden pieces of an equation take their room" {
 }
 
 ///|
-test "a part's rows are layout's, by where their text comes from" {
+async test "a part's rows are layout's, by where their text comes from" {
   // A fence around a line break is rows of its own in layout, and what
   // layout ignores at the end makes no row: the reader's lines may be as
   // many and still other rows, and a region would show another's
@@ -3419,7 +3419,7 @@ test "a part's rows are layout's, by where their text comes from" {
 }
 
 ///|
-test "what an equation cannot show is told, wherever it is" {
+async test "what an equation cannot show is told, wherever it is" {
   // An element that is no piece of the formula is in its row after a line
   // break at the end. A hidden piece of a number is in it. Spacing at the
   // start of an equation alone in its paragraph is the equation's, even
@@ -3459,7 +3459,7 @@ test "what an equation cannot show is told, wherever it is" {
 }
 
 ///|
-test "a part that draws only what PowerPoint cannot hold is told" {
+async test "a part that draws only what PowerPoint cannot hold is told" {
   // An equation in a row is what the row draws. Rows of an equation that
   // is text break where layout's do, whatever their text, in a heading too.
   inspect(
@@ -3519,7 +3519,7 @@ test "a part that draws only what PowerPoint cannot hold is told" {
 }
 
 ///|
-test "what draws nothing tells nothing" {
+async test "what draws nothing tells nothing" {
   // Hidden equations (touying's later subslides) are no equations, and
   // the equation whose parts draw it tells nothing of its own.
   inspect(
@@ -3554,7 +3554,7 @@ test "what draws nothing tells nothing" {
 }
 
 ///|
-test "an equation drawn as what it does not read is told" {
+async test "an equation drawn as what it does not read is told" {
   // A show rule draws a box for the equation's text: its formula is not
   // what layout drew.
   inspect(
@@ -3574,7 +3574,7 @@ test "an equation drawn as what it does not read is told" {
 }
 
 ///|
-test "an inline equation's spacing is its own on any line, in any direction" {
+async test "an inline equation's spacing is its own on any line, in any direction" {
   // Layout isolates an equation left to right: the spacing after an
   // operator is to its right in right-to-left text too. A piece alone on
   // its line is on it, though its baseline is no glyph's.
@@ -3632,7 +3632,7 @@ test "an inline equation's spacing is its own on any line, in any direction" {
 }
 
 ///|
-test "what a wrapped piece cannot show is in its row" {
+async test "what a wrapped piece cannot show is in its row" {
   // The box after the line break in `limits` is no piece of the formula:
   // it is in the first row, where layout draws it, not the next.
   inspect(
@@ -3660,7 +3660,7 @@ test "what a wrapped piece cannot show is in its row" {
 }
 
 ///|
-test "marks that Typst gives items of their own are written once" {
+async test "marks that Typst gives items of their own are written once" {
   // Shaping raises a combining circumflex, Arabic and Hebrew points into
   // items of their own, each with the text of its cluster: layout marks
   // the text that is an item's own (`Mark::OwnText`), and the cluster's
@@ -3755,7 +3755,7 @@ test "marks that Typst gives items of their own are written once" {
 
 ///|
 /// The items of the first page's units, as the collector gathers them.
-fn gathered(markup : String) -> Array[Array[Item]] raise {
+async fn gathered(markup : String) -> Array[Array[Item]] {
   let (document, _) = planned(markup)
   let pages = walk(document)
   let page = pages[0]
@@ -3815,7 +3815,7 @@ fn gathered(markup : String) -> Array[Array[Item]] raise {
 }
 
 ///|
-test "an item that keeps only its room sits on its text's baseline" {
+async test "an item that keeps only its room sits on its text's baseline" {
   // Shaping set the raised accent apart (`Mark::OwnText`): its item is on
   // the baseline of its letter, where PowerPoint sets the text, and its
   // ink is where Typst drew it.
@@ -3844,7 +3844,7 @@ test "an item that keeps only its room sits on its text's baseline" {
 }
 
 ///|
-test "an accent with no text of its own keeps its ink in an equation" {
+async test "an accent with no text of its own keeps its ink in an equation" {
   // Its item keeps no text (`Mark::OwnText`), but the equation's box holds
   // it.
   let box_of = (body : String) => {
@@ -3869,7 +3869,7 @@ test "an accent with no text of its own keeps its ink in an equation" {
 }
 
 ///|
-test "text with raised accents of their own stays together" {
+async test "text with raised accents of their own stays together" {
   // A raised accent's item (`Mark::OwnText`) is on its letter's baseline:
   // it does not leave a callout, split an item after a box or set the
   // baseline of a subscripted equation; with negative tracking, its ink
@@ -3909,7 +3909,7 @@ test "text with raised accents of their own stays together" {
 }
 
 ///|
-test "pointed text keeps its order, its superscripts and its letters' font" {
+async test "pointed text keeps its order, its superscripts and its letters' font" {
   // A point whose cluster is another item's leaves its parenthesis right to
   // left; a superscript's accent sits on the script's baseline, not the
   // line's; a tofu for a mark no font has takes no letter from its font.
@@ -3943,7 +3943,7 @@ test "pointed text keeps its order, its superscripts and its letters' font" {
 }
 
 ///|
-test "an outline's dots keep Typst's pitch, and its entries their indent" {
+async test "an outline's dots keep Typst's pitch, and its entries their indent" {
   // The dots fill each entry's line, which reaches the column's end at any
   // indent: the entries stay left-aligned, set in. The dots are spread to
   // fill the line, which the letter spacing of all but the last keeps. A
@@ -3998,7 +3998,7 @@ test "an outline's dots keep Typst's pitch, and its entries their indent" {
 }
 
 ///|
-test "only a repeat's copies take its room, after each copy" {
+async test "only a repeat's copies take its room, after each copy" {
   // A body of two characters takes the room after its last; a wide gap
   // keeps the copies in one line; the room up to the copies is a space,
   // their box's inset included; right to left, the copy read last is the
@@ -4089,7 +4089,7 @@ test "only a repeat's copies take its room, after each copy" {
 }
 
 ///|
-test "a repeat's copies keep their pitch whatever they hold" {
+async test "a repeat's copies keep their pitch whatever they hold" {
   // Tracking is in the measured room, not added to it; a wrapped entry
   // breaks where Typst does, and its box does not wrap; spaces next to
   // the copies do not break, and that before them takes the box's inset;
@@ -4246,7 +4246,7 @@ test "a repeat's copies keep their pitch whatever they hold" {
 }
 
 ///|
-test "a short leader in a card stays where it is" {
+async test "a short leader in a card stays where it is" {
   // A fixed-width `repeat` that stops short of the column's end does not
   // make the line as wide as the card, nor is a box that starts with a
   // `repeat` page furniture; copies that are equations make the line
@@ -4337,7 +4337,7 @@ test "a short leader in a card stays where it is" {
 }
 
 ///|
-test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
+async test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
   // An indented entry's box does not wrap; a short tracked copy keeps its
   // tracking inside; a gap inside a copy is kept however narrow; right to
   // left, a space that faces the copies takes their inset once; a shape
@@ -4815,7 +4815,7 @@ test "leaders keep their pitch: short tracked copies, narrow gaps, shapes" {
 }
 
 ///|
-test "a break PowerPoint is given keeps its hyphens" {
+async test "a break PowerPoint is given keeps its hyphens" {
   // An entry with a leader breaks where Typst does: a repeated hyphen
   // stays, and a soft hyphen at the break shows.
   inspect(
@@ -4856,7 +4856,7 @@ test "a break PowerPoint is given keeps its hyphens" {
 }
 
 ///|
-test "a leader's room goes where nothing else takes it" {
+async test "a leader's room goes where nothing else takes it" {
   // A divider of its own keeps its distance from the text around it; a
   // copy's last grapheme takes the room whole; the room before a copy that
   // starts with a space goes on that space, not on the letter before it
@@ -5034,7 +5034,7 @@ test "a leader's room goes where nothing else takes it" {
 }
 
 ///|
-test "a leader beside an image, in a card or with an equation that breaks" {
+async test "a leader beside an image, in a card or with an equation that breaks" {
   // The room before a copy that starts with a space is the image's when
   // an image is before it; a card's single leader line stays at its inset,
   // not centred; an entry whose equation breaks wraps where PowerPoint
@@ -5164,7 +5164,7 @@ test "a leader beside an image, in a card or with an equation that breaks" {
 }
 
 ///|
-test "a leader of pointed letters keeps its pitch" {
+async test "a leader of pointed letters keeps its pitch" {
   // A raised mark is an item of its own with no text: the room after each
   // copy goes on the copy's letter, from where it ends, in either
   // direction.
@@ -5200,7 +5200,7 @@ test "a leader of pointed letters keeps its pitch" {
 }
 
 ///|
-test "a piece set apart keeps the reach of its fraction" {
+async test "a piece set apart keeps the reach of its fraction" {
   let first_box = (markup : String) => {
     let dump = boxes(
       "#set page(width: 200pt, height: 100pt, margin: 10pt)\n" + markup,
@@ -5223,7 +5223,7 @@ test "a piece set apart keeps the reach of its fraction" {
 }
 
 ///|
-test "a display fraction set apart from its number keeps its height" {
+async test "a display fraction set apart from its number keeps its height" {
   let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
   let numbered = boxes(page + "#set math.equation(numbering: \"(1)\")\n$ a/b $")
   inspect(
@@ -5251,7 +5251,7 @@ test "a display fraction set apart from its number keeps its height" {
 }
 
 ///|
-test "a line holding only an inline fraction is as high as its text" {
+async test "a line holding only an inline fraction is as high as its text" {
   // The fraction's parts are smaller; PowerPoint sets the equation at the
   // size of the text, and the line with it.
   inspect(
@@ -5268,7 +5268,7 @@ test "a line holding only an inline fraction is as high as its text" {
 }
 
 ///|
-test "an inline fraction set apart from its text keeps its size and baseline" {
+async test "an inline fraction set apart from its text keeps its size and baseline" {
   // Its parts are smaller than its text, which is in the other piece; its
   // line's baseline is the text's, not its bar's.
   inspect(
@@ -5288,7 +5288,7 @@ test "an inline fraction set apart from its text keeps its size and baseline" {
 }
 
 ///|
-test "an inline equation with no text beside it has its text's size" {
+async test "an inline equation with no text beside it has its text's size" {
   // A fraction's parts are a level smaller than its text: Typst drew them
   // at the font's script scale, and the equation is written, and its
   // lines spaced, at the size of its text.
@@ -5328,7 +5328,7 @@ test "an inline equation with no text beside it has its text's size" {
 }
 
 ///|
-test "a radical alone is on its letter's baseline, not its sign's" {
+async test "a radical alone is on its letter's baseline, not its sign's" {
   // Typst raises the sign; the line's pitch is its text's.
   let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
   inspect(
@@ -5345,7 +5345,7 @@ test "a radical alone is on its letter's baseline, not its sign's" {
 }
 
 ///|
-test "a raised piece set apart keeps its own baseline" {
+async test "a raised piece set apart keeps its own baseline" {
   inspect(
     boxes(
       "#set page(width: 200pt, height: 100pt, margin: 10pt)\nLeft #h(1fr) #text(baseline: -0.5em)[Right]",
@@ -5363,7 +5363,7 @@ test "a raised piece set apart keeps its own baseline" {
 }
 
 ///|
-test "a skewed fraction's slash and spacing are at its text's size" {
+async test "a skewed fraction's slash and spacing are at its text's size" {
   // The slash is drawn at the size of the text around the fraction;
   // spacing draws no glyph.
   let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
@@ -5383,7 +5383,7 @@ test "a skewed fraction's slash and spacing are at its text's size" {
 }
 
 ///|
-test "lines far apart split around an inline fraction at its text's size" {
+async test "lines far apart split around an inline fraction at its text's size" {
   // The fraction alone has its text's size: the gap is measured against
   // its single spacing, not its parts'.
   inspect(
@@ -5406,7 +5406,7 @@ test "lines far apart split around an inline fraction at its text's size" {
 }
 
 ///|
-test "an equation turned by a show rule is placed by its piece" {
+async test "an equation turned by a show rule is placed by its piece" {
   // The piece layout marks is turned with its glyphs; its tags are
   // outside the turned group.
   inspect(
@@ -5426,7 +5426,7 @@ test "an equation turned by a show rule is placed by its piece" {
 }
 
 ///|
-test "a display style from outside keeps an inline fraction's size" {
+async test "a display style from outside keeps an inline fraction's size" {
   // Its parts are at its text's size; its bar says so.
   inspect(
     boxes(
@@ -5442,7 +5442,7 @@ test "a display style from outside keeps an inline fraction's size" {
 }
 
 ///|
-test "a fraction's bar with a text stroke still gives its size" {
+async test "a fraction's bar with a text stroke still gives its size" {
   // With a text stroke, Typst draws the bar as a rectangle.
   inspect(
     boxes(
@@ -5459,7 +5459,7 @@ test "a fraction's bar with a text stroke still gives its size" {
 }
 
 ///|
-test "a fraction's bar is read in the equation's math font" {
+async test "a fraction's bar is read in the equation's math font" {
   // The numerator is in a font with no MATH table, whose rule is thicker.
   inspect(
     boxes(
@@ -5475,7 +5475,7 @@ test "a fraction's bar is read in the equation's math font" {
 }
 
 ///|
-test "a turned fraction is one line, an overline as wide too" {
+async test "a turned fraction is one line, an overline as wide too" {
   // A fraction's parts are one line, a narrow numerator over a wide
   // denominator too: the piece layout marks, turned with its glyphs. An
   // overline over the whole denominator, or an underline under the whole
@@ -5484,10 +5484,11 @@ test "a turned fraction is one line, an overline as wide too" {
   let rule = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#show math.equation.where(block: false): it => box(rotate(90deg, reflow: true, it))\n"
   inspect(
     [
-      "$1/(x + y)$", "$1/overline(x + y)$", "$(x + y)/1$", "$underline(x + y)/1$",
-    ]
-    .map(eq => boxes(rule + eq))
-    .join(""),
+      for
+        eq in [
+          "$1/(x + y)$", "$1/overline(x + y)$", "$(x + y)/1$", "$underline(x + y)/1$",
+        ] => boxes(rule + eq)
+    ].join(""),
     content=(
       #|box 5.26,9.73 17.71x18.24 rot 90 nowrap
       #|  par left spacing 14.66 as 111.08%
@@ -5507,7 +5508,7 @@ test "a turned fraction is one line, an overline as wide too" {
 }
 
 ///|
-test "lines split far apart and set apart keep a fraction's bar" {
+async test "lines split far apart and set apart keep a fraction's bar" {
   // The pieces are split as Typst drew them, before a fraction's parts are
   // read side by side.
   inspect(
@@ -5530,7 +5531,7 @@ test "lines split far apart and set apart keep a fraction's bar" {
 }
 
 ///|
-test "a part with a text size of its own keeps the equation's size" {
+async test "a part with a text size of its own keeps the equation's size" {
   // The bar and the denominator say 20pt; the numerator's own 30pt is
   // left out, with a warning.
   inspect(
@@ -5548,7 +5549,7 @@ test "a part with a text size of its own keeps the equation's size" {
 }
 
 ///|
-test "text beside a tall inline equation is on its line" {
+async test "text beside a tall inline equation is on its line" {
   // The equation's first glyph is far above its baseline; the piece
   // layout marks is on it.
   let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
@@ -5569,7 +5570,7 @@ test "text beside a tall inline equation is on its line" {
 }
 
 ///|
-test "a fraction's parts are one piece of its row, however they are drawn" {
+async test "a fraction's parts are one piece of its row, however they are drawn" {
   // Typst breaks an equation only between the pieces of its row: a
   // denominator whose first glyph is far below the bar is on the line, an
   // underline's neighbour line is not.
@@ -5596,7 +5597,7 @@ test "a fraction's parts are one piece of its row, however they are drawn" {
 }
 
 ///|
-test "an inline equation in a group of its own keeps its pieces" {
+async test "an inline equation in a group of its own keeps its pieces" {
   // Layout wraps a line of more than five items in a group of its own,
   // which does not transform it: the pieces it marks stay one line.
   inspect(
@@ -5613,7 +5614,7 @@ test "an inline equation in a group of its own keeps its pieces" {
 }
 
 ///|
-test "a display equation with a part's own text size keeps its size" {
+async test "a display equation with a part's own text size keeps its size" {
   let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n#set text(size: 20pt)\n"
   inspect(
     boxes(page + "$ #text(size: 30pt)[1]/2 $") +
@@ -5633,7 +5634,7 @@ test "a display equation with a part's own text size keeps its size" {
 }
 
 ///|
-test "an equation's lines are found from its structure" {
+async test "an equation's lines are found from its structure" {
   // A forced break before a fraction whose numerator is near the line
   // above; reused content (one source drawn in two rows); a fenced row
   // that Typst breaks inside; a wrapped tall equation after text.
@@ -5680,7 +5681,7 @@ test "an equation's lines are found from its structure" {
 }
 
 ///|
-test "a separator's own style is read with it" {
+async test "a separator's own style is read with it" {
   let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
   inspect(
     boxes(page + "$lr((a mid(script(|)) b))$") +
@@ -5706,7 +5707,7 @@ test "a separator's own style is read with it" {
 }
 
 ///|
-test "a display equation's rows are its lines" {
+async test "a display equation's rows are its lines" {
   // Its rows overlap from left to right, and have baselines of their own;
   // rows that align are one equation array, one line.
   let page = "#set page(width: 200pt, height: 100pt, margin: 10pt)\n"
@@ -5725,7 +5726,7 @@ test "a display equation's rows are its lines" {
 }
 
 ///|
-test "reused content is told apart by where it is drawn" {
+async test "reused content is told apart by where it is drawn" {
   // A fraction drawn on two lines, in one equation or two; a function's
   // fractions, whose element has one source; content reused in an
   // equation's rows (above).
@@ -5760,7 +5761,7 @@ test "reused content is told apart by where it is drawn" {
 }
 
 ///|
-test "an equation breaks where Typst may break it" {
+async test "an equation breaks where Typst may break it" {
   // An inline equation of several rows is one frame; a horizontal
   // fraction breaks after its slash; a fence's delimiters and a large
   // operator are off the baseline, which the pieces after them give.
@@ -5803,7 +5804,7 @@ test "an equation breaks where Typst may break it" {
 }
 
 ///|
-test "a part's own text size does not size the equation" {
+async test "a part's own text size does not size the equation" {
   // Three parts at 30pt in a 20pt equation: the bar and the denominator
   // say 20pt.
   inspect(
@@ -5821,7 +5822,7 @@ test "a part's own text size does not size the equation" {
 }
 
 ///|
-test "reused content of different lengths says nothing of its place" {
+async test "reused content of different lengths says nothing of its place" {
   // One source drawn as one glyph in a row and five (or an assembled
   // radical) in the next: where it is drawn tells its row.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
@@ -5841,7 +5842,7 @@ test "reused content of different lengths says nothing of its place" {
 }
 
 ///|
-test "a fraction's bar is the one that holds its parts" {
+async test "a fraction's bar is the one that holds its parts" {
   // A function's fractions have one source: the bar of the one nested in
   // a numerator is not the other's, when the parts are read as text
   // (`linear_stacks`).
@@ -5864,7 +5865,7 @@ test "a fraction's bar is the one that holds its parts" {
 }
 
 ///|
-test "an equation's structure is read with its styles" {
+async test "an equation's structure is read with its styles" {
   // A fraction set horizontal by a style around it breaks after its
   // slash; an `lr` is read as the formula reads it.
   let narrow = "#set page(width: 80pt, height: 200pt, margin: 10pt)\n"
@@ -5893,7 +5894,7 @@ test "an equation's structure is read with its styles" {
 }
 
 ///|
-test "a text size on all of an equation is its size" {
+async test "a text size on all of an equation is its size" {
   // No part has a size of its own: no warning, and an outside display
   // style is still read.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#set text(size: 20pt)\n"
@@ -5916,7 +5917,7 @@ test "a text size on all of an equation is its size" {
 }
 
 ///|
-test "an equation in a raised box keeps the text's line" {
+async test "an equation in a raised box keeps the text's line" {
   inspect(
     boxes(
       "#set page(width: 200pt, height: 200pt, margin: 10pt)\nA #box(baseline: -0.95em)[$a/b$] B",
@@ -5934,7 +5935,7 @@ test "an equation in a raised box keeps the text's line" {
 }
 
 ///|
-test "an equation's next piece up to a break is what keeps it off a line" {
+async test "an equation's next piece up to a break is what keeps it off a line" {
   // A unary minus, and operators inside a fraction, are not breaks.
   let narrow = "#set page(width: 80pt, height: 200pt, margin: 10pt)\n"
   inspect(
@@ -5953,7 +5954,7 @@ test "an equation's next piece up to a break is what keeps it off a line" {
 }
 
 ///|
-test "a tall line's spacing is not counted twice" {
+async test "a tall line's spacing is not counted twice" {
   // PowerPoint grows the matrix's line itself: Typst's pitch over it
   // would space it again. The box stays on the page.
   let narrow = "#set page(width: 80pt, height: 200pt, margin: 10pt)\n"
@@ -5963,7 +5964,7 @@ test "a tall line's spacing is not counted twice" {
 }
 
 ///|
-test "reused content is placed by where it is drawn across rows" {
+async test "reused content is placed by where it is drawn across rows" {
   // A fraction drawn in two rows of a display equation, and an operator
   // drawn three times in a row: each is in the row and the piece layout
   // marks around it, wherever its source is.
@@ -5988,7 +5989,7 @@ test "reused content is placed by where it is drawn across rows" {
 }
 
 ///|
-test "a fraction in a fraction of the same source has the outer bar" {
+async test "a fraction in a fraction of the same source has the outer bar" {
   inspect(
     boxes(
       "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#let half(a, b) = math.frac(a, b)\nA $half(half(1, 2), 3)$ B",
@@ -6005,7 +6006,7 @@ test "a fraction in a fraction of the same source has the outer bar" {
 }
 
 ///|
-test "a text size set on all of an equation inside it is its size" {
+async test "a text size set on all of an equation inside it is its size" {
   inspect(
     boxes(
       "#set page(width: 200pt, height: 200pt, margin: 10pt)\n$text(size: #30pt, a/b)$",
@@ -6020,7 +6021,7 @@ test "a text size set on all of an equation inside it is its size" {
 }
 
 ///|
-test "layout marks the pieces an inline equation may break between" {
+async test "layout marks the pieces an inline equation may break between" {
   // Typst breaks after a binary operator or a relation, unless a closing
   // delimiter or another relation follows; a minus after a relation or an
   // opening delimiter is unary. The spacing after a piece is what layout
@@ -6092,7 +6093,7 @@ test "layout marks the pieces an inline equation may break between" {
 }
 
 ///|
-test "a tall inline equation is no empty line" {
+async test "a tall inline equation is no empty line" {
   // Typst puts the leading between the lines' extents: what an equation
   // adds beyond its text's edges (its room, past the slack layout lets it
   // reach into the leading) is no line. An empty line still is one.
@@ -6126,7 +6127,7 @@ test "a tall inline equation is no empty line" {
 }
 
 ///|
-test "the spacing search reaches the line of the smallest text" {
+async test "the spacing search reaches the line of the smallest text" {
   // PowerPoint spaces each line by its own text: Typst's pitch above a
   // line of smaller text is a larger percentage of it.
   inspect(
@@ -6146,7 +6147,7 @@ test "the spacing search reaches the line of the smallest text" {
 }
 
 ///|
-test "what is hidden says nothing of an equation's size" {
+async test "what is hidden says nothing of an equation's size" {
   // The hidden part is reused content drawn visible beside it, at another
   // level: the visible one is at the equation's size.
   inspect(
@@ -6163,7 +6164,7 @@ test "what is hidden says nothing of an equation's size" {
 }
 
 ///|
-test "an equation array's hidden row is on its line" {
+async test "an equation array's hidden row is on its line" {
   // An equation array is one line: a row's hidden pieces are on it too,
   // so it is as wide as the same array shown.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n#show math.equation: set align(left)\n"
@@ -6183,18 +6184,19 @@ test "an equation array's hidden row is on its line" {
 }
 
 ///|
-test "a display equation's hidden rows keep their room" {
+async test "a display equation's hidden rows keep their room" {
   // PowerPoint keeps room for a hidden row (`m:phant`): the equation is
   // placed by its rows' baselines, as layout marks them, hidden or not,
   // and the text after it stays where it is, as with the rows shown.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
   inspect(
     [
-      "$ a \\ b $", "$ #hide[$a$] \\ b $", "$ a \\ #hide[$b$] $", "$ a &= 1 \\ b &= 2 $",
-      "$ #hide[$a$] &= 1 \\ b &= 2 $",
-    ]
-    .map(eq => boxes(page + eq + "\nText"))
-    .join(""),
+      for
+        eq in [
+          "$ a \\ b $", "$ #hide[$a$] \\ b $", "$ a \\ #hide[$b$] $", "$ a &= 1 \\ b &= 2 $",
+          "$ #hide[$a$] &= 1 \\ b &= 2 $",
+        ] => boxes(page + eq + "\nText")
+    ].join(""),
     content=(
       #|box 10,4.86 180x48.84
       #|  par center spacing 14.9 as 100%
@@ -6227,7 +6229,7 @@ test "a display equation's hidden rows keep their room" {
 }
 
 ///|
-test "the spacing search reaches Typst's widest step" {
+async test "the spacing search reaches Typst's widest step" {
   // A line with a taller top edge is further from the line above than
   // the common pitch: the search goes up to that step.
   inspect(
@@ -6249,7 +6251,7 @@ test "the spacing search reaches Typst's widest step" {
 }
 
 ///|
-test "an equation beside text is one line, its rows too" {
+async test "an equation beside text is one line, its rows too" {
   // PowerPoint shows a display equation beside text (a heading's) as an
   // equation array in the paragraph's line: its rows are one line.
   inspect(
@@ -6268,7 +6270,7 @@ test "an equation beside text is one line, its rows too" {
 }
 
 ///|
-test "text after an inline equation with no break between goes with it" {
+async test "text after an inline equation with no break between goes with it" {
   // Typst breaks the equation where its last piece and the punctuation
   // after it do not fit: the box keeps the column, as with other text.
   let page = "#set page(width: 300pt, height: 200pt, margin: 10pt)\n"
@@ -6292,7 +6294,7 @@ test "text after an inline equation with no break between goes with it" {
 }
 
 ///|
-test "a hidden part of an inline equation keeps its line's height" {
+async test "a hidden part of an inline equation keeps its line's height" {
   // PowerPoint keeps room for it (`m:phant`), as Typst does: the lines are
   // placed as with the part shown, even where it is a piece of its own.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
@@ -6324,7 +6326,7 @@ test "a hidden part of an inline equation keeps its line's height" {
 }
 
 ///|
-test "an inline fraction after text is as wide as its room" {
+async test "an inline fraction after text is as wide as its room" {
   // What keeps the fraction off the line before is its room's width, not
   // its parts' widths side by side.
   inspect(
@@ -6343,7 +6345,7 @@ test "an inline fraction after text is as wide as its room" {
 }
 
 ///|
-test "an inline equation's next line is told by its pieces" {
+async test "an inline equation's next line is told by its pieces" {
   // A fraction on the line after larger text starts at the line's start,
   // where its room does, though its numerator is centred further right.
   // The pieces of one equation share a line only at one baseline: a wrapped
@@ -6372,7 +6374,7 @@ test "an inline equation's next line is told by its pieces" {
 }
 
 ///|
-test "a forced break between equations of different sizes stays" {
+async test "a forced break between equations of different sizes stays" {
   // A line's extent is all below the line's before, however large its
   // text: an equation's room, or text after a fraction.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
@@ -6408,7 +6410,7 @@ test "a forced break between equations of different sizes stays" {
 }
 
 ///|
-test "a hidden term a line wraps to goes on with its equation" {
+async test "a hidden term a line wraps to goes on with its equation" {
   // The term draws no glyph: the line it wraps to still goes on with the
   // equation, and the punctuation after stays with it, as when shown.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
@@ -6430,7 +6432,7 @@ test "a hidden term a line wraps to goes on with its equation" {
 }
 
 ///|
-test "an overline is ink of its line" {
+async test "an overline is ink of its line" {
   // Typst draws the bar apart from the glyphs (`math/line.rs`); its line is
   // as tall as its top.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
@@ -6457,7 +6459,7 @@ test "an overline is ink of its line" {
 }
 
 ///|
-test "lines of different sizes are no empty lines" {
+async test "lines of different sizes are no empty lines" {
   // The gap to a line of larger text takes its larger top edge; an
   // equation in a raised box is on its line, the box's first.
   let page = "#set page(width: 200pt, height: 200pt, margin: 10pt)\n"
@@ -6491,7 +6493,7 @@ test "lines of different sizes are no empty lines" {
 }
 
 ///|
-test "empty lines between lines of different sizes" {
+async test "empty lines between lines of different sizes" {
   // An empty line is a leading and a top edge at the size of the text at
   // the break: a smaller first line changes neither.
   let page = "#set page(width: 200pt, height: 300pt, margin: 10pt)\n"
@@ -6546,7 +6548,7 @@ test "empty lines between lines of different sizes" {
 }
 
 ///|
-test "items are on the lines layout set them on" {
+async test "items are on the lines layout set them on" {
   // Lowered text after an equation, a raised box starting a line, and a
   // paragraph flowing into the next column, where its lines start at the
   // column's top (`@library.MarkKind::Line`).
@@ -6593,7 +6595,7 @@ test "items are on the lines layout set them on" {
 }
 
 ///|
-test "empty lines are at the size of the text they were told by" {
+async test "empty lines are at the size of the text they were told by" {
   // The empty line is at 16pt, not at the 32pt of the line above it.
   inspect(
     boxes(
@@ -6615,7 +6617,7 @@ test "empty lines are at the size of the text they were told by" {
 }
 
 ///|
-test "a display equation's empty rows are its lines" {
+async test "a display equation's empty rows are its lines" {
   // Layout marks an empty row, and PowerPoint sets an empty line for it
   // (`<m:oMath/>`), as for the empty row between two.
   let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
@@ -6634,7 +6636,7 @@ test "a display equation's empty rows are its lines" {
 }
 
 ///|
-test "inline boxes on a line, and the lines of one" {
+async test "inline boxes on a line, and the lines of one" {
   // Two boxes' paragraphs are in one line of the paragraph around them;
   // one box's two lines are lines of their own, and so are a math text's
   // (`sin`) and the equation's other parts on its line.
@@ -6671,7 +6673,7 @@ test "inline boxes on a line, and the lines of one" {
 }
 
 ///|
-test "lines in an inline box that are not where it is" {
+async test "lines in an inline box that are not where it is" {
   // A box's baseline is its first line's: its next paragraphs and blocks
   // are below, and a stack's lines are where it places them; two boxes of
   // two lines each are pieces of their own (`MarkedLine::anchor`).
@@ -6719,7 +6721,7 @@ test "lines in an inline box that are not where it is" {
 }
 
 ///|
-test "text in a column of a page or a `columns` element has the column" {
+async test "text in a column of a page or a `columns` element has the column" {
   // Layout inlines a column's frame into one around all the columns
   // (`@library.MarkKind::Column`): a box as wide as the page's text would
   // let PowerPoint pull a word up where Typst wrapped the line.
@@ -6908,7 +6910,7 @@ test "text in a column of a page or a `columns` element has the column" {
 }
 
 ///|
-test "a paragraph's line in the next column at the same height" {
+async test "a paragraph's line in the next column at the same height" {
   // Each column holds one line (`split_at_leaps`), the second lower with
   // larger text, but not below the first.
   let page = "#set page(width: 300pt, height: 90pt, margin: (x: 10pt, y: 36pt), columns: 2)\n"
@@ -6938,7 +6940,7 @@ test "a paragraph's line in the next column at the same height" {
 }
 
 ///|
-test "layout tells how many empty lines are between" {
+async test "layout tells how many empty lines are between" {
   // From the lines' indices (`marked_span`), whatever their sizes.
   let page = "#set page(width: 220pt, height: 200pt, margin: 10pt)\n"
   inspect(
@@ -6972,7 +6974,7 @@ test "layout tells how many empty lines are between" {
 }
 
 ///|
-test "a line that draws no text parts a paragraph" {
+async test "a line that draws no text parts a paragraph" {
   // A box on a line of its own is no empty line (`Gap::empty`): the text
   // above and below it are pieces of their own.
   let page = "#set page(width: 220pt, height: 260pt, margin: 10pt)\n"
@@ -7007,7 +7009,7 @@ test "a line that draws no text parts a paragraph" {
 }
 
 ///|
-test "lines as layout set them: turned, custom edges, a column's tall top" {
+async test "lines as layout set them: turned, custom edges, a column's tall top" {
   // Layout's extents are along the text's vertical, whatever its edges; a
   // tall equation at the next column's top is above the end of the line
   // before (`split_at_leaps`); the search reaches the percentage an empty
@@ -7065,7 +7067,7 @@ test "lines as layout set them: turned, custom edges, a column's tall top" {
 }
 
 ///|
-test "the line's baseline is layout's, however long a raised word" {
+async test "the line's baseline is layout's, however long a raised word" {
   // Layout tells the line's baseline (`laid_baseline`): a raised label,
   // short or long, moves neither the equation nor the box; nor does a
   // raised box against an equation, or a raised list marker.
@@ -7102,7 +7104,7 @@ test "the line's baseline is layout's, however long a raised word" {
 }
 
 ///|
-test "text is raised or lowered by its shift, not by shaping" {
+async test "text is raised or lowered by its shift, not by shaping" {
   // `Item::lift`: a symbol raised warns as a word does; a mark that shaping sets
   // over a letter does not; text all raised (a badge's) is on its own
   // baseline; an equation takes its text's shift.
@@ -7137,7 +7139,7 @@ test "text is raised or lowered by its shift, not by shaping" {
 ///|
 /// How many heights layout set text at on a page, from its frames: more
 /// than one on a line where shaping moves a mark.
-fn text_heights(markup : String) -> Int32 raise {
+async fn text_heights(markup : String) -> Int32 {
   let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
     @doc.DocWorld::in_memory(),
   )
@@ -7163,7 +7165,7 @@ fn text_heights(markup : String) -> Int32 raise {
 }
 
 ///|
-test "shaping's offsets, shifts apart, a shifted piece set apart" {
+async test "shaping's offsets, shifts apart, a shifted piece set apart" {
   // A mark that shaping moves off the line is no shift (`Item::lift`):
   // layout sets these marks apart, and no warning comes. Text shifted
   // apart on a line no item rests on warns; a raised fraction set apart by
@@ -7199,7 +7201,7 @@ test "shaping's offsets, shifts apart, a shifted piece set apart" {
 }
 
 ///|
-test "a paragraph is parted where its lines change size" {
+async test "a paragraph is parted where its lines change size" {
   // Exact spacing gives every line one pitch, which a line of larger text
   // would overlap: the paragraph is parted where the gap between its
   // baselines changes, each part at its own pitch and the gap between them
@@ -7534,7 +7536,7 @@ test "a paragraph is parted where its lines change size" {
 }
 
 ///|
-test "labels placed on a canvas: headings, badges and highlights, rows, text after" {
+async test "labels placed on a canvas: headings, badges and highlights, rows, text after" {
   // A heading's canvas is its title's: a section label over a placed
   // title, a badge whose dot is drawn above its label, a highlighted label
   // and a highlight that reaches past its text leave the heading its
@@ -7845,7 +7847,7 @@ test "labels placed on a canvas: headings, badges and highlights, rows, text aft
 ///|
 /// The x of each text item of a page's frames in their order, marks left
 /// out: what layout gives upstream's exporters.
-fn frame_order(markup : String) -> String raise {
+async fn frame_order(markup : String) -> String {
   let report = @doc.Document([@doc.Markup(markup)]).compile_paged(
     @doc.DocWorld::in_memory(),
   )
@@ -7866,7 +7868,7 @@ fn frame_order(markup : String) -> String raise {
 }
 
 ///|
-test "spacing marks leave the order of a line's frames as it was" {
+async test "spacing marks leave the order of a line's frames as it was" {
   // Layout sorts a line's frames into logical order; the frames it adds
   // for spacing (`MarkKind::Bidi`) are merged in after, so ties among the
   // others (text that rule L1 split) resolve as without them.

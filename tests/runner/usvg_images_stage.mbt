@@ -7,7 +7,7 @@
 
 ///|
 /// Compile a single test case and write the trees of its SVG images.
-fn usvg_images_report(rel : String, tc : TestCase) -> String {
+async fn usvg_images_report(rel : String, tc : TestCase) -> String noraise {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let library = test_library()
   let library = match parse_features(tc.attrs) {

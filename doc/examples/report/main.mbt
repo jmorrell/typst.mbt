@@ -71,7 +71,7 @@ fn figures() -> Array[(String, () -> Document)] {
 }
 
 ///|
-fn write_pngs(dir : String) -> Unit raise {
+async fn write_pngs(dir : String) -> Unit {
   let world = @doc.DocWorld::in_memory()
   for version in versions() {
     let (name, build) = version
@@ -85,7 +85,7 @@ fn write_pngs(dir : String) -> Unit raise {
 }
 
 ///|
-fn write_pdfs(dir : String) -> Unit raise {
+async fn write_pdfs(dir : String) -> Unit {
   let world = @doc.DocWorld::in_memory()
   for version in versions() {
     let (name, build) = version
@@ -103,7 +103,7 @@ fn write_pdfs(dir : String) -> Unit raise {
 /// Build and compile each version `runs` times, in turns of ten: the mean
 /// time of a run in the fastest turn and over all turns, in milliseconds
 /// (the clock has milliseconds, so a turn is timed, not a run).
-fn time(runs : Int32, versions : Array[(String, () -> Document)]) -> Unit raise {
+async fn time(runs : Int32, versions : Array[(String, () -> Document)]) -> Unit {
   let world = @doc.DocWorld::in_memory()
   let turn = 10
   let turns = (runs + turn - 1) / turn
@@ -135,9 +135,9 @@ fn time(runs : Int32, versions : Array[(String, () -> Document)]) -> Unit raise 
 }
 
 ///|
-fn main {
+async fn main {
   let args = @env.args()
-  let run = () => {
+  let run = async fn() {
     match args.get(1) {
       Some("pdf") => write_pdfs(args.get(2).unwrap_or("."))
       Some("png") => write_pngs(args.get(2).unwrap_or("."))

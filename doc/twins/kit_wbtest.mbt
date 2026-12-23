@@ -5,7 +5,7 @@
 
 ///|
 /// The message of the first error of a document, `""` if it compiles.
-fn first_error(document : Document) -> String {
+async fn first_error(document : Document) -> String noraise {
   let report = document.compile_paged(@doc.DocWorld::in_memory())
   if report.errors.is_empty() {
     ""
@@ -16,14 +16,14 @@ fn first_error(document : Document) -> String {
 
 ///|
 /// The same for the Typst function `data-table` called with `arguments`.
-fn typst_error(arguments : String) -> String {
+async fn typst_error(arguments : String) -> String noraise {
   first_error(
     Document([Markup(data_table_typ + "#data-table(" + arguments + ")")]),
   )
 }
 
 ///|
-test "data-table: the function rejects what the element rejects, in its words" {
+async test "data-table: the function rejects what the element rejects, in its words" {
   let three : Array[@doc.Sizing] = [Auto, Auto, Auto]
   let two : Array[@doc.Sizing] = [Auto, Auto]
   let none : Array[&@doc.IntoContent] = []

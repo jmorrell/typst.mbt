@@ -268,10 +268,10 @@ fn diagnostic_lines(diags : Array[@library.SourceDiagnostic]) -> String {
 
 ///|
 /// The normalized frame dump of a document.
-fn normalized_frames(
+async fn normalized_frames(
   doc : @layout.PagedDocument,
   tag_names_only~ : Bool = false,
-) -> String {
+) -> String noraise {
   let enc = FrameEncoder::new(
     _ => "null",
     zero_span_offsets=true,

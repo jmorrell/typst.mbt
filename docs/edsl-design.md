@@ -104,7 +104,7 @@ and decide API questions below.
    argument, also for generic constructors (`Show[V]`) and inside a labelled
    argument (`fill=Cells() <| (x, y) => { ... }`). Arrow callbacks take their
    effect from the expected type, so a callback parameter declared
-   `(V, Ctx) -> &IntoContent raise` may call raising operations and raise any
+   `async (V, Ctx) -> &IntoContent` may call raising operations and raise any
    error.
 7. In a callback whose result type is `&IntoContent`, the *tail expression*
    and `return` coerce a description value to the trait object, but the
@@ -1148,11 +1148,12 @@ known` at the operation's call site (the operations are
 `#callsite(autofill(loc))` methods, so the span is the `cx.query(...)`
 call). Tests cover each row of both tables.
 
-Callback signatures are fallible and may raise any error:
-`(W, Ctx) -> &IntoContent raise` (show), `(Ctx) -> &IntoContent raise`
-(context), `(Array[Int64], Ctx) -> &IntoContent raise` (numbering),
-`(ContentView, Ctx) -> &IntoContent raise` (supplement),
-`(Int, Int) -> T raise` (cells). `SourceError`s pass through; any other
+Callbacks that receive a `Ctx` can suspend while calling the engine:
+`async (W, Ctx) -> &IntoContent` (show), `async (Ctx) -> &IntoContent`
+(context), `async (LayoutSize, Ctx) -> &IntoContent` (layout),
+`async (Array[Int64], Ctx) -> &IntoContent` (numbering) and
+`async (ContentView, Ctx) -> &IntoContent` (supplement). Cells keep the
+synchronous signature `(Int, Int) -> T raise`. All may raise any error. `SourceError`s pass through; any other
 error becomes an error diagnostic at the callback's origin with the error's
 `to_string()` as message.
 
@@ -1190,15 +1191,16 @@ pub(all) enum FuncInner {
   Host(HostFunc)                 // a host (MoonBit) closure
 }
 pub struct HostFunc {
-  call : NativeFn                // (Engine, Context, Args) -> Value raise SourceError
+  call : NativeCall              // Sync(NativeFn) or Async(AsyncNativeFn)
   key : U128                     // identity key, unique per callback and compilation
 }
 pub fn HostFunc::new(key : U128, call : NativeFn) -> HostFunc
+pub fn HostFunc::new_async(key : U128, call : AsyncNativeFn) -> HostFunc
 pub fn Func::host(f : HostFunc) -> Func
 ```
 
-- `Func::call`: `(f.call)(engine, context, args)` followed by
-  `args.finish()`, as for native functions.
+- `Func::call` dispatches on `f.call` and calls `args.finish()` after
+  the callback returns, as for native functions.
 - `name`, `title`, `scope`, `contextual`: `None`; `repr`: `(..) => ..`, the
   repr of an anonymous Typst closure, so content and frame dumps do not
   distinguish host functions from closures.
@@ -1673,29 +1675,30 @@ pub fn Set::Set(path : String, named : Array[(String, Value)], loc~ : SourceLoc,
 `typst/lib.mbt` gets
 
 ```moonbit
-pub fn[T : @library.Output] compile_with(
+pub async fn[T : @library.Output] compile_with(
   world : &@library.World,
   traced : @library.Traced,
   sink : @library.Sink,
-  evaluate : () -> @library.Content raise @library.SourceError,
+  evaluate : async (@library.TrackedWorld, @library.Library) -> @library.Content raise @library.SourceError,
+  volatile_files? : (@syntax.FileId) -> Bool,
 ) -> T raise @library.SourceError
 ```
 
 which is the present `compile_impl` with the evaluation step as a
 parameter. It keeps every responsibility in order: the target feature
-check (HTML/bundle gates), library and target styles, `evaluate()`, a fresh
+check (HTML/bundle gates), library and target styles, `evaluate(tracked, library)`, a fresh
 memo lifetime, the relayout loop with tracked introspection and recorder
 validation, convergence analysis and warnings, and delayed-error promotion.
-`compile_impl` becomes `compile_with(world, traced, sink, () => { fetch the
+`compile_impl` becomes `compile_with(world, traced, sink, (tracked, library) => { fetch the
 main source; eval_source(..).content() })`, so the Typst path is unchanged.
 
 ### 14.2 Sessions and reports
 
 ```moonbit
 pub fn Document::Document(children : Array[&IntoContent], loc~ : SourceLoc, args_loc~ : ArgsLoc) -> Document
-pub fn[T : @library.Output] Document::compile(self : Document, world : &@library.World, lints? : Bool = true) -> CompileReport[T]
-pub fn Document::compile_paged(self : Document, world : &@library.World, lints? : Bool = true) -> CompileReport[@layout.PagedDocument]
-pub fn Document::lower(self : Document, world : &@library.World, lints? : Bool = true) -> CompileReport[@library.Content]   // tests, tools
+pub async fn[T : @library.Output] Document::compile(self : Document, world : &@library.World, lints? : Bool = true) -> CompileReport[T] noraise
+pub async fn Document::compile_paged(self : Document, world : &@library.World, lints? : Bool = true) -> CompileReport[@layout.PagedDocument] noraise
+pub async fn Document::lower(self : Document, world : &@library.World, lints? : Bool = true) -> CompileReport[@library.Content] noraise   // tests, tools
 
 pub struct CompileReport[T] {
   // private: output : T?, and a resolver for the diagnostics of exports
@@ -1713,9 +1716,9 @@ pub struct Lint {
 pub fn Lint::render(self : Lint) -> String
 pub fn[T] CompileReport::output(self : CompileReport[T]) -> T?
 pub fn[T] CompileReport::unwrap(self : CompileReport[T]) -> T raise DocError
-pub fn CompileReport::pdf(self : CompileReport[@layout.PagedDocument], options? : @pdf.PdfOptions) -> ExportReport[Bytes]
+pub async fn CompileReport::pdf(self : CompileReport[@layout.PagedDocument], options? : @pdf.PdfOptions) -> ExportReport[Bytes] noraise
 pub fn CompileReport::svg_pages(self : CompileReport[@layout.PagedDocument], options? : @svg.SvgOptions) -> ExportReport[Array[String]]
-pub fn CompileReport::png_pages(self : CompileReport[@layout.PagedDocument], ppi? : Double) -> ExportReport[Array[Bytes]]
+pub async fn CompileReport::png_pages(self : CompileReport[@layout.PagedDocument], ppi? : Double) -> ExportReport[Array[Bytes]] noraise
 
 pub struct ExportReport[T] {          // same accessors as CompileReport
   errors : Array[Diagnostic]

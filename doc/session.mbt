@@ -135,7 +135,7 @@ fn Session::host(
   let key = state.finish128()
   let session = self
   let loc = callback.origin.loc.to_string()
-  let host = @library.HostFunc::new(key, (engine, context, args) => {
+  let host = @library.HostFunc::new_async(key, (engine, context, args) => {
     // The occurrence: the engine calls a function value with its own span
     // (`Func::call`). A call from elsewhere (Typst code in a snippet) runs
     // for the first occurrence.

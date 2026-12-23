@@ -445,10 +445,10 @@ fn FrameLinter::ink(
 /// span, or, for a span without one (what the engine drew on its own
 /// account), of the innermost element around it that has one. A group has
 /// no span, so "around it" is by the tags of the elements.
-fn FrameLinter::locate(
+async fn FrameLinter::locate(
   self : FrameLinter,
   span : @syntax.Span,
-) -> (Location?, Bool) {
+) -> (Location?, Bool) noraise {
   if self.resolver.locate(@syntax.DiagSpan::from_span(span)) is Some(location) {
     return (Some(location), false)
   }
@@ -714,21 +714,21 @@ fn FrameLinter::evidence(self : FrameLinter, span : @syntax.Span) -> Unit {
 ///|
 /// Look at something that is drawn: `extent`, in a frame with the
 /// transform `mat`, with the span `span`.
-fn FrameLinter::drawing(
+async fn FrameLinter::drawing(
   self : FrameLinter,
   subject : String,
   span : @syntax.Span,
   extent : Extent,
   mat : @kurbo.Affine,
   shape : Bool,
-) -> Unit {
+) -> Unit noraise {
   // The page: what is drawn outside of it is cut off.
   guard self.drawn(@kurbo.Affine::identity(), mat, extent, set=false)
     is Some(rect) else {
     return
   }
   let mut place : (Location?, Bool)? = Option::None
-  let locate = () => {
+  let locate = async fn() -> (Location?, Bool) noraise {
     match place {
       Some(place) => place
       Option::None => {
@@ -875,7 +875,10 @@ fn glyph_subject(chars : ArrayView[Char]) -> String {
 /// `layout/inline_shaping.mbt` and `layout/math_shaping.mbt`; a glyph 0
 /// that shaping with a font returns is never kept, but shaped again with
 /// the next font).
-fn FrameLinter::missing(self : FrameLinter, text : @library.TextItem) -> Unit {
+async fn FrameLinter::missing(
+  self : FrameLinter,
+  text : @library.TextItem,
+) -> Unit noraise {
   let mut chars : ItemText? = Option::None
   for glyph in text.glyphs {
     guard glyph.id == 0 else { continue }
@@ -940,13 +943,13 @@ fn FrameLinter::missing(self : FrameLinter, text : @library.TextItem) -> Unit {
 /// outside by the engine's choice. Of the box of a glyph the part between
 /// the baseline and the cap height is what is set. Along the line the
 /// engine lets a mark hang over the end (`hang_of`).
-fn FrameLinter::text(
+async fn FrameLinter::text(
   self : FrameLinter,
   text : @library.TextItem,
   x : Double,
   y : Double,
   mat : @kurbo.Affine,
-) -> Unit {
+) -> Unit noraise {
   self.item += 1
   if self.unconfirmed > 0 {
     let mut last : @syntax.Span? = Option::None
@@ -1064,14 +1067,14 @@ const MAX_DASH_PERIODS : Double = 2000.0
 /// room, so the stroke of what fills its container (the frame of a
 /// drawing, the rules of a table) is outside by half by the engine's
 /// choice, like the descenders of a line.
-fn FrameLinter::shape(
+async fn FrameLinter::shape(
   self : FrameLinter,
   shape : @library.Shape,
   span : @syntax.Span,
   x : Double,
   y : Double,
   mat : @kurbo.Affine,
-) -> Unit {
+) -> Unit noraise {
   let filled = shape.fill is Some(_) && !(shape.geometry is Line(_))
   let stroke = match shape.stroke {
     Some(stroke) if !stroke.thickness.approx_empty() => Some(stroke)
@@ -1239,13 +1242,13 @@ fn FrameLinter::close(self : FrameLinter, held : Held) -> Unit {
 
 ///|
 /// A group at `(x, y)` in a frame with the transform `mat`.
-fn FrameLinter::group(
+async fn FrameLinter::group(
   self : FrameLinter,
   group : @library.GroupItem,
   x : Double,
   y : Double,
   mat : @kurbo.Affine,
-) -> Unit {
+) -> Unit noraise {
   let ts = group.transform
   // The frame's coordinates: the group's transform, then its place.
   let inside = mat *
@@ -1344,11 +1347,11 @@ fn FrameLinter::tag(self : FrameLinter, tag : @library.Tag) -> Unit {
 
 ///|
 /// The items of a frame with the transform `mat` to the page.
-fn FrameLinter::frame(
+async fn FrameLinter::frame(
   self : FrameLinter,
   frame : @library.Frame,
   mat : @kurbo.Affine,
-) -> Unit {
+) -> Unit noraise {
   self.walking(mat)
   for entry in frame.items() {
     let (pos, item) = entry
@@ -1379,11 +1382,11 @@ fn FrameLinter::frame(
 ///|
 /// The lints of the pages of a document, in the order in which their
 /// first findings are met.
-fn lint_pages(
+async fn lint_pages(
   document : @layout.PagedDocument,
   origins : Origins,
   resolver : Resolver,
-) -> Array[Lint] {
+) -> Array[Lint] noraise {
   let linter = FrameLinter::new(origins, resolver)
   for i, page in document.pages() {
     let size = page.frame.size()

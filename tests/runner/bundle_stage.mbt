@@ -53,7 +53,7 @@ fn export_png(doc : @layout.PagedDocument) -> Bytes raise @library.SourceError {
 
 ///|
 /// Compile a test case to a bundle in the oracle's report format.
-fn bundle_report(rel : String, tc : TestCase) -> String {
+async fn bundle_report(rel : String, tc : TestCase) -> String noraise {
   let source = TestWorld::main_source("tests/suite/" + rel, tc.body)
   let main_id = source.id()
   let library = test_library()

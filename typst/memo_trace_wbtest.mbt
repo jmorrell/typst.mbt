@@ -23,13 +23,13 @@ fn ident_spans(
 /// The reprs of the values traced at the `index`-th identifier `name` of
 /// the file `file` (the main file if it is empty), and the messages of the
 /// errors; with memoization and without.
-fn traced_at(
+async fn traced_at(
   source : String,
   name : String,
   index : Int32,
   files~ : Array[(String, String)] = [],
   file~ : String = "",
-) -> (Array[String], Array[String]) raise {
+) -> (Array[String], Array[String]) {
   oracle_memo_on_off(() => {
     let world = test_world(source, files~)
     let traced_source = if file == "" {
@@ -58,7 +58,7 @@ fn traced_at(
 }
 
 ///|
-test "trace: a call in an evaluated string is not the document's call" {
+async test "trace: a call in an evaluated string is not the document's call" {
   // The evaluated string runs without tracing (`eval_root`); both maps call
   // `f` with the same function, arguments and spans.
   let source =
@@ -78,7 +78,7 @@ test "trace: a call in an evaluated string is not the document's call" {
 }
 
 ///|
-test "trace: reused calls replay their values, up to the limit" {
+async test "trace: reused calls replay their values, up to the limit" {
   let source =
     #|#let f(x) = x
     #|#let result = (1, 1, 2, 1).map(f)
@@ -103,7 +103,7 @@ test "trace: reused calls replay their values, up to the limit" {
 }
 
 ///|
-test "trace: with imports, forwarded arguments and delayed errors" {
+async test "trace: with imports, forwarded arguments and delayed errors" {
   let files = [
     (
       "lib.typ",
@@ -167,7 +167,7 @@ test "trace: with imports, forwarded arguments and delayed errors" {
 }
 
 ///|
-test "trace: an evaluated string imports the module of the document" {
+async test "trace: an evaluated string imports the module of the document" {
   // The evaluated string runs without a traced span. Upstream tracks what
   // the evaluation of a file asks of the span (`Traced::get` for the files
   // whose code runs): `lib.typ` asks for itself, the span is elsewhere, and

@@ -611,7 +611,7 @@ test "recorded reads validate against the next introspector" {
 }
 
 ///|
-test "convergence analysis" {
+async test "convergence analysis" {
   let world : WbWorld = { library: wb_library(), }
   let metadata = metadata_elem().select()
   let span = @syntax.Span::detached()
@@ -661,7 +661,7 @@ test "convergence analysis" {
   // State values that change between `0` and `0.0` do not converge.
   let st = State::new("s", Int(0L))
   let engine = wb_engine(Introspector::empty())
-  ignore(engine.introspect(state_final_introspection(st, span)))
+  ignore(engine.introspect_async(state_final_introspection(st, span)))
   inspect(
     analyze(
       TrackedWorld::new(world),
@@ -683,7 +683,7 @@ test "convergence analysis" {
 }
 
 ///|
-test "native rule map" {
+async test "native rule map" {
   let rules = NativeRuleMap::new()
   inspect(rules.len(), content="20")
   let content = MetadataElem::new(Int(1L)).pack()

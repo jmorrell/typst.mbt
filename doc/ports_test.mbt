@@ -27,13 +27,13 @@ fn origin_arg(diagnostic : @doc.Diagnostic) -> String raise {
 
 ///|
 /// The lowered content of a document, as Typst prints it.
-fn lowered(children : Array[&@doc.IntoContent]) -> String raise {
+async fn lowered(children : Array[&@doc.IntoContent]) -> String {
   @doc.Document(children).lower(@doc.DocWorld::in_memory()).unwrap().repr()
 }
 
 ///|
 /// The SVG pages of a document on a small page.
-fn svg_of(children : Array[&@doc.IntoContent]) -> String raise {
+async fn svg_of(children : Array[&@doc.IntoContent]) -> String {
   let page : Array[&@doc.IntoContent] = [
     @doc.SetPage(width=Pt(120), height=Pt(60), margin=@doc.Sides(all=Pt(6))),
     @doc.SetText(size=Pt(10)),
@@ -47,7 +47,7 @@ fn svg_of(children : Array[&@doc.IntoContent]) -> String raise {
 }
 
 ///|
-test "`Ctx::measure` returns the engine's baseline" {
+async test "`Ctx::measure` returns the engine's baseline" {
   let sizes : Map[String, @doc.Size] = Map([])
   let report = compile([
     @doc.SetText(size=Pt(10)),
@@ -104,7 +104,7 @@ test "`Ctx::measure` returns the engine's baseline" {
 }
 
 ///|
-test "`Layout` passes the size of the enclosing region" {
+async test "`Layout` passes the size of the enclosing region" {
   let seen : Array[String] = []
   let layout = (name : String) => {
     @doc.Layout() <| ((size, cx) => {
@@ -150,7 +150,7 @@ test "`Layout` passes the size of the enclosing region" {
 }
 
 ///|
-test "a dimension of a `Layout` region can be infinite" {
+async test "a dimension of a `Layout` region can be infinite" {
   let seen : Array[String] = []
   let layout = (name : String) => {
     @doc.Layout() <| ((size, _) => {
@@ -199,7 +199,7 @@ test "a dimension of a `Layout` region can be infinite" {
 }
 
 ///|
-test "a `Layout` cannot be created inside a callback" {
+async test "a `Layout` cannot be created inside a callback" {
   let nested = compile([
     @doc.Context() <| _ => { @doc.Layout() <| ((_, _) => "inner") },
   ])
@@ -253,7 +253,7 @@ test "a `Layout` cannot be created inside a callback" {
 }
 
 ///|
-test "`Box(baseline=)` is the shift form; the other forms go through `extra`" {
+async test "`Box(baseline=)` is the shift form; the other forms go through `extra`" {
   inspect(
     lowered([@doc.Box("x", baseline=Pt(2))]),
     content=(
@@ -315,7 +315,7 @@ test "`Box(baseline=)` is the shift form; the other forms go through `extra`" {
 }
 
 ///|
-test "`top_edge` and `bottom_edge` lower to the engine's names" {
+async test "`top_edge` and `bottom_edge` lower to the engine's names" {
   let top : Array[@doc.TopEdge] = [
     Ascender,
     CapHeight,
@@ -331,7 +331,9 @@ test "`top_edge` and `bottom_edge` lower to the engine's names" {
     Len(Pt(-2)),
   ]
   inspect(
-    top.map(edge => lowered([@doc.Highlight("x", top_edge=edge)])).join("\n"),
+    [
+      for edge in top => lowered([@doc.Highlight("x", top_edge=edge)])
+    ].join("\n"),
     content=(
       #|highlight(top-edge: "ascender", body: [x])
       #|highlight(top-edge: "cap-height", body: [x])
@@ -342,9 +344,9 @@ test "`top_edge` and `bottom_edge` lower to the engine's names" {
     ),
   )
   inspect(
-    bottom
-    .map(edge => lowered([@doc.Highlight("x", bottom_edge=edge)]))
-    .join("\n"),
+    [
+      for edge in bottom => lowered([@doc.Highlight("x", bottom_edge=edge)])
+    ].join("\n"),
     content=(
       #|highlight(bottom-edge: "baseline", body: [x])
       #|highlight(bottom-edge: "descender", body: [x])
@@ -423,8 +425,8 @@ test "`top_edge` and `bottom_edge` lower to the engine's names" {
 }
 
 ///|
-test "`Stroke(dash=)`: states, presets, patterns and the untyped escape" {
-  let stroke = (dash : @doc.Dash) => {
+async test "`Stroke(dash=)`: states, presets, patterns and the untyped escape" {
+  let stroke = async fn(dash : @doc.Dash) {
     lowered([@doc.Line(stroke=@doc.Stroke(thickness=Pt(1), dash~))])
   }
   let cases : Array[(String, @doc.Dash)] = [
@@ -447,7 +449,7 @@ test "`Stroke(dash=)`: states, presets, patterns and the untyped escape" {
     ("RawValue", RawValue(@doc.Value::str("dotted"))),
   ]
   inspect(
-    cases.map(pair => "\{pair.0}: \{stroke(pair.1)}").join("\n"),
+    [ for pair in cases => "\{pair.0}: \{stroke(pair.1)}" ].join("\n"),
     content=(
       #|Auto: line(stroke: 1pt)
       #|None: line(stroke: (thickness: 1pt, dash: none))
@@ -542,9 +544,9 @@ test "`Stroke(dash=)`: states, presets, patterns and the untyped escape" {
 }
 
 ///|
-test "colour operations on `Paint` are Typst's methods" {
-  let fill = (paint : @doc.Paint) => lowered([@doc.Rect(fill=paint)])
-  let typst = (source : String) => {
+async test "colour operations on `Paint` are Typst's methods" {
+  let fill = async fn(paint : @doc.Paint) { lowered([@doc.Rect(fill=paint)]) }
+  let typst = async fn(source : String) {
     lowered([@doc.Markup("#rect(fill: \{source})")])
   }
   let blue : @doc.Paint = Rgb("#1f4e79")
@@ -628,7 +630,7 @@ test "colour operations on `Paint` are Typst's methods" {
 }
 
 ///|
-test "`@doc.Rgb(..)` and `@doc.Luma(..)` without an expected type are colours" {
+async test "`@doc.Rgb(..)` and `@doc.Luma(..)` without an expected type are colours" {
   // As in 0.1.4. The cases of `ColorSpace` are named `Srgb` and
   // `Grayscale` for this: a second enum of the package with a case `Rgb`
   // or `Luma` would make these two lines ambiguous constructors (error
@@ -645,7 +647,7 @@ test "`@doc.Rgb(..)` and `@doc.Luma(..)` without an expected type are colours" {
     ),
   )
   // The spaces lower to Typst's `rgb` and `luma`.
-  let typst = (source : String) => {
+  let typst = async fn(source : String) {
     lowered([@doc.Markup("#rect(fill: \{source})")])
   }
   assert_eq(
@@ -659,7 +661,7 @@ test "`@doc.Rgb(..)` and `@doc.Luma(..)` without an expected type are colours" {
 }
 
 ///|
-test "a colour operation on a paint that is not a colour is Typst's error" {
+async test "a colour operation on a paint that is not a colour is Typst's error" {
   let gradient = @doc.Paint::linear([Red, Blue])
   let transparent = compile([@doc.Rect(fill=gradient.transparentize(30))])
   inspect(
@@ -731,7 +733,7 @@ test "a colour operation on a paint that is not a colour is Typst's error" {
 }
 
 ///|
-test "`Length::sizing` and `Length::spacing` are `Rel`" {
+async test "`Length::sizing` and `Length::spacing` are `Rel`" {
   let gap : @doc.Length = Pt(6) + Em(0.5)
   assert_eq(
     lowered([@doc.V(gap.spacing()), @doc.Grid(["a"], columns=[gap.sizing()])]),
@@ -757,7 +759,7 @@ test "`Length::sizing` and `Length::spacing` are `Rel`" {
 }
 
 ///|
-test "`Upper` and `Lower` set the case of content" {
+async test "`Upper` and `Lower` set the case of content" {
   // On content the function sets a text case property ...
   assert_eq(
     lowered([@doc.Upper("Loud")]),
@@ -813,7 +815,7 @@ test "`Upper` and `Lower` set the case of content" {
 }
 
 ///|
-test "`Sides::zero` is `0pt` on all sides; an inset has no `none`" {
+async test "`Sides::zero` is `0pt` on all sides; an inset has no `none`" {
   assert_eq(
     lowered([@doc.Block("x", inset=@doc.Sides::zero())]),
     lowered([@doc.Block("x", inset=@doc.Sides(all=Pt(0)))]),

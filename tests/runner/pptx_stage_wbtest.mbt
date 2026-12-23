@@ -47,7 +47,7 @@ impl @library.World for SourceWorld with fn today(self, offset) {
 
 ///|
 /// What the `pptx` stage says of a document.
-fn pptx_case(body : String) -> String {
+async fn pptx_case(body : String) -> String noraise {
   let world : SourceWorld = {
     docs: @doc.DocWorld::in_memory(),
     main: TestWorld::main_source("pptx/case.typ", body),
@@ -62,7 +62,7 @@ fn pptx_case(body : String) -> String {
 }
 
 ///|
-test "the export of plain documents passes" {
+async test "the export of plain documents passes" {
   inspect(
     pptx_case(
       (
@@ -79,7 +79,7 @@ test "the export of plain documents passes" {
 }
 
 ///|
-test "only wholly clipped text is absent from the reopened package" {
+async test "only wholly clipped text is absent from the reopened package" {
   inspect(
     pptx_case(
       (
@@ -98,7 +98,7 @@ test "only wholly clipped text is absent from the reopened package" {
 }
 
 ///|
-test "a clipped equation is exported as one editable expression" {
+async test "a clipped equation is exported as one editable expression" {
   inspect(
     pptx_case("#block(width: 15pt, height: 20pt, clip: true)[$a + b + c$]"),
     content="ok\n",
@@ -106,7 +106,7 @@ test "a clipped equation is exported as one editable expression" {
 }
 
 ///|
-test "opposite turns between text and its clip cancel" {
+async test "opposite turns between text and its clip cancel" {
   inspect(
     pptx_case(
       (
@@ -120,7 +120,7 @@ test "opposite turns between text and its clip cancel" {
 }
 
 ///|
-test "numbers PowerPoint draws count as the page's" {
+async test "numbers PowerPoint draws count as the page's" {
   inspect(
     pptx_case(
       (
@@ -144,7 +144,7 @@ test "numbers PowerPoint draws count as the page's" {
 }
 
 ///|
-test "equations count as their plain letters" {
+async test "equations count as their plain letters" {
   inspect(
     pptx_case(
       (
@@ -157,7 +157,7 @@ test "equations count as their plain letters" {
 }
 
 ///|
-test "tables, shapes and links pass" {
+async test "tables, shapes and links pass" {
   inspect(
     pptx_case(
       (
@@ -171,7 +171,7 @@ test "tables, shapes and links pass" {
 }
 
 ///|
-test "marks in items of their own count once" {
+async test "marks in items of their own count once" {
   // Shaping gives the circumflex and the Arabic vowel marks items of their
   // own, which repeat the text of their clusters.
   let body = "x\u{0302} and #text(font: \"DejaVu Sans Mono\", lang: \"ar\")[مَرْحَبًا]"
@@ -252,7 +252,7 @@ test "relationship targets" {
 }
 
 ///|
-test "the lints see a broken slide" {
+async test "the lints see a broken slide" {
   let docs = @doc.DocWorld::in_memory()
   let world : SourceWorld = {
     docs,
@@ -369,7 +369,7 @@ test "phantoms count only where they show their content" {
 }
 
 ///|
-test "the lints see the root group's id taken, and missing parts" {
+async test "the lints see the root group's id taken, and missing parts" {
   let docs = @doc.DocWorld::in_memory()
   let world : SourceWorld = {
     docs,
@@ -410,7 +410,7 @@ test "the lints see the root group's id taken, and missing parts" {
 }
 
 ///|
-test "notes slides are linted too" {
+async test "notes slides are linted too" {
   let docs = @doc.DocWorld::in_memory()
   let world : SourceWorld = {
     docs,

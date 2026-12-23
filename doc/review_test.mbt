@@ -13,9 +13,9 @@ fn test_page() -> @doc.SetPage {
 
 ///|
 /// Compile `children` on the test page.
-fn compile_on_page(
+async fn compile_on_page(
   children : Array[&@doc.IntoContent],
-) -> @doc.CompileReport[@layout.PagedDocument] {
+) -> @doc.CompileReport[@layout.PagedDocument] noraise {
   let body : Array[&@doc.IntoContent] = [test_page()]
   for child in children {
     body.push(child)
@@ -26,11 +26,11 @@ fn compile_on_page(
 ///|
 /// The constructor of what a click at `(x, y)` inside the margins of the
 /// first page hits, `-` for nothing. The upstream lookup must agree.
-fn hit(
+async fn hit(
   children : Array[&@doc.IntoContent],
   x : Double,
   y : Double,
-) -> String raise {
+) -> String {
   let report = compile_on_page(children)
   let kind = match report.origin_at(1, x + 10.0, y + 10.0) {
     Some(origin) => origin.kind
@@ -46,7 +46,7 @@ fn hit(
 }
 
 ///|
-test "click: a filled rectangle, also rotated, scaled and clipped (upstream test_jump_from_click_transform_clip)" {
+async test "click: a filled rectangle, also rotated, scaled and clipped (upstream test_jump_from_click_transform_clip)" {
   let rect = (w : Double, h : Double) => {
     @doc.Rect(width=Pt(w), height=Pt(h), fill=Black)
   }
@@ -117,7 +117,7 @@ test "click: a filled rectangle, also rotated, scaled and clipped (upstream test
 }
 
 ///|
-test "click: shapes by fill and by stroke (upstream test_jump_from_click_shapes, _stroke)" {
+async test "click: shapes by fill and by stroke (upstream test_jump_from_click_shapes, _stroke)" {
   let circle : () -> &@doc.IntoContent = () => {
     @doc.Circle(width=Pt(30), height=Pt(30), fill=Black)
   }
@@ -204,7 +204,7 @@ test "click: shapes by fill and by stroke (upstream test_jump_from_click_shapes,
 }
 
 ///|
-test "click: text names its call and argument; a link wins only in the upstream lookup" {
+async test "click: text names its call and argument; a link wins only in the upstream lookup" {
   let report = compile_on_page([
     @doc.Par(@doc.Seq(["plain ", @doc.Emph("stressed")])),
     @doc.Link(Url("https://example.org/"), body="linked words"),
@@ -246,7 +246,7 @@ test "click: text names its call and argument; a link wins only in the upstream 
 }
 
 ///|
-test "click: what the origin lookup decides differently from upstream, like the page's layer" {
+async test "click: what the origin lookup decides differently from upstream, like the page's layer" {
   let rect = () => @doc.Rect(width=Pt(20), height=Pt(20), fill=Black)
   // A scale of zero draws nothing. Upstream's `invert` answers it with a
   // translation, so its lookup still finds the rectangle.
@@ -309,7 +309,7 @@ test "click: what the origin lookup decides differently from upstream, like the 
 }
 
 ///|
-test "the layer has the boxes of the glyphs, also when the pen moves back" {
+async test "the layer has the boxes of the glyphs, also when the pen moves back" {
   // Tracking that is wider than the letters: the advance of an `i` is
   // negative, so it has no box and the `W` starts left of the text's
   // position.
@@ -340,7 +340,7 @@ test "the layer has the boxes of the glyphs, also when the pen moves back" {
 }
 
 ///|
-test "the preview page is self-contained and carries the origin of every piece" {
+async test "the preview page is self-contained and carries the origin of every piece" {
   let report = compile_on_page([
     @doc.Heading("A <heading> & more"),
     @doc.Par(@doc.Seq(["plain ", @doc.Emph("stressed")])),
@@ -452,7 +452,7 @@ test "the preview page is self-contained and carries the origin of every piece" 
 
 ///|
 /// The text of a document compiled on the test page.
-fn text_of(children : Array[&@doc.IntoContent]) -> @doc.ReviewText raise {
+async fn text_of(children : Array[&@doc.IntoContent]) -> @doc.ReviewText {
   compile_on_page(children).review_text(title="Test")
 }
 
@@ -465,7 +465,7 @@ fn origins_of(feedback : @doc.Feedback) -> String {
 }
 
 ///|
-test "select: words in reading order, and a word of two origins" {
+async test "select: words in reading order, and a word of two origins" {
   let text = text_of([
     @doc.Par(@doc.Seq(["alpha beta ", @doc.Emph("gam"), "ma delta"])),
     @doc.Par("second paragraph"),
@@ -518,7 +518,7 @@ test "select: words in reading order, and a word of two origins" {
 }
 
 ///|
-test "select: the runs of a prose and the strings of an array are pieces of one origin" {
+async test "select: the runs of a prose and the strings of an array are pieces of one origin" {
   let text = text_of([
     @doc.Prose("One two \{@doc.Emph("three")} four, \"five\"."),
     @doc.List(["first item", "second item"]),
@@ -560,7 +560,7 @@ test "select: the runs of a prose and the strings of an array are pieces of one 
 }
 
 ///|
-test "feedback: the text block and the JSON record" {
+async test "feedback: the text block and the JSON record" {
   let report = compile_on_page([
     @doc.Heading("The \"title\""),
     @doc.Prose("Some words of prose."),
@@ -651,7 +651,7 @@ test "feedback: the text block and the JSON record" {
 }
 
 ///|
-test "select: a word that is hyphenated at a line break is read as one" {
+async test "select: a word that is hyphenated at a line break is read as one" {
   let written = "an extraordinarily incomprehensible internationalization"
   let text = text_of([@doc.SetText(hyphenate=true), @doc.Par(written)])
   // The word is in two text items with the engine's hyphen between them:
@@ -668,7 +668,7 @@ test "select: a word that is hyphenated at a line break is read as one" {
 }
 
 ///|
-test "select: what is one text on the page is one text in the words" {
+async test "select: what is one text on the page is one text in the words" {
   // Any white space of Unicode separates words (a thin space, a no-break
   // space), and stands for a space in the text.
   let spaced = text_of([@doc.Par("alpha\u{2009}beta\u{a0}gamma")])
@@ -699,7 +699,7 @@ test "select: what is one text on the page is one text in the words" {
 }
 
 ///|
-test "select: beyond 65,535 bytes of a text item the words keep their origins" {
+async test "select: beyond 65,535 bytes of a text item the words keep their origins" {
   // Two strings in one line: one text item of 80,000 bytes. Glyph ranges
   // are stored in 16 bits, so the end of the second string has no known
   // text; its glyphs still have their span.
@@ -731,7 +731,7 @@ test "select: beyond 65,535 bytes of a text item the words keep their origins" {
 }
 
 ///|
-test "source: a provider's text gives excerpts and, for a literal that is the text, source characters" {
+async test "source: a provider's text gives excerpts and, for a literal that is the text, source characters" {
   let report = compile_on_page([@doc.Par("plain words here")])
   // The source file as the provider gives it: empty but for the line of
   // the argument, which has the literal where the origin says it is.
@@ -852,7 +852,7 @@ fn region_text(region : @doc.Region) -> String {
 }
 
 ///|
-test "positions: where on the pages is what a source line produced" {
+async test "positions: where on the pages is what a source line produced" {
   let report = compile_on_page([
     @doc.Rect(width=Pt(20), height=Pt(10), fill=Black),
     @doc.Scale(
@@ -960,7 +960,7 @@ fn keyed_square(key : String) -> @doc.Keyed {
 }
 
 ///|
-test "positions: one location under many keys, and the reach of a stroke" {
+async test "positions: one location under many keys, and the reach of a stroke" {
   // Each key is an origin of its own with the same location: a line gives
   // all of them, one box each.
   let squares : Array[&@doc.IntoContent] = []
@@ -992,7 +992,7 @@ test "positions: one location under many keys, and the reach of a stroke" {
 }
 
 ///|
-test "keyed: bodies under one key in one argument are pieces of their own" {
+async test "keyed: bodies under one key in one argument are pieces of their own" {
   // The cells of a row that have the row's key, two of them equal.
   let report = compile_on_page([
     @doc.List([
@@ -1153,7 +1153,7 @@ test "keyed: bodies under one key in one argument are pieces of their own" {
 }
 
 ///|
-test "what the review reports for callbacks, raw text, bibliographies and included files" {
+async test "what the review reports for callbacks, raw text, bibliographies and included files" {
   let files : Map[String, Bytes] = Map([])
   files["refs.yaml"] = @utf8.encode(
     "probe:\n  type: Book\n  title: A plain title\n  author: Doe, Jane\n  date: 2020\n",
