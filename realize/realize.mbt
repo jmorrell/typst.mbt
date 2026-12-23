@@ -282,7 +282,7 @@ fn after_synthesis(
   // Recurse into sequences. Styled elements and sequences can currently also
   // have labels, so this needs to happen before they are handled.
   if content.to_sequence() is Some(children) {
-    return Some(Sequence(children))
+    return if children.is_empty() { None } else { Some(Sequence(children)) }
   }
   if content.is_(@library.styled_elem()) {
     return Some(
@@ -403,28 +403,15 @@ async fn visit_show_rules(
 ) -> Unit raise SourceError {
   let { prepared, map, step, } = decision
 
-  // Create a fresh copy that we can mutate.
-  let mut output = content
-
-  // If the element isn't yet prepared (we're seeing it for the first time),
-  // prepare it.
-  let mut tags = None
-  if !prepared {
-    let (prepared_elem, prepared_tags) = prepare(
-      s.engine,
-      s.locator,
-      output,
-      map,
-      styles,
-    )
-    output = prepared_elem
-    tags = prepared_tags
+  let (elem, tags) = if prepared {
+    (content, None)
+  } else {
+    prepare(s.engine, s.locator, content, map, styles)
   }
 
   // Apply a show rule step, if there is one.
-  if step is Some(step) {
+  let realized = if step is Some(step) {
     let chained = styles.chain(map)
-    let elem = output
     let result = () => {
       match step {
         // Apply a user-defined show rule.
@@ -447,9 +434,10 @@ async fn visit_show_rules(
     //
     // This way, we can ignore errors that only occur in earlier iterations
     // and also show more useful errors at once.
-    output = s.engine.delay(result, Content::empty())
+    s.engine.delay(result, Content::empty())
+  } else {
+    elem
   }
-  let realized = output
 
   // Push start tag.
   if tags is Some((start, _)) {
@@ -581,8 +569,6 @@ async fn prepare(
   map : Styles,
   styles : StyleChain,
 ) -> (Content, (@library.Tag, @library.Tag)?) raise SourceError {
-  let mut elem = elem
-
   // Generate a location for the element, which uniquely identifies it in
   // the document. This has some overhead, so we only do it for elements
   // that are explicitly marked as locatable and labelled elements.
@@ -596,9 +582,11 @@ async fn prepare(
     elem.location() is Some(_),
     tagged: elem.elem().is_tagged(),
   }
-  if elem.location() is None && flags.any() {
+  let elem = if elem.location() is None && flags.any() {
     let loc = locator.next_location(engine, key, elem.span())
-    elem = elem.located(loc)
+    elem.located(loc)
+  } else {
+    elem
   }
 
   // Apply built-in show-set rules. User-defined show-set rules are already
@@ -610,28 +598,32 @@ async fn prepare(
   // If necessary, generated "synthesized" fields (which are derived from
   // other fields or queries). Do this after show-set so that show-set styles
   // are respected.
-  if elem.can("Synthesize") {
-    elem = match elem.elem().hooks().synthesize {
+  let elem = if elem.can("Synthesize") {
+    match elem.elem().hooks().synthesize {
       Some(Sync(f)) => f(engine, elem, styles.chain(map))
       Some(Async(f)) => f(engine, elem, styles.chain(map))
       None => elem
     }
+  } else {
+    elem
   }
 
   // Copy style chain fields into the element itself, so that they are
   // available in rules.
-  elem = elem.materialize(styles.chain(map))
+  let elem = elem.materialize(styles.chain(map))
 
   // If the element is locatable, create start and end tags to be able to find
   // the element in the frames after layout. Do this after synthesis and
   // materialization, so that it includes the synthesized fields. Do it before
   // marking as prepared so that show-set rules will apply to this element
   // when queried.
-  let tags = elem
-    .location()
-    .map(loc => {
-      (@library.Tag::Start(elem, flags), @library.Tag::End(loc, key, flags))
-    })
+  let tags = match elem.location() {
+    Some(loc) =>
+      Some(
+        (@library.Tag::Start(elem, flags), @library.Tag::End(loc, key, flags)),
+      )
+    None => None
+  }
 
   // Ensure that this preparation only runs once by marking the element as
   // prepared.
@@ -1101,10 +1093,8 @@ async fn finish_grouping(
   // Execute the grouping's finisher rule.
   rule.finish({ s, start, })
 
-  // Visit the tags and staged elements again.
-  for pair in tags {
-    visit(s, pair.0, pair.1)
-  }
+  // Tags are always forwarded unchanged; staged elements still need a visit.
+  s.sink.append(tags)
   for pair in tail {
     visit(s, pair.0, pair.1)
   }
@@ -1624,7 +1614,7 @@ async fn visit_regex_match(
     // Just forward tags. If a tag is between elements of the match, it will
     // be visited immediately after the match.
     if content.is_(@library.tag_elem()) {
-      visit(s, content, styles)
+      s.sink.push(pair)
       continue
     }
 

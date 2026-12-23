@@ -110,7 +110,7 @@ priv struct Composer {
   // to use `work.floats` directly. This is not super clean; probably there's
   // a better way.
   mut footnote_spill : Array[@library.Frame]?
-  mut footnote_queue : Array[@library.FootnoteElem]
+  footnote_queue : Array[@library.FootnoteElem]
 }
 
 ///|
@@ -124,8 +124,7 @@ async fn Composer::page(
   // `RelayoutStop::Relayout(ParentScope)`. This happens when there is a
   // parent-scoped float or when balancing columns.
   let checkpoint = self.work.clone()
-  let mut output = None
-  while output is None {
+  for ;; {
     // Shrink the available space by the space used by page insertions.
     let pod = {
       ..regions,
@@ -134,16 +133,16 @@ async fn Composer::page(
         y: regions.size.y - self.page_insertions.height(),
       },
     }
-    try self.page_contents(locator.relayout(), pod) catch {
-      Relayout(Parent) => self.work.restore(checkpoint.clone())
+    let output = self.page_contents(locator.relayout(), pod) catch {
+      Relayout(Parent) => {
+        self.work.restore(checkpoint.clone())
+        continue
+      }
       @library.SourceError(_) as err => raise err
       err => abort("unexpected flow stop in page: \{err}")
-    } noraise {
-      frame => output = Some(frame)
     }
+    return self.page_insertions.finalize(self.work, self.config, output, None)
   }
-  let output = output.unwrap()
-  self.page_insertions.finalize(self.work, self.config, output, None)
 }
 
 ///|
@@ -294,8 +293,8 @@ async fn Composer::column(
   locator : @library.Locator,
   regions : @library.Regions,
 ) -> (@library.Frame, @library.Abs, @library.Abs) {
-  // Reset column insertion when starting a new column.
-  self.column_insertions = Insertions::new()
+  // A parent relayout can abandon a column before its insertions are taken.
+  self.reset_column_insertions()
 
   // Process footnote spill.
   if self.work.footnote_spill is Some(spill) {
@@ -307,8 +306,7 @@ async fn Composer::column(
   // `RelayoutStop::Relayout(PlacementScope::Column)`. This happens when a
   // column-scoped float or footnote is added.
   let checkpoint = self.work.clone()
-  let mut result = None
-  while result is None {
+  let (inner, used_height) = for ;; {
     // Shrink the available space by the space used by column insertions.
     let pod = {
       ..regions,
@@ -326,14 +324,15 @@ async fn Composer::column(
     } else {
       None
     }
-    try self.column_contents(pod, balancing_target) catch {
-      Relayout(Column) => self.work.restore(checkpoint.clone())
+    let (frame, height) = self.column_contents(pod, balancing_target) catch {
+      Relayout(Column) => {
+        self.work.restore(checkpoint.clone())
+        continue
+      }
       err => raise err
-    } noraise {
-      (frame, used_height) => result = Some((frame, used_height + float_height))
     }
+    break (frame, height + float_height)
   }
-  let (inner, used_height) = result.unwrap()
   let column_separator_height = if self.column_insertions.bottom_floats.is_empty() {
     used_height
   } else {
@@ -342,13 +341,13 @@ async fn Composer::column(
     )
   }
   self.work.footnotes.append(self.footnote_queue)
-  self.footnote_queue = []
+  self.footnote_queue.clear()
   if self.footnote_spill is Some(spill) {
     self.footnote_spill = None
     self.work.footnote_spill = Some(spill)
   }
   let insertions = self.column_insertions
-  self.column_insertions = Insertions::new()
+  self.reset_column_insertions()
   let output = insertions.finalize(
     self.work,
     self.config,
@@ -384,6 +383,17 @@ async fn Composer::column_contents(
   regions : @library.Regions,
   balancing_target : @library.Abs?,
 ) -> (@library.Frame, @library.Abs) {
+  if !self.work.footnotes.is_empty() || !self.work.floats.is_empty() {
+    self.process_pending(regions)
+  }
+  distribute(self, regions, balancing_target)
+}
+
+///|
+async fn Composer::process_pending(
+  self : Composer,
+  regions : @library.Regions,
+) -> Unit {
   // Process pending footnotes.
   let footnotes = self.work.footnotes
   self.work.footnotes = []
@@ -402,7 +412,6 @@ async fn Composer::column_contents(
   for placed in floats {
     self.float(placed, regions, false, Migration::forbid_())
   }
-  distribute(self, regions, balancing_target)
 }
 
 ///|
@@ -937,6 +946,22 @@ fn Insertions::float_height(self : Insertions) -> @library.Abs {
 }
 
 ///|
+fn Insertions::is_empty(self : Insertions) -> Bool {
+  self.top_floats.is_empty() &&
+  self.bottom_floats.is_empty() &&
+  self.footnote_separator is None &&
+  self.footnotes.is_empty()
+}
+
+///|
+fn Composer::reset_column_insertions(self : Composer) -> Unit {
+  if !self.column_insertions.is_empty() ||
+    !self.column_insertions.skips.is_empty() {
+    self.column_insertions = Insertions::new()
+  }
+}
+
+///|
 /// Produce a frame for the full region based on the `inner` frame produced
 /// by distribution or column layout.
 fn Insertions::finalize(
@@ -947,10 +972,7 @@ fn Insertions::finalize(
   column_height : @library.Abs?,
 ) -> @library.Frame {
   work.extend_skips(self.skips)
-  if self.top_floats.is_empty() &&
-    self.bottom_floats.is_empty() &&
-    self.footnote_separator is None &&
-    self.footnotes.is_empty() {
+  if self.is_empty() {
     return inner
   }
   let size = inner
