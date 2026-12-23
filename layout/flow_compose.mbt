@@ -482,7 +482,9 @@ async fn Composer::float(
   }
 
   // Handle footnotes in the float.
-  self.footnotes(regions, self.find_footnotes(frame), need, false, migration)
+  if self.find_footnotes(frame) is Some(notes) {
+    self.footnotes(regions, notes, need, false, migration)
+  }
 
   // Determine the float's vertical alignment. We can unwrap the inner
   // `Option` because `Custom(None)` is checked for during collection.
@@ -521,10 +523,10 @@ async fn Composer::float(
 fn Composer::find_footnotes(
   self : Composer,
   frame : @library.Frame,
-) -> Array[(@library.Abs, @library.FootnoteElem)] {
+) -> Array[(@library.Abs, @library.FootnoteElem)]? {
   // Footnotes are only supported at the root level.
   if self.config.mode != Root {
-    return []
+    return None
   }
 
   // Search for footnotes.
@@ -540,7 +542,11 @@ fn Composer::find_footnotes(
     @library.Abs::zero(),
     @library.FootnoteElem::of,
   )
-  notes
+  if notes.is_empty() {
+    None
+  } else {
+    Some(notes)
+  }
 }
 
 ///|
@@ -554,9 +560,6 @@ async fn Composer::footnotes(
   breakable : Bool,
   migration : Migration,
 ) -> Unit {
-  if notes.is_empty() {
-    return
-  }
   let mut relayout = false
   let regions = Ref(regions)
   let migration = { allowed: migration.allowed, }

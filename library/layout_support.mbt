@@ -325,15 +325,26 @@ pub async fn ManualPageCounter::visit(
   engine : Engine,
   page : Frame,
 ) -> Unit raise SourceError {
-  for entry in page.items() {
+  // The frame is fixed. Only applying the updates can invoke user code,
+  // and each update must see the preceding one's logical page number.
+  let updates = []
+  collect_page_updates(page, updates)
+  for update in updates {
+    let state = CounterState([self.logical])
+    state.update(engine, update)
+    self.logical = state.first()
+  }
+}
+
+///|
+fn collect_page_updates(frame : Frame, updates : Array[CounterUpdate]) -> Unit {
+  for entry in frame.items() {
     match entry.1 {
-      Group(group) => self.visit(engine, group.frame)
+      Group(group) => collect_page_updates(group.frame, updates)
       Tag(Start(elem, _)) => {
         guard CounterUpdateElem::of(elem) is Some(elem) else { continue }
         if elem.key() == CounterKey::Page {
-          let state = CounterState([self.logical])
-          state.update(engine, elem.update())
-          self.logical = state.first()
+          updates.push(elem.update())
         }
       }
       _ => ()

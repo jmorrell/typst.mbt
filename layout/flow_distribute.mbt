@@ -31,7 +31,13 @@ async fn distribute(
     _ => distributor.composer.work.done()
   }
   let region = @library.LayoutRegion::new(regions.size, regions.expand)
-  distributor.finalize(region, init, forced)
+  let fr = distributor.prepare_region(region, init, forced)
+  let frames : ArrayView[@library.Frame] = if fr.has_blocks {
+    distributor.layout_fractional_blocks(region, fr)[:]
+  } else {
+    []
+  }
+  (distributor.finalize(region, fr, frames), fr.used_height_without_fr)
 }
 
 ///|
@@ -133,8 +139,29 @@ async fn Distributor::run(self : Distributor) -> Unit {
     self.multi_spill(spill)
   }
 
-  // If spill are taken care of, process children until no space is left or
-  // no children are left.
+  while self.run_until_layout() is Some(pending) {
+    match pending {
+      Line(frame) => self.finish_frame(frame)
+      Single(single) => self.single(single)
+      Multi(multi) => self.multi(multi)
+      Placed(placed) => self.placed(placed)
+    }
+    self.composer.work.advance()
+  }
+}
+
+///|
+priv enum PendingChild {
+  Line(FrameWithNotes)
+  Single(SingleChild)
+  Multi(MultiChild)
+  Placed(PlacedChild)
+}
+
+///|
+/// Leave the cursor on the first child needing layout. An insertion can
+/// still force the child to migrate to the next region.
+fn Distributor::run_until_layout(self : Distributor) -> PendingChild? raise {
   while self.composer.work.head() is Some(child) {
     match child {
       Tag(tag) => self.tag(tag)
@@ -142,16 +169,20 @@ async fn Distributor::run(self : Distributor) -> Unit {
       Fr(fr, weakness) => self.fr(fr, weakness)
       Line(line) => {
         self.check_line(line)
-        self.frame(line.frame.clone(), line.align, false, false)
+        if self.frame(line.frame.clone(), line.align, false, false)
+          is Some(pending) {
+          return Some(Line(pending))
+        }
       }
-      Single(single) => self.single(single)
-      Multi(multi) => self.multi(multi)
-      Placed(placed) => self.placed(placed)
+      Single(single) => return Some(Single(single))
+      Multi(multi) => return Some(Multi(multi))
+      Placed(placed) => return Some(Placed(placed))
       Flush => self.flush()
       Break(weak) => self.break_(weak)
     }
     self.composer.work.advance()
   }
+  None
 }
 
 ///|
@@ -359,15 +390,17 @@ async fn Distributor::single(self : Distributor, single : SingleChild) -> Unit {
 
   // Handle fractionally sized blocks.
   if single.fr is Some(fr) {
-    insertion(() => {
-      self.composer.footnotes(
-        self.regions,
-        self.composer.find_footnotes(frame),
-        @library.Abs::zero(),
-        false,
-        Migration::allow(),
-      )
-    })
+    if self.composer.find_footnotes(frame) is Some(notes) {
+      insertion(() => {
+        self.composer.footnotes(
+          self.regions,
+          notes,
+          @library.Abs::zero(),
+          false,
+          Migration::allow(),
+        )
+      })
+    }
     self.flush_tags()
     self.items.push(Fr(fr, 0, Some(single)))
     return
@@ -378,7 +411,9 @@ async fn Distributor::single(self : Distributor, single : SingleChild) -> Unit {
   if !self.fits(frame.height()) && self.regions.may_progress() {
     raise Finish(false)
   }
-  self.frame(frame, single.align, single.sticky, false)
+  if self.frame(frame, single.align, single.sticky, false) is Some(pending) {
+    self.finish_frame(pending)
+  }
 }
 
 ///|
@@ -411,7 +446,9 @@ async fn Distributor::multi(self : Distributor, multi : MultiChild) -> Unit {
     // invisible orphans at the end of this region.
     raise Finish(false)
   }
-  self.frame(frame, multi.align, multi.sticky, true)
+  if self.frame(frame, multi.align, multi.sticky, true) is Some(pending) {
+    self.finish_frame(pending)
+  }
 
   // If the block didn't fully fit into the current region, save it into the
   // `spill` and finish the region.
@@ -445,7 +482,9 @@ async fn Distributor::multi_spill(
   // Lay out the spilled remains.
   let align = spill.align()
   let (frame, spill) = spill.layout(self.composer.engine, pod)
-  self.frame(frame, align, false, true)
+  if self.frame(frame, align, false, true) is Some(pending) {
+    self.finish_frame(pending)
+  }
 
   // If there's still more, save it into the `spill` and finish the region.
   if spill is Some(spill) {
@@ -455,14 +494,23 @@ async fn Distributor::multi_spill(
 }
 
 ///|
+priv struct FrameWithNotes {
+  frame : @library.Frame
+  align : @library.Axes[@library.FixedAlignment]
+  sticky : Bool
+  breakable : Bool
+  notes : Array[(@library.Abs, @library.FootnoteElem)]
+}
+
+///|
 /// Processes an in-flow frame, generated from a line or block.
-async fn Distributor::frame(
+fn Distributor::frame(
   self : Distributor,
   frame : @library.Frame,
   align : @library.Axes[@library.FixedAlignment],
   sticky : Bool,
   breakable : Bool,
-) -> Unit {
+) -> FrameWithNotes? {
   // If the frame is sticky and we haven't remembered a preceding sticky
   // element, make a checkpoint which we can restore should we end on this
   // sticky element.
@@ -500,18 +548,38 @@ async fn Distributor::frame(
   // sticky blocks attached to it need to migrate to the next region
   // together. Resetting the sticky state first would then strand those
   // sticky blocks in this region.
-  let notes = self.composer.find_footnotes(frame)
-  if !notes.is_empty() {
-    insertion(() => {
-      self.composer.footnotes(
-        self.regions,
-        notes,
-        frame.height(),
-        breakable,
-        Migration::allow(),
-      )
-    })
+  if self.composer.find_footnotes(frame) is Some(notes) {
+    return Some({ frame, align, sticky, breakable, notes, })
   }
+  self.push_frame(frame, align, sticky)
+  None
+}
+
+///|
+async fn Distributor::finish_frame(
+  self : Distributor,
+  pending : FrameWithNotes,
+) -> Unit {
+  let { frame, align, sticky, breakable, notes, } = pending
+  insertion(() => {
+    self.composer.footnotes(
+      self.regions,
+      notes,
+      frame.height(),
+      breakable,
+      Migration::allow(),
+    )
+  })
+  self.push_frame(frame, align, sticky)
+}
+
+///|
+fn Distributor::push_frame(
+  self : Distributor,
+  frame : @library.Frame,
+  align : @library.Axes[@library.FixedAlignment],
+  sticky : Bool,
+) -> Unit {
   if !sticky && !frame.is_empty() {
     // If the frame isn't sticky, we can forget a previous snapshot. We
     // interrupt a group of sticky blocks, if there was one, so we reset the
@@ -549,15 +617,17 @@ async fn Distributor::placed(self : Distributor, placed : PlacedChild) -> Unit {
     self.use_height(weak_spacing)
   } else {
     let frame = placed.layout(self.composer.engine, self.regions.base())
-    insertion(() => {
-      self.composer.footnotes(
-        self.regions,
-        self.composer.find_footnotes(frame),
-        @library.Abs::zero(),
-        true,
-        Migration::allow(),
-      )
-    })
+    if self.composer.find_footnotes(frame) is Some(notes) {
+      insertion(() => {
+        self.composer.footnotes(
+          self.regions,
+          notes,
+          @library.Abs::zero(),
+          true,
+          Migration::allow(),
+        )
+      })
+    }
     self.flush_tags()
     self.items.push(Placed(frame, placed))
   }
@@ -585,15 +655,21 @@ fn Distributor::break_(self : Distributor, weak : Bool) -> Unit raise {
 }
 
 ///|
-/// Arranges the produced items into an output frame.
-///
-/// This performs alignment and resolves fractional spacing and blocks.
-async fn Distributor::finalize(
+#valtype
+priv struct Fractionals {
+  used_height_without_fr : @library.Abs
+  total : @library.Fr
+  space : @library.Abs
+  has_blocks : Bool
+}
+
+///|
+fn Distributor::prepare_region(
   self : Distributor,
   region : @library.LayoutRegion,
   init : DistributionSnapshot,
   forced : Bool,
-) -> (@library.Frame, @library.Abs) raise @library.SourceError {
+) -> Fractionals {
   if forced {
     // If this is the very end of the flow, flush pending tags.
     self.flush_tags()
@@ -627,22 +703,43 @@ async fn Distributor::finalize(
     self.used = { ..self.used, y: region.size.y, }
   }
 
-  // Lay out fractionally sized blocks.
-  let fr_frames = []
-  if has_fr_child {
-    for item in self.items {
-      guard item is Fr(v, _, Some(single)) else { continue }
-      let length = v.share(frs, fr_space)
-      let pod = @library.LayoutRegion::new(
-        @library.Axes::new(region.size.x, length),
-        region.expand,
-      )
-      let frame = single.layout(self.composer.engine, pod)
-      self.used = { ..self.used, x: self.used.x.max(frame.width()), }
-      fr_frames.push(frame)
-    }
+  {
+    used_height_without_fr,
+    total: frs,
+    space: fr_space,
+    has_blocks: has_fr_child,
   }
+}
 
+///|
+async fn Distributor::layout_fractional_blocks(
+  self : Distributor,
+  region : @library.LayoutRegion,
+  fr : Fractionals,
+) -> Array[@library.Frame] raise @library.SourceError {
+  let frames = []
+  for item in self.items {
+    guard item is Fr(v, _, Some(single)) else { continue }
+    let length = v.share(fr.total, fr.space)
+    let pod = @library.LayoutRegion::new(
+      @library.Axes::new(region.size.x, length),
+      region.expand,
+    )
+    let frame = single.layout(self.composer.engine, pod)
+    self.used = { ..self.used, x: self.used.x.max(frame.width()), }
+    frames.push(frame)
+  }
+  frames
+}
+
+///|
+/// Arranges the produced items into an output frame.
+fn Distributor::finalize(
+  self : Distributor,
+  region : @library.LayoutRegion,
+  fr : Fractionals,
+  fr_frames : ArrayView[@library.Frame],
+) -> @library.Frame {
   // Also consider the width of insertions for alignment.
   if !region.expand.x {
     self.used = {
@@ -670,7 +767,7 @@ async fn Distributor::finalize(
       }
       Abs(v, _) => offset = offset + v
       Fr(v, _, single) => {
-        let length = v.share(frs, fr_space)
+        let length = v.share(fr.total, fr.space)
         if single is Some(single) {
           let frame = fr_frames[fr_index]
           fr_index += 1
@@ -712,7 +809,7 @@ async fn Distributor::finalize(
       }
     }
   }
-  (output, used_height_without_fr)
+  output
 }
 
 ///|

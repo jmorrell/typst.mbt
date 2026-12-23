@@ -218,73 +218,125 @@ async fn visit(
   content : Content,
   styles : StyleChain,
 ) -> Unit raise SourceError {
+  if visit_one(s, content, styles) is Some(task) {
+    resume_visit(s, task, styles)
+  }
+}
+
+///|
+/// Only visits that can suspend need to carry work back to the async caller.
+priv enum VisitTask {
+  Regex(Content, RegexMatch)
+  Synthesize(
+    Content,
+    async (Engine, Content, StyleChain) -> Content raise SourceError,
+  )
+  Show(Content, Verdict)
+  Sequence(Array[Content])
+  Styled(Content, Styles)
+  FinishGroup(Content, GroupingRule?)
+}
+
+///|
+fn visit_one(s : State, content : Content, styles : StyleChain) -> VisitTask? {
   // Tags can always simply be pushed.
   if content.is_(@library.tag_elem()) {
     s.sink.push((content, styles))
-    return
+    return None
   }
 
   // Transformations for content based on the realization kind. Needs
   // to happen before show rules.
   match kind_rule(s, content, styles) {
-    Revisit(elem) => return visit(s, elem, styles)
-    Regex(m) => return visit_regex_match(s, [(content, styles)], m)
+    Revisit(elem) => return visit_one(s, elem, styles)
+    Regex(m) => return Some(Regex(content, m))
     Keep => ()
   }
 
   // Match against synthesized fields but prepare the original element.
   let prepared = content.is_prepared()
   let candidate = if !prepared && content.can("Synthesize") {
-    try {
-      match content.elem().hooks().synthesize {
-        Some(Sync(f)) => f(s.engine, content, styles)
-        Some(Async(f)) => f(s.engine, content, styles)
-        None => content
-      }
-    } catch {
-      _ => content
+    match content.elem().hooks().synthesize {
+      Some(Sync(f)) => f(s.engine, content, styles) catch { _ => content }
+      Some(Async(f)) => return Some(Synthesize(content, f))
+      None => content
     }
   } else {
     content
   }
+  after_synthesis(s, content, styles, candidate, prepared)
+}
+
+///|
+fn after_synthesis(
+  s : State,
+  content : Content,
+  styles : StyleChain,
+  candidate : Content,
+  prepared : Bool,
+) -> VisitTask? {
   if verdict(s.engine, candidate, styles, prepared) is Some(decision) {
-    return visit_show_rules(s, content, styles, decision)
+    return Some(Show(content, decision))
   }
 
   // Recurse into sequences. Styled elements and sequences can currently also
   // have labels, so this needs to happen before they are handled.
   if content.to_sequence() is Some(children) {
-    for elem in children {
-      visit(s, elem, styles)
-    }
-    return
+    return Some(Sequence(children))
   }
-
-  // Recurse into styled elements.
   if content.is_(@library.styled_elem()) {
-    visit_styled(
-      s,
-      @library.StyledElem::child(content),
-      @library.StyledElem::styles(content),
-      styles,
+    return Some(
+      Styled(
+        @library.StyledElem::child(content),
+        @library.StyledElem::styles(content),
+      ),
     )
-    return
   }
 
-  // Apply grouping --- where multiple elements are collected and then
-  // processed together (typically being transformed into one).
-  if visit_grouping_rules(s, content, styles) {
-    return
+  let matching = triggered_rule(s.rules, content)
+  match visit_grouping_rules(s, content, styles, matching) {
+    FinishGroup => Some(FinishGroup(content, matching))
+    Done => None
   }
+}
 
-  // Some elements are skipped based on specific circumstances.
-  if visit_filter_rules(s, content, styles) {
-    return
+///|
+async fn resume_visit(
+  s : State,
+  task : VisitTask,
+  styles : StyleChain,
+) -> Unit raise SourceError {
+  match task {
+    Regex(content, m) => visit_regex_match(s, [(content, styles)], m)
+    Synthesize(content, f) => {
+      let candidate = f(s.engine, content, styles) catch { _ => content }
+      if after_synthesis(s, content, styles, candidate, false) is Some(next) {
+        resume_visit(s, next, styles)
+      }
+    }
+    Show(content, decision) => visit_show_rules(s, content, styles, decision)
+    Sequence(children) => {
+      // Consume a whole run synchronously, but never inspect the next sibling
+      // until the preceding visit has finished mutating the shared state.
+      let mut i = 0
+      fn next() -> VisitTask? {
+        while i < children.length() {
+          let elem = children[i]
+          i += 1
+          if visit_one(s, elem, styles) is Some(task) {
+            return Some(task)
+          }
+        }
+        None
+      }
+      while next() is Some(task) {
+        resume_visit(s, task, styles)
+      }
+    }
+    Styled(child, local_) => visit_styled(s, child, local_, styles)
+    FinishGroup(content, matching) =>
+      finish_and_retry_grouping(s, content, styles, matching)
   }
-
-  // No further transformations to apply, so we can finally just push it to
-  // the output!
-  s.sink.push((content, styles))
 }
 
 ///|
@@ -401,7 +453,7 @@ async fn visit_show_rules(
 
   // Push start tag.
   if tags is Some((start, _)) {
-    visit(s, @library.TagElem::packed(start), styles)
+    s.sink.push((@library.TagElem::packed(start), styles))
   }
   let prev_outside = s.outside
   s.outside = s.outside && content.is_(@library.context_elem())
@@ -413,7 +465,7 @@ async fn visit_show_rules(
 
   // Push end tag.
   if tags is Some((_, end)) {
-    visit(s, @library.TagElem::packed(end), styles)
+    s.sink.push((@library.TagElem::packed(end), styles))
   }
 }
 
@@ -725,45 +777,29 @@ fn triggered_rule(
 }
 
 ///|
-/// Tries to group the content in an active group or start a new one if any
-/// grouping rule matches. Returns `true` if the element was grouped.
-async fn visit_grouping_rules(
+priv enum GroupingStep {
+  Done
+  FinishGroup
+}
+
+///|
+/// Only finishing an existing group can invoke show rules. In that case
+/// leave the incoming element untouched until the group has been processed.
+fn visit_grouping_rules(
   s : State,
   content : Content,
   styles : StyleChain,
-) -> Bool raise SourceError {
-  let matching = triggered_rule(s.rules, content)
-
-  // Try to continue or finish an existing grouping.
-  let mut i = 0
-  while s.groupings.last() is Some(active) {
-    // Start a nested group if a rule with higher priority matches.
-    if matching is Some(rule) && rule.priority > active.rule.priority {
-      break
-    }
-
-    // If the element can be added to the active grouping, do it.
+  matching : GroupingRule?,
+) -> GroupingStep {
+  if s.groupings.last() is Some(active) &&
+    !(matching is Some(rule) && rule.priority > active.rule.priority) {
     let effect = (active.rule.effect)(content)
-    if !active.interrupted && effect != Interrupt {
-      active.contains_neutral = active.contains_neutral || effect == Neutral
-      s.sink.push((content, styles))
-      return true
+    if active.interrupted || effect == Interrupt {
+      return FinishGroup
     }
-    finish_innermost_grouping(s)
-    i += 1
-    if i > 512 {
-      // It seems like this case is only hit when there is a cycle between
-      // a show rule and a grouping rule. The show rule produces content
-      // that is matched by a grouping rule, which is then again processed
-      // by the show rule, and so on. The two must be at an equilibrium,
-      // otherwise either the "maximum show rule depth" or "maximum
-      // grouping depth" errors are triggered.
-      @library.bail_at(content.span(), "maximum grouping depth exceeded")
-    }
-  }
-
-  // Start a new grouping.
-  if matching is Some(rule) {
+    active.contains_neutral = active.contains_neutral || effect == Neutral
+  } else if matching is Some(rule) {
+    // Start a new grouping, nested if the rule has higher priority.
     let start = s.sink.length()
     s.groupings.push({
       start,
@@ -771,10 +807,31 @@ async fn visit_grouping_rules(
       interrupted: false,
       contains_neutral: false,
     })
-    s.sink.push((content, styles))
-    return true
+  } else if visit_filter_rules(s, content, styles) {
+    return Done
   }
-  false
+  s.sink.push((content, styles))
+  Done
+}
+
+///|
+async fn finish_and_retry_grouping(
+  s : State,
+  content : Content,
+  styles : StyleChain,
+  matching : GroupingRule?,
+) -> Unit raise SourceError {
+  // Finishing can change the active group, but not the rule triggered by
+  // this element. A cycle between show and grouping rules can repeat this.
+  for i = 0; ; i = i + 1 {
+    finish_innermost_grouping(s)
+    if i >= 512 {
+      @library.bail_at(content.span(), "maximum grouping depth exceeded")
+    }
+    if visit_grouping_rules(s, content, styles, matching) is Done {
+      return
+    }
+  }
 }
 
 ///|
