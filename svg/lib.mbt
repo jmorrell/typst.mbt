@@ -158,11 +158,11 @@ pub fn svg_merged_bytes(
     size = { x: size.x.max(page_size.x), y: size.y + page_size.y, }
   }
   let renderer = SVGRenderer::new()
-  let est = pages.length() * 131072
+  let est = pages.length() * 393216
   let init_cap = if est < 65536 {
     65536
-  } else if est > 8388608 {
-    8388608
+  } else if est > 33554432 {
+    33554432
   } else {
     est
   }

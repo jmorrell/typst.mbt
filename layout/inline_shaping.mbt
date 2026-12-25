@@ -1929,14 +1929,30 @@ fn shape_segment(
         @unicode.script(c)
       }
       let gp = pos.unsafe_get(i)
-      let x_advance = font.to_em(gp.x_advance.to_double())
+      let x_advance = if gp.x_advance == 0 {
+        @library.Em::zero()
+      } else {
+        font.to_em(gp.x_advance.to_double())
+      }
+      let x_offset = (if gp.x_offset == 0 {
+          @library.Em::zero()
+        } else {
+          font.to_em(gp.x_offset.to_double())
+        }) +
+        script_compensation
+      let y_offset = (if gp.y_offset == 0 {
+          @library.Em::zero()
+        } else {
+          font.to_em(gp.y_offset.to_double())
+        }) +
+        script_shift
       ctx.glyphs.push({
         font,
         glyph_id: info.glyph_id.reinterpret_as_int(),
         // TODO: Don't ignore y_advance.
         x_advance,
-        x_offset: font.to_em(gp.x_offset.to_double()) + script_compensation,
-        y_offset: font.to_em(gp.y_offset.to_double()) + script_shift,
+        x_offset,
+        y_offset,
         script_shift,
         size: scale.at(ctx.size),
         adjustability: Adjustability::default(),
@@ -2181,17 +2197,23 @@ fn track_and_space(ctx : ShapingContext) -> Unit {
   let spacing = @library.TextElem::spacing_in(ctx.styles)
     .resolve(ctx.styles)
     .map(abs => @library.Em::from_abs(abs, ctx.size))
+  let has_tracking = !tracking.is_zero()
+  let has_spacing = spacing.rel.get() != 1.0 || !spacing.abs.is_zero()
   let glyphs = ctx.glyphs
-  for i, glyph in glyphs {
+  let len = glyphs.length()
+  for i in 0..<len {
+    let glyph = glyphs.unsafe_get(i)
     // Make non-breaking space same width as normal space.
     if glyph.c == '\u{00A0}' {
       glyph.x_advance = glyph.x_advance -
         nbsp_delta(glyph.font).unwrap_or(@library.Em::zero())
     }
-    if glyph.is_space() {
+    if has_spacing && glyph.is_space() {
       glyph.x_advance = spacing.relative_to(glyph.x_advance)
     }
-    if i + 1 < glyphs.length() && glyph.range_start != glyphs[i + 1].range_start {
+    if has_tracking &&
+      i + 1 < len &&
+      glyph.range_start != glyphs.unsafe_get(i + 1).range_start {
       glyph.x_advance = glyph.x_advance + tracking
       glyph.tracking = tracking
     }
@@ -2212,12 +2234,21 @@ fn calculate_adjustability(
     ctx.size,
   )
   let glyphs = ctx.glyphs
-  for i, glyph in glyphs {
+  let len = glyphs.length()
+  let mut any_cjk_punct = false
+  for i in 0..<len {
+    let glyph = glyphs.unsafe_get(i)
+    if !any_cjk_punct && glyph.c.to_int() >= 0x00B7 {
+      any_cjk_punct = true
+    }
     // Do not apply adjustability to a glyph if there is another one in the
     // same cluster.
-    let stretchable = i + 1 >= glyphs.length() ||
-      glyph.range_start != glyphs[i + 1].range_start
+    let stretchable = i + 1 >= len ||
+      glyph.range_start != glyphs.unsafe_get(i + 1).range_start
     glyph.adjustability = glyph.base_adjustability(style, limits, stretchable)
+  }
+  if !any_cjk_punct {
+    return
   }
   for i, glyph in glyphs {
     // CNS style needs not further adjustment.

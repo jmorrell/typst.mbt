@@ -149,51 +149,6 @@ pub fn SipHasher128::write_u8(self : SipHasher128, b : Byte) -> Unit {
 }
 
 ///|
-/// Write the `n` low bytes of `v` (little endian; `1 <= n <= 7` and the
-/// other bytes of `v` are zero): what `n` calls of `write_u8` do.
-fn SipHasher128::write_short(
-  self : SipHasher128,
-  v : UInt64,
-  n : Int32,
-) -> Unit {
-  let ntail = self.ntail
-  self.length += n.reinterpret_as_uint().to_uint64()
-  let word = self.tail | (v << (8 * ntail))
-  let filled = ntail + n
-  if filled < 8 {
-    self.tail = word
-    self.ntail = filled
-  } else {
-    let mut v0 = self.v0
-    let mut v1 = self.v1
-    let mut v2 = self.v2
-    let mut v3 = self.v3 ^ word
-    v0 = v0 + v1
-    v1 = (v1 << 13) | (v1 >> 51)
-    v1 = v1 ^ v0
-    v0 = (v0 << 32) | (v0 >> 32)
-    v2 = v2 + v3
-    v3 = (v3 << 16) | (v3 >> 48)
-    v3 = v3 ^ v2
-    v0 = v0 + v3
-    v3 = (v3 << 21) | (v3 >> 43)
-    v3 = v3 ^ v0
-    v2 = v2 + v1
-    v1 = (v1 << 17) | (v1 >> 47)
-    v1 = v1 ^ v2
-    v2 = (v2 << 32) | (v2 >> 32)
-    self.v0 = v0 ^ word
-    self.v1 = v1
-    self.v2 = v2
-    self.v3 = v3
-    // The bytes of `v` that did not fit (`8 - ntail` did; `ntail >= 1`
-    // here, as `n <= 7`).
-    self.tail = v >> (8 * (8 - ntail))
-    self.ntail = filled - 8
-  }
-}
-
-///|
 /// Write a 64-bit integer (little endian, like Rust's `write_u64`).
 pub fn SipHasher128::write_u64(self : SipHasher128, v : UInt64) -> Unit {
   let n = self.ntail
@@ -330,9 +285,382 @@ pub fn SipHasher128::write_bytes(
 }
 
 ///|
-/// Write a 32-bit integer.
+/// Write a 32-bit integer (inlined `write_short(..., 4)`).
 pub fn SipHasher128::write_u32(self : SipHasher128, v : UInt32) -> Unit {
-  self.write_short(v.to_uint64(), 4)
+  let v64 = v.to_uint64()
+  let ntail = self.ntail
+  self.length += 4
+  let word = self.tail | (v64 << (8 * ntail))
+  if ntail < 4 {
+    self.tail = word
+    self.ntail = ntail + 4
+  } else {
+    let mut v0 = self.v0
+    let mut v1 = self.v1
+    let mut v2 = self.v2
+    let mut v3 = self.v3 ^ word
+    v0 = v0 + v1
+    v1 = (v1 << 13) | (v1 >> 51)
+    v1 = v1 ^ v0
+    v0 = (v0 << 32) | (v0 >> 32)
+    v2 = v2 + v3
+    v3 = (v3 << 16) | (v3 >> 48)
+    v3 = v3 ^ v2
+    v0 = v0 + v3
+    v3 = (v3 << 21) | (v3 >> 43)
+    v3 = v3 ^ v0
+    v2 = v2 + v1
+    v1 = (v1 << 17) | (v1 >> 47)
+    v1 = v1 ^ v2
+    v2 = (v2 << 32) | (v2 >> 32)
+    self.v0 = v0 ^ word
+    self.v1 = v1
+    self.v2 = v2
+    self.v3 = v3
+    self.tail = v64 >> (8 * (8 - ntail))
+    self.ntail = ntail - 4
+  }
+}
+
+///|
+/// Write a 64-bit word followed by a single byte, keeping state in locals.
+/// Bit-for-bit identical to `write_u64(a); write_u8(b)`.
+fn SipHasher128::write_u64_u8(
+  self : SipHasher128,
+  a : UInt64,
+  b : Byte,
+) -> Unit {
+  let n = self.ntail
+  let mut tail = self.tail
+  let w0 = if n == 0 {
+    a
+  } else {
+    let w = tail | (a << (8 * n))
+    tail = a >> (64 - 8 * n)
+    w
+  }
+  let mut v0 = self.v0
+  let mut v1 = self.v1
+  let mut v2 = self.v2
+  let mut v3 = self.v3 ^ w0
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  v0 = v0 ^ w0
+  let bv = b.to_int().reinterpret_as_uint().to_uint64()
+  let word = tail | (bv << (8 * n))
+  if n < 7 {
+    self.v0 = v0
+    self.v1 = v1
+    self.v2 = v2
+    self.v3 = v3
+    self.tail = word
+    self.ntail = n + 1
+  } else {
+    v3 = v3 ^ word
+    v0 = v0 + v1
+    v1 = (v1 << 13) | (v1 >> 51)
+    v1 = v1 ^ v0
+    v0 = (v0 << 32) | (v0 >> 32)
+    v2 = v2 + v3
+    v3 = (v3 << 16) | (v3 >> 48)
+    v3 = v3 ^ v2
+    v0 = v0 + v3
+    v3 = (v3 << 21) | (v3 >> 43)
+    v3 = v3 ^ v0
+    v2 = v2 + v1
+    v1 = (v1 << 17) | (v1 >> 47)
+    v1 = v1 ^ v2
+    v2 = (v2 << 32) | (v2 >> 32)
+    self.v0 = v0 ^ word
+    self.v1 = v1
+    self.v2 = v2
+    self.v3 = v3
+    self.tail = 0
+    self.ntail = 0
+  }
+  self.length += 9
+}
+
+///|
+/// Write two 64-bit words keeping state in locals. Bit-for-bit identical to
+/// `write_u64(a); write_u64(b)`.
+fn SipHasher128::write_u64_pair(
+  self : SipHasher128,
+  a : UInt64,
+  b : UInt64,
+) -> Unit {
+  let n = self.ntail
+  let mut tail = self.tail
+  let w0 = if n == 0 {
+    a
+  } else {
+    let w = tail | (a << (8 * n))
+    tail = a >> (64 - 8 * n)
+    w
+  }
+  let w1 = if n == 0 {
+    b
+  } else {
+    let w = tail | (b << (8 * n))
+    tail = b >> (64 - 8 * n)
+    w
+  }
+  let mut v0 = self.v0
+  let mut v1 = self.v1
+  let mut v2 = self.v2
+  let mut v3 = self.v3 ^ w0
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  v0 = v0 ^ w0
+  v3 = v3 ^ w1
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  self.v0 = v0 ^ w1
+  self.v1 = v1
+  self.v2 = v2
+  self.v3 = v3
+  self.tail = tail
+  self.length += 16
+}
+
+///|
+/// Write three 64-bit words keeping state in locals. Bit-for-bit identical to
+/// `write_u64(a); write_u64(b); write_u64(c)`.
+fn SipHasher128::write_u64_triple(
+  self : SipHasher128,
+  a : UInt64,
+  b : UInt64,
+  c : UInt64,
+) -> Unit {
+  let n = self.ntail
+  let mut tail = self.tail
+  let w0 = if n == 0 {
+    a
+  } else {
+    let w = tail | (a << (8 * n))
+    tail = a >> (64 - 8 * n)
+    w
+  }
+  let w1 = if n == 0 {
+    b
+  } else {
+    let w = tail | (b << (8 * n))
+    tail = b >> (64 - 8 * n)
+    w
+  }
+  let w2 = if n == 0 {
+    c
+  } else {
+    let w = tail | (c << (8 * n))
+    tail = c >> (64 - 8 * n)
+    w
+  }
+  let mut v0 = self.v0
+  let mut v1 = self.v1
+  let mut v2 = self.v2
+  let mut v3 = self.v3 ^ w0
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  v0 = v0 ^ w0
+  v3 = v3 ^ w1
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  v0 = v0 ^ w1
+  v3 = v3 ^ w2
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  self.v0 = v0 ^ w2
+  self.v1 = v1
+  self.v2 = v2
+  self.v3 = v3
+  self.tail = tail
+  self.length += 24
+}
+
+///|
+/// Write four 64-bit words keeping state in locals. Bit-for-bit identical to
+/// `write_u64(a); write_u64(b); write_u64(c); write_u64(d)`.
+fn SipHasher128::write_u64_quad(
+  self : SipHasher128,
+  a : UInt64,
+  b : UInt64,
+  c : UInt64,
+  d : UInt64,
+) -> Unit {
+  let n = self.ntail
+  let mut tail = self.tail
+  let w0 = if n == 0 {
+    a
+  } else {
+    let w = tail | (a << (8 * n))
+    tail = a >> (64 - 8 * n)
+    w
+  }
+  let w1 = if n == 0 {
+    b
+  } else {
+    let w = tail | (b << (8 * n))
+    tail = b >> (64 - 8 * n)
+    w
+  }
+  let w2 = if n == 0 {
+    c
+  } else {
+    let w = tail | (c << (8 * n))
+    tail = c >> (64 - 8 * n)
+    w
+  }
+  let w3 = if n == 0 {
+    d
+  } else {
+    let w = tail | (d << (8 * n))
+    tail = d >> (64 - 8 * n)
+    w
+  }
+  let mut v0 = self.v0
+  let mut v1 = self.v1
+  let mut v2 = self.v2
+  let mut v3 = self.v3 ^ w0
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  v0 = v0 ^ w0
+  v3 = v3 ^ w1
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  v0 = v0 ^ w1
+  v3 = v3 ^ w2
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  v0 = v0 ^ w2
+  v3 = v3 ^ w3
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  self.v0 = v0 ^ w3
+  self.v1 = v1
+  self.v2 = v2
+  self.v3 = v3
+  self.tail = tail
+  self.length += 32
 }
 
 ///|
@@ -629,40 +957,98 @@ pub fn SipHasher128::finish128(self : SipHasher128) -> U128 {
   v2 = (v2 << 32) | (v2 >> 32)
   v0 = v0 ^ b
   v2 = v2 ^ 0xee
-  for _ in 0..<3 {
-    v0 = v0 + v1
-    v1 = (v1 << 13) | (v1 >> 51)
-    v1 = v1 ^ v0
-    v0 = (v0 << 32) | (v0 >> 32)
-    v2 = v2 + v3
-    v3 = (v3 << 16) | (v3 >> 48)
-    v3 = v3 ^ v2
-    v0 = v0 + v3
-    v3 = (v3 << 21) | (v3 >> 43)
-    v3 = v3 ^ v0
-    v2 = v2 + v1
-    v1 = (v1 << 17) | (v1 >> 47)
-    v1 = v1 ^ v2
-    v2 = (v2 << 32) | (v2 >> 32)
-  }
+  // Round 1
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  // Round 2
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  // Round 3
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
   let h1 = v0 ^ v1 ^ v2 ^ v3
   v1 = v1 ^ 0xdd
-  for _ in 0..<3 {
-    v0 = v0 + v1
-    v1 = (v1 << 13) | (v1 >> 51)
-    v1 = v1 ^ v0
-    v0 = (v0 << 32) | (v0 >> 32)
-    v2 = v2 + v3
-    v3 = (v3 << 16) | (v3 >> 48)
-    v3 = v3 ^ v2
-    v0 = v0 + v3
-    v3 = (v3 << 21) | (v3 >> 43)
-    v3 = v3 ^ v0
-    v2 = v2 + v1
-    v1 = (v1 << 17) | (v1 >> 47)
-    v1 = v1 ^ v2
-    v2 = (v2 << 32) | (v2 >> 32)
-  }
+  // Round 1
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  // Round 2
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  // Round 3
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
   let h2 = v0 ^ v1 ^ v2 ^ v3
   // `Hash128::as_u128` puts `h2` into the upper half.
   { hi: h2, lo: h1, }
@@ -1154,3 +1540,84 @@ pub impl @syntax.NodeHasher for SipHasher128 with fn write_str(self, s) {
 }
 // No `extend` for this impl, nothing is left to name: `write_u64` and
 // `write_str` are regular methods of the type.
+
+///|
+test "SipHasher128 batched writes match sequential writes for all alignments" {
+  let a = 0x0123456789abcdefUL
+  let b = 0xfedcba9876543210UL
+  let c = 0x1122334455667788UL
+  let d = 0x99aabbccddeeff00UL
+  let byte_val = b'\x5a'
+  let u32_val = 0xa1b2c3d4U
+  for pad in 0..<8 {
+    // write_u64_u8
+    let h1 = SipHasher128::new()
+    let h2 = SipHasher128::new()
+    for i in 0..<pad {
+      let p = (i + 1).to_byte()
+      h1.write_u8(p)
+      h2.write_u8(p)
+    }
+    h1.write_u64_u8(a, byte_val)
+    h2.write_u64(a)
+    h2.write_u8(byte_val)
+    assert_eq(h1.finish128(), h2.finish128())
+
+    // write_u64_pair
+    let h1 = SipHasher128::new()
+    let h2 = SipHasher128::new()
+    for i in 0..<pad {
+      let p = (i + 3).to_byte()
+      h1.write_u8(p)
+      h2.write_u8(p)
+    }
+    h1.write_u64_pair(a, b)
+    h2.write_u64(a)
+    h2.write_u64(b)
+    assert_eq(h1.finish128(), h2.finish128())
+
+    // write_u64_triple
+    let h1 = SipHasher128::new()
+    let h2 = SipHasher128::new()
+    for i in 0..<pad {
+      let p = (i + 5).to_byte()
+      h1.write_u8(p)
+      h2.write_u8(p)
+    }
+    h1.write_u64_triple(a, b, c)
+    h2.write_u64(a)
+    h2.write_u64(b)
+    h2.write_u64(c)
+    assert_eq(h1.finish128(), h2.finish128())
+
+    // write_u64_quad
+    let h1 = SipHasher128::new()
+    let h2 = SipHasher128::new()
+    for i in 0..<pad {
+      let p = (i + 7).to_byte()
+      h1.write_u8(p)
+      h2.write_u8(p)
+    }
+    h1.write_u64_quad(a, b, c, d)
+    h2.write_u64(a)
+    h2.write_u64(b)
+    h2.write_u64(c)
+    h2.write_u64(d)
+    assert_eq(h1.finish128(), h2.finish128())
+
+    // write_u32
+    let h1 = SipHasher128::new()
+    let h2 = SipHasher128::new()
+    for i in 0..<pad {
+      let p = (i + 9).to_byte()
+      h1.write_u8(p)
+      h2.write_u8(p)
+    }
+    h1.write_u32(u32_val)
+    h2.write_u8((u32_val & 0xffU).to_byte())
+    h2.write_u8(((u32_val >> 8) & 0xffU).to_byte())
+    h2.write_u8(((u32_val >> 16) & 0xffU).to_byte())
+    h2.write_u8(((u32_val >> 24) & 0xffU).to_byte())
+    assert_eq(h1.finish128(), h2.finish128())
+  }
+}

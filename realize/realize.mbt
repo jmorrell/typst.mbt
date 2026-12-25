@@ -42,8 +42,17 @@ pub fn realize(
     cached_target: Paged,
     cached_has_regex: false,
     cached_has_recipe: false,
-    last_cap_elem: None,
-    last_cap_bits: 0,
+    cap_elem0: None,
+    cap_bits0: 0,
+    cap_elem1: None,
+    cap_bits1: 0,
+    cap_elem2: None,
+    cap_bits2: 0,
+    cap_elem3: None,
+    cap_bits3: 0,
+    target_elem: @library.target_elem(),
+    tag_elem: @library.tag_elem(),
+    equation_elem: @library.equation_elem(),
   }
   update_style_cache(s, styles)
   visit(s, content, styles)
@@ -98,15 +107,30 @@ fn compute_elem_caps(elem : Element) -> Int32 {
 
 ///|
 fn elem_caps(s : State, elem : Element) -> Int32 {
-  if s.last_cap_elem is Some(prev) && physical_equal(prev.0, elem.0) {
-    return s.last_cap_bits
+  if s.cap_elem0 is Some(p) && physical_equal(p.0, elem.0) {
+    return s.cap_bits0
+  }
+  if s.cap_elem1 is Some(p) && physical_equal(p.0, elem.0) {
+    return s.cap_bits1
+  }
+  if s.cap_elem2 is Some(p) && physical_equal(p.0, elem.0) {
+    return s.cap_bits2
+  }
+  if s.cap_elem3 is Some(p) && physical_equal(p.0, elem.0) {
+    return s.cap_bits3
   }
   let bits = match elem_caps_cache.get(elem) {
     Some(bits) => bits
     None => compute_elem_caps(elem)
   }
-  s.last_cap_elem = Some(elem)
-  s.last_cap_bits = bits
+  s.cap_elem3 = s.cap_elem2
+  s.cap_bits3 = s.cap_bits2
+  s.cap_elem2 = s.cap_elem1
+  s.cap_bits2 = s.cap_bits1
+  s.cap_elem1 = s.cap_elem0
+  s.cap_bits1 = s.cap_bits0
+  s.cap_elem0 = Some(elem)
+  s.cap_bits0 = bits
   bits
 }
 
@@ -140,9 +164,20 @@ priv struct State {
   mut cached_has_regex : Bool
   /// Whether `cached_styles` contains any `Recipe` entry.
   mut cached_has_recipe : Bool
-  /// 1-slot cache of `elem_caps` for consecutive elements of the same type.
-  mut last_cap_elem : Element?
-  mut last_cap_bits : Int32
+  /// 4-slot MRU cache of `elem_caps` (avoids string-hashing `Element` in
+  /// `elem_caps_cache` when alternating between Text, Space, Styled, Sequence).
+  mut cap_elem0 : Element?
+  mut cap_bits0 : Int32
+  mut cap_elem1 : Element?
+  mut cap_bits1 : Int32
+  mut cap_elem2 : Element?
+  mut cap_bits2 : Int32
+  mut cap_elem3 : Element?
+  mut cap_bits3 : Int32
+  /// Cached element descriptors to skip repeated `Ref` getter calls.
+  target_elem : Element
+  tag_elem : Element
+  equation_elem : Element
 }
 
 ///|
@@ -153,7 +188,7 @@ fn update_style_cache(s : State, styles : StyleChain) -> Unit {
     return
   }
   let prev = s.cached_styles
-  let target_elem = @library.target_elem()
+  let target_elem = s.target_elem
   let has_recipe = styles.recipe_count() > 0
   let mut saw_target = false
   let mut saw_regex = false
@@ -352,19 +387,21 @@ fn visit(
   styles : StyleChain,
 ) -> Unit raise SourceError {
   // Tags can always simply be pushed.
-  if content.is_(@library.tag_elem()) {
+  let elem = content.elem()
+  if elem == s.tag_elem {
     s.sink.push((content, styles))
     return
   }
+  let caps = elem_caps(s, elem)
 
   // Transformations for content based on the realization kind. Needs
   // to happen before show rules.
-  if visit_kind_rules(s, content, styles) {
+  if visit_kind_rules(s, content, styles, caps) {
     return
   }
 
   // Apply show rules and preparation.
-  if visit_show_rules(s, content, styles) {
+  if visit_show_rules(s, content, styles, caps) {
     return
   }
 
@@ -410,6 +447,7 @@ fn visit_kind_rules(
   s : State,
   content : Content,
   styles : StyleChain,
+  caps : Int32,
 ) -> Bool raise SourceError {
   if s.kind is Math {
     // Transparently recurse into equations nested in math, so that things
@@ -443,8 +481,7 @@ fn visit_kind_rules(
     }
   } else {
     // Transparently wrap mathy content into equations.
-    if (elem_caps(s, content.elem()) & CAP_MATHY) != 0 &&
-      !content.is_(@library.equation_elem()) {
+    if (caps & CAP_MATHY) != 0 && content.elem() != s.equation_elem {
       let eq = @library.EquationElem::new(content)
         .pack()
         .spanned(content.span())
@@ -475,10 +512,10 @@ fn visit_show_rules(
   s : State,
   content : Content,
   styles : StyleChain,
+  caps : Int32,
 ) -> Bool raise SourceError {
   // Determines whether and how to proceed with show rule application.
   update_style_cache(s, styles)
-  let caps = elem_caps(s, content.elem())
   guard verdict(
       s.engine,
       content,

@@ -144,6 +144,18 @@ fn trim_end_for_breakpoint(
   match breakpoint {
     Normal => {
       let base = text.start
+      if text.src.ascii {
+        let s = text.src.s
+        let mut e = end
+        while e > 0 {
+          let cp = s.code_unit_at(base + e - 1).to_int()
+          if !(cp == 0x20 || (cp >= 0x09 && cp <= 0x0D)) {
+            break
+          }
+          e -= 1
+        }
+        return e
+      }
       let cps = text.src.cps
       let mut e = end
       while e > 0 {
@@ -167,6 +179,18 @@ fn trim_end_for_breakpoint(
     }
     Mandatory => {
       let base = text.start
+      if text.src.ascii {
+        let s = text.src.s
+        let mut e = end
+        while e > 0 {
+          let cp = s.code_unit_at(base + e - 1).to_int()
+          if !(cp == 0x0A || cp == 0x0D || cp == 0x0B || cp == 0x0C) {
+            break
+          }
+          e -= 1
+        }
+        return e
+      }
       let cps = text.src.cps
       let mut e = end
       while e > 0 {
@@ -224,6 +248,9 @@ priv struct ItemMetricsCache {
   stretch : FixedArray[Double]
   shrink : FixedArray[Double]
   just : FixedArray[Int32]
+  /// Out-slot for `ratio_and_cost` so returning `(ratio, cost)` does not
+  /// heap-allocate a struct on every Knuth-Plass candidate line.
+  mut last_ratio : Double
 }
 
 ///|
@@ -234,6 +261,7 @@ fn ItemMetricsCache::new(n : Int32) -> ItemMetricsCache {
     stretch: FixedArray::make(n, 0.0),
     shrink: FixedArray::make(n, 0.0),
     just: FixedArray::make(n, 0),
+    last_ratio: 0.0,
   }
 }
 
@@ -396,6 +424,13 @@ fn first_char_in_range(
   end : Int32,
 ) -> Int32? {
   let base = text.start
+  if text.src.ascii {
+    return if start < end {
+      Some(text.src.s.code_unit_at(base + start).to_int())
+    } else {
+      None
+    }
+  }
   let cps = text.src.cps
   for i = start; i < end; i = i + 1 {
     let cp = cps.unsafe_get(base + i)
@@ -413,6 +448,13 @@ fn last_char_in_range(
   end : Int32,
 ) -> Int32? {
   let base = text.start
+  if text.src.ascii {
+    return if start < end {
+      Some(text.src.s.code_unit_at(base + end - 1).to_int())
+    } else {
+      None
+    }
+  }
   let cps = text.src.cps
   for i = end - 1; i >= start; i = i - 1 {
     let cp = cps.unsafe_get(base + i)

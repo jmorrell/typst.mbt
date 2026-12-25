@@ -6,10 +6,15 @@
 // substrings are `Utf8Slice`s into it (cheap, like upstream's `&str`).
 
 ///|
+let empty_i32_arr : FixedArray[Int32] = []
+
+///|
 /// A string indexed by UTF-8 byte offsets.
 priv struct Utf8Str {
   /// The text.
   s : String
+  /// Whether `s` is pure ASCII (when true, `u16` and `cps` are empty).
+  ascii : Bool
   /// `u16[i]` is the UTF-16 index of byte offset `i` if it is a char
   /// boundary, otherwise `-1`. Has length `len + 1`.
   u16 : FixedArray[Int32]
@@ -45,23 +50,35 @@ fn utf8_str_len(s : StringView) -> Int32 {
 ///|
 fn Utf8Str::new(s : String) -> Utf8Str {
   let len = utf8_str_len(s)
-  let u16 = FixedArray::make(len + 1, -1)
-  let cps = FixedArray::make(len, -1)
+  if len == s.length() {
+    return { s, ascii: true, u16: empty_i32_arr, cps: empty_i32_arr, }
+  }
+  let u16 = FixedArray::make(len + 1, 0)
+  let cps = FixedArray::make(len, 0)
   let mut pos = 0
   for i = 0; i < s.length(); {
     let { cp: c, idx: next, } = @unicode.decode_at(s, i)
-    u16[pos] = i
-    cps[pos] = c
-    pos += utf8_char_len(c)
+    u16.unsafe_set(pos, i)
+    cps.unsafe_set(pos, c)
+    let clen = utf8_char_len(c)
+    for k in 1..<clen {
+      u16.unsafe_set(pos + k, -1)
+      cps.unsafe_set(pos + k, -1)
+    }
+    pos += clen
     continue next
   }
-  u16[len] = s.length()
-  { s, u16, cps, }
+  u16.unsafe_set(len, s.length())
+  { s, ascii: false, u16, cps, }
 }
 
 ///|
 fn Utf8Str::len(self : Utf8Str) -> Int32 {
-  self.cps.length()
+  if self.ascii {
+    self.s.length()
+  } else {
+    self.cps.length()
+  }
 }
 
 ///|
@@ -103,8 +120,8 @@ fn Utf8Slice::is_empty(self : Utf8Slice) -> Bool {
 ///|
 /// The slice as a MoonBit string.
 fn Utf8Slice::to_string(self : Utf8Slice) -> String {
-  let a = self.src.u16[self.start]
-  let b = self.src.u16[self.end]
+  let a = if self.src.ascii { self.start } else { self.src.u16[self.start] }
+  let b = if self.src.ascii { self.end } else { self.src.u16[self.end] }
   if a == 0 && b == self.src.s.length() {
     self.src.s
   } else {
@@ -115,10 +132,9 @@ fn Utf8Slice::to_string(self : Utf8Slice) -> String {
 ///|
 /// The slice as a view of the underlying MoonBit string (no copy).
 fn Utf8Slice::view(self : Utf8Slice) -> StringView {
-  self.src.s.exact_view(
-    start=self.src.u16[self.start],
-    end=self.src.u16[self.end],
-  )
+  let a = if self.src.ascii { self.start } else { self.src.u16[self.start] }
+  let b = if self.src.ascii { self.end } else { self.src.u16[self.end] }
+  self.src.s.exact_view(start=a, end=b)
 }
 
 ///|
@@ -131,7 +147,11 @@ fn Utf8Slice::slice(self : Utf8Slice, a : Int32, b : Int32) -> Utf8Slice {
 /// The code point starting at relative offset `i`, or `-1`.
 fn Utf8Slice::char_at(self : Utf8Slice, i : Int32) -> Int32 {
   if i >= 0 && i < self.len() {
-    self.src.cps[self.start + i]
+    if self.src.ascii {
+      self.src.s.code_unit_at(self.start + i).to_int()
+    } else {
+      self.src.cps[self.start + i]
+    }
   } else {
     -1
   }
@@ -142,19 +162,11 @@ fn Utf8Slice::char_at(self : Utf8Slice, i : Int32) -> Int32 {
 fn Utf8Slice::first_char(self : Utf8Slice) -> Int32? {
   if self.is_empty() {
     None
+  } else if self.src.ascii {
+    Some(self.src.s.code_unit_at(self.start).to_int())
   } else {
     Some(self.src.cps[self.start])
   }
-}
-
-///|
-/// The relative start offset of the char ending at relative offset `i`.
-fn Utf8Slice::char_start_before(self : Utf8Slice, i : Int32) -> Int32 {
-  let mut j = i - 1
-  while j > 0 && self.src.cps[self.start + j] < 0 {
-    j -= 1
-  }
-  j
 }
 
 ///|

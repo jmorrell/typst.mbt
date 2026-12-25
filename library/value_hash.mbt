@@ -53,8 +53,10 @@ pub impl Fingerprint for SourceDiagnostic with fn fingerprint(self, state) {
 
 ///|
 pub impl Fingerprint for Length with fn fingerprint(self, state) {
-  state.write_f64(self.abs.to_raw())
-  state.write_f64(self.em.get())
+  state.write_u64_pair(
+    self.abs.to_raw().reinterpret_as_uint64(),
+    self.em.get().reinterpret_as_uint64(),
+  )
 }
 
 ///|
@@ -62,39 +64,25 @@ pub impl Fingerprint for Value with fn fingerprint(self, state) {
   match self {
     None => state.write_discriminant(0)
     Auto => state.write_discriminant(1)
-    Bool(v) => {
-      state.write_discriminant(2)
-      state.write_bool(v)
-    }
-    Int(v) => {
-      state.write_discriminant(3)
-      state.write_i64(v)
-    }
-    Float(v) => {
-      state.write_discriminant(4)
-      state.write_f64(v)
-    }
-    Length(v) => {
-      state.write_discriminant(5)
-      state.write(v)
-    }
-    Angle(v) => {
-      state.write_discriminant(6)
-      state.write_f64(v.to_raw())
-    }
-    Ratio(v) => {
-      state.write_discriminant(7)
-      state.write_f64(v.get())
-    }
-    Relative(v) => {
-      state.write_discriminant(8)
-      state.write_f64(v.rel.get())
-      state.write(v.abs)
-    }
-    Fraction(v) => {
-      state.write_discriminant(9)
-      state.write_f64(v.get())
-    }
+    Bool(v) => state.write_u64_u8(2UL, if v { b'\x01' } else { b'\x00' })
+    Int(v) => state.write_u64_pair(3UL, v.reinterpret_as_uint64())
+    Float(v) => state.write_u64_pair(4UL, v.reinterpret_as_uint64())
+    Length(v) =>
+      state.write_u64_triple(
+        5UL,
+        v.abs.to_raw().reinterpret_as_uint64(),
+        v.em.get().reinterpret_as_uint64(),
+      )
+    Angle(v) => state.write_u64_pair(6UL, v.to_raw().reinterpret_as_uint64())
+    Ratio(v) => state.write_u64_pair(7UL, v.get().reinterpret_as_uint64())
+    Relative(v) =>
+      state.write_u64_quad(
+        8UL,
+        v.rel.get().reinterpret_as_uint64(),
+        v.abs.abs.to_raw().reinterpret_as_uint64(),
+        v.abs.em.get().reinterpret_as_uint64(),
+      )
+    Fraction(v) => state.write_u64_pair(9UL, v.get().reinterpret_as_uint64())
     Color(v) => {
       state.write_discriminant(10)
       state.write(v)
@@ -495,14 +483,10 @@ pub impl Fingerprint for Func with fn fingerprint(self, state) {
     // the descriptor. Here its number (`descriptor_serial` in `func.mbt`);
     // it was the name, the title and the documentation, which two
     // functions can share.
-    Native(data) => {
-      state.write_discriminant(0)
-      state.write_i64(data.serial)
-    }
-    Element(elem) => {
-      state.write_discriminant(1)
-      state.write(elem)
-    }
+    Native(data) =>
+      state.write_u64_pair(0UL, data.serial.reinterpret_as_uint64())
+    Element(elem) =>
+      state.write_u64_pair(1UL, elem.0.serial.reinterpret_as_uint64())
     Closure(closure) => {
       state.write_discriminant(2)
       closure.fingerprint_lazy(state)
@@ -586,8 +570,7 @@ pub impl Fingerprint for Content with fn fingerprint(self, state) {
       }
     }
   }
-  state.write_u128(data)
-  state.write(self.span)
+  state.write_u64_triple(data.lo, data.hi, self.span.0)
 }
 
 ///|
@@ -599,12 +582,13 @@ pub impl Fingerprint for Styles with fn fingerprint(self, state) {
 pub impl Fingerprint for Style with fn fingerprint(self, state) {
   match self {
     Property(p) => {
-      state.write_discriminant(0)
-      state.write(p.elem)
-      state.write_usize(p.id)
+      state.write_u64_triple(
+        0UL,
+        p.elem.0.serial.reinterpret_as_uint64(),
+        p.id.to_int64().reinterpret_as_uint64(),
+      )
       state.write(p.value)
-      state.write(p.span)
-      state.write_bool(p.liftable)
+      state.write_u64_u8(p.span.0, if p.liftable { b'\x01' } else { b'\x00' })
       state.write_bool(p.outside)
     }
     Recipe(r) => {
