@@ -169,7 +169,9 @@ fn sequence_apply(this : @otf.Sequence, ctx : ApplyContext) -> Unit? {
         0
       }
       let lig_id = ctx.buffer.cur(0).get_lig_id()
-      for i, subst in this.substitutes.iter().to_array() {
+      let n = this.substitutes.len().to_int()
+      for i in 0..<n {
+        let subst = this.substitutes.get(i.to_uint16()).unwrap()
         // If is attached to a ligature, don't disturb that.
         // https://github.com/harfbuzz/harfbuzz/issues/3069
         if lig_id == 0 {
@@ -318,20 +320,17 @@ fn ligature_apply(this : @otf.Ligature, ctx : ApplyContext) -> Unit? {
     ctx.replace_glyph(this.glyph)
     Some(())
   } else {
-    let f = (glyph, index : Int32) => {
-      let value = this.components.get(index.to_uint16()).unwrap()
-      match_glyph(glyph, value.0.to_int())
-    }
     let match_end = out_cell(match_end_cell)
-    let match_positions = [0, 0, 0, 0]
+    let match_positions = match_positions_for_depth(
+      MAX_NESTING_LEVEL - ctx.nesting_level_left,
+    )
     let total_component_count = out_cell(component_count_cell)
-    if !match_input(
+    if !match_input_components(
         ctx,
-        this.components.len().to_int(),
-        f,
+        this.components,
         match_end,
         match_positions,
-        Some(total_component_count),
+        total_component_count,
       ) {
       ctx.buffer.unsafe_to_concat(Some(ctx.buffer.idx), Some(match_end.val))
       return None
@@ -389,8 +388,8 @@ fn reverse_chain_single_subst_apply(
       .unwrap()
     value.contains(glyph)
   }
-  let start_index = Ref(0)
-  let end_index = Ref(0)
+  let start_index = out_cell(start_index_cell)
+  let end_index = out_cell(end_index_cell)
   if match_backtrack(
       ctx,
       this.backtrack_coverages.len().to_int(),

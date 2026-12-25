@@ -3,17 +3,20 @@
 
 ///|
 /// Round a double to the nearest `f32` (krilla works with `f32`s).
+#inline
 fn f32(v : Double) -> Double {
   Float::from_double(v).to_double()
 }
 
 ///|
 /// An absolute length in points, as `f32`.
+#inline
 fn to_f32(abs : @library.Abs) -> Double {
   f32(abs.to_pt())
 }
 
 ///|
+#inline
 fn to_export_transform(ts : @library.Transform) -> @export.Transform {
   @export.Transform::from_row(
     f32(ts.sx.get()),

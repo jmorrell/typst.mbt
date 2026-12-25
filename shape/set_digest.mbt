@@ -16,8 +16,9 @@ fn SetDigest::new() -> SetDigest {
 }
 
 ///|
+#inline
 fn digest_mask_for(g : Int32, shift : Int32) -> UInt64 {
-  1UL << ((g.to_uint64() >> shift) & 63).to_int()
+  1UL << ((g.reinterpret_as_uint() >> shift) & 63U).reinterpret_as_int()
 }
 
 ///|
@@ -62,6 +63,7 @@ fn SetDigest::may_have(self : SetDigest, o : SetDigest) -> Bool {
 }
 
 ///|
+#inline
 fn SetDigest::may_have_glyph(self : SetDigest, g : Int32) -> Bool {
   (self.m4 & digest_mask_for(g, 4)) != 0 &&
   (self.m0 & digest_mask_for(g, 0)) != 0 &&

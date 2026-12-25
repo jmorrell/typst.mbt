@@ -67,7 +67,7 @@ fn match_input(
   while count > match_positions.length() {
     match_positions.push(0)
   }
-  let iter = SkippingIterator::new(ctx, ctx.buffer.idx, false)
+  let iter = ctx.take_match_iter(ctx.buffer.idx, false)
   iter.set_glyph_data(0)
   iter.enable_matching(match_func)
   let first = ctx.buffer.cur(0)
@@ -136,13 +136,115 @@ fn match_input(
 }
 
 ///|
+///|
+/// Specialization of [match_input] for ligature components (no closure).
+fn match_input_components(
+  ctx : ApplyContext,
+  components : @otf.LazyArray16[@otf.GlyphId],
+  end_position : Ref[Int32],
+  match_positions : Array[Int32],
+  p_total_component_count : Ref[Int32],
+) -> Bool {
+  let input_len = components.len().to_int()
+  let count = input_len + 1
+  if count > MAX_CONTEXT_LENGTH {
+    return false
+  }
+  while count > match_positions.length() {
+    match_positions.push(0)
+  }
+  let iter = ctx.take_match_iter(ctx.buffer.idx, false)
+  let comp_data = components.data
+  let first = ctx.buffer.cur(0)
+  let first_lig_id = first.get_lig_id()
+  let first_lig_comp = first.get_lig_comp()
+  let mut total_component_count = 0
+  let mut ligbase = NotChecked
+  let stop = iter.buf_len - 1
+  for position in 1..<count {
+    let at = (position - 1) << 1
+    let want = (comp_data.unsafe_get(at).to_int() << 8) |
+      comp_data.unsafe_get(at + 1).to_int()
+    let mut matched = false
+    while iter.buf_idx < stop {
+      iter.buf_idx += 1
+      let info = ctx.buffer.info[iter.buf_idx]
+      let skip = iter.may_skip(info)
+      if skip == SkipYes {
+        continue
+      }
+      let match_ = if (info.mask & iter.mask) == 0 ||
+        (iter.syllable != 0 && iter.syllable != info.syllable()) ||
+        info.as_glyph().0.to_int() != want {
+        MatchNo
+      } else {
+        MatchYes
+      }
+      if match_ == MatchYes {
+        matched = true
+        break
+      }
+      if skip == SkipNo {
+        end_position.val = iter.buf_idx + 1
+        return false
+      }
+    }
+    if !matched {
+      end_position.val = iter.buf_idx + 1
+      return false
+    }
+    match_positions[position] = iter.buf_idx
+    let this = ctx.buffer.info[iter.buf_idx]
+    let this_lig_id = this.get_lig_id()
+    let this_lig_comp = this.get_lig_comp()
+    if first_lig_id != 0 && first_lig_comp != 0 {
+      if first_lig_id != this_lig_id || first_lig_comp != this_lig_comp {
+        if ligbase == NotChecked {
+          let out = ctx.buffer.out_info()
+          let mut j = ctx.buffer.out_len
+          let mut found = false
+          while j > 0 && out[j - 1].get_lig_id() == first_lig_id {
+            if out[j - 1].get_lig_comp() == 0 {
+              j -= 1
+              found = true
+              break
+            }
+            j -= 1
+          }
+          ligbase = if found && iter.may_skip(out[j]) == SkipYes {
+            MaySkip
+          } else {
+            MayNotSkip
+          }
+        }
+        if ligbase == MayNotSkip {
+          return false
+        }
+      }
+    } else if this_lig_id != 0 &&
+      this_lig_comp != 0 &&
+      this_lig_id != first_lig_id {
+      return false
+    }
+    total_component_count = (total_component_count + this.get_lig_num_comps()) &
+      0xFF
+  }
+  end_position.val = iter.buf_idx + 1
+  total_component_count = (total_component_count + first.get_lig_num_comps()) &
+    0xFF
+  p_total_component_count.val = total_component_count
+  match_positions[0] = ctx.buffer.idx
+  true
+}
+
+///|
 fn match_backtrack(
   ctx : ApplyContext,
   backtrack_len : Int32,
   match_func : MatchFunc,
   match_start : Ref[Int32],
 ) -> Bool {
-  let iter = SkippingIterator::new(ctx, ctx.buffer.backtrack_len(), true)
+  let iter = ctx.take_match_iter(ctx.buffer.backtrack_len(), true)
   iter.set_glyph_data(0)
   iter.enable_matching(match_func)
   for _ in 0..<backtrack_len {
@@ -167,7 +269,7 @@ fn match_lookahead(
   // Function should always be called with a non-zero starting index
   // c.f. https://github.com/harfbuzz/rustybuzz/issues/142
   guard! start_index >= 1
-  let iter = SkippingIterator::new(ctx, start_index - 1, true)
+  let iter = ctx.take_match_iter(start_index - 1, true)
   iter.set_glyph_data(0)
   iter.enable_matching(match_func)
   for _ in 0..<lookahead_len {
@@ -199,6 +301,30 @@ let match_end_cell : Ref[Int32] = Ref(0)
 let component_count_cell : Ref[Int32] = Ref(0)
 
 ///|
+let start_index_cell : Ref[Int32] = Ref(0)
+
+///|
+let end_index_cell : Ref[Int32] = Ref(0)
+
+///|
+/// Per-recursion-depth `match_positions` scratch arrays (eliminates
+/// `[0, 0, 0, 0]` heap allocation on every ligature / context lookup).
+let match_positions_pool : FixedArray[Array[Int32]] = FixedArray::makei(
+  MAX_NESTING_LEVEL + 1,
+  _ => [0, 0, 0, 0],
+)
+
+///|
+fn match_positions_for_depth(depth : Int32) -> Array[Int32] {
+  match_positions_pool[depth]
+}
+
+///|
+let match_glyph_funcs : Array[MatchFunc] = [
+  match_glyph, match_glyph, match_glyph,
+]
+
+///|
 /// One of the cells above as a fresh `Ref(0)`. Only for an out-parameter
 /// whose value is read before anything else can take the cell again: no
 /// call between the one that writes it and the read.
@@ -214,13 +340,13 @@ fn out_cell(cell : Ref[Int32]) -> Ref[Int32] {
 priv struct SkippingIterator {
   ctx : ApplyContext
   mut lookup_props : UInt32
-  ignore_zwnj : Bool
-  ignore_zwj : Bool
-  ignore_hidden : Bool
-  mask : UInt32
-  syllable : Int32
+  mut ignore_zwnj : Bool
+  mut ignore_zwj : Bool
+  mut ignore_hidden : Bool
+  mut mask : UInt32
+  mut syllable : Int32
   mut matching : MatchFunc?
-  buf_len : Int32
+  mut buf_len : Int32
   mut glyph_data : Int32
   mut buf_idx : Int32
 }
@@ -279,6 +405,29 @@ fn SkippingIterator::new(
     buf_len: ctx.buffer.len,
     buf_idx: start_buf_index,
   }
+}
+
+///|
+fn SkippingIterator::reset(
+  self : SkippingIterator,
+  ctx : ApplyContext,
+  start_buf_index : Int32,
+  context_match : Bool,
+) -> Unit {
+  self.lookup_props = ctx.lookup_props
+  self.ignore_zwnj = ctx.table_index == GPOS || (context_match && ctx.auto_zwnj)
+  self.ignore_zwj = context_match || ctx.auto_zwj
+  self.ignore_hidden = ctx.table_index == GPOS
+  self.mask = if context_match { 0xFFFFFFFF } else { ctx.lookup_mask() }
+  self.syllable = if ctx.buffer.idx == start_buf_index && ctx.per_syllable {
+    ctx.buffer.cur(0).syllable()
+  } else {
+    0
+  }
+  self.glyph_data = 0
+  self.matching = None
+  self.buf_len = ctx.buffer.len
+  self.buf_idx = start_buf_index
 }
 
 ///|
@@ -474,7 +623,6 @@ fn context_apply(this : @otf.ContextLookup, ctx : ApplyContext) -> Unit? {
   let glyph = ctx.buffer.cur(0).as_glyph()
   match this {
     Format1(coverage~, sets~) => {
-      guard coverage.get(glyph) is Some(_) else { return None }
       guard coverage.get(glyph) is Some(index) else { return None }
       guard sets.get(index) is Some(set) else { return None }
       sequence_rule_set_apply(set, ctx, match_glyph)
@@ -492,8 +640,10 @@ fn context_apply(this : @otf.ContextLookup, ctx : ApplyContext) -> Unit? {
         let coverage : @otf.Coverage = coverages.get(index.to_uint16()).unwrap()
         coverage.get(glyph) is Some(_)
       }
-      let match_end = Ref(0)
-      let match_positions = [0, 0, 0, 0]
+      let match_end = out_cell(match_end_cell)
+      let match_positions = match_positions_for_depth(
+        MAX_NESTING_LEVEL - ctx.nesting_level_left,
+      )
       if match_input(
           ctx,
           coverages_len,
@@ -534,13 +684,12 @@ fn sequence_rule_set_apply(
   ctx : ApplyContext,
   match_func : MatchFunc,
 ) -> Unit? {
-  if this
-    .iter()
-    .any(rule => sequence_rule_apply(rule, ctx, match_func) is Some(_)) {
-    Some(())
-  } else {
-    None
+  for rule in this.iter() {
+    if sequence_rule_apply(rule, ctx, match_func) is Some(_) {
+      return Some(())
+    }
   }
+  None
 }
 
 ///|
@@ -628,7 +777,7 @@ fn chained_context_apply(
     Format1(coverage~, sets~) => {
       guard coverage.get(glyph) is Some(index) else { return None }
       guard sets.get(index) is Some(set) else { return None }
-      chain_rule_set_apply(set, ctx, [match_glyph, match_glyph, match_glyph])
+      chain_rule_set_apply(set, ctx, match_glyph_funcs)
     }
     Format2(
       coverage~,
@@ -672,9 +821,12 @@ fn chained_context_apply(
           .unwrap()
         coverage.contains(glyph)
       }
-      let end_index = Ref(ctx.buffer.idx)
-      let match_end = Ref(0)
-      let match_positions = [0, 0, 0, 0]
+      let end_index = out_cell(end_index_cell)
+      end_index.val = ctx.buffer.idx
+      let match_end = out_cell(match_end_cell)
+      let match_positions = match_positions_for_depth(
+        MAX_NESTING_LEVEL - ctx.nesting_level_left,
+      )
       let input_matches = match_input(
         ctx,
         input_coverages.len().to_int(),
@@ -697,7 +849,8 @@ fn chained_context_apply(
         ctx.buffer.unsafe_to_concat(Some(ctx.buffer.idx), Some(end_index.val))
         return None
       }
-      let start_index = Ref(ctx.buffer.out_len)
+      let start_index = out_cell(start_index_cell)
+      start_index.val = ctx.buffer.out_len
       if !match_backtrack(
           ctx,
           backtrack_coverages.len().to_int(),
@@ -741,13 +894,12 @@ fn chain_rule_set_apply(
   ctx : ApplyContext,
   match_funcs : Array[MatchFunc],
 ) -> Unit? {
-  if this
-    .iter()
-    .any(rule => chain_rule_apply(rule, ctx, match_funcs) is Some(_)) {
-    Some(())
-  } else {
-    None
+  for rule in this.iter() {
+    if chain_rule_apply(rule, ctx, match_funcs) is Some(_) {
+      return Some(())
+    }
   }
+  None
 
   // TODO: Port optimized version from https://github.com/harfbuzz/harfbuzz/commit/77080f86f
 }
@@ -802,8 +954,10 @@ fn apply_context(
     let value = input.get(index.to_uint16()).unwrap()
     match_func(glyph, value.to_int())
   }
-  let match_end = Ref(0)
-  let match_positions = [0, 0, 0, 0]
+  let match_end = out_cell(match_end_cell)
+  let match_positions = match_positions_for_depth(
+    MAX_NESTING_LEVEL - ctx.nesting_level_left,
+  )
   if match_input(
       ctx,
       input.len().to_int(),
@@ -848,9 +1002,12 @@ fn apply_chain_context(
     let value = input.get(index.to_uint16()).unwrap()
     match_funcs[1](glyph, value.to_int())
   }
-  let end_index = Ref(ctx.buffer.idx)
-  let match_end = Ref(0)
-  let match_positions = [0, 0, 0, 0]
+  let end_index = out_cell(end_index_cell)
+  end_index.val = ctx.buffer.idx
+  let match_end = out_cell(match_end_cell)
+  let match_positions = match_positions_for_depth(
+    MAX_NESTING_LEVEL - ctx.nesting_level_left,
+  )
   let input_matches = match_input(
     ctx,
     input.len().to_int(),
@@ -867,7 +1024,8 @@ fn apply_chain_context(
     ctx.buffer.unsafe_to_concat(Some(ctx.buffer.idx), Some(end_index.val))
     return None
   }
-  let start_index = Ref(ctx.buffer.out_len)
+  let start_index = out_cell(start_index_cell)
+  start_index.val = ctx.buffer.out_len
   if !match_backtrack(ctx, backtrack.len().to_int(), f1, start_index) {
     ctx.buffer.unsafe_to_concat_from_outbuffer(
       Some(start_index.val),
@@ -1041,6 +1199,46 @@ priv struct ApplyContext {
   mut last_base : Int32
   mut last_base_until : Int32
   mut digest : SetDigest
+  mut pos_iter : SkippingIterator?
+  mut match_iter : SkippingIterator?
+}
+
+///|
+fn ApplyContext::take_pos_iter(
+  self : ApplyContext,
+  start_buf_index : Int32,
+  context_match : Bool,
+) -> SkippingIterator {
+  match self.pos_iter {
+    Some(iter) => {
+      iter.reset(self, start_buf_index, context_match)
+      iter
+    }
+    None => {
+      let iter = SkippingIterator::new(self, start_buf_index, context_match)
+      self.pos_iter = Some(iter)
+      iter
+    }
+  }
+}
+
+///|
+fn ApplyContext::take_match_iter(
+  self : ApplyContext,
+  start_buf_index : Int32,
+  context_match : Bool,
+) -> SkippingIterator {
+  match self.match_iter {
+    Some(iter) => {
+      iter.reset(self, start_buf_index, context_match)
+      iter
+    }
+    None => {
+      let iter = SkippingIterator::new(self, start_buf_index, context_match)
+      self.match_iter = Some(iter)
+      iter
+    }
+  }
 }
 
 ///|
@@ -1066,6 +1264,8 @@ fn ApplyContext::new(
     last_base: -1,
     last_base_until: 0,
     digest: buffer_digest,
+    pos_iter: None,
+    match_iter: None,
   }
 }
 

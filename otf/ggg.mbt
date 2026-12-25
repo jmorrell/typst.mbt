@@ -39,35 +39,46 @@ pub fn LazyArray16::range(
 }
 
 ///|
+/// `be_u16` without bounds checks, returning `0..=65535` as `Int32`:
+/// the caller guarantees `0 <= i` and `i + 1 < data.length()`.
+#inline
+fn be_u16_unchecked(data : BytesView, i : Int32) -> Int32 {
+  (data.unsafe_get(i).to_int() << 8) | data.unsafe_get(i + 1).to_int()
+}
+
+///|
 /// The byte offset of the [`RangeRecord`] containing `glyph` (see
 /// [LazyArray16::range]), or `-1`. (Lets hot callers read the record's
 /// fields without allocating it.)
+#inline
 fn range_record_at(
   records : LazyArray16[RangeRecord],
   glyph : GlyphId,
 ) -> Int32 {
-  // `binary_search_by` specialized to compare the raw big-endian fields
-  // instead of parsing a record for every probe (same probe sequence).
+  // `binary_search_by` specialized to compare the raw big-endian `start`
+  // field instead of parsing a record for every probe (same probe sequence):
+  // `cmp > 0` iff `g < start`, so `end` is only needed after the loop.
   let data = records.data
-  let mut size = records.len().to_int()
+  let mut size = (
+      (data.length().reinterpret_as_uint().to_uint64() * 0xAAAAAAABUL) >> 34
+    )
+    .to_int() &
+    0xFFFF
   if size == 0 {
     return -1
   }
   let g = glyph.0.to_int()
   let mut base = 0
   while size > 1 {
-    let half = size / 2
+    let half = size >> 1
     let mid = base + half
-    let at = mid * 6
-    let start = (data[at].to_int() << 8) | data[at + 1].to_int()
-    let end = (data[at + 2].to_int() << 8) | data[at + 3].to_int()
-    let cmp = if g < start { 1 } else if g <= end { 0 } else { -1 }
-    base = if cmp > 0 { base } else { mid }
+    let start = be_u16_unchecked(data, mid * 6)
+    base = if g < start { base } else { mid }
     size -= half
   }
   let at = base * 6
-  let start = (data[at].to_int() << 8) | data[at + 1].to_int()
-  let end = (data[at + 2].to_int() << 8) | data[at + 3].to_int()
+  let start = be_u16_unchecked(data, at)
+  let end = be_u16_unchecked(data, at + 2)
   if g >= start && g <= end {
     at
   } else {
@@ -138,19 +149,19 @@ pub fn Coverage::get(self : Coverage, glyph : GlyphId) -> UInt16? {
       // the raw big-endian glyph ids (same probe sequence, without the
       // closures and the result pair).
       let data = glyphs.data
-      let mut size = glyphs.len().to_int()
+      let mut size = (data.length() >> 1) & 0xFFFF
       if size == 0 {
         return None
       }
-      let g = glyph.0
+      let g = glyph.0.to_int()
       let mut base = 0
       while size > 1 {
-        let half = size / 2
+        let half = size >> 1
         let mid = base + half
-        base = if be_u16(data, mid * 2) > g { base } else { mid }
+        base = if be_u16_unchecked(data, mid << 1) > g { base } else { mid }
         size -= half
       }
-      if be_u16(data, base * 2) == g {
+      if be_u16_unchecked(data, base << 1) == g {
         Some(base.to_uint16())
       } else {
         None
@@ -158,9 +169,17 @@ pub fn Coverage::get(self : Coverage, glyph : GlyphId) -> UInt16? {
     }
     Format2(records~) => {
       let at = range_record_at(records, glyph)
-      guard at >= 0 else { return None }
-      let offset = glyph.0 - be_u16(records.data, at)
-      u16_checked_add(be_u16(records.data, at + 4), offset)
+      if at < 0 {
+        return None
+      }
+      let data = records.data
+      let offset = glyph.0.to_int() - be_u16_unchecked(data, at)
+      let sum = be_u16_unchecked(data, at + 4) + offset
+      if sum <= 0xFFFF {
+        Some(sum.to_uint16())
+      } else {
+        None
+      }
     }
   }
 }
@@ -209,25 +228,26 @@ fn ClassDefinition::parse_r(
 ///|
 /// Returns the glyph class of the glyph (zero if it is not defined).
 pub fn ClassDefinition::get(self : ClassDefinition, glyph : GlyphId) -> Class {
-  let r : Class? = match self {
-    Format1(start~, classes~) =>
-      match u16_checked_sub(glyph.0, start.0) {
-        Some(index) => classes.get(index)
-        None => None
-      }
-    Format2(records~) => {
-      // `records.range(glyph).map(record => record.value)` without
-      // allocating the record.
-      let at = range_record_at(records, glyph)
-      if at >= 0 {
-        Some(be_u16(records.data, at + 4))
+  match self {
+    Format1(start~, classes~) => {
+      let index = glyph.0.to_int() - start.0.to_int()
+      let data = classes.data
+      if index >= 0 && index < ((data.length() >> 1) & 0xFFFF) {
+        be_u16_unchecked(data, index << 1).to_uint16()
       } else {
-        None
+        0
       }
     }
-    Empty => Some(0)
+    Format2(records~) => {
+      let at = range_record_at(records, glyph)
+      if at >= 0 {
+        be_u16_unchecked(records.data, at + 4).to_uint16()
+      } else {
+        0
+      }
+    }
+    Empty => 0
   }
-  r.unwrap_or(0)
 }
 
 ///|

@@ -65,9 +65,12 @@ fn Tree::parent_artifact(self : Tree) -> @export.Artifact? {
 ///|
 /// Find the lowest ancestor with a bounding box in the tree.
 fn Tree::parent_bbox(self : Tree) -> BBoxCtx? {
-  match self.state().bbox_stack.last() {
-    Some(id) => Some(self.ctx.bboxes[id])
-    None => None
+  let stack = self.state().bbox_stack
+  let len = stack.length()
+  if len == 0 {
+    None
+  } else {
+    Some(self.ctx.bboxes[stack[len - 1]])
   }
 }
 
@@ -448,7 +451,8 @@ fn close_group(tree : Tree, surface : @export.Surface, id : Int32) -> Int32 {
       }
     Table(_, _) => tree.groups.push_group(direct_parent, id)
     TableCell(cell, tag) =>
-      if move_into(tree, semantic_parent, id, k => k.as_table()) is Some(table) {
+      if tree.groups.get(semantic_parent).kind.as_table() is Some(table) {
+        tree.groups.get(id).parent = semantic_parent
         let table_ctx = tree.ctx.tables[table]
         table_ctx.insert(cell, tag, id)
       } else {
@@ -457,7 +461,8 @@ fn close_group(tree : Tree, surface : @export.Surface, id : Int32) -> Int32 {
       }
     Grid(_) => tree.groups.push_group(direct_parent, id)
     GridCell(cell) =>
-      if move_into(tree, semantic_parent, id, k => k.as_grid()) is Some(grid) {
+      if tree.groups.get(semantic_parent).kind.as_grid() is Some(grid) {
+        tree.groups.get(id).parent = semantic_parent
         let grid_ctx = tree.ctx.grids[grid]
         grid_ctx.insert(cell, id)
       } else {
@@ -466,7 +471,8 @@ fn close_group(tree : Tree, surface : @export.Surface, id : Int32) -> Int32 {
       }
     List(_, _) => tree.groups.push_group(direct_parent, id)
     ListItemLabel =>
-      if move_into(tree, semantic_parent, id, k => k.as_list()) is Some(list) {
+      if tree.groups.get(semantic_parent).kind.as_list() is Some(list) {
+        tree.groups.get(id).parent = semantic_parent
         let list_ctx = tree.ctx.lists[list]
         list_ctx.push_label(tree.groups, semantic_parent, id)
       } else {
@@ -474,7 +480,8 @@ fn close_group(tree : Tree, surface : @export.Surface, id : Int32) -> Int32 {
         tree.groups.push_group(direct_parent, id)
       }
     ListItemBody =>
-      if move_into(tree, semantic_parent, id, k => k.as_list()) is Some(list) {
+      if tree.groups.get(semantic_parent).kind.as_list() is Some(list) {
+        tree.groups.get(id).parent = semantic_parent
         let list_ctx = tree.ctx.lists[list]
         list_ctx.push_body(tree.groups, semantic_parent, id)
       } else {
@@ -489,7 +496,8 @@ fn close_group(tree : Tree, surface : @export.Surface, id : Int32) -> Int32 {
         tree.groups.push_group(direct_parent, id)
       }
     TermsItemBody(lbl) =>
-      if move_into(tree, semantic_parent, id, k => k.as_list()) is Some(list) {
+      if tree.groups.get(semantic_parent).kind.as_list() is Some(list) {
+        tree.groups.get(id).parent = semantic_parent
         let list_ctx = tree.ctx.lists[list]
         if lbl.val is Some(lbl) {
           tree.groups.get(lbl).parent = semantic_parent
@@ -501,7 +509,8 @@ fn close_group(tree : Tree, surface : @export.Surface, id : Int32) -> Int32 {
         tree.groups.push_group(direct_parent, id)
       }
     BibEntry =>
-      if move_into(tree, semantic_parent, id, k => k.as_list()) is Some(list) {
+      if tree.groups.get(semantic_parent).kind.as_list() is Some(list) {
+        tree.groups.get(id).parent = semantic_parent
         let list_ctx = tree.ctx.lists[list]
         list_ctx.push_bib_entry(tree.groups, semantic_parent, id)
       } else {
@@ -544,20 +553,6 @@ fn close_group(tree : Tree, surface : @export.Surface, id : Int32) -> Int32 {
     Standard(_) => tree.groups.push_group(direct_parent, id)
   }
   direct_parent
-}
-
-///|
-fn[T] move_into(
-  tree : Tree,
-  semantic_parent : Int32,
-  child : Int32,
-  f : (GroupKind) -> T?,
-) -> T? {
-  let res = f(tree.groups.get(semantic_parent).kind)
-  if res is Some(_) {
-    tree.groups.get(child).parent = semantic_parent
-  }
-  res
 }
 
 ///|

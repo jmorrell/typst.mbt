@@ -3,6 +3,7 @@
 
 ///|
 /// A line comment: `// ...`.
+#valtype
 pub struct LineComment {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -37,6 +38,7 @@ pub extend LineComment with AstNode::{
 
 ///|
 /// A block comment: `/* ... */`.
+#valtype
 pub struct BlockComment {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -71,6 +73,7 @@ pub extend BlockComment with AstNode::{
 
 ///|
 /// The syntactical root capable of representing a full parsed document.
+#valtype
 pub struct Markup {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -100,6 +103,7 @@ pub extend Markup with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// Plain text without markup.
+#valtype
 pub struct Text {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -129,6 +133,7 @@ pub extend Text with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A forced line break: `\`.
+#valtype
 pub struct Linebreak {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -159,6 +164,7 @@ pub extend Linebreak with AstNode::{from_untyped, to_untyped, span, placeholder}
 ///|
 /// A paragraph break, indicated by contiguous whitespace containing at
 /// least two newlines. Only produced in Markup.
+#valtype
 pub struct Parbreak {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -188,6 +194,7 @@ pub extend Parbreak with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// An escape sequence: `\#`, `\u{1F5FA}`.
+#valtype
 pub struct Escape {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -218,6 +225,7 @@ pub extend Escape with AstNode::{from_untyped, to_untyped, span, placeholder}
 ///|
 /// A shorthand for a unicode codepoint. For example, `~` for a non-breaking
 /// space or `-?` for a soft hyphen.
+#valtype
 pub struct Shorthand {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -247,6 +255,7 @@ pub extend Shorthand with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A smart quote: `'` or `"`.
+#valtype
 pub struct SmartQuote {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -281,6 +290,7 @@ pub extend SmartQuote with AstNode::{
 
 ///|
 /// Strong content: `*Strong*`.
+#valtype
 pub struct Strong {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -310,6 +320,7 @@ pub extend Strong with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// Emphasized content: `_Emphasized_`.
+#valtype
 pub struct Emph {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -339,6 +350,7 @@ pub extend Emph with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// Raw text with optional syntax highlighting: `` `...` ``.
+#valtype
 pub struct Raw {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -368,6 +380,7 @@ pub extend Raw with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A language tag at the start of raw element: ``typ ``.
+#valtype
 pub struct RawLang {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -397,6 +410,7 @@ pub extend RawLang with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A raw delimiter in single or 3+ backticks: `` ` ``.
+#valtype
 pub struct RawDelim {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -426,6 +440,7 @@ pub extend RawDelim with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A hyperlink: `https://typst.org`.
+#valtype
 pub struct Link {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -455,6 +470,7 @@ pub extend Link with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A label: `<intro>`.
+#valtype
 pub struct Label {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -484,6 +500,7 @@ pub extend Label with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A reference: `@target`, `@target[..]`.
+#valtype
 pub struct Ref {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -513,6 +530,7 @@ pub extend Ref with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A section heading: `= Introduction`.
+#valtype
 pub struct Heading {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -542,6 +560,7 @@ pub extend Heading with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// An item in a bullet list: `- ...`.
+#valtype
 pub struct ListItem {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -571,6 +590,7 @@ pub extend ListItem with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// An item in an enumeration (numbered list): `+ ...` or `1. ...`.
+#valtype
 pub struct EnumItem {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -600,6 +620,7 @@ pub extend EnumItem with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// An item in a term list: `/ Term: Details`.
+#valtype
 pub struct TermItem {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -629,6 +650,7 @@ pub extend TermItem with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A mathematical equation: `$x$`, `$ x^2 $`.
+#valtype
 pub struct Equation {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -658,6 +680,7 @@ pub extend Equation with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// The contents of a mathematical equation: `x^2 + 1`.
+#valtype
 pub struct Math {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -687,6 +710,7 @@ pub extend Math with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A lone text fragment in math: `x`, `25`, `3.1415`, `=`, `[`.
+#valtype
 pub struct MathText {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -716,6 +740,7 @@ pub extend MathText with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// An identifier in math: `pi`.
+#valtype
 pub struct MathIdent {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -745,6 +770,7 @@ pub extend MathIdent with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A field access in math: `arrow.r.long.double.bar`.
+#valtype
 pub struct MathFieldAccess {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -779,6 +805,7 @@ pub extend MathFieldAccess with AstNode::{
 
 ///|
 /// A shorthand for a unicode codepoint in math: `a <= b`.
+#valtype
 pub struct MathShorthand {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -813,6 +840,7 @@ pub extend MathShorthand with AstNode::{
 
 ///|
 /// A function call in math: `mat(delim: "[", a, b; ..#($c$,), d)`.
+#valtype
 pub struct MathCall {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -842,6 +870,7 @@ pub extend MathCall with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// Function arguments in math: `(delim: "[", a, b; ..#($c$,), d)`.
+#valtype
 pub struct MathArgs {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -871,6 +900,7 @@ pub extend MathArgs with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// An alignment point in math: `&`.
+#valtype
 pub struct MathAlignPoint {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -905,6 +935,7 @@ pub extend MathAlignPoint with AstNode::{
 
 ///|
 /// Matched delimiters in math: `[x + y]`.
+#valtype
 pub struct MathDelimited {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -939,6 +970,7 @@ pub extend MathDelimited with AstNode::{
 
 ///|
 /// A base with optional attachments in math: `a_1^2`.
+#valtype
 pub struct MathAttach {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -973,6 +1005,7 @@ pub extend MathAttach with AstNode::{
 
 ///|
 /// Grouped primes in math: `a'''`.
+#valtype
 pub struct MathPrimes {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1007,6 +1040,7 @@ pub extend MathPrimes with AstNode::{
 
 ///|
 /// A fraction in math: `x/2`
+#valtype
 pub struct MathFrac {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1036,6 +1070,7 @@ pub extend MathFrac with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A root in math: `√x`, `∛x` or `∜x`.
+#valtype
 pub struct MathRoot {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1065,6 +1100,7 @@ pub extend MathRoot with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// An identifier: `it`.
+#valtype
 pub struct Ident {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1094,6 +1130,7 @@ pub extend Ident with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// The `none` literal.
+#valtype
 pub struct None {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1123,6 +1160,7 @@ pub extend None with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// The `auto` literal.
+#valtype
 pub struct Auto {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1154,6 +1192,7 @@ pub extend Auto with AstNode::{from_untyped, to_untyped, span, placeholder}
 /// A boolean: `true`, `false`.
 ///
 /// Upstream: `Bool` (renamed, see the package notes in `ast.mbt`).
+#valtype
 pub struct BoolLit {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1185,6 +1224,7 @@ pub extend BoolLit with AstNode::{from_untyped, to_untyped, span, placeholder}
 /// An integer: `120`.
 ///
 /// Upstream: `Int` (renamed, see the package notes in `ast.mbt`).
+#valtype
 pub struct IntLit {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1214,6 +1254,7 @@ pub extend IntLit with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A floating-point number: `1.2`, `10e-4`.
+#valtype
 pub struct FloatLit {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1243,6 +1284,7 @@ pub extend FloatLit with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A numeric value with a unit: `12pt`, `3cm`, `2em`, `90deg`, `50%`.
+#valtype
 pub struct Numeric {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1272,6 +1314,7 @@ pub extend Numeric with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A quoted string: `"..."`.
+#valtype
 pub struct Str {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1301,6 +1344,7 @@ pub extend Str with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A code block: `{ let x = 1; x + 2 }`.
+#valtype
 pub struct CodeBlock {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1330,6 +1374,7 @@ pub extend CodeBlock with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// The body of a code block.
+#valtype
 pub struct Code {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1359,6 +1404,7 @@ pub extend Code with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A content block: `[*Hi* there!]`.
+#valtype
 pub struct ContentBlock {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1393,6 +1439,7 @@ pub extend ContentBlock with AstNode::{
 
 ///|
 /// A grouped expression: `(1 + 2)`.
+#valtype
 pub struct Parenthesized {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1429,6 +1476,7 @@ pub extend Parenthesized with AstNode::{
 /// An array: `(1, "hi", 12cm)`.
 ///
 /// Upstream: `Array` (renamed, see the package notes in `ast.mbt`).
+#valtype
 pub struct ArrayLit {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1458,6 +1506,7 @@ pub extend ArrayLit with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A dictionary: `(thickness: 3pt, dash: "solid")`.
+#valtype
 pub struct Dict {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1487,6 +1536,7 @@ pub extend Dict with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A named pair: `thickness: 3pt`.
+#valtype
 pub struct Named {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1516,6 +1566,7 @@ pub extend Named with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A keyed pair: `"spacy key": true`.
+#valtype
 pub struct Keyed {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1545,6 +1596,7 @@ pub extend Keyed with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A spread: `..x` or `..x.at(0)`.
+#valtype
 pub struct Spread {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1574,6 +1626,7 @@ pub extend Spread with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A unary operation: `-x`.
+#valtype
 pub struct Unary {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1603,6 +1656,7 @@ pub extend Unary with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A binary operation: `a + b`.
+#valtype
 pub struct Binary {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1632,6 +1686,7 @@ pub extend Binary with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A field access: `properties.age`.
+#valtype
 pub struct FieldAccess {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1666,6 +1721,7 @@ pub extend FieldAccess with AstNode::{
 
 ///|
 /// An invocation of a function or method: `f(x, y)`.
+#valtype
 pub struct FuncCall {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1695,6 +1751,7 @@ pub extend FuncCall with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A function call's argument list: `(12pt, y)`.
+#valtype
 pub struct Args {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1724,6 +1781,7 @@ pub extend Args with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A closure: `(x, y) => z`.
+#valtype
 pub struct Closure {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1753,6 +1811,7 @@ pub extend Closure with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A closure's parameters: `(x, y)`.
+#valtype
 pub struct Params {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1782,6 +1841,7 @@ pub extend Params with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// An underscore: `_`
+#valtype
 pub struct Underscore {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1816,6 +1876,7 @@ pub extend Underscore with AstNode::{
 
 ///|
 /// A destructuring pattern: `x` or `(x, _, ..y)`.
+#valtype
 pub struct Destructuring {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1850,6 +1911,7 @@ pub extend Destructuring with AstNode::{
 
 ///|
 /// A let binding: `let x = 1`.
+#valtype
 pub struct LetBinding {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1884,6 +1946,7 @@ pub extend LetBinding with AstNode::{
 
 ///|
 /// An assignment expression `(x, y) = (1, 2)`.
+#valtype
 pub struct DestructAssignment {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1920,6 +1983,7 @@ pub extend DestructAssignment with AstNode::{
 
 ///|
 /// A set rule: `set text(...)`.
+#valtype
 pub struct SetRule {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1949,6 +2013,7 @@ pub extend SetRule with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A show rule: `show heading: it => emph(it.body)`.
+#valtype
 pub struct ShowRule {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -1978,6 +2043,7 @@ pub extend ShowRule with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A contextual expression: `context text.lang`.
+#valtype
 pub struct Contextual {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2012,6 +2078,7 @@ pub extend Contextual with AstNode::{
 
 ///|
 /// An if-else conditional: `if x { y } else { z }`.
+#valtype
 pub struct Conditional {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2046,6 +2113,7 @@ pub extend Conditional with AstNode::{
 
 ///|
 /// A while loop: `while x { y }`.
+#valtype
 pub struct WhileLoop {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2075,6 +2143,7 @@ pub extend WhileLoop with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A for loop: `for x in y { z }`.
+#valtype
 pub struct ForLoop {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2104,6 +2173,7 @@ pub extend ForLoop with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A module import: `import "utils.typ": a, b, c`.
+#valtype
 pub struct ModuleImport {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2138,6 +2208,7 @@ pub extend ModuleImport with AstNode::{
 
 ///|
 /// Items to import from a module: `a, b, c`.
+#valtype
 pub struct ImportItems {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2172,6 +2243,7 @@ pub extend ImportItems with AstNode::{
 
 ///|
 /// A path to a submodule's imported name: `a.b.c`.
+#valtype
 pub struct ImportItemPath {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2206,6 +2278,7 @@ pub extend ImportItemPath with AstNode::{
 
 ///|
 /// A renamed import item: `a as d`
+#valtype
 pub struct RenamedImportItem {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2242,6 +2315,7 @@ pub extend RenamedImportItem with AstNode::{
 
 ///|
 /// A module include: `include "chapter1.typ"`.
+#valtype
 pub struct ModuleInclude {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2276,6 +2350,7 @@ pub extend ModuleInclude with AstNode::{
 
 ///|
 /// A break from a loop: `break`.
+#valtype
 pub struct LoopBreak {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2305,6 +2380,7 @@ pub extend LoopBreak with AstNode::{from_untyped, to_untyped, span, placeholder}
 
 ///|
 /// A continue in a loop: `continue`.
+#valtype
 pub struct LoopContinue {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode
@@ -2339,6 +2415,7 @@ pub extend LoopContinue with AstNode::{
 
 ///|
 /// A return from a function: `return`, `return x + 1`.
+#valtype
 pub struct FuncReturn {
   /// The underlying syntax node.
   node : @syntax.SyntaxNode

@@ -216,6 +216,15 @@ priv struct Cff1Context {
 }
 
 ///|
+let cff1_scratch_stack : FixedArray[Float] = FixedArray::make(
+  cff1_max_arguments_stack_len,
+  0.0,
+)
+
+///|
+let cff1_scratch_in_use : Ref[Bool] = Ref(false)
+
+///|
 fn cff1_parse_char_string(
   data : BytesView,
   metadata : CffTable,
@@ -237,7 +246,18 @@ fn cff1_parse_char_string(
     local_subrs,
   }
   let inner_builder : CffBuilder = { builder, bbox: RectF::new(), }
-  let stack = ArgumentsStack::new(cff1_max_arguments_stack_len)
+  let using_scratch = !cff1_scratch_in_use.val
+  let stack : ArgumentsStack = if using_scratch {
+    cff1_scratch_in_use.val = true
+    { data: cff1_scratch_stack, len: 0, max_len: cff1_max_arguments_stack_len }
+  } else {
+    ArgumentsStack::new(cff1_max_arguments_stack_len)
+  }
+  defer {
+    if using_scratch {
+      cff1_scratch_in_use.val = false
+    }
+  }
   let parser : CharStringParser = {
     stack,
     builder: inner_builder,
@@ -271,10 +291,45 @@ fn cff1_parse_char_string_impl(
   depth : Int32,
   p : CharStringParser,
 ) -> Unit raise CFFError {
-  let s = Stream::new(char_string)
-  while !s.at_end() {
-    let op = s.read_u8() catch { _ => raise ReadOutOfBounds }
-    match op.to_int() {
+  let data_len = char_string.length()
+  let mut offset = 0
+  while offset < data_len {
+    let op = char_string.unsafe_get(offset).to_int()
+    offset += 1
+    if op >= 32 {
+      if op <= 246 {
+        p.stack.push(Float::from_int(op - 139))
+      } else if op <= 250 {
+        if offset >= data_len {
+          raise ReadOutOfBounds
+        }
+        let b1 = char_string.unsafe_get(offset).to_int()
+        offset += 1
+        p.stack.push(Float::from_int((op - 247) * 256 + b1 + 108))
+      } else if op <= 254 {
+        if offset >= data_len {
+          raise ReadOutOfBounds
+        }
+        let b1 = char_string.unsafe_get(offset).to_int()
+        offset += 1
+        p.stack.push(Float::from_int(-(op - 251) * 256 - b1 - 108))
+      } else {
+        if offset + 4 > data_len {
+          raise ReadOutOfBounds
+        }
+        let n = (char_string.unsafe_get(offset).to_int() << 24) |
+          (char_string.unsafe_get(offset + 1).to_int() << 16) |
+          (char_string.unsafe_get(offset + 2).to_int() << 8) |
+          char_string.unsafe_get(offset + 3).to_int()
+        offset += 4
+        p.stack.push(Float::from_int(n) / 65536.0)
+      }
+      if p.width_only && ctx.width is Some(_) {
+        break
+      }
+      continue
+    }
+    match op {
       0 | 2 | 9 | 13 | 15 | 16 | 17 =>
         // Reserved.
         raise InvalidOperator
@@ -336,15 +391,15 @@ fn cff1_parse_char_string_impl(
         if ctx.local_subrs is Some(local_subrs) {
           let subroutine_bias = calc_subroutine_bias(local_subrs.len())
           let index = conv_subroutine_index(p.stack.pop(), subroutine_bias)
-          guard local_subrs.get(index) is Some(char_string) else {
+          guard local_subrs.get(index) is Some(subr) else {
             raise InvalidSubroutineIndex
           }
-          cff1_parse_char_string_impl(ctx, char_string, depth + 1, p)
+          cff1_parse_char_string_impl(ctx, subr, depth + 1, p)
         } else {
           raise NoLocalSubroutines
         }
         if ctx.has_endchar && !ctx.has_seac {
-          if !s.at_end() {
+          if offset < data_len {
             raise DataAfterEndChar
           }
           break
@@ -355,8 +410,12 @@ fn cff1_parse_char_string_impl(
       12 => {
         // TWO_BYTE_OPERATOR_MARK
         // flex
-        let op2 = s.read_u8() catch { _ => raise ReadOutOfBounds }
-        match op2.to_int() {
+        if offset >= data_len {
+          raise ReadOutOfBounds
+        }
+        let op2 = char_string.unsafe_get(offset).to_int()
+        offset += 1
+        match op2 {
           34 => p.parse_hflex()
           35 => p.parse_flex()
           36 => p.parse_hflex1()
@@ -404,7 +463,7 @@ fn cff1_parse_char_string_impl(
           p.is_first_move_to = true
           p.builder.close()
         }
-        if !s.at_end() {
+        if offset < data_len {
           raise DataAfterEndChar
         }
         ctx.has_endchar = true
@@ -425,7 +484,12 @@ fn cff1_parse_char_string_impl(
           }
         }
         ctx.stems_len += len.reinterpret_as_uint() >> 1
-        s.advance(u32_to_usize((ctx.stems_len + 7) >> 3))
+        let adv = u32_to_usize((ctx.stems_len + 7) >> 3)
+        offset = if adv >= 0 && offset + adv <= data_len {
+          offset + adv
+        } else {
+          data_len
+        }
       }
       21 => {
         // MOVE_TO
@@ -455,8 +519,13 @@ fn cff1_parse_char_string_impl(
       27 => p.parse_hh_curve_to()
       28 => {
         // SHORT_INT
-        let n = s.read_i16() catch { _ => raise ReadOutOfBounds }
-        p.stack.push(Float::from_int(n.to_int()))
+        if offset + 2 > data_len {
+          raise ReadOutOfBounds
+        }
+        let v = (char_string.unsafe_get(offset).to_int() << 8) |
+          char_string.unsafe_get(offset + 1).to_int()
+        offset += 2
+        p.stack.push(Float::from_int((v << 16) >> 16))
       }
       29 => {
         // CALL_GLOBAL_SUBROUTINE
@@ -470,24 +539,19 @@ fn cff1_parse_char_string_impl(
           ctx.metadata.global_subrs.len(),
         )
         let index = conv_subroutine_index(p.stack.pop(), subroutine_bias)
-        guard ctx.metadata.global_subrs.get(index) is Some(char_string) else {
+        guard ctx.metadata.global_subrs.get(index) is Some(subr) else {
           raise InvalidSubroutineIndex
         }
-        cff1_parse_char_string_impl(ctx, char_string, depth + 1, p)
+        cff1_parse_char_string_impl(ctx, subr, depth + 1, p)
         if ctx.has_endchar && !ctx.has_seac {
-          if !s.at_end() {
+          if offset < data_len {
             raise DataAfterEndChar
           }
           break
         }
       }
       30 => p.parse_vh_curve_to()
-      31 => p.parse_hv_curve_to()
-      32..<=246 => p.parse_int1(op)
-      247..<=250 => p.parse_int2(op, s)
-      251..<=254 => p.parse_int3(op, s)
-      _ => // FIXED_16_16
-        p.parse_fixed(s)
+      _ => p.parse_hv_curve_to()
     }
     if p.width_only && ctx.width is Some(_) {
       break

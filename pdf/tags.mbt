@@ -38,22 +38,6 @@ fn tags_handle_end(
 }
 
 ///|
-fn tags_group(
-  gc : GlobalContext,
-  fc : FrameContext,
-  surface : @export.Surface,
-  parent : @library.FrameParent?,
-  group_fn : () -> Unit raise @library.SourceError,
-) -> Unit raise @library.SourceError {
-  if tags_disabled(gc) || parent is None {
-    return group_fn()
-  }
-  enter_logical_child(gc, fc, surface)
-  group_fn()
-  leave_logical_child(gc.tags.tree, surface)
-}
-
-///|
 fn tags_page(
   gc : GlobalContext,
   surface : @export.Surface,
@@ -116,6 +100,7 @@ fn tags_tiling(
 ///|
 /// Whether tag generation is currently disabled. Either because it has been
 /// disabled by the user using the `tagged` flag, or we're inside a tiling.
+#inline
 fn tags_disabled(gc : GlobalContext) -> Bool {
   !gc.options.tagged() || gc.tags.in_tiling
 }
@@ -173,8 +158,9 @@ fn tags_text(
   }
   // (`update_bbox(gc, fc, || text.bbox())`, with the closure made where
   // it is called: for the text of a figure, not for every text item.)
-  if gc.tags.tree.parent_bbox() is Some(_) {
-    update_bbox(gc, fc, () => text.bbox())
+  if gc.options.validators().ua is Some(_) &&
+    gc.tags.tree.parent_bbox() is Some(bbox) {
+    bbox.expand_frame(fc, () => text.bbox())
   }
   let attrs = resolve_text_attrs(gc.tags.tree, gc.options, text)
   let lang = {
@@ -216,9 +202,12 @@ fn tags_image(
   if gc.tags.tree.parent_artifact() is Some(_) {
     return false
   }
-  update_bbox(gc, fc, () => {
-    @library.Rect::from_pos_size(@library.Point::zero(), size)
-  })
+  if gc.options.validators().ua is Some(_) &&
+    gc.tags.tree.parent_bbox() is Some(bbox) {
+    bbox.expand_frame(fc, () => {
+      @library.Rect::from_pos_size(@library.Point::zero(), size)
+    })
+  }
   let content = @export.ContentTag::Span({
     ..@export.SpanTag::empty(),
     alt_text: image.alt(),
@@ -242,7 +231,10 @@ fn tags_shape(
   if gc.tags.tree.parent_artifact() is Some(_) {
     return false
   }
-  update_bbox(gc, fc, () => @svg.shape_bbox(shape, true))
+  if gc.options.validators().ua is Some(_) &&
+    gc.tags.tree.parent_bbox() is Some(bbox) {
+    bbox.expand_frame(fc, () => @svg.shape_bbox(shape, true))
+  }
   if artifact_type is Auto && gc.tags.tree.parent_alt() is Some(parent) {
     // If we're within a tag that has an alternative description, use marked
     // content sequences for shapes, so that they show up in the tag tree.
@@ -281,18 +273,6 @@ fn tags_shape(
     surface.start_tagged(Artifact({ kind: ty, bbox: None, })) |> ignore
   }
   true
-}
-
-///|
-fn update_bbox(
-  gc : GlobalContext,
-  fc : FrameContext,
-  compute_bbox : () -> @library.Rect,
-) -> Unit {
-  if gc.tags.tree.parent_bbox() is Some(bbox) &&
-    gc.options.validators().ua is Some(_) {
-    bbox.expand_frame(fc, compute_bbox)
-  }
 }
 
 ///|
