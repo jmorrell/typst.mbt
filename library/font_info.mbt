@@ -671,5 +671,5 @@ priv struct Exception {
 
 ///|
 fn find_exception(postscript_name : String) -> Exception? {
-  exception_map.get(postscript_name)
+  lookup_font_exception(postscript_name)
 }

@@ -113,60 +113,38 @@ pub(all) enum StandardVariable {
 }
 
 ///|
-let standard_variable_names : ReadOnlyArray[(StandardVariable, String)] = [
-  (Abstract, "abstract"),
-  (Annote, "annote"),
-  (Archive, "archive"),
-  (ArchiveCollection, "archive_collection"),
-  (ArchiveLocation, "archive_location"),
-  (ArchivePlace, "archive-place"),
-  (Authority, "authority"),
-  (CallNumber, "call-number"),
-  (CitationKey, "citation-key"),
-  (CitationLabel, "citation-label"),
-  (CollectionTitle, "collection-title"),
-  (ContainerTitle, "container-title"),
-  (ContainerTitleShort, "container-title-short"),
-  (Dimensions, "dimensions"),
-  (Division, "division"),
-  (DOI, "DOI"),
-  (Event, "event"),
-  (EventTitle, "event-title"),
-  (EventPlace, "event-place"),
-  (Genre, "genre"),
-  (ISBN, "ISBN"),
-  (ISSN, "ISSN"),
-  (Jurisdiction, "jurisdiction"),
-  (Keyword, "keyword"),
-  (Language, "language"),
-  (License, "license"),
-  (Medium, "medium"),
-  (Note, "note"),
-  (OriginalPublisher, "original-publisher"),
-  (OriginalPublisherPlace, "original-publisher-place"),
-  (OriginalTitle, "original-title"),
-  (PartTitle, "part-title"),
-  (PMCID, "PMCID"),
-  (PMID, "PMID"),
-  (Publisher, "publisher"),
-  (PublisherPlace, "publisher-place"),
-  (References, "references"),
-  (ReviewedGenre, "reviewed-genre"),
-  (ReviewedTitle, "reviewed-title"),
-  (Scale, "scale"),
-  (Source, "source"),
-  (Status, "status"),
-  (Title, "title"),
-  (TitleShort, "title-short"),
-  (URL, "URL"),
-  (VolumeTitle, "volume-title"),
-  (YearSuffix, "year-suffix"),
-]
+let standard_variable_names_cell : Ref[ReadOnlyArray[(StandardVariable, String)]?] = { val: None, }
+
+///|
+fn standard_variable_names() -> ReadOnlyArray[(StandardVariable, String)] {
+  match standard_variable_names_cell.val {
+    Some(arr) => arr
+    None => {
+      let variants : ReadOnlyArray[StandardVariable] = [Abstract, Annote, Archive, ArchiveCollection, ArchiveLocation, ArchivePlace, Authority, CallNumber, CitationKey, CitationLabel, CollectionTitle, ContainerTitle, ContainerTitleShort, Dimensions, Division, DOI, Event, EventTitle, EventPlace, Genre, ISBN, ISSN, Jurisdiction, Keyword, Language, License, Medium, Note, OriginalPublisher, OriginalPublisherPlace, OriginalTitle, PartTitle, PMCID, PMID, Publisher, PublisherPlace, References, ReviewedGenre, ReviewedTitle, Scale, Source, Status, Title, TitleShort, URL, VolumeTitle, YearSuffix]
+      let b : Bytes = b"\x08abstract\x06annote\x07archive\x12archive_collection\x10archive_location\x0darchive-place\x09authority\x0bcall-number\x0ccitation-key\x0ecitation-label\x10collection-title\x0fcontainer-title\x15container-title-short\x0adimensions\x08division\x03DOI\x05event\x0bevent-title\x0bevent-place\x05genre\x04ISBN\x04ISSN\x0cjurisdiction\x07keyword\x08language\x07license\x06medium\x04note\x12original-publisher\x18original-publisher-place\x0eoriginal-title\x0apart-title\x05PMCID\x04PMID\x09publisher\x0fpublisher-place\x0areferences\x0ereviewed-genre\x0ereviewed-title\x05scale\x06source\x06status\x05title\x0btitle-short\x03URL\x0cvolume-title\x0byear-suffix"
+      let out : Array[(StandardVariable, String)] = Array(capacity=variants.length())
+      let mut p = 0
+      for v in variants[:] {
+        let len = b[p].to_int()
+        p += 1
+        let sb = StringBuilder(capacity=len)
+        for i in 0..<len {
+          sb.write_char(b[p + i].to_int().unsafe_to_char())
+        }
+        p += len
+        out.push((v, sb.to_string()))
+      }
+      let arr = ReadOnlyArray::from_array(out[:])
+      standard_variable_names_cell.val = Some(arr)
+      arr
+    }
+  }
+}
 
 ///|
 /// Serde names (deserialization).
 pub fn StandardVariable::from_str(s : String) -> StandardVariable? {
-  for p in standard_variable_names[:] {
+  for p in standard_variable_names()[:] {
     if p.1 == s {
       return Some(p.0)
     }
@@ -180,7 +158,7 @@ pub impl Show for StandardVariable with fn output(self, logger) {
     ArchivePlace => "archive_place"
     _ => {
       let mut name = ""
-      for p in standard_variable_names[:] {
+      for p in standard_variable_names()[:] {
         if p.0 == self {
           name = p.1
         }
@@ -284,32 +262,40 @@ pub(all) enum NumberVariable {
 }
 
 ///|
-let number_variable_names : ReadOnlyArray[(NumberVariable, String)] = [
-  (ChapterNumber, "chapter-number"),
-  (CitationNumber, "citation-number"),
-  (CollectionNumber, "collection-number"),
-  (Edition, "edition"),
-  (FirstReferenceNoteNumber, "first-reference-note-number"),
-  (Issue, "issue"),
-  (Locator, "locator"),
-  (Number, "number"),
-  (NumberOfPages, "number-of-pages"),
-  (NumberOfVolumes, "number-of-volumes"),
-  (PageFirst, "page-first"),
-  (PartNumber, "part-number"),
-  (PrintingNumber, "printing-number"),
-  (Section, "section"),
-  (SupplementNumber, "supplement-number"),
-  (Version, "version"),
-  (Volume, "volume"),
-]
+let number_variable_names_cell : Ref[ReadOnlyArray[(NumberVariable, String)]?] = { val: None, }
+
+///|
+fn number_variable_names() -> ReadOnlyArray[(NumberVariable, String)] {
+  match number_variable_names_cell.val {
+    Some(arr) => arr
+    None => {
+      let variants : ReadOnlyArray[NumberVariable] = [ChapterNumber, CitationNumber, CollectionNumber, Edition, FirstReferenceNoteNumber, Issue, Locator, Number, NumberOfPages, NumberOfVolumes, PageFirst, PartNumber, PrintingNumber, Section, SupplementNumber, Version, Volume]
+      let b : Bytes = b"\x0echapter-number\x0fcitation-number\x11collection-number\x07edition\x1bfirst-reference-note-number\x05issue\x07locator\x06number\x0fnumber-of-pages\x11number-of-volumes\x0apage-first\x0bpart-number\x0fprinting-number\x07section\x11supplement-number\x07version\x06volume"
+      let out : Array[(NumberVariable, String)] = Array(capacity=variants.length())
+      let mut p = 0
+      for v in variants[:] {
+        let len = b[p].to_int()
+        p += 1
+        let sb = StringBuilder(capacity=len)
+        for i in 0..<len {
+          sb.write_char(b[p + i].to_int().unsafe_to_char())
+        }
+        p += len
+        out.push((v, sb.to_string()))
+      }
+      let arr = ReadOnlyArray::from_array(out[:])
+      number_variable_names_cell.val = Some(arr)
+      arr
+    }
+  }
+}
 
 ///|
 pub fn NumberVariable::from_str(s : String) -> NumberVariable? {
   if s == "printing" {
     return Some(PrintingNumber)
   }
-  for p in number_variable_names[:] {
+  for p in number_variable_names()[:] {
     if p.1 == s {
       return Some(p.0)
     }
@@ -319,7 +305,7 @@ pub fn NumberVariable::from_str(s : String) -> NumberVariable? {
 
 ///|
 pub impl Show for NumberVariable with fn output(self, logger) {
-  for p in number_variable_names[:] {
+  for p in number_variable_names()[:] {
     if p.0 == self {
       logger.write_string(p.1)
       return
@@ -350,18 +336,37 @@ pub(all) enum DateVariable {
 }
 
 ///|
-let date_variable_names : ReadOnlyArray[(DateVariable, String)] = [
-  (Accessed, "accessed"),
-  (AvailableDate, "available-date"),
-  (EventDate, "event-date"),
-  (Issued, "issued"),
-  (OriginalDate, "original-date"),
-  (Submitted, "submitted"),
-]
+let date_variable_names_cell : Ref[ReadOnlyArray[(DateVariable, String)]?] = { val: None, }
+
+///|
+fn date_variable_names() -> ReadOnlyArray[(DateVariable, String)] {
+  match date_variable_names_cell.val {
+    Some(arr) => arr
+    None => {
+      let variants : ReadOnlyArray[DateVariable] = [Accessed, AvailableDate, EventDate, Issued, OriginalDate, Submitted]
+      let b : Bytes = b"\x08accessed\x0eavailable-date\x0aevent-date\x06issued\x0doriginal-date\x09submitted"
+      let out : Array[(DateVariable, String)] = Array(capacity=variants.length())
+      let mut p = 0
+      for v in variants[:] {
+        let len = b[p].to_int()
+        p += 1
+        let sb = StringBuilder(capacity=len)
+        for i in 0..<len {
+          sb.write_char(b[p + i].to_int().unsafe_to_char())
+        }
+        p += len
+        out.push((v, sb.to_string()))
+      }
+      let arr = ReadOnlyArray::from_array(out[:])
+      date_variable_names_cell.val = Some(arr)
+      arr
+    }
+  }
+}
 
 ///|
 pub fn DateVariable::from_str(s : String) -> DateVariable? {
-  for p in date_variable_names[:] {
+  for p in date_variable_names()[:] {
     if p.1 == s {
       return Some(p.0)
     }
@@ -371,7 +376,7 @@ pub fn DateVariable::from_str(s : String) -> DateVariable? {
 
 ///|
 pub impl Show for DateVariable with fn output(self, logger) {
-  for p in date_variable_names[:] {
+  for p in date_variable_names()[:] {
     if p.0 == self {
       logger.write_string(p.1)
       return
@@ -416,42 +421,40 @@ pub(all) enum NameVariable {
 }
 
 ///|
-let name_variable_names : ReadOnlyArray[(NameVariable, String)] = [
-  (Author, "author"),
-  (Chair, "chair"),
-  (CollectionEditor, "collection-editor"),
-  (Compiler, "compiler"),
-  (Composer, "composer"),
-  (ContainerAuthor, "container-author"),
-  (Contributor, "contributor"),
-  (Curator, "curator"),
-  (Director, "director"),
-  (Editor, "editor"),
-  (EditorialDirector, "editorial-director"),
-  (EditorTranslator, "editor-translator"),
-  (ExecutiveProducer, "executive-producer"),
-  (Guest, "guest"),
-  (Host, "host"),
-  (Illustrator, "illustrator"),
-  (Interviewer, "interviewer"),
-  (Narrator, "narrator"),
-  (Organizer, "organizer"),
-  (OriginalAuthor, "original-author"),
-  (Performer, "performer"),
-  (Producer, "producer"),
-  (Recipient, "recipient"),
-  (ReviewedAuthor, "reviewed-author"),
-  (ScriptWriter, "script-writer"),
-  (SeriesCreator, "series-creator"),
-  (Translator, "translator"),
-]
+let name_variable_names_cell : Ref[ReadOnlyArray[(NameVariable, String)]?] = { val: None, }
+
+///|
+fn name_variable_names() -> ReadOnlyArray[(NameVariable, String)] {
+  match name_variable_names_cell.val {
+    Some(arr) => arr
+    None => {
+      let variants : ReadOnlyArray[NameVariable] = [Author, Chair, CollectionEditor, Compiler, Composer, ContainerAuthor, Contributor, Curator, Director, Editor, EditorialDirector, EditorTranslator, ExecutiveProducer, Guest, Host, Illustrator, Interviewer, Narrator, Organizer, OriginalAuthor, Performer, Producer, Recipient, ReviewedAuthor, ScriptWriter, SeriesCreator, Translator]
+      let b : Bytes = b"\x06author\x05chair\x11collection-editor\x08compiler\x08composer\x10container-author\x0bcontributor\x07curator\x08director\x06editor\x12editorial-director\x11editor-translator\x12executive-producer\x05guest\x04host\x0billustrator\x0binterviewer\x08narrator\x09organizer\x0foriginal-author\x09performer\x08producer\x09recipient\x0freviewed-author\x0dscript-writer\x0eseries-creator\x0atranslator"
+      let out : Array[(NameVariable, String)] = Array(capacity=variants.length())
+      let mut p = 0
+      for v in variants[:] {
+        let len = b[p].to_int()
+        p += 1
+        let sb = StringBuilder(capacity=len)
+        for i in 0..<len {
+          sb.write_char(b[p + i].to_int().unsafe_to_char())
+        }
+        p += len
+        out.push((v, sb.to_string()))
+      }
+      let arr = ReadOnlyArray::from_array(out[:])
+      name_variable_names_cell.val = Some(arr)
+      arr
+    }
+  }
+}
 
 ///|
 pub fn NameVariable::from_str(s : String) -> NameVariable? {
   if s == "editortranslator" {
     return Some(EditorTranslator)
   }
-  for p in name_variable_names[:] {
+  for p in name_variable_names()[:] {
     if p.1 == s {
       return Some(p.0)
     }
@@ -461,7 +464,7 @@ pub fn NameVariable::from_str(s : String) -> NameVariable? {
 
 ///|
 pub impl Show for NameVariable with fn output(self, logger) {
-  for p in name_variable_names[:] {
+  for p in name_variable_names()[:] {
     if p.0 == self {
       logger.write_string(p.1)
       return
@@ -637,57 +640,37 @@ pub(all) enum Kind {
 }
 
 ///|
-let kind_names : ReadOnlyArray[(Kind, String)] = [
-  (Article, "article"),
-  (ArticleJournal, "article-journal"),
-  (ArticleMagazine, "article-magazine"),
-  (ArticleNewspaper, "article-newspaper"),
-  (Bill, "bill"),
-  (Book, "book"),
-  (Broadcast, "broadcast"),
-  (Chapter, "chapter"),
-  (Classic, "classic"),
-  (Collection, "collection"),
-  (Dataset, "dataset"),
-  (Document, "document"),
-  (Entry, "entry"),
-  (EntryDictionary, "entry-dictionary"),
-  (EntryEncyclopedia, "entry-encyclopedia"),
-  (Event, "event"),
-  (Figure, "figure"),
-  (Graphic, "graphic"),
-  (Hearing, "hearing"),
-  (Interview, "interview"),
-  (LegalCase, "legal_case"),
-  (Legislation, "legislation"),
-  (Manuscript, "manuscript"),
-  (Map, "map"),
-  (MotionPicture, "motion_picture"),
-  (MusicalScore, "musical_score"),
-  (Pamphlet, "pamphlet"),
-  (PaperConference, "paper-conference"),
-  (Patent, "patent"),
-  (Performance, "performance"),
-  (Periodical, "periodical"),
-  (PersonalCommunication, "personal_communication"),
-  (Post, "post"),
-  (PostWeblog, "post-weblog"),
-  (Regulation, "regulation"),
-  (Report, "report"),
-  (Review, "review"),
-  (ReviewBook, "review-book"),
-  (Software, "software"),
-  (Song, "song"),
-  (Speech, "speech"),
-  (Standard, "standard"),
-  (Thesis, "thesis"),
-  (Treaty, "treaty"),
-  (Webpage, "webpage"),
-]
+let kind_names_cell : Ref[ReadOnlyArray[(Kind, String)]?] = { val: None, }
+
+///|
+fn kind_names() -> ReadOnlyArray[(Kind, String)] {
+  match kind_names_cell.val {
+    Some(arr) => arr
+    None => {
+      let variants : ReadOnlyArray[Kind] = [Article, ArticleJournal, ArticleMagazine, ArticleNewspaper, Bill, Book, Broadcast, Chapter, Classic, Collection, Dataset, Document, Entry, EntryDictionary, EntryEncyclopedia, Event, Figure, Graphic, Hearing, Interview, LegalCase, Legislation, Manuscript, Map, MotionPicture, MusicalScore, Pamphlet, PaperConference, Patent, Performance, Periodical, PersonalCommunication, Post, PostWeblog, Regulation, Report, Review, ReviewBook, Software, Song, Speech, Standard, Thesis, Treaty, Webpage]
+      let b : Bytes = b"\x07article\x0farticle-journal\x10article-magazine\x11article-newspaper\x04bill\x04book\x09broadcast\x07chapter\x07classic\x0acollection\x07dataset\x08document\x05entry\x10entry-dictionary\x12entry-encyclopedia\x05event\x06figure\x07graphic\x07hearing\x09interview\x0alegal_case\x0blegislation\x0amanuscript\x03map\x0emotion_picture\x0dmusical_score\x08pamphlet\x10paper-conference\x06patent\x0bperformance\x0aperiodical\x16personal_communication\x04post\x0bpost-weblog\x0aregulation\x06report\x06review\x0breview-book\x08software\x04song\x06speech\x08standard\x06thesis\x06treaty\x07webpage"
+      let out : Array[(Kind, String)] = Array(capacity=variants.length())
+      let mut p = 0
+      for v in variants[:] {
+        let len = b[p].to_int()
+        p += 1
+        let sb = StringBuilder(capacity=len)
+        for i in 0..<len {
+          sb.write_char(b[p + i].to_int().unsafe_to_char())
+        }
+        p += len
+        out.push((v, sb.to_string()))
+      }
+      let arr = ReadOnlyArray::from_array(out[:])
+      kind_names_cell.val = Some(arr)
+      arr
+    }
+  }
+}
 
 ///|
 pub fn Kind::from_str(s : String) -> Kind? {
-  for p in kind_names[:] {
+  for p in kind_names()[:] {
     if p.1 == s {
       return Some(p.0)
     }
@@ -697,7 +680,7 @@ pub fn Kind::from_str(s : String) -> Kind? {
 
 ///|
 pub impl Show for Kind with fn output(self, logger) {
-  for p in kind_names[:] {
+  for p in kind_names()[:] {
     if p.0 == self {
       logger.write_string(p.1)
       return

@@ -32,12 +32,7 @@ fn parse_language_bundle(
     Some(r) => lang + "-" + r
     None => lang
   }
-  for entry in translations[:] {
-    if entry.0 == name {
-      return Map::from_array(entry.1[:])
-    }
-  }
-  {}
+  translations_lookup_bundle(name)
 }
 
 ///|

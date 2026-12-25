@@ -411,7 +411,14 @@ fn dash_pt(pt : Double) -> DashLength {
 
 ///|
 /// The named dash patterns (same names as tikz).
-let dash_patterns : ReadOnlyArray[(String, String, () -> DashPattern)] = [
+let dash_patterns_cell : Ref[ReadOnlyArray[(String, String, () -> DashPattern)]?] = { val: None, }
+
+///|
+fn dash_patterns() -> ReadOnlyArray[(String, String, () -> DashPattern)] {
+  match dash_patterns_cell.val {
+    Some(arr) => arr
+    None => {
+      let dash_patterns : ReadOnlyArray[(String, String, () -> DashPattern)] = [
   ("solid", "", () => DashPattern::from_array([])),
   (
     "dotted",
@@ -480,10 +487,15 @@ let dash_patterns : ReadOnlyArray[(String, String, () -> DashPattern)] = [
     },
   ),
 ]
+      dash_patterns_cell.val = Some(dash_patterns)
+      dash_patterns
+    }
+  }
+}
 
 ///|
 pub impl Reflect for DashPattern with fn input() {
-  let infos : Array[CastInfo] = dash_patterns[:].map(p => {
+  let infos : Array[CastInfo] = dash_patterns()[:].map(p => {
     CastInfo::Value(Str(p.0), p.1)
   })
   infos.push(Type(Type::array()))
@@ -499,7 +511,7 @@ pub impl Reflect for DashPattern with fn output() {
 ///|
 pub impl Reflect for DashPattern with fn castable(v) {
   match v {
-    Str(s) => dash_patterns.any(p => p.0 == s)
+    Str(s) => dash_patterns().any(p => p.0 == s)
     Array(_) | Dict(_) => true
     _ => false
   }
@@ -520,7 +532,7 @@ pub impl IntoValue for DashPattern with fn into_value(self) {
 pub impl FromValue for DashPattern with fn from_value(v) {
   match v {
     Str(s) =>
-      for p in dash_patterns[:] {
+      for p in dash_patterns()[:] {
         if p.0 == s {
           return (p.2)()
         }

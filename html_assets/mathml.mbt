@@ -79,7 +79,7 @@ pub fn OperatorInfo::of(
   } else {
     get_implicit_operator_category(content)
   }
-  category_infos[category]
+  category_infos()[category]
 }
 
 ///|
@@ -192,12 +192,14 @@ fn get_operator_category(content : String, form : Form) -> Int32 {
   }
 
   // Step 3.4.
-  let table = operator_table
+  let table = operator_table_bytes
   let mut lo = 0
-  let mut hi = table.length()
+  let mut hi = table.length() / 3
   while lo < hi {
     let mid = lo + (hi - lo) / 2
-    let (k, data) = table[mid]
+    let off = mid * 3
+    let k = table[off].to_int() | (table[off + 1].to_int() << 8)
+    let data = table[off + 2].to_int()
     // Note that `k` is already `% 0x4000` through the codegen.
     if key < k {
       hi = mid
@@ -213,10 +215,13 @@ fn get_operator_category(content : String, form : Form) -> Int32 {
 ///|
 /// Maps an operator table encoding to its category.
 fn from_encoding(encoding : Int32) -> Int32 {
-  for entry in category_encodings[:] {
-    if entry.0 == encoding {
-      return entry.1
+  let b = category_encodings_bytes
+  let mut i = 0
+  while i < b.length() {
+    if b[i].to_int() == encoding {
+      return b[i + 1].to_int()
     }
+    i += 2
   }
   abort("unreachable")
 }
@@ -230,14 +235,17 @@ pub fn is_fence(content : String) -> Bool {
   }
   guard c is Some(c) else { return false }
   let c = c.to_int()
+  let b = fence_table_bytes
   let mut lo = 0
-  let mut hi = fence_table.length()
+  let mut hi = b.length() / 3
   while lo < hi {
     let mid = lo + (hi - lo) / 2
-    let (s, len) = fence_table[mid]
-    if c < s.to_int() {
+    let off = mid * 3
+    let s = b[off].to_int() | (b[off + 1].to_int() << 8)
+    let len = b[off + 2].to_int()
+    if c < s {
       hi = mid
-    } else if c >= s.to_int() + len {
+    } else if c >= s + len {
       lo = mid + 1
     } else {
       return true
@@ -250,7 +258,7 @@ pub fn is_fence(content : String) -> Bool {
 /// Whether the given text has the separator attribute.
 pub fn is_separator(content : String) -> Bool {
   match single_char(content) {
-    Some(c) => separator_table.contains(c)
+    Some(c) => is_separator_char(c)
     None => false
   }
 }
@@ -261,9 +269,24 @@ pub fn is_separator(content : String) -> Bool {
 pub fn is_stretch_axis_inline(c : Char) -> Bool {
   let value = c.to_int()
   if value <= 0xFFFF {
-    inline_axis_bmp_table.binary_search(value) is Ok(_)
+    let b = inline_axis_bmp_bytes
+    let mut lo = 0
+    let mut hi = b.length() / 2
+    while lo < hi {
+      let mid = lo + (hi - lo) / 2
+      let off = mid * 2
+      let v = b[off].to_int() | (b[off + 1].to_int() << 8)
+      if value < v {
+        hi = mid
+      } else if value > v {
+        lo = mid + 1
+      } else {
+        return true
+      }
+    }
+    false
   } else {
-    inline_axis_non_bmp_table.contains(c)
+    is_inline_axis_non_bmp(c)
   }
 }
 
@@ -296,8 +319,15 @@ pub fn will_auto_transform(content : String) -> Bool {
 
 ///|
 fn map_two_ascii_chars(content : String) -> Char? {
-  for idx, s in two_ascii_chars_table[:] {
-    if s == content {
+  if content.length() != 2 {
+    return None
+  }
+  let c0 = content[0].to_int()
+  let c1 = content[1].to_int()
+  let b = two_ascii_chars_bytes
+  let n = b.length() / 2
+  for idx in 0..<n {
+    if b[idx * 2].to_int() == c0 && b[idx * 2 + 1].to_int() == c1 {
       return Some((0x0320 + idx).unsafe_to_char())
     }
   }

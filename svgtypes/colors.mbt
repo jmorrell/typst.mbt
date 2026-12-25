@@ -1,161 +1,52 @@
 // Port of `svgtypes` 0.16.1 `src/colors.rs`.
 //
-// Upstream uses a perfect hash map (a stripped down `phf`); a plain `Map`
-// with the same entries has the same lookup semantics.
+// Packed as sorted ASCII `(name, r, g, b, a)` entries in a single `Bytes`
+// literal for zero `__moonbit__init` work and zero string-constant imports.
 
 ///|
-let colors : Map[String, Color] = {
-  "lightgrey": { red: 211, green: 211, blue: 211, alpha: 255, },
-  "lavenderblush": { red: 255, green: 240, blue: 245, alpha: 255, },
-  "deeppink": { red: 255, green: 20, blue: 147, alpha: 255, },
-  "seashell": { red: 255, green: 245, blue: 238, alpha: 255, },
-  "lightsalmon": { red: 255, green: 160, blue: 122, alpha: 255, },
-  "green": { red: 0, green: 128, blue: 0, alpha: 255, },
-  "lightgreen": { red: 144, green: 238, blue: 144, alpha: 255, },
-  "black": { red: 0, green: 0, blue: 0, alpha: 255, },
-  "deepskyblue": { red: 0, green: 191, blue: 255, alpha: 255, },
-  "mistyrose": { red: 255, green: 228, blue: 225, alpha: 255, },
-  "silver": { red: 192, green: 192, blue: 192, alpha: 255, },
-  "dimgray": { red: 105, green: 105, blue: 105, alpha: 255, },
-  "navajowhite": { red: 255, green: 222, blue: 173, alpha: 255, },
-  "royalblue": { red: 65, green: 105, blue: 225, alpha: 255, },
-  "peru": { red: 205, green: 133, blue: 63, alpha: 255, },
-  "darkgrey": { red: 169, green: 169, blue: 169, alpha: 255, },
-  "steelblue": { red: 70, green: 130, blue: 180, alpha: 255, },
-  "teal": { red: 0, green: 128, blue: 128, alpha: 255, },
-  "orangered": { red: 255, green: 69, blue: 0, alpha: 255, },
-  "mediumslateblue": { red: 123, green: 104, blue: 238, alpha: 255, },
-  "blueviolet": { red: 138, green: 43, blue: 226, alpha: 255, },
-  "cornflowerblue": { red: 100, green: 149, blue: 237, alpha: 255, },
-  "cyan": { red: 0, green: 255, blue: 255, alpha: 255, },
-  "beige": { red: 245, green: 245, blue: 220, alpha: 255, },
-  "goldenrod": { red: 218, green: 165, blue: 32, alpha: 255, },
-  "rosybrown": { red: 188, green: 143, blue: 143, alpha: 255, },
-  "yellow": { red: 255, green: 255, blue: 0, alpha: 255, },
-  "blue": { red: 0, green: 0, blue: 255, alpha: 255, },
-  "darkblue": { red: 0, green: 0, blue: 139, alpha: 255, },
-  "aliceblue": { red: 240, green: 248, blue: 255, alpha: 255, },
-  "white": { red: 255, green: 255, blue: 255, alpha: 255, },
-  "mediumblue": { red: 0, green: 0, blue: 205, alpha: 255, },
-  "dodgerblue": { red: 30, green: 144, blue: 255, alpha: 255, },
-  "limegreen": { red: 50, green: 205, blue: 50, alpha: 255, },
-  "purple": { red: 128, green: 0, blue: 128, alpha: 255, },
-  "lightsteelblue": { red: 176, green: 196, blue: 222, alpha: 255, },
-  "lightslategray": { red: 119, green: 136, blue: 153, alpha: 255, },
-  "seagreen": { red: 46, green: 139, blue: 87, alpha: 255, },
-  "mediumvioletred": { red: 199, green: 21, blue: 133, alpha: 255, },
-  "slategrey": { red: 112, green: 128, blue: 144, alpha: 255, },
-  "darkslategrey": { red: 47, green: 79, blue: 79, alpha: 255, },
-  "turquoise": { red: 64, green: 224, blue: 208, alpha: 255, },
-  "paleturquoise": { red: 175, green: 238, blue: 238, alpha: 255, },
-  "lightgoldenrodyellow": { red: 250, green: 250, blue: 210, alpha: 255, },
-  "magenta": { red: 255, green: 0, blue: 255, alpha: 255, },
-  "darkseagreen": { red: 143, green: 188, blue: 143, alpha: 255, },
-  "lightcyan": { red: 224, green: 255, blue: 255, alpha: 255, },
-  "lightcoral": { red: 240, green: 128, blue: 128, alpha: 255, },
-  "mediumseagreen": { red: 60, green: 179, blue: 113, alpha: 255, },
-  "palegoldenrod": { red: 238, green: 232, blue: 170, alpha: 255, },
-  "palegreen": { red: 152, green: 251, blue: 152, alpha: 255, },
-  "darkslateblue": { red: 72, green: 61, blue: 139, alpha: 255, },
-  "moccasin": { red: 255, green: 228, blue: 181, alpha: 255, },
-  "forestgreen": { red: 34, green: 139, blue: 34, alpha: 255, },
-  "darkkhaki": { red: 189, green: 183, blue: 107, alpha: 255, },
-  "chartreuse": { red: 127, green: 255, blue: 0, alpha: 255, },
-  "floralwhite": { red: 255, green: 250, blue: 240, alpha: 255, },
-  "snow": { red: 255, green: 250, blue: 250, alpha: 255, },
-  "fuchsia": { red: 255, green: 0, blue: 255, alpha: 255, },
-  "orchid": { red: 218, green: 112, blue: 214, alpha: 255, },
-  "darkorchid": { red: 153, green: 50, blue: 204, alpha: 255, },
-  "darkred": { red: 139, green: 0, blue: 0, alpha: 255, },
-  "darksalmon": { red: 233, green: 150, blue: 122, alpha: 255, },
-  "crimson": { red: 220, green: 20, blue: 60, alpha: 255, },
-  "lime": { red: 0, green: 255, blue: 0, alpha: 255, },
-  "palevioletred": { red: 219, green: 112, blue: 147, alpha: 255, },
-  "lightseagreen": { red: 32, green: 178, blue: 170, alpha: 255, },
-  "ivory": { red: 255, green: 255, blue: 240, alpha: 255, },
-  "powderblue": { red: 176, green: 224, blue: 230, alpha: 255, },
-  "aquamarine": { red: 127, green: 255, blue: 212, alpha: 255, },
-  "darkturquoise": { red: 0, green: 206, blue: 209, alpha: 255, },
-  "lavender": { red: 230, green: 230, blue: 250, alpha: 255, },
-  "azure": { red: 240, green: 255, blue: 255, alpha: 255, },
-  "mediumturquoise": { red: 72, green: 209, blue: 204, alpha: 255, },
-  "lightgray": { red: 211, green: 211, blue: 211, alpha: 255, },
-  "transparent": { red: 0, green: 0, blue: 0, alpha: 0, },
-  "gainsboro": { red: 220, green: 220, blue: 220, alpha: 255, },
-  "olivedrab": { red: 107, green: 142, blue: 35, alpha: 255, },
-  "papayawhip": { red: 255, green: 239, blue: 213, alpha: 255, },
-  "tomato": { red: 255, green: 99, blue: 71, alpha: 255, },
-  "midnightblue": { red: 25, green: 25, blue: 112, alpha: 255, },
-  "pink": { red: 255, green: 192, blue: 203, alpha: 255, },
-  "yellowgreen": { red: 154, green: 205, blue: 50, alpha: 255, },
-  "slategray": { red: 112, green: 128, blue: 144, alpha: 255, },
-  "red": { red: 255, green: 0, blue: 0, alpha: 255, },
-  "indigo": { red: 75, green: 0, blue: 130, alpha: 255, },
-  "orange": { red: 255, green: 165, blue: 0, alpha: 255, },
-  "grey": { red: 128, green: 128, blue: 128, alpha: 255, },
-  "wheat": { red: 245, green: 222, blue: 179, alpha: 255, },
-  "darkgoldenrod": { red: 184, green: 134, blue: 11, alpha: 255, },
-  "lawngreen": { red: 124, green: 252, blue: 0, alpha: 255, },
-  "lightslategrey": { red: 119, green: 136, blue: 153, alpha: 255, },
-  "burlywood": { red: 222, green: 184, blue: 135, alpha: 255, },
-  "aqua": { red: 0, green: 255, blue: 255, alpha: 255, },
-  "saddlebrown": { red: 139, green: 69, blue: 19, alpha: 255, },
-  "oldlace": { red: 253, green: 245, blue: 230, alpha: 255, },
-  "lightskyblue": { red: 135, green: 206, blue: 250, alpha: 255, },
-  "violet": { red: 238, green: 130, blue: 238, alpha: 255, },
-  "dimgrey": { red: 105, green: 105, blue: 105, alpha: 255, },
-  "darkorange": { red: 255, green: 140, blue: 0, alpha: 255, },
-  "lightblue": { red: 173, green: 216, blue: 230, alpha: 255, },
-  "khaki": { red: 240, green: 230, blue: 140, alpha: 255, },
-  "coral": { red: 255, green: 127, blue: 80, alpha: 255, },
-  "brown": { red: 165, green: 42, blue: 42, alpha: 255, },
-  "mediumpurple": { red: 147, green: 112, blue: 219, alpha: 255, },
-  "linen": { red: 250, green: 240, blue: 230, alpha: 255, },
-  "mediumorchid": { red: 186, green: 85, blue: 211, alpha: 255, },
-  "indianred": { red: 205, green: 92, blue: 92, alpha: 255, },
-  "maroon": { red: 128, green: 0, blue: 0, alpha: 255, },
-  "firebrick": { red: 178, green: 34, blue: 34, alpha: 255, },
-  "skyblue": { red: 135, green: 206, blue: 235, alpha: 255, },
-  "darkgray": { red: 169, green: 169, blue: 169, alpha: 255, },
-  "hotpink": { red: 255, green: 105, blue: 180, alpha: 255, },
-  "olive": { red: 128, green: 128, blue: 0, alpha: 255, },
-  "sienna": { red: 160, green: 82, blue: 45, alpha: 255, },
-  "cadetblue": { red: 95, green: 158, blue: 160, alpha: 255, },
-  "darkslategray": { red: 47, green: 79, blue: 79, alpha: 255, },
-  "slateblue": { red: 106, green: 90, blue: 205, alpha: 255, },
-  "plum": { red: 221, green: 160, blue: 221, alpha: 255, },
-  "mediumspringgreen": { red: 0, green: 250, blue: 154, alpha: 255, },
-  "thistle": { red: 216, green: 191, blue: 216, alpha: 255, },
-  "mintcream": { red: 245, green: 255, blue: 250, alpha: 255, },
-  "darkmagenta": { red: 139, green: 0, blue: 139, alpha: 255, },
-  "lemonchiffon": { red: 255, green: 250, blue: 205, alpha: 255, },
-  "bisque": { red: 255, green: 228, blue: 196, alpha: 255, },
-  "antiquewhite": { red: 250, green: 235, blue: 215, alpha: 255, },
-  "darkgreen": { red: 0, green: 100, blue: 0, alpha: 255, },
-  "whitesmoke": { red: 245, green: 245, blue: 245, alpha: 255, },
-  "lightpink": { red: 255, green: 182, blue: 193, alpha: 255, },
-  "darkcyan": { red: 0, green: 139, blue: 139, alpha: 255, },
-  "tan": { red: 210, green: 180, blue: 140, alpha: 255, },
-  "blanchedalmond": { red: 255, green: 235, blue: 205, alpha: 255, },
-  "honeydew": { red: 240, green: 255, blue: 240, alpha: 255, },
-  "salmon": { red: 250, green: 128, blue: 114, alpha: 255, },
-  "lightyellow": { red: 255, green: 255, blue: 224, alpha: 255, },
-  "springgreen": { red: 0, green: 255, blue: 127, alpha: 255, },
-  "cornsilk": { red: 255, green: 248, blue: 220, alpha: 255, },
-  "sandybrown": { red: 244, green: 164, blue: 96, alpha: 255, },
-  "mediumaquamarine": { red: 102, green: 205, blue: 170, alpha: 255, },
-  "darkviolet": { red: 148, green: 0, blue: 211, alpha: 255, },
-  "darkolivegreen": { red: 85, green: 107, blue: 47, alpha: 255, },
-  "gold": { red: 255, green: 215, blue: 0, alpha: 255, },
-  "peachpuff": { red: 255, green: 218, blue: 185, alpha: 255, },
-  "greenyellow": { red: 173, green: 255, blue: 47, alpha: 255, },
-  "gray": { red: 128, green: 128, blue: 128, alpha: 255, },
-  "navy": { red: 0, green: 0, blue: 128, alpha: 255, },
-  "ghostwhite": { red: 248, green: 248, blue: 255, alpha: 255, },
-  "chocolate": { red: 210, green: 105, blue: 30, alpha: 255, },
+let colors_packed : Bytes = b"\x94\x00*\x018\x01I\x01R\x01a\x01k\x01u\x01\x80\x01\x8a\x01\x9d\x01\xa6\x01\xb5\x01\xbf\x01\xcd\x01\xdb\x01\xea\x01\xf8\x01\x02\x02\x15\x02\x22\x02.\x027\x02D\x02Q\x02c\x02p\x02~\x02\x8b\x02\x99\x02\xa9\x02\xbc\x02\xcb\x02\xda\x02\xe6\x02\xf5\x02\x06\x03\x18\x03*\x03<\x03N\x03]\x03j\x03z\x03\x86\x03\x92\x03\xa1\x03\xaf\x03\xbf\x03\xcf\x03\xdb\x03\xe9\x03\xf8\x03\x01\x04\x0f\x04\x18\x04\x22\x042\x04;\x04H\x04T\x04b\x04m\x04w\x04\x81\x04\x8e\x04\xa0\x04\xae\x04\xbf\x04\xcd\x04\xdc\x04\xea\x04\x03\x05\x11\x05 \x05.\x05<\x05L\x05^\x05o\x05\x82\x05\x95\x05\xa8\x05\xb8\x05\xc1\x05\xcf\x05\xd9\x05\xe5\x05\xf0\x05\x05\x06\x14\x06%\x066\x06I\x06]\x06s\x06\x87\x06\x9b\x06\xac\x06\xba\x06\xc8\x06\xd5\x06\xe5\x06\xee\x06\xfa\x06\x04\x07\x12\x07\x1d\x07+\x076\x07H\x07V\x07h\x07z\x07\x89\x07\x97\x07\xa0\x07\xa9\x07\xb2\x07\xc1\x07\xcc\x07\xd4\x07\xe2\x07\xf0\x07\x00\x08\x0b\x08\x1a\x08'\x084\x08?\x08J\x08V\x08d\x08r\x08\x80\x08\x89\x08\x99\x08\xa7\x08\xaf\x08\xb8\x08\xc4\x08\xcf\x08\xdf\x08\xed\x08\xf8\x08\x02\x09\x0c\x09\x1b\x09&\x09\x09aliceblue\xf0\xf8\xff\xff\x0cantiquewhite\xfa\xeb\xd7\xff\x04aqua\x00\xff\xff\xff\x0aaquamarine\x7f\xff\xd4\xff\x05azure\xf0\xff\xff\xff\x05beige\xf5\xf5\xdc\xff\x06bisque\xff\xe4\xc4\xff\x05black\x00\x00\x00\xff\x0eblanchedalmond\xff\xeb\xcd\xff\x04blue\x00\x00\xff\xff\x0ablueviolet\x8a+\xe2\xff\x05brown\xa5**\xff\x09burlywood\xde\xb8\x87\xff\x09cadetblue_\x9e\xa0\xff\x0achartreuse\x7f\xff\x00\xff\x09chocolate\xd2i\x1e\xff\x05coral\xff\x7fP\xff\x0ecornflowerblued\x95\xed\xff\x08cornsilk\xff\xf8\xdc\xff\x07crimson\xdc\x14<\xff\x04cyan\x00\xff\xff\xff\x08darkblue\x00\x00\x8b\xff\x08darkcyan\x00\x8b\x8b\xff\x0ddarkgoldenrod\xb8\x86\x0b\xff\x08darkgray\xa9\xa9\xa9\xff\x09darkgreen\x00d\x00\xff\x08darkgrey\xa9\xa9\xa9\xff\x09darkkhaki\xbd\xb7k\xff\x0bdarkmagenta\x8b\x00\x8b\xff\x0edarkolivegreenUk/\xff\x0adarkorange\xff\x8c\x00\xff\x0adarkorchid\x992\xcc\xff\x07darkred\x8b\x00\x00\xff\x0adarksalmon\xe9\x96z\xff\x0cdarkseagreen\x8f\xbc\x8f\xff\x0ddarkslateblueH=\x8b\xff\x0ddarkslategray/OO\xff\x0ddarkslategrey/OO\xff\x0ddarkturquoise\x00\xce\xd1\xff\x0adarkviolet\x94\x00\xd3\xff\x08deeppink\xff\x14\x93\xff\x0bdeepskyblue\x00\xbf\xff\xff\x07dimgrayiii\xff\x07dimgreyiii\xff\x0adodgerblue\x1e\x90\xff\xff\x09firebrick\xb2\x22\x22\xff\x0bfloralwhite\xff\xfa\xf0\xff\x0bforestgreen\x22\x8b\x22\xff\x07fuchsia\xff\x00\xff\xff\x09gainsboro\xdc\xdc\xdc\xff\x0aghostwhite\xf8\xf8\xff\xff\x04gold\xff\xd7\x00\xff\x09goldenrod\xda\xa5 \xff\x04gray\x80\x80\x80\xff\x05green\x00\x80\x00\xff\x0bgreenyellow\xad\xff/\xff\x04grey\x80\x80\x80\xff\x08honeydew\xf0\xff\xf0\xff\x07hotpink\xffi\xb4\xff\x09indianred\xcd\x5c\x5c\xff\x06indigoK\x00\x82\xff\x05ivory\xff\xff\xf0\xff\x05khaki\xf0\xe6\x8c\xff\x08lavender\xe6\xe6\xfa\xff\x0dlavenderblush\xff\xf0\xf5\xff\x09lawngreen|\xfc\x00\xff\x0clemonchiffon\xff\xfa\xcd\xff\x09lightblue\xad\xd8\xe6\xff\x0alightcoral\xf0\x80\x80\xff\x09lightcyan\xe0\xff\xff\xff\x14lightgoldenrodyellow\xfa\xfa\xd2\xff\x09lightgray\xd3\xd3\xd3\xff\x0alightgreen\x90\xee\x90\xff\x09lightgrey\xd3\xd3\xd3\xff\x09lightpink\xff\xb6\xc1\xff\x0blightsalmon\xff\xa0z\xff\x0dlightseagreen \xb2\xaa\xff\x0clightskyblue\x87\xce\xfa\xff\x0elightslategrayw\x88\x99\xff\x0elightslategreyw\x88\x99\xff\x0elightsteelblue\xb0\xc4\xde\xff\x0blightyellow\xff\xff\xe0\xff\x04lime\x00\xff\x00\xff\x09limegreen2\xcd2\xff\x05linen\xfa\xf0\xe6\xff\x07magenta\xff\x00\xff\xff\x06maroon\x80\x00\x00\xff\x10mediumaquamarinef\xcd\xaa\xff\x0amediumblue\x00\x00\xcd\xff\x0cmediumorchid\xbaU\xd3\xff\x0cmediumpurple\x93p\xdb\xff\x0emediumseagreen<\xb3q\xff\x0fmediumslateblue{h\xee\xff\x11mediumspringgreen\x00\xfa\x9a\xff\x0fmediumturquoiseH\xd1\xcc\xff\x0fmediumvioletred\xc7\x15\x85\xff\x0cmidnightblue\x19\x19p\xff\x09mintcream\xf5\xff\xfa\xff\x09mistyrose\xff\xe4\xe1\xff\x08moccasin\xff\xe4\xb5\xff\x0bnavajowhite\xff\xde\xad\xff\x04navy\x00\x00\x80\xff\x07oldlace\xfd\xf5\xe6\xff\x05olive\x80\x80\x00\xff\x09olivedrabk\x8e#\xff\x06orange\xff\xa5\x00\xff\x09orangered\xffE\x00\xff\x06orchid\xdap\xd6\xff\x0dpalegoldenrod\xee\xe8\xaa\xff\x09palegreen\x98\xfb\x98\xff\x0dpaleturquoise\xaf\xee\xee\xff\x0dpalevioletred\xdbp\x93\xff\x0apapayawhip\xff\xef\xd5\xff\x09peachpuff\xff\xda\xb9\xff\x04peru\xcd\x85?\xff\x04pink\xff\xc0\xcb\xff\x04plum\xdd\xa0\xdd\xff\x0apowderblue\xb0\xe0\xe6\xff\x06purple\x80\x00\x80\xff\x03red\xff\x00\x00\xff\x09rosybrown\xbc\x8f\x8f\xff\x09royalblueAi\xe1\xff\x0bsaddlebrown\x8bE\x13\xff\x06salmon\xfa\x80r\xff\x0asandybrown\xf4\xa4`\xff\x08seagreen.\x8bW\xff\x08seashell\xff\xf5\xee\xff\x06sienna\xa0R-\xff\x06silver\xc0\xc0\xc0\xff\x07skyblue\x87\xce\xeb\xff\x09slatebluejZ\xcd\xff\x09slategrayp\x80\x90\xff\x09slategreyp\x80\x90\xff\x04snow\xff\xfa\xfa\xff\x0bspringgreen\x00\xff\x7f\xff\x09steelblueF\x82\xb4\xff\x03tan\xd2\xb4\x8c\xff\x04teal\x00\x80\x80\xff\x07thistle\xd8\xbf\xd8\xff\x06tomato\xffcG\xff\x0btransparent\x00\x00\x00\x00\x09turquoise@\xe0\xd0\xff\x06violet\xee\x82\xee\xff\x05wheat\xf5\xde\xb3\xff\x05white\xff\xff\xff\xff\x0awhitesmoke\xf5\xf5\xf5\xff\x06yellow\xff\xff\x00\xff\x0byellowgreen\x9a\xcd2\xff"
+
+///|
+fn colors_u16_le(b : Bytes, off : Int32) -> Int32 {
+  b[off].to_int() | (b[off + 1].to_int() << 8)
+}
+
+///|
+fn colors_cmp_ascii(key : String, b : Bytes, off : Int32, len : Int32) -> Int32 {
+  let qlen = key.length()
+  let n = if qlen < len { qlen } else { len }
+  for i in 0..<n {
+    let d = key[i].to_int() - b[off + i].to_int()
+    if d != 0 {
+      return d
+    }
+  }
+  qlen - len
 }
 
 ///|
 fn colors_from_str(text : String) -> Color? {
-  colors.get(text)
+  let b = colors_packed
+  let n = colors_u16_le(b, 0)
+  for lo = 0, hi = n; lo < hi; {
+    let mid = lo + (hi - lo) / 2
+    let off = colors_u16_le(b, 2 + mid * 2)
+    let klen = b[off].to_int()
+    let c = colors_cmp_ascii(text, b, off + 1, klen)
+    if c < 0 {
+      continue lo, mid
+    } else if c > 0 {
+      continue mid + 1, hi
+    } else {
+      let p = off + 1 + klen
+      break Some({
+        red: b[p],
+        green: b[p + 1],
+        blue: b[p + 2],
+        alpha: b[p + 3],
+      })
+    }
+  } nobreak {
+    None
+  }
 }

@@ -203,418 +203,268 @@ pub fn NamedNumeralSystem::shorthand(self : NamedNumeralSystem) -> String? {
 pub fn NamedNumeralSystem::from_shorthand(
   shorthand : String,
 ) -> NamedNumeralSystem? {
-  shorthand_systems.get(shorthand)
+  shorthand_systems().get(shorthand)
 }
 
 ///|
 /// The systems by shorthand (the first system with a given shorthand wins,
 /// like upstream's linear search over all systems).
-let shorthand_systems : Map[String, NamedNumeralSystem] = {
-  let map = Map([])
-  for system in NamedNumeralSystem::all() {
-    if system.shorthand() is Some(shorthand) && !map.contains(shorthand) {
-      map[shorthand] = system
+let shorthand_systems_cell : Ref[Map[String, NamedNumeralSystem]?] = { val: None, }
+
+///|
+fn shorthand_systems() -> Map[String, NamedNumeralSystem] {
+  match shorthand_systems_cell.val {
+    Some(map) => map
+    None => {
+      let map = Map([])
+      for system in NamedNumeralSystem::all() {
+        if system.shorthand() is Some(shorthand) && !map.contains(shorthand) {
+          map[shorthand] = system
+        }
+      }
+      shorthand_systems_cell.val = Some(map)
+      map
     }
   }
-  map
 }
 
 ///|
-let positional_arabic : ReadOnlyArray[String] = [
-  "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
-]
+let numeral_tables_bytes : Bytes = b"\x010\x011\x012\x013\x014\x015\x016\x017\x018\x019\x03\xe2\x93\xaa\x03\xe2\x91\xa0\x03\xe2\x91\xa1\x03\xe2\x91\xa2\x03\xe2\x91\xa3\x03\xe2\x91\xa4\x03\xe2\x91\xa5\x03\xe2\x91\xa6\x03\xe2\x91\xa7\x03\xe2\x91\xa8\x03\xe2\x91\xa9\x03\xe2\x91\xaa\x03\xe2\x91\xab\x03\xe2\x91\xac\x03\xe2\x91\xad\x03\xe2\x91\xae\x03\xe2\x91\xaf\x03\xe2\x91\xb0\x03\xe2\x91\xb1\x03\xe2\x91\xb2\x03\xe2\x91\xb3\x03\xe3\x89\x91\x03\xe3\x89\x92\x03\xe3\x89\x93\x03\xe3\x89\x94\x03\xe3\x89\x95\x03\xe3\x89\x96\x03\xe3\x89\x97\x03\xe3\x89\x98\x03\xe3\x89\x99\x03\xe3\x89\x9a\x03\xe3\x89\x9b\x03\xe3\x89\x9c\x03\xe3\x89\x9d\x03\xe3\x89\x9e\x03\xe3\x89\x9f\x03\xe3\x8a\xb1\x03\xe3\x8a\xb2\x03\xe3\x8a\xb3\x03\xe3\x8a\xb4\x03\xe3\x8a\xb5\x03\xe3\x8a\xb6\x03\xe3\x8a\xb7\x03\xe3\x8a\xb8\x03\xe3\x8a\xb9\x03\xe3\x8a\xba\x03\xe3\x8a\xbb\x03\xe3\x8a\xbc\x03\xe3\x8a\xbd\x03\xe3\x8a\xbe\x03\xe3\x8a\xbf\x03\xe2\x93\xb5\x03\xe2\x93\xb6\x03\xe2\x93\xb7\x03\xe2\x93\xb8\x03\xe2\x93\xb9\x03\xe2\x93\xba\x03\xe2\x93\xbb\x03\xe2\x93\xbc\x03\xe2\x93\xbd\x03\xe2\x93\xbe\x01a\x01b\x01c\x01d\x01e\x01f\x01g\x01h\x01i\x01j\x01k\x01l\x01m\x01n\x01o\x01p\x01q\x01r\x01s\x01t\x01u\x01v\x01w\x01x\x01y\x01z\x01A\x01B\x01C\x01D\x01E\x01F\x01G\x01H\x01I\x01J\x01K\x01L\x01M\x01N\x01O\x01P\x01Q\x01R\x01S\x01T\x01U\x01V\x01W\x01X\x01Y\x01Z\x03\xe3\x81\x82\x03\xe3\x81\x84\x03\xe3\x81\x86\x03\xe3\x81\x88\x03\xe3\x81\x8a\x03\xe3\x81\x8b\x03\xe3\x81\x8d\x03\xe3\x81\x8f\x03\xe3\x81\x91\x03\xe3\x81\x93\x03\xe3\x81\x95\x03\xe3\x81\x97\x03\xe3\x81\x99\x03\xe3\x81\x9b\x03\xe3\x81\x9d\x03\xe3\x81\x9f\x03\xe3\x81\xa1\x03\xe3\x81\xa4\x03\xe3\x81\xa6\x03\xe3\x81\xa8\x03\xe3\x81\xaa\x03\xe3\x81\xab\x03\xe3\x81\xac\x03\xe3\x81\xad\x03\xe3\x81\xae\x03\xe3\x81\xaf\x03\xe3\x81\xb2\x03\xe3\x81\xb5\x03\xe3\x81\xb8\x03\xe3\x81\xbb\x03\xe3\x81\xbe\x03\xe3\x81\xbf\x03\xe3\x82\x80\x03\xe3\x82\x81\x03\xe3\x82\x82\x03\xe3\x82\x84\x03\xe3\x82\x86\x03\xe3\x82\x88\x03\xe3\x82\x89\x03\xe3\x82\x8a\x03\xe3\x82\x8b\x03\xe3\x82\x8c\x03\xe3\x82\x8d\x03\xe3\x82\x8f\x03\xe3\x82\x92\x03\xe3\x82\x93\x03\xe3\x81\x84\x03\xe3\x82\x8d\x03\xe3\x81\xaf\x03\xe3\x81\xab\x03\xe3\x81\xbb\x03\xe3\x81\xb8\x03\xe3\x81\xa8\x03\xe3\x81\xa1\x03\xe3\x82\x8a\x03\xe3\x81\xac\x03\xe3\x82\x8b\x03\xe3\x82\x92\x03\xe3\x82\x8f\x03\xe3\x81\x8b\x03\xe3\x82\x88\x03\xe3\x81\x9f\x03\xe3\x82\x8c\x03\xe3\x81\x9d\x03\xe3\x81\xa4\x03\xe3\x81\xad\x03\xe3\x81\xaa\x03\xe3\x82\x89\x03\xe3\x82\x80\x03\xe3\x81\x86\x03\xe3\x82\x90\x03\xe3\x81\xae\x03\xe3\x81\x8a\x03\xe3\x81\x8f\x03\xe3\x82\x84\x03\xe3\x81\xbe\x03\xe3\x81\x91\x03\xe3\x81\xb5\x03\xe3\x81\x93\x03\xe3\x81\x88\x03\xe3\x81\xa6\x03\xe3\x81\x82\x03\xe3\x81\x95\x03\xe3\x81\x8d\x03\xe3\x82\x86\x03\xe3\x82\x81\x03\xe3\x81\xbf\x03\xe3\x81\x97\x03\xe3\x82\x91\x03\xe3\x81\xb2\x03\xe3\x82\x82\x03\xe3\x81\x9b\x03\xe3\x81\x99\x03\xe3\x82\xa2\x03\xe3\x82\xa4\x03\xe3\x82\xa6\x03\xe3\x82\xa8\x03\xe3\x82\xaa\x03\xe3\x82\xab\x03\xe3\x82\xad\x03\xe3\x82\xaf\x03\xe3\x82\xb1\x03\xe3\x82\xb3\x03\xe3\x82\xb5\x03\xe3\x82\xb7\x03\xe3\x82\xb9\x03\xe3\x82\xbb\x03\xe3\x82\xbd\x03\xe3\x82\xbf\x03\xe3\x83\x81\x03\xe3\x83\x84\x03\xe3\x83\x86\x03\xe3\x83\x88\x03\xe3\x83\x8a\x03\xe3\x83\x8b\x03\xe3\x83\x8c\x03\xe3\x83\x8d\x03\xe3\x83\x8e\x03\xe3\x83\x8f\x03\xe3\x83\x92\x03\xe3\x83\x95\x03\xe3\x83\x98\x03\xe3\x83\x9b\x03\xe3\x83\x9e\x03\xe3\x83\x9f\x03\xe3\x83\xa0\x03\xe3\x83\xa1\x03\xe3\x83\xa2\x03\xe3\x83\xa4\x03\xe3\x83\xa6\x03\xe3\x83\xa8\x03\xe3\x83\xa9\x03\xe3\x83\xaa\x03\xe3\x83\xab\x03\xe3\x83\xac\x03\xe3\x83\xad\x03\xe3\x83\xaf\x03\xe3\x83\xb2\x03\xe3\x83\xb3\x03\xe3\x82\xa4\x03\xe3\x83\xad\x03\xe3\x83\x8f\x03\xe3\x83\x8b\x03\xe3\x83\x9b\x03\xe3\x83\x98\x03\xe3\x83\x88\x03\xe3\x83\x81\x03\xe3\x83\xaa\x03\xe3\x83\x8c\x03\xe3\x83\xab\x03\xe3\x83\xb2\x03\xe3\x83\xaf\x03\xe3\x82\xab\x03\xe3\x83\xa8\x03\xe3\x82\xbf\x03\xe3\x83\xac\x03\xe3\x82\xbd\x03\xe3\x83\x84\x03\xe3\x83\x8d\x03\xe3\x83\x8a\x03\xe3\x83\xa9\x03\xe3\x83\xa0\x03\xe3\x82\xa6\x03\xe3\x83\xb0\x03\xe3\x83\x8e\x03\xe3\x82\xaa\x03\xe3\x82\xaf\x03\xe3\x83\xa4\x03\xe3\x83\x9e\x03\xe3\x82\xb1\x03\xe3\x83\x95\x03\xe3\x82\xb3\x03\xe3\x82\xa8\x03\xe3\x83\x86\x03\xe3\x82\xa2\x03\xe3\x82\xb5\x03\xe3\x82\xad\x03\xe3\x83\xa6\x03\xe3\x83\xa1\x03\xe3\x83\x9f\x03\xe3\x82\xb7\x03\xe3\x83\xb1\x03\xe3\x83\x92\x03\xe3\x83\xa2\x03\xe3\x82\xbb\x03\xe3\x82\xb9\x03\xe3\x84\xb1\x03\xe3\x84\xb4\x03\xe3\x84\xb7\x03\xe3\x84\xb9\x03\xe3\x85\x81\x03\xe3\x85\x82\x03\xe3\x85\x85\x03\xe3\x85\x87\x03\xe3\x85\x88\x03\xe3\x85\x8a\x03\xe3\x85\x8b\x03\xe3\x85\x8c\x03\xe3\x85\x8d\x03\xe3\x85\x8e\x03\xea\xb0\x80\x03\xeb\x82\x98\x03\xeb\x8b\xa4\x03\xeb\x9d\xbc\x03\xeb\xa7\x88\x03\xeb\xb0\x94\x03\xec\x82\xac\x03\xec\x95\x84\x03\xec\x9e\x90\x03\xec\xb0\xa8\x03\xec\xb9\xb4\x03\xed\x83\x80\x03\xed\x8c\x8c\x03\xed\x95\x98\x02\xd9\xa0\x02\xd9\xa1\x02\xd9\xa2\x02\xd9\xa3\x02\xd9\xa4\x02\xd9\xa5\x02\xd9\xa6\x02\xd9\xa7\x02\xd9\xa8\x02\xd9\xa9\x02\xd8\xa3\x02\xd8\xa8\x02\xd8\xac\x02\xd8\xaf\x05\xd9\x87\xe2\x80\x8d\x02\xd9\x88\x02\xd8\xb2\x02\xd8\xad\x02\xd8\xb7\x02\xd9\x8a\x02\xd9\x83\x02\xd9\x84\x02\xd9\x85\x02\xd9\x86\x02\xd8\xb3\x02\xd8\xb9\x02\xd9\x81\x02\xd8\xb5\x02\xd9\x82\x02\xd8\xb1\x02\xd8\xb4\x02\xd8\xaa\x02\xd8\xab\x02\xd8\xae\x02\xd8\xb0\x02\xd8\xb6\x02\xd8\xb8\x02\xd8\xba\x02\xdb\xb0\x02\xdb\xb1\x02\xdb\xb2\x02\xdb\xb3\x02\xdb\xb4\x02\xdb\xb5\x02\xdb\xb6\x02\xdb\xb7\x02\xdb\xb8\x02\xdb\xb9\x03\xe0\xa5\xa6\x03\xe0\xa5\xa7\x03\xe0\xa5\xa8\x03\xe0\xa5\xa9\x03\xe0\xa5\xaa\x03\xe0\xa5\xab\x03\xe0\xa5\xac\x03\xe0\xa5\xad\x03\xe0\xa5\xae\x03\xe0\xa5\xaf\x03\xe0\xbc\xa0\x03\xe0\xbc\xa1\x03\xe0\xbc\xa2\x03\xe0\xbc\xa3\x03\xe0\xbc\xa4\x03\xe0\xbc\xa5\x03\xe0\xbc\xa6\x03\xe0\xbc\xa7\x03\xe0\xbc\xa8\x03\xe0\xbc\xa9\x03\xe0\xa7\xa6\x03\xe0\xa7\xa7\x03\xe0\xa7\xa8\x03\xe0\xa7\xa9\x03\xe0\xa7\xaa\x03\xe0\xa7\xab\x03\xe0\xa7\xac\x03\xe0\xa7\xad\x03\xe0\xa7\xae\x03\xe0\xa7\xaf\x03\xe0\xa6\x95\x03\xe0\xa6\x96\x03\xe0\xa6\x97\x03\xe0\xa6\x98\x03\xe0\xa6\x99\x03\xe0\xa6\x9a\x03\xe0\xa6\x9b\x03\xe0\xa6\x9c\x03\xe0\xa6\x9d\x03\xe0\xa6\x9e\x03\xe0\xa6\x9f\x03\xe0\xa6\xa0\x03\xe0\xa6\xa1\x03\xe0\xa6\xa2\x03\xe0\xa6\xa3\x03\xe0\xa6\xa4\x03\xe0\xa6\xa5\x03\xe0\xa6\xa6\x03\xe0\xa6\xa7\x03\xe0\xa6\xa8\x03\xe0\xa6\xaa\x03\xe0\xa6\xab\x03\xe0\xa6\xac\x03\xe0\xa6\xad\x03\xe0\xa6\xae\x03\xe0\xa6\xaf\x03\xe0\xa6\xb0\x03\xe0\xa6\xb2\x03\xe0\xa6\xb6\x03\xe0\xa6\xb7\x03\xe0\xa6\xb8\x03\xe0\xa6\xb9\x01*\x03\xe2\x80\xa0\x03\xe2\x80\xa1\x02\xc2\xa7\x02\xc2\xb6\x03\xe2\x80\x96\x03m\xcc\x85\xc0\x84=\x03d\xcc\x85\xa0\xc2\x1e\x03c\xcc\x85\xa0\x8d\x06\x03l\xcc\x85\xd0\x86\x03\x03x\xcc\x85\x90N\x03v\xcc\x85\x88'\x06i\xcc\x85v\xcc\x85\xa0\x1f\x01m\xe8\x07\x02cm\x84\x07\x01d\xf4\x03\x02cd\x90\x03\x01cd\x02xcZ\x01l2\x02xl(\x01x\x0a\x02ix\x09\x01v\x05\x02iv\x04\x01i\x01\x01n\x00\x03M\xcc\x85\xc0\x84=\x03D\xcc\x85\xa0\xc2\x1e\x03C\xcc\x85\xa0\x8d\x06\x03L\xcc\x85\xd0\x86\x03\x03X\xcc\x85\x90N\x03V\xcc\x85\x88'\x06I\xcc\x85V\xcc\x85\xa0\x1f\x01M\xe8\x07\x02CM\x84\x07\x01D\xf4\x03\x02CD\x90\x03\x01Cd\x02XCZ\x01L2\x02XL(\x01X\x0a\x02IX\x09\x01V\x05\x02IV\x04\x01I\x01\x01N\x00\x04\xcd\xb5\xce\xb8\xa8F\x04\xcd\xb5\xce\xb7\xc0>\x04\xcd\xb5\xce\xb6\xd86\x04\xcd\xb5\xcf\x9b\xf0.\x04\xcd\xb5\xce\xb5\x88'\x04\xcd\xb5\xce\xb4\xa0\x1f\x04\xcd\xb5\xce\xb3\xb8\x17\x04\xcd\xb5\xce\xb2\xd0\x0f\x04\xcd\xb5\xce\xb1\xe8\x07\x02\xcf\xa1\x84\x07\x02\xcf\x89\xa0\x06\x02\xcf\x88\xbc\x05\x02\xcf\x87\xd8\x04\x02\xcf\x86\xf4\x03\x02\xcf\x85\x90\x03\x02\xcf\x84\xac\x02\x02\xcf\x83\xc8\x01\x02\xcf\x81d\x02\xcf\x9fZ\x02\xcf\x80P\x02\xce\xbfF\x02\xce\xbe<\x02\xce\xbd2\x02\xce\xbc(\x02\xce\xbb\x1e\x02\xce\xba\x14\x02\xce\xb9\x0a\x02\xce\xb8\x09\x02\xce\xb7\x08\x02\xce\xb6\x07\x04\xcf\x83\xcf\x84\x06\x02\xce\xb5\x05\x02\xce\xb4\x04\x02\xce\xb3\x03\x02\xce\xb2\x02\x02\xce\xb1\x01\x04\xf0\x90\x86\x8a\x00\x04\xcd\xb5\xce\x98\xa8F\x04\xcd\xb5\xce\x97\xc0>\x04\xcd\xb5\xce\x96\xd86\x04\xcd\xb5\xcf\x9a\xf0.\x04\xcd\xb5\xce\x95\x88'\x04\xcd\xb5\xce\x94\xa0\x1f\x04\xcd\xb5\xce\x93\xb8\x17\x04\xcd\xb5\xce\x92\xd0\x0f\x04\xcd\xb5\xce\x91\xe8\x07\x02\xcf\xa0\x84\x07\x02\xce\xa9\xa0\x06\x02\xce\xa8\xbc\x05\x02\xce\xa7\xd8\x04\x02\xce\xa6\xf4\x03\x02\xce\xa5\x90\x03\x02\xce\xa4\xac\x02\x02\xce\xa3\xc8\x01\x02\xce\xa1d\x02\xcf\x9eZ\x02\xce\xa0P\x02\xce\x9fF\x02\xce\x9e<\x02\xce\x9d2\x02\xce\x9c(\x02\xce\x9b\x1e\x02\xce\x9a\x14\x02\xce\x99\x0a\x02\xce\x98\x09\x02\xce\x97\x08\x02\xce\x96\x07\x04\xce\xa3\xce\xa4\x06\x02\xce\x95\x05\x02\xce\x94\x04\x02\xce\x93\x03\x02\xce\x92\x02\x02\xce\x91\x01\x04\xf0\x90\x86\x8a\x00\x02\xd6\x84\xa8F\x02\xd6\x83\xc0>\x02\xd6\x82\xd86\x02\xd6\x81\xf0.\x02\xd6\x80\x88'\x02\xd5\xbf\xa0\x1f\x02\xd5\xbe\xb8\x17\x02\xd5\xbd\xd0\x0f\x02\xd5\xbc\xe8\x07\x02\xd5\xbb\x84\x07\x02\xd5\xba\xa0\x06\x02\xd5\xb9\xbc\x05\x02\xd5\xb8\xd8\x04\x02\xd5\xb7\xf4\x03\x02\xd5\xb6\x90\x03\x02\xd5\xb5\xac\x02\x02\xd5\xb4\xc8\x01\x02\xd5\xb3d\x02\xd5\xb2Z\x02\xd5\xb1P\x02\xd5\xb0F\x02\xd5\xaf<\x02\xd5\xae2\x02\xd5\xad(\x02\xd5\xac\x1e\x02\xd5\xab\x14\x02\xd5\xaa\x0a\x02\xd5\xa9\x09\x02\xd5\xa8\x08\x02\xd5\xa7\x07\x02\xd5\xa6\x06\x02\xd5\xa5\x05\x02\xd5\xa4\x04\x02\xd5\xa3\x03\x02\xd5\xa2\x02\x02\xd5\xa1\x01\x02\xd5\x94\xa8F\x02\xd5\x93\xc0>\x02\xd5\x92\xd86\x02\xd5\x91\xf0.\x02\xd5\x90\x88'\x02\xd5\x8f\xa0\x1f\x02\xd5\x8e\xb8\x17\x02\xd5\x8d\xd0\x0f\x02\xd5\x8c\xe8\x07\x02\xd5\x8b\x84\x07\x02\xd5\x8a\xa0\x06\x02\xd5\x89\xbc\x05\x02\xd5\x88\xd8\x04\x02\xd5\x87\xf4\x03\x02\xd5\x86\x90\x03\x02\xd5\x85\xac\x02\x02\xd5\x84\xc8\x01\x02\xd5\x83d\x02\xd5\x82Z\x02\xd5\x81P\x02\xd5\x80F\x02\xd4\xbf<\x02\xd4\xbe2\x02\xd4\xbd(\x02\xd4\xbc\x1e\x02\xd4\xbb\x14\x02\xd4\xba\x0a\x02\xd4\xb9\x09\x02\xd4\xb8\x08\x02\xd4\xb7\x07\x02\xd4\xb6\x06\x02\xd4\xb5\x05\x02\xd4\xb4\x04\x02\xd4\xb3\x03\x02\xd4\xb2\x02\x02\xd4\xb1\x01\x02\xd7\xaa\x90\x03\x02\xd7\xa9\xac\x02\x02\xd7\xa8\xc8\x01\x02\xd7\xa7d\x02\xd7\xa6Z\x02\xd7\xa4P\x02\xd7\xa2F\x02\xd7\xa1<\x02\xd7\xa02\x02\xd7\x9e(\x02\xd7\x9c\x1e\x02\xd7\x9b\x14\x04\xd7\x99\xd7\x98\x13\x04\xd7\x99\xd7\x97\x12\x04\xd7\x99\xd7\x96\x11\x04\xd7\x98\xd7\x96\x10\x04\xd7\x98\xd7\x95\x0f\x02\xd7\x99\x0a\x02\xd7\x98\x09\x02\xd7\x97\x08\x02\xd7\x96\x07\x02\xd7\x95\x06\x02\xd7\x94\x05\x02\xd7\x93\x04\x02\xd7\x92\x03\x02\xd7\x91\x02\x02\xd7\x90\x01"
 
 ///|
-let fixed_circled_arabic : ReadOnlyArray[String] = [
-  "⓪", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪",
-  "⑫", "⑬", "⑭", "⑮", "⑯", "⑰", "⑱", "⑲", "⑳", "㉑", "㉒", "㉓",
-  "㉔", "㉕", "㉖", "㉗", "㉘", "㉙", "㉚", "㉛", "㉜", "㉝", "㉞", "㉟",
-  "㊱", "㊲", "㊳", "㊴", "㊵", "㊶", "㊷", "㊸", "㊹", "㊺", "㊻", "㊼",
-  "㊽", "㊾", "㊿",
-]
+fn numeral_decode_strs(off : Int32, count : Int32) -> ReadOnlyArray[String] {
+  let b = numeral_tables_bytes
+  let arr : Array[String] = Array(capacity=count)
+  let mut p = off
+  for _ in 0..<count {
+    let len = b[p].to_int()
+    p += 1
+    arr.push(@utf8.decode_lossy(b[p:p + len]))
+    p += len
+  }
+  ReadOnlyArray::from_array(arr[:])
+}
 
 ///|
-let zeroless_double_circled_arabic : ReadOnlyArray[String] = [
-  "⓵", "⓶", "⓷", "⓸", "⓹", "⓺", "⓻", "⓼", "⓽", "⓾",
-]
+fn numeral_decode_pairs(off : Int32, count : Int32) -> ReadOnlyArray[(String, UInt64)] {
+  let b = numeral_tables_bytes
+  let arr : Array[(String, UInt64)] = Array(capacity=count)
+  let mut p = off
+  for _ in 0..<count {
+    let len = b[p].to_int()
+    p += 1
+    let s = @utf8.decode_lossy(b[p:p + len])
+    p += len
+    let mut w : UInt64 = 0
+    let mut shift = 0
+    while true {
+      let byte = b[p].to_int()
+      p += 1
+      w = w | ((byte & 0x7F).to_uint64() << shift)
+      if (byte & 0x80) == 0 {
+        break
+      }
+      shift += 7
+    }
+    arr.push((s, w))
+  }
+  ReadOnlyArray::from_array(arr[:])
+}
 
 ///|
-let bijective_lower_latin : ReadOnlyArray[String] = [
-  "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p",
-  "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
-]
+let numeral_str_cache : FixedArray[ReadOnlyArray[String]?] = FixedArray::make(19, None)
 
 ///|
-let bijective_upper_latin : ReadOnlyArray[String] = [
-  "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P",
-  "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
-]
+let numeral_pair_cache : FixedArray[ReadOnlyArray[(String, UInt64)]?] = FixedArray::make(7, None)
 
 ///|
-let additive_lower_roman : ReadOnlyArray[(String, UInt64)] = [
-  ("m̅", 1000000),
-  ("d̅", 500000),
-  ("c̅", 100000),
-  ("l̅", 50000),
-  ("x̅", 10000),
-  ("v̅", 5000),
-  ("i̅v̅", 4000),
-  ("m", 1000),
-  ("cm", 900),
-  ("d", 500),
-  ("cd", 400),
-  ("c", 100),
-  ("xc", 90),
-  ("l", 50),
-  ("xl", 40),
-  ("x", 10),
-  ("ix", 9),
-  ("v", 5),
-  ("iv", 4),
-  ("i", 1),
-  ("n", 0),
-]
+fn get_numeral_strs(slot : Int32, off : Int32, count : Int32) -> ReadOnlyArray[String] {
+  match numeral_str_cache[slot] {
+    Some(a) => a
+    None => {
+      let a = numeral_decode_strs(off, count)
+      numeral_str_cache[slot] = Some(a)
+      a
+    }
+  }
+}
 
 ///|
-let additive_upper_roman : ReadOnlyArray[(String, UInt64)] = [
-  ("M̅", 1000000),
-  ("D̅", 500000),
-  ("C̅", 100000),
-  ("L̅", 50000),
-  ("X̅", 10000),
-  ("V̅", 5000),
-  ("I̅V̅", 4000),
-  ("M", 1000),
-  ("CM", 900),
-  ("D", 500),
-  ("CD", 400),
-  ("C", 100),
-  ("XC", 90),
-  ("L", 50),
-  ("XL", 40),
-  ("X", 10),
-  ("IX", 9),
-  ("V", 5),
-  ("IV", 4),
-  ("I", 1),
-  ("N", 0),
-]
+fn get_numeral_pairs(slot : Int32, off : Int32, count : Int32) -> ReadOnlyArray[(String, UInt64)] {
+  match numeral_pair_cache[slot] {
+    Some(a) => a
+    None => {
+      let a = numeral_decode_pairs(off, count)
+      numeral_pair_cache[slot] = Some(a)
+      a
+    }
+  }
+}
 
 ///|
-let additive_lower_greek : ReadOnlyArray[(String, UInt64)] = [
-  ("͵θ", 9000),
-  ("͵η", 8000),
-  ("͵ζ", 7000),
-  ("͵ϛ", 6000),
-  ("͵ε", 5000),
-  ("͵δ", 4000),
-  ("͵γ", 3000),
-  ("͵β", 2000),
-  ("͵α", 1000),
-  ("ϡ", 900),
-  ("ω", 800),
-  ("ψ", 700),
-  ("χ", 600),
-  ("φ", 500),
-  ("υ", 400),
-  ("τ", 300),
-  ("σ", 200),
-  ("ρ", 100),
-  ("ϟ", 90),
-  ("π", 80),
-  ("ο", 70),
-  ("ξ", 60),
-  ("ν", 50),
-  ("μ", 40),
-  ("λ", 30),
-  ("κ", 20),
-  ("ι", 10),
-  ("θ", 9),
-  ("η", 8),
-  ("ζ", 7),
-  ("στ", 6),
-  ("ε", 5),
-  ("δ", 4),
-  ("γ", 3),
-  ("β", 2),
-  ("α", 1),
-  ("𐆊", 0),
-]
+fn positional_arabic() -> ReadOnlyArray[String] {
+  get_numeral_strs(0, 0, 10)
+}
 
 ///|
-let additive_upper_greek : ReadOnlyArray[(String, UInt64)] = [
-  ("͵Θ", 9000),
-  ("͵Η", 8000),
-  ("͵Ζ", 7000),
-  ("͵Ϛ", 6000),
-  ("͵Ε", 5000),
-  ("͵Δ", 4000),
-  ("͵Γ", 3000),
-  ("͵Β", 2000),
-  ("͵Α", 1000),
-  ("Ϡ", 900),
-  ("Ω", 800),
-  ("Ψ", 700),
-  ("Χ", 600),
-  ("Φ", 500),
-  ("Υ", 400),
-  ("Τ", 300),
-  ("Σ", 200),
-  ("Ρ", 100),
-  ("Ϟ", 90),
-  ("Π", 80),
-  ("Ο", 70),
-  ("Ξ", 60),
-  ("Ν", 50),
-  ("Μ", 40),
-  ("Λ", 30),
-  ("Κ", 20),
-  ("Ι", 10),
-  ("Θ", 9),
-  ("Η", 8),
-  ("Ζ", 7),
-  ("ΣΤ", 6),
-  ("Ε", 5),
-  ("Δ", 4),
-  ("Γ", 3),
-  ("Β", 2),
-  ("Α", 1),
-  ("𐆊", 0),
-]
+fn fixed_circled_arabic() -> ReadOnlyArray[String] {
+  get_numeral_strs(1, 20, 51)
+}
 
 ///|
-let additive_lower_armenian : ReadOnlyArray[(String, UInt64)] = [
-  ("ք", 9000),
-  ("փ", 8000),
-  ("ւ", 7000),
-  ("ց", 6000),
-  ("ր", 5000),
-  ("տ", 4000),
-  ("վ", 3000),
-  ("ս", 2000),
-  ("ռ", 1000),
-  ("ջ", 900),
-  ("պ", 800),
-  ("չ", 700),
-  ("ո", 600),
-  ("շ", 500),
-  ("ն", 400),
-  ("յ", 300),
-  ("մ", 200),
-  ("ճ", 100),
-  ("ղ", 90),
-  ("ձ", 80),
-  ("հ", 70),
-  ("կ", 60),
-  ("ծ", 50),
-  ("խ", 40),
-  ("լ", 30),
-  ("ի", 20),
-  ("ժ", 10),
-  ("թ", 9),
-  ("ը", 8),
-  ("է", 7),
-  ("զ", 6),
-  ("ե", 5),
-  ("դ", 4),
-  ("գ", 3),
-  ("բ", 2),
-  ("ա", 1),
-]
+fn zeroless_double_circled_arabic() -> ReadOnlyArray[String] {
+  get_numeral_strs(2, 224, 10)
+}
 
 ///|
-let additive_upper_armenian : ReadOnlyArray[(String, UInt64)] = [
-  ("Ք", 9000),
-  ("Փ", 8000),
-  ("Ւ", 7000),
-  ("Ց", 6000),
-  ("Ր", 5000),
-  ("Տ", 4000),
-  ("Վ", 3000),
-  ("Ս", 2000),
-  ("Ռ", 1000),
-  ("Ջ", 900),
-  ("Պ", 800),
-  ("Չ", 700),
-  ("Ո", 600),
-  ("Շ", 500),
-  ("Ն", 400),
-  ("Յ", 300),
-  ("Մ", 200),
-  ("Ճ", 100),
-  ("Ղ", 90),
-  ("Ձ", 80),
-  ("Հ", 70),
-  ("Կ", 60),
-  ("Ծ", 50),
-  ("Խ", 40),
-  ("Լ", 30),
-  ("Ի", 20),
-  ("Ժ", 10),
-  ("Թ", 9),
-  ("Ը", 8),
-  ("Է", 7),
-  ("Զ", 6),
-  ("Ե", 5),
-  ("Դ", 4),
-  ("Գ", 3),
-  ("Բ", 2),
-  ("Ա", 1),
-]
+fn bijective_lower_latin() -> ReadOnlyArray[String] {
+  get_numeral_strs(3, 264, 26)
+}
 
 ///|
-let additive_hebrew : ReadOnlyArray[(String, UInt64)] = [
-  ("ת", 400),
-  ("ש", 300),
-  ("ר", 200),
-  ("ק", 100),
-  ("צ", 90),
-  ("פ", 80),
-  ("ע", 70),
-  ("ס", 60),
-  ("נ", 50),
-  ("מ", 40),
-  ("ל", 30),
-  ("כ", 20),
-  ("יט", 19),
-  ("יח", 18),
-  ("יז", 17),
-  ("טז", 16),
-  ("טו", 15),
-  ("י", 10),
-  ("ט", 9),
-  ("ח", 8),
-  ("ז", 7),
-  ("ו", 6),
-  ("ה", 5),
-  ("ד", 4),
-  ("ג", 3),
-  ("ב", 2),
-  ("א", 1),
-]
+fn bijective_upper_latin() -> ReadOnlyArray[String] {
+  get_numeral_strs(4, 316, 26)
+}
 
 ///|
-let bijective_hiragana_aiueo : ReadOnlyArray[String] = [
-  "あ", "い", "う", "え", "お", "か", "き", "く", "け", "こ", "さ", "し",
-  "す", "せ", "そ", "た", "ち", "つ", "て", "と", "な", "に", "ぬ", "ね",
-  "の", "は", "ひ", "ふ", "へ", "ほ", "ま", "み", "む", "め", "も", "や",
-  "ゆ", "よ", "ら", "り", "る", "れ", "ろ", "わ", "を", "ん",
-]
+fn bijective_hiragana_aiueo() -> ReadOnlyArray[String] {
+  get_numeral_strs(5, 368, 46)
+}
 
 ///|
-let bijective_hiragana_iroha : ReadOnlyArray[String] = [
-  "い", "ろ", "は", "に", "ほ", "へ", "と", "ち", "り", "ぬ", "る", "を",
-  "わ", "か", "よ", "た", "れ", "そ", "つ", "ね", "な", "ら", "む", "う",
-  "ゐ", "の", "お", "く", "や", "ま", "け", "ふ", "こ", "え", "て", "あ",
-  "さ", "き", "ゆ", "め", "み", "し", "ゑ", "ひ", "も", "せ", "す",
-]
+fn bijective_hiragana_iroha() -> ReadOnlyArray[String] {
+  get_numeral_strs(6, 552, 47)
+}
 
 ///|
-let bijective_katakana_aiueo : ReadOnlyArray[String] = [
-  "ア", "イ", "ウ", "エ", "オ", "カ", "キ", "ク", "ケ", "コ", "サ", "シ",
-  "ス", "セ", "ソ", "タ", "チ", "ツ", "テ", "ト", "ナ", "ニ", "ヌ", "ネ",
-  "ノ", "ハ", "ヒ", "フ", "ヘ", "ホ", "マ", "ミ", "ム", "メ", "モ", "ヤ",
-  "ユ", "ヨ", "ラ", "リ", "ル", "レ", "ロ", "ワ", "ヲ", "ン",
-]
+fn bijective_katakana_aiueo() -> ReadOnlyArray[String] {
+  get_numeral_strs(7, 740, 46)
+}
 
 ///|
-let bijective_katakana_iroha : ReadOnlyArray[String] = [
-  "イ", "ロ", "ハ", "ニ", "ホ", "ヘ", "ト", "チ", "リ", "ヌ", "ル", "ヲ",
-  "ワ", "カ", "ヨ", "タ", "レ", "ソ", "ツ", "ネ", "ナ", "ラ", "ム", "ウ",
-  "ヰ", "ノ", "オ", "ク", "ヤ", "マ", "ケ", "フ", "コ", "エ", "テ", "ア",
-  "サ", "キ", "ユ", "メ", "ミ", "シ", "ヱ", "ヒ", "モ", "セ", "ス",
-]
+fn bijective_katakana_iroha() -> ReadOnlyArray[String] {
+  get_numeral_strs(8, 924, 47)
+}
 
 ///|
-let bijective_korean_jamo : ReadOnlyArray[String] = [
-  "ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅅ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ",
-  "ㅍ", "ㅎ",
-]
+fn bijective_korean_jamo() -> ReadOnlyArray[String] {
+  get_numeral_strs(9, 1112, 14)
+}
 
 ///|
-let bijective_korean_syllable : ReadOnlyArray[String] = [
-  "가", "나", "다", "라", "마", "바", "사", "아", "자", "차", "카", "타",
-  "파", "하",
-]
+fn bijective_korean_syllable() -> ReadOnlyArray[String] {
+  get_numeral_strs(10, 1168, 14)
+}
 
 ///|
-let positional_eastern_arabic : ReadOnlyArray[String] = [
-  "٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩",
-]
+fn positional_eastern_arabic() -> ReadOnlyArray[String] {
+  get_numeral_strs(11, 1224, 10)
+}
 
 ///|
-let bijective_arabic_abjad : ReadOnlyArray[String] = [
-  "أ", "ب", "ج", "د", "ه\u{200D}", "و", "ز", "ح", "ط", "ي", "ك", "ل",
-  "م", "ن", "س", "ع", "ف", "ص", "ق", "ر", "ش", "ت", "ث", "خ", "ذ", "ض",
-  "ظ", "غ",
-]
+fn bijective_arabic_abjad() -> ReadOnlyArray[String] {
+  get_numeral_strs(12, 1254, 28)
+}
 
 ///|
-let positional_persian : ReadOnlyArray[String] = [
-  "۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹",
-]
+fn positional_persian() -> ReadOnlyArray[String] {
+  get_numeral_strs(13, 1341, 10)
+}
 
 ///|
-let positional_devanagari : ReadOnlyArray[String] = [
-  "०", "१", "२", "३", "४", "५", "६", "७", "८", "९",
-]
+fn positional_devanagari() -> ReadOnlyArray[String] {
+  get_numeral_strs(14, 1371, 10)
+}
 
 ///|
-let positional_tibetan : ReadOnlyArray[String] = [
-  "༠", "༡", "༢", "༣", "༤", "༥", "༦", "༧", "༨", "༩",
-]
+fn positional_tibetan() -> ReadOnlyArray[String] {
+  get_numeral_strs(15, 1411, 10)
+}
 
 ///|
-let positional_bengali : ReadOnlyArray[String] = [
-  "০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯",
-]
+fn positional_bengali() -> ReadOnlyArray[String] {
+  get_numeral_strs(16, 1451, 10)
+}
 
 ///|
-let bijective_bengali_letters : ReadOnlyArray[String] = [
-  "ক", "খ", "গ", "ঘ", "ঙ", "চ", "ছ", "জ", "ঝ", "ঞ", "ট", "ঠ",
-  "ড", "ঢ", "ণ", "ত", "থ", "দ", "ধ", "ন", "প", "ফ", "ব", "ভ",
-  "ম", "য", "র", "ল", "শ", "ষ", "স", "হ",
-]
+fn bijective_bengali_letters() -> ReadOnlyArray[String] {
+  get_numeral_strs(17, 1491, 32)
+}
 
 ///|
-let symbolic_symbols : ReadOnlyArray[String] = [
-  "*", "†", "‡", "§", "¶", "‖",
-]
+fn symbolic_symbols() -> ReadOnlyArray[String] {
+  get_numeral_strs(18, 1619, 6)
+}
+
+///|
+fn additive_lower_roman() -> ReadOnlyArray[(String, UInt64)] {
+  get_numeral_pairs(0, 1639, 21)
+}
+
+///|
+fn additive_upper_roman() -> ReadOnlyArray[(String, UInt64)] {
+  get_numeral_pairs(1, 1740, 21)
+}
+
+///|
+fn additive_lower_greek() -> ReadOnlyArray[(String, UInt64)] {
+  get_numeral_pairs(2, 1841, 37)
+}
+
+///|
+fn additive_upper_greek() -> ReadOnlyArray[(String, UInt64)] {
+  get_numeral_pairs(3, 2028, 37)
+}
+
+///|
+fn additive_lower_armenian() -> ReadOnlyArray[(String, UInt64)] {
+  get_numeral_pairs(4, 2215, 36)
+}
+
+///|
+fn additive_upper_armenian() -> ReadOnlyArray[(String, UInt64)] {
+  get_numeral_pairs(5, 2376, 36)
+}
+
+///|
+fn additive_hebrew() -> ReadOnlyArray[(String, UInt64)] {
+  get_numeral_pairs(6, 2537, 27)
+}
 
 ///|
 /// Returns the underlying numeral system of a named numeral system.
 pub fn NamedNumeralSystem::system(self : NamedNumeralSystem) -> NumeralSystem {
   match self {
-    Arabic => Positional(positional_arabic)
-    CircledArabic => Fixed(fixed_circled_arabic)
-    DoubleCircledArabic => ZerolessFixed(zeroless_double_circled_arabic)
-    LowerLatin => Bijective(bijective_lower_latin)
-    UpperLatin => Bijective(bijective_upper_latin)
-    LowerRoman => Additive(additive_lower_roman)
-    UpperRoman => Additive(additive_upper_roman)
-    LowerGreek => Additive(additive_lower_greek)
-    UpperGreek => Additive(additive_upper_greek)
-    LowerArmenian => Additive(additive_lower_armenian)
-    UpperArmenian => Additive(additive_upper_armenian)
-    Hebrew => Additive(additive_hebrew)
+    Arabic => Positional(positional_arabic())
+    CircledArabic => Fixed(fixed_circled_arabic())
+    DoubleCircledArabic => ZerolessFixed(zeroless_double_circled_arabic())
+    LowerLatin => Bijective(bijective_lower_latin())
+    UpperLatin => Bijective(bijective_upper_latin())
+    LowerRoman => Additive(additive_lower_roman())
+    UpperRoman => Additive(additive_upper_roman())
+    LowerGreek => Additive(additive_lower_greek())
+    UpperGreek => Additive(additive_upper_greek())
+    LowerArmenian => Additive(additive_lower_armenian())
+    UpperArmenian => Additive(additive_upper_armenian())
+    Hebrew => Additive(additive_hebrew())
     LowerSimplifiedChinese => Chinese(Simple, Lower)
     UpperSimplifiedChinese => Chinese(Simple, Upper)
     LowerTraditionalChinese => Chinese(Traditional, Lower)
     UpperTraditionalChinese => Chinese(Traditional, Upper)
-    HiraganaAiueo => Bijective(bijective_hiragana_aiueo)
-    HiraganaIroha => Bijective(bijective_hiragana_iroha)
-    KatakanaAiueo => Bijective(bijective_katakana_aiueo)
-    KatakanaIroha => Bijective(bijective_katakana_iroha)
-    KoreanJamo => Bijective(bijective_korean_jamo)
-    KoreanSyllable => Bijective(bijective_korean_syllable)
-    EasternArabic => Positional(positional_eastern_arabic)
-    ArabicAbjad => Bijective(bijective_arabic_abjad)
-    Persian => Positional(positional_persian)
-    Devanagari => Positional(positional_devanagari)
-    Tibetan => Positional(positional_tibetan)
-    Bengali => Positional(positional_bengali)
-    BengaliLetters => Bijective(bijective_bengali_letters)
-    Symbols => Symbolic(symbolic_symbols)
+    HiraganaAiueo => Bijective(bijective_hiragana_aiueo())
+    HiraganaIroha => Bijective(bijective_hiragana_iroha())
+    KatakanaAiueo => Bijective(bijective_katakana_aiueo())
+    KatakanaIroha => Bijective(bijective_katakana_iroha())
+    KoreanJamo => Bijective(bijective_korean_jamo())
+    KoreanSyllable => Bijective(bijective_korean_syllable())
+    EasternArabic => Positional(positional_eastern_arabic())
+    ArabicAbjad => Bijective(bijective_arabic_abjad())
+    Persian => Positional(positional_persian())
+    Devanagari => Positional(positional_devanagari())
+    Tibetan => Positional(positional_tibetan())
+    Bengali => Positional(positional_bengali())
+    BengaliLetters => Bijective(bijective_bengali_letters())
+    Symbols => Symbolic(symbolic_symbols())
   }
 }
 

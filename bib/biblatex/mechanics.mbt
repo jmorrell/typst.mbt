@@ -45,47 +45,38 @@ pub(all) enum EntryType {
 
 ///|
 /// The strum `lowercase` serializations of the entry types.
-let entry_type_names : ReadOnlyArray[(String, EntryType)] = [
-  ("article", Article),
-  ("book", Book),
-  ("booklet", Booklet),
-  ("inbook", InBook),
-  ("incollection", InCollection),
-  ("inproceedings", InProceedings),
-  ("manual", Manual),
-  ("mastersthesis", MastersThesis),
-  ("phdthesis", PhdThesis),
-  ("misc", Misc),
-  ("proceedings", Proceedings),
-  ("techreport", TechReport),
-  ("unpublished", Unpublished),
-  ("mvbook", MvBook),
-  ("bookinbook", BookInBook),
-  ("suppbook", SuppBook),
-  ("periodical", Periodical),
-  ("suppperiodical", SuppPeriodical),
-  ("collection", Collection),
-  ("mvcollection", MvCollection),
-  ("suppcollection", SuppCollection),
-  ("reference", Reference),
-  ("mvreference", MvReference),
-  ("inreference", InReference),
-  ("mvproceedings", MvProceedings),
-  ("report", Report),
-  ("patent", Patent),
-  ("thesis", Thesis),
-  ("online", Online),
-  ("software", Software),
-  ("dataset", Dataset),
-  ("set", Set),
-  ("xdata", XData),
-  ("unknown", Unknown("")),
-]
+let entry_type_names_cell : Ref[ReadOnlyArray[(String, EntryType)]?] = { val: None, }
+
+///|
+fn entry_type_names() -> ReadOnlyArray[(String, EntryType)] {
+  match entry_type_names_cell.val {
+    Some(arr) => arr
+    None => {
+      let variants : ReadOnlyArray[EntryType] = [Article, Book, Booklet, InBook, InCollection, InProceedings, Manual, MastersThesis, PhdThesis, Misc, Proceedings, TechReport, Unpublished, MvBook, BookInBook, SuppBook, Periodical, SuppPeriodical, Collection, MvCollection, SuppCollection, Reference, MvReference, InReference, MvProceedings, Report, Patent, Thesis, Online, Software, Dataset, Set, XData, Unknown("")]
+      let b : Bytes = b"\x07article\x04book\x07booklet\x06inbook\x0cincollection\x0dinproceedings\x06manual\x0dmastersthesis\x09phdthesis\x04misc\x0bproceedings\x0atechreport\x0bunpublished\x06mvbook\x0abookinbook\x08suppbook\x0aperiodical\x0esuppperiodical\x0acollection\x0cmvcollection\x0esuppcollection\x09reference\x0bmvreference\x0binreference\x0dmvproceedings\x06report\x06patent\x06thesis\x06online\x08software\x07dataset\x03set\x05xdata\x07unknown"
+      let out : Array[(String, EntryType)] = Array(capacity=variants.length())
+      let mut p = 0
+      for v in variants[:] {
+        let len = b[p].to_int()
+        p += 1
+        let sb = StringBuilder(capacity=len)
+        for i in 0..<len {
+          sb.write_char(b[p + i].to_int().unsafe_to_char())
+        }
+        p += len
+        out.push((sb.to_string(), v))
+      }
+      let arr = ReadOnlyArray::from_array(out[:])
+      entry_type_names_cell.val = Some(arr)
+      arr
+    }
+  }
+}
 
 ///|
 /// Strum's `Display` (lowercase variant name).
 pub impl Show for EntryType with fn output(self, logger) {
-  for pair in entry_type_names[:] {
+  for pair in entry_type_names()[:] {
     if pair.1 == self {
       logger.write_string(pair.0)
       return
@@ -153,7 +144,7 @@ priv struct Requirements {
 /// Parse an entry type from a string.
 pub fn EntryType::new(name : String) -> EntryType {
   let name = @unscanny.to_lowercase(name)
-  for pair in entry_type_names[:] {
+  for pair in entry_type_names()[:] {
     if pair.0 == name {
       return pair.1
     }

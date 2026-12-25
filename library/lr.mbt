@@ -65,44 +65,7 @@ fn single_char(value : String) -> Char? {
 
 ///|
 /// The delimiter pairings supported for use as callable symbols.
-let lr_delims : ReadOnlyArray[(Char, Char)] = [
-  // The `ceil` and `floor` pairs are omitted here because they are handled
-  // manually.
-  ('(', ')'),
-  ('⟮', '⟯'),
-  ('⦇', '⦈'),
-  ('⦅', '⦆'),
-  ('⦓', '⦔'),
-  ('⦕', '⦖'),
-  ('{', '}'),
-  ('⦃', '⦄'),
-  ('[', ']'),
-  ('⦍', '⦐'),
-  ('⦏', '⦎'),
-  ('⟦', '⟧'),
-  ('⦋', '⦌'),
-  ('❲', '❳'),
-  ('⟬', '⟭'),
-  ('⦗', '⦘'),
-  ('⟅', '⟆'),
-  ('⎰', '⎱'),
-  ('⎱', '⎰'),
-  ('⧘', '⧙'),
-  ('⧚', '⧛'),
-  ('⟨', '⟩'),
-  ('⧼', '⧽'),
-  ('⦑', '⦒'),
-  ('⦉', '⦊'),
-  ('⟪', '⟫'),
-  ('⌜', '⌝'),
-  ('⌞', '⌟'),
-  // Fences.
-  ('|', '|'),
-  ('‖', '‖'),
-  ('⦀', '⦀'),
-  ('⦙', '⦙'),
-  ('⦚', '⦚'),
-]
+let lr_delims_packed : Bytes = b"()\xe2\x9f\xae\xe2\x9f\xaf\xe2\xa6\x87\xe2\xa6\x88\xe2\xa6\x85\xe2\xa6\x86\xe2\xa6\x93\xe2\xa6\x94\xe2\xa6\x95\xe2\xa6\x96{}\xe2\xa6\x83\xe2\xa6\x84[]\xe2\xa6\x8d\xe2\xa6\x90\xe2\xa6\x8f\xe2\xa6\x8e\xe2\x9f\xa6\xe2\x9f\xa7\xe2\xa6\x8b\xe2\xa6\x8c\xe2\x9d\xb2\xe2\x9d\xb3\xe2\x9f\xac\xe2\x9f\xad\xe2\xa6\x97\xe2\xa6\x98\xe2\x9f\x85\xe2\x9f\x86\xe2\x8e\xb0\xe2\x8e\xb1\xe2\x8e\xb1\xe2\x8e\xb0\xe2\xa7\x98\xe2\xa7\x99\xe2\xa7\x9a\xe2\xa7\x9b\xe2\x9f\xa8\xe2\x9f\xa9\xe2\xa7\xbc\xe2\xa7\xbd\xe2\xa6\x91\xe2\xa6\x92\xe2\xa6\x89\xe2\xa6\x8a\xe2\x9f\xaa\xe2\x9f\xab\xe2\x8c\x9c\xe2\x8c\x9d\xe2\x8c\x9e\xe2\x8c\x9f||\xe2\x80\x96\xe2\x80\x96\xe2\xa6\x80\xe2\xa6\x80\xe2\xa6\x99\xe2\xa6\x99\xe2\xa6\x9a\xe2\xa6\x9a"
 
 ///|
 let lr_funcs_cell : Ref[Map[Char, NativeFuncData]?] = { val: None, }
@@ -114,9 +77,14 @@ fn lr_funcs() -> Map[Char, NativeFuncData] {
     Some(m) => m
     None => {
       let m : Map[Char, NativeFuncData] = Map([])
-      for pair in lr_delims[:] {
-        let (l, r) = pair
+      let s = @utf8.decode_lossy(lr_delims_packed[:])
+      let chars = s.to_array()
+      let mut i = 0
+      while i < chars.length() {
+        let l = chars[i]
+        let r = chars[i + 1]
         m[l] = create_lr_func_data(l, r)
+        i += 2
       }
       lr_funcs_cell.val = Some(m)
       m

@@ -1,32 +1,161 @@
 // Unicode property data for regular expressions (as in regex-syntax's
-// `unicode.rs`), backed by `text_tables_gen.mbt`.
+// `unicode.rs`), backed by delta-varint `Bytes` in `text_tables_gen.mbt`.
 
 ///|
-/// Convert a flat `[lo0, hi0, lo1, hi1, ...]` table into ranges.
-fn table_ranges(table : ReadOnlyArray[Int32]) -> Array[(Int32, Int32)] {
-  let out = []
-  for i = 0; i + 1 < table.length(); i = i + 2 {
-    out.push((table[i], table[i + 1]))
+fn read_uvarint(b : Bytes, pos : Ref[Int32]) -> Int32 {
+  let mut r = 0
+  let mut shift = 0
+  while true {
+    let byte = b[pos.val].to_int()
+    pos.val += 1
+    r = r | ((byte & 0x7F) << shift)
+    if (byte & 0x80) == 0 {
+      return r
+    }
+    shift += 7
+  }
+  r
+}
+
+///|
+fn read_svarint(b : Bytes, pos : Ref[Int32]) -> Int32 {
+  let z = read_uvarint(b, pos).reinterpret_as_uint()
+  ((z >> 1).reinterpret_as_int()) ^ -(z & 1U).reinterpret_as_int()
+}
+
+///|
+fn decode_range_pairs(b : Bytes, start : Int32, end : Int32) -> Array[(Int32, Int32)] {
+  let out : Array[(Int32, Int32)] = []
+  let pos : Ref[Int32] = { val: start }
+  let mut prev = 0
+  while pos.val < end {
+    let lo = prev + read_uvarint(b, pos)
+    let hi = lo + read_uvarint(b, pos)
+    out.push((lo, hi))
+    prev = hi
   }
   out
 }
 
 ///|
+fn decode_range_flat(b : Bytes) -> ReadOnlyArray[Int32] {
+  let out : Array[Int32] = []
+  let pos : Ref[Int32] = { val: 0 }
+  let mut prev = 0
+  while pos.val < b.length() {
+    let lo = prev + read_uvarint(b, pos)
+    let hi = lo + read_uvarint(b, pos)
+    out.push(lo)
+    out.push(hi)
+    prev = hi
+  }
+  ReadOnlyArray::from_array(out[:])
+}
+
+///|
+fn decode_valued_flat(b : Bytes) -> ReadOnlyArray[Int32] {
+  let out : Array[Int32] = []
+  let pos : Ref[Int32] = { val: 0 }
+  let mut prev = 0
+  while pos.val < b.length() {
+    let lo = prev + read_uvarint(b, pos)
+    let hi = lo + read_uvarint(b, pos)
+    let v = read_svarint(b, pos)
+    out.push(lo)
+    out.push(hi)
+    out.push(v)
+    prev = hi
+  }
+  ReadOnlyArray::from_array(out[:])
+}
+
+///|
+let perl_word_cache : Ref[ReadOnlyArray[Int32]?] = { val: None, }
+
+///|
+fn get_perl_word_table() -> ReadOnlyArray[Int32] {
+  match perl_word_cache.val {
+    Some(t) => t
+    None => {
+      let t = decode_range_flat(perl_word_table_bytes)
+      perl_word_cache.val = Some(t)
+      t
+    }
+  }
+}
+
+///|
+let gc_table_cache : Ref[ReadOnlyArray[Int32]?] = { val: None, }
+
+///|
+fn get_gc_table() -> ReadOnlyArray[Int32] {
+  match gc_table_cache.val {
+    Some(t) => t
+    None => {
+      let t = decode_valued_flat(gc_table_bytes)
+      gc_table_cache.val = Some(t)
+      t
+    }
+  }
+}
+
+///|
+let regex_script_cache : Ref[ReadOnlyArray[Int32]?] = { val: None, }
+
+///|
+fn get_regex_script_table() -> ReadOnlyArray[Int32] {
+  match regex_script_cache.val {
+    Some(t) => t
+    None => {
+      let t = decode_valued_flat(regex_script_table_bytes)
+      regex_script_cache.val = Some(t)
+      t
+    }
+  }
+}
+
+///|
+let case_fold_cache : Ref[ReadOnlyArray[Int32]?] = { val: None, }
+
+///|
+fn get_case_fold_table() -> ReadOnlyArray[Int32] {
+  match case_fold_cache.val {
+    Some(t) => t
+    None => {
+      let b = case_fold_table_bytes
+      let out : Array[Int32] = []
+      let pos : Ref[Int32] = { val: 0 }
+      let mut prev_k = 0
+      while pos.val < b.length() {
+        let k = prev_k + read_uvarint(b, pos)
+        let v = k + read_svarint(b, pos)
+        out.push(k)
+        out.push(v)
+        prev_k = k
+      }
+      let t = ReadOnlyArray::from_array(out[:])
+      case_fold_cache.val = Some(t)
+      t
+    }
+  }
+}
+
+///|
 /// The ranges of `\w` (regex-syntax `perl_word`).
 pub fn perl_word_ranges() -> Array[(Int32, Int32)] {
-  table_ranges(perl_word_table)
+  decode_range_pairs(perl_word_table_bytes, 0, perl_word_table_bytes.length())
 }
 
 ///|
 /// The ranges of `\d` (regex-syntax `perl_digit`, general category Nd).
 pub fn perl_digit_ranges() -> Array[(Int32, Int32)] {
-  table_ranges(perl_digit_table)
+  decode_range_pairs(perl_digit_table_bytes, 0, perl_digit_table_bytes.length())
 }
 
 ///|
 /// The ranges of `\s` (regex-syntax `perl_space`, `White_Space`).
 pub fn perl_space_ranges() -> Array[(Int32, Int32)] {
-  table_ranges(perl_space_table)
+  decode_range_pairs(perl_space_table_bytes, 0, perl_space_table_bytes.length())
 }
 
 ///|
@@ -39,7 +168,7 @@ pub fn is_word_character(c : Int32) -> Bool {
     (c >= '0' && c <= '9') ||
     c == '_'
   } else {
-    in_ranges(perl_word_table, c)
+    in_ranges(get_perl_word_table(), c)
   }
 }
 
@@ -216,14 +345,14 @@ pub fn general_category_ranges(canonical : String) -> Array[(Int32, Int32)]? {
   if leaves.is_empty() {
     return None
   }
-  Some(valued_ranges(gc_table, gc_unassigned, v => leaves.contains(v)))
+  Some(valued_ranges(get_gc_table(), gc_unassigned, v => leaves.contains(v)))
 }
 
 ///|
 /// The ranges of a canonical script. `None` if there is no data for it.
 pub fn script_ranges(canonical : String) -> Array[(Int32, Int32)]? {
   match find_str_in_bytes(regex_script_names_bytes, canonical) {
-    Some(i) => Some(valued_ranges(regex_script_table, -1, v => v == i))
+    Some(i) => Some(valued_ranges(get_regex_script_table(), -1, v => v == i))
     None => None
   }
 }
@@ -234,13 +363,9 @@ pub fn script_ranges(canonical : String) -> Array[(Int32, Int32)]? {
 pub fn script_extension_ranges(canonical : String) -> Array[(Int32, Int32)]? {
   match find_str_in_bytes(regex_script_names_bytes, canonical) {
     Some(i) => {
-      let out = []
-      for j = script_extension_offsets[i]
-          j < script_extension_offsets[i + 1]
-          j = j + 2 {
-        out.push((script_extension_table[j], script_extension_table[j + 1]))
-      }
-      Some(out)
+      let s = u16_le(script_extension_byte_offsets, i * 2)
+      let e = u16_le(script_extension_byte_offsets, (i + 1) * 2)
+      Some(decode_range_pairs(script_extension_bytes, s, e))
     }
     None => None
   }
@@ -252,11 +377,9 @@ pub fn script_extension_ranges(canonical : String) -> Array[(Int32, Int32)]? {
 pub fn bool_property_ranges(canonical : String) -> Array[(Int32, Int32)]? {
   match find_str_in_bytes(bool_prop_names_bytes, canonical) {
     Some(i) => {
-      let out = []
-      for j = bool_prop_offsets[i]; j < bool_prop_offsets[i + 1]; j = j + 2 {
-        out.push((bool_prop_ranges[j], bool_prop_ranges[j + 1]))
-      }
-      Some(out)
+      let s = u16_le(bool_prop_byte_offsets, i * 2)
+      let e = u16_le(bool_prop_byte_offsets, (i + 1) * 2)
+      Some(decode_range_pairs(bool_prop_ranges_bytes(), s, e))
     }
     None => None
   }
@@ -266,16 +389,17 @@ pub fn bool_property_ranges(canonical : String) -> Array[(Int32, Int32)]? {
 /// The next character in the simple case folding orbit of `c` (regex-syntax
 /// `SimpleCaseFolder`), or `None` if `c` has no case variants.
 pub fn simple_fold_next(c : Int32) -> Int32? {
-  let n = case_fold_table.length() / 2
+  let table = get_case_fold_table()
+  let n = table.length() / 2
   for lo = 0, hi = n; lo < hi; {
     let mid = lo + (hi - lo) / 2
-    let k = case_fold_table[2 * mid]
+    let k = table[2 * mid]
     if c < k {
       continue lo, mid
     } else if c > k {
       continue mid + 1, hi
     } else {
-      break Some(case_fold_table[2 * mid + 1])
+      break Some(table[2 * mid + 1])
     }
   } nobreak {
     None
@@ -285,11 +409,12 @@ pub fn simple_fold_next(c : Int32) -> Int32? {
 ///|
 /// All characters in `lo..=hi` that have case variants.
 pub fn chars_with_case_variants(lo : Int32, hi : Int32) -> Array[Int32] {
-  let n = case_fold_table.length() / 2
+  let table = get_case_fold_table()
+  let n = table.length() / 2
   // First entry >= lo.
   let start = for l = 0, h = n; l < h; {
     let mid = l + (h - l) / 2
-    if case_fold_table[2 * mid] < lo {
+    if table[2 * mid] < lo {
       continue mid + 1, h
     } else {
       continue l, mid
@@ -298,8 +423,8 @@ pub fn chars_with_case_variants(lo : Int32, hi : Int32) -> Array[Int32] {
     l
   }
   let out = []
-  for i = start; i < n && case_fold_table[2 * i] <= hi; i = i + 1 {
-    out.push(case_fold_table[2 * i])
+  for i = start; i < n && table[2 * i] <= hi; i = i + 1 {
+    out.push(table[2 * i])
   }
   out
 }

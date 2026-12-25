@@ -88,17 +88,12 @@ const OT_Ra : Int32 = 15
 /// Consonant-Medial.
 const OT_CM : Int32 = 16
 
-///|
-/// Avagraha, etc that take marks (SM,A,VD).
-const OT_Symbol : Int32 = 17
 
 ///|
 const OT_CS : Int32 = 18
 
 // Khmer & Myanmar shapers.
 
-///|
-const OT_VAbv : Int32 = 20
 
 ///|
 const OT_VBlw : Int32 = 21
@@ -106,19 +101,11 @@ const OT_VBlw : Int32 = 21
 ///|
 const OT_VPre : Int32 = 22
 
-///|
-const OT_VPst : Int32 = 23
 
 // Khmer.
 
-///|
-const OT_Robatic : Int32 = 25
 
-///|
-const OT_Xgroup : Int32 = 26
 
-///|
-const OT_Ygroup : Int32 = 27
 
 // Myanmar
 
@@ -126,33 +113,18 @@ const OT_Ygroup : Int32 = 27
 /// Asat
 const OT_As : Int32 = 32
 
-///|
-/// Medial
-const OT_MH : Int32 = 35
 
 ///|
 /// Medial
 const OT_MR : Int32 = 36
 
-///|
-/// Medial
-const OT_MW : Int32 = 37
 
-///|
-/// Medial
-const OT_MY : Int32 = 38
 
-///|
-/// Pwo and other tones
-const OT_PT : Int32 = 39
 
 ///|
 /// Variation selectors
 const OT_VS : Int32 = 40
 
-///|
-/// Consonant medials
-const OT_ML : Int32 = 41
 
 ///|
 /// This one doesn't exist in ot_category_t in harfbuzz, only in
@@ -181,8 +153,6 @@ const POS_BASE_C : Int32 = 4
 ///|
 const POS_AFTER_MAIN : Int32 = 5
 
-///|
-const POS_ABOVE_C : Int32 = 6
 
 ///|
 const POS_BEFORE_SUB : Int32 = 7
@@ -211,7 +181,14 @@ const POS_SMVD : Int32 = 13
 const POS_END : Int32 = 14
 
 ///|
-let indic_features : ReadOnlyArray[(@otf.Tag, Int32)] = [
+let indic_features_cell : Ref[ReadOnlyArray[(@otf.Tag, Int32)]?] = { val: None, }
+
+///|
+fn indic_features() -> ReadOnlyArray[(@otf.Tag, Int32)] {
+  match indic_features_cell.val {
+    Some(arr) => arr
+    None => {
+      let indic_features : ReadOnlyArray[(@otf.Tag, Int32)] = [
   // Basic features.
   // These features are applied in order, one at a time, after initial_reordering,
   // constrained to the syllable.
@@ -238,6 +215,11 @@ let indic_features : ReadOnlyArray[(@otf.Tag, Int32)] = [
   (tag("psts"), F_GLOBAL_MANUAL_JOINERS | F_PER_SYLLABLE),
   (tag("haln"), F_GLOBAL_MANUAL_JOINERS | F_PER_SYLLABLE),
 ]
+      indic_features_cell.val = Some(indic_features)
+      indic_features
+    }
+  }
+}
 
 // `indic_feature`: must be in the same order as the INDIC_FEATURES array.
 
@@ -397,7 +379,14 @@ fn IndicConfig::new(
 }
 
 ///|
-let indic_configs : ReadOnlyArray[IndicConfig] = [
+let indic_configs_cell : Ref[ReadOnlyArray[IndicConfig]?] = { val: None, }
+
+///|
+fn indic_configs() -> ReadOnlyArray[IndicConfig] {
+  match indic_configs_cell.val {
+    Some(arr) => arr
+    None => {
+      let indic_configs : ReadOnlyArray[IndicConfig] = [
   IndicConfig::new(None, false, 0, BeforePost, Implicit, PreAndPost),
   IndicConfig::new(
     Some(script_devanagari),
@@ -480,6 +469,11 @@ let indic_configs : ReadOnlyArray[IndicConfig] = [
     PreAndPost,
   ),
 ]
+      indic_configs_cell.val = Some(indic_configs)
+      indic_configs
+    }
+  }
+}
 
 ///|
 priv struct IndicWouldSubstituteFeature {
@@ -539,10 +533,11 @@ priv struct IndicShapePlan {
 ///|
 fn IndicShapePlan::new(plan : ShapePlan) -> IndicShapePlan {
   let script = plan.script
-  let mut config = indic_configs[0]
-  for i in 1..<indic_configs.length() {
-    if indic_configs[i].script == script {
-      config = indic_configs[i]
+  let configs = indic_configs()
+  let mut config = configs[0]
+  for i in 1..<configs.length() {
+    if configs[i].script == script {
+      config = configs[i]
       break
     }
   }
@@ -561,8 +556,9 @@ fn IndicShapePlan::new(plan : ShapePlan) -> IndicShapePlan {
   // So, the heuristic here is the way it is.  It should *only* be changed,
   // as we discover more cases of what Windows does.  DON'T TOUCH OTHERWISE.
   let zero_context = is_old_spec && script != Some(script_malayalam)
-  let mask_array = FixedArray::make(indic_features.length(), 0U)
-  for i, feature in indic_features[:] {
+  let features = indic_features()
+  let mask_array = FixedArray::make(features.length(), 0U)
+  for i, feature in features[:] {
     mask_array[i] = if (feature.1 & F_GLOBAL) != 0 {
       0
     } else {
@@ -711,14 +707,15 @@ fn collect_features_indic(planner : ShapePlanner) -> Unit {
   // there is a use of it, it's typically at the beginning.
   planner.ot_map.enable_feature(tag("ccmp"), F_PER_SYLLABLE, 1)
   planner.ot_map.add_gsub_pause(Some(initial_reordering_indic))
+  let features = indic_features()
   for i in 0..<11 {
-    let feature = indic_features[i]
+    let feature = features[i]
     planner.ot_map.add_feature(feature.0, feature.1, 1)
     planner.ot_map.add_gsub_pause(None)
   }
   planner.ot_map.add_gsub_pause(Some(final_reordering_indic))
-  for i in 11..<indic_features.length() {
-    let feature = indic_features[i]
+  for i in 11..<features.length() {
+    let feature = features[i]
     planner.ot_map.add_feature(feature.0, feature.1, 1)
   }
 }

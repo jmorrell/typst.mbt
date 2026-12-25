@@ -3,57 +3,31 @@
 
 ///|
 /// The predefined text operators: (name, text, limits) (upstream `ops!`).
-let math_ops : ReadOnlyArray[(String, String, Bool)] = [
-  ("arccos", "arccos", false),
-  ("arcsin", "arcsin", false),
-  ("arctan", "arctan", false),
-  ("arg", "arg", false),
-  ("cos", "cos", false),
-  ("cosh", "cosh", false),
-  ("cot", "cot", false),
-  ("coth", "coth", false),
-  ("csc", "csc", false),
-  ("csch", "csch", false),
-  ("ctg", "ctg", false),
-  ("deg", "deg", false),
-  ("det", "det", true),
-  ("dim", "dim", false),
-  ("exp", "exp", false),
-  ("gcd", "gcd", true),
-  ("lcm", "lcm", true),
-  ("hom", "hom", false),
-  ("id", "id", false),
-  ("im", "im", false),
-  ("inf", "inf", true),
-  ("ker", "ker", false),
-  ("lg", "lg", false),
-  ("lim", "lim", true),
-  // A thin space (U+2009), like upstream.
-  ("liminf", "lim\u{2009}inf", true),
-  ("limsup", "lim\u{2009}sup", true),
-  ("ln", "ln", false),
-  ("log", "log", false),
-  ("max", "max", true),
-  ("min", "min", true),
-  ("mod", "mod", false),
-  ("Pr", "Pr", true),
-  ("sec", "sec", false),
-  ("sech", "sech", false),
-  ("sin", "sin", false),
-  ("sinc", "sinc", false),
-  ("sinh", "sinh", false),
-  ("sup", "sup", true),
-  ("tan", "tan", false),
-  ("tanh", "tanh", false),
-  ("tg", "tg", false),
-  ("tr", "tr", false),
-]
+let math_ops_packed : Bytes = b"*\x00\x06arccos\x00\x06arcsin\x00\x06arctan\x00\x03arg\x00\x03cos\x00\x04cosh\x00\x03cot\x00\x04coth\x00\x03csc\x00\x04csch\x00\x03ctg\x00\x03deg\x01\x03det\x00\x03dim\x00\x03exp\x01\x03gcd\x01\x03lcm\x00\x03hom\x00\x02id\x00\x02im\x01\x03inf\x00\x03ker\x00\x02lg\x01\x03lim\x03\x06liminf\x09lim\xe2\x80\x89inf\x03\x06limsup\x09lim\xe2\x80\x89sup\x00\x02ln\x00\x03log\x01\x03max\x01\x03min\x00\x03mod\x01\x02Pr\x00\x03sec\x00\x04sech\x00\x03sin\x00\x04sinc\x00\x04sinh\x01\x03sup\x00\x03tan\x00\x04tanh\x00\x02tg\x00\x02tr"
 
 ///|
 /// Define the text operators in the math scope (upstream `op::define`).
 fn op_define(math : Scope) -> Unit {
-  for entry in math_ops[:] {
-    let (name, operator, limits) = entry
+  let b = math_ops_packed
+  let n = b[0].to_int()
+  let mut p = 1
+  for _ in 0..<n {
+    let flags = b[p].to_int()
+    p += 1
+    let nlen = b[p].to_int()
+    p += 1
+    let name = @utf8.decode_lossy(b[p:p + nlen])
+    p += nlen
+    let operator = if (flags & 2) != 0 {
+      let olen = b[p].to_int()
+      p += 1
+      let s = @utf8.decode_lossy(b[p:p + olen])
+      p += olen
+      s
+    } else {
+      name
+    }
+    let limits = (flags & 1) != 0
     math.define_(
       name,
       // Latex also uses their equivalent of `TextElem` here.
