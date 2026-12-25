@@ -69,18 +69,36 @@ pub fn bidi_class(c : Char) -> BidiClass {
 }
 
 ///|
-/// `bsearch_range_value_table` over `bidi_class_table`.
+/// O(1) lookup table for ASCII code points `0x00..=0x7F` (matching
+/// `bidi_class_table` in `tables_gen.mbt`).
+let ascii_bidi_classes : ReadOnlyArray[BidiClass] = [
+  BN, BN, BN, BN, BN, BN, BN, BN, BN, S, B, S, WS, B, BN, BN,
+  BN, BN, BN, BN, BN, BN, BN, BN, BN, BN, BN, BN, B, B, B, S,
+  WS, ON, ON, ET, ET, ET, ON, ON, ON, ON, ON, ES, CS, ES, CS, CS,
+  EN, EN, EN, EN, EN, EN, EN, EN, EN, EN, CS, ON, ON, ON, ON, ON,
+  ON, L, L, L, L, L, L, L, L, L, L, L, L, L, L, L,
+  L, L, L, L, L, L, L, L, L, L, L, ON, ON, ON, ON, ON,
+  ON, L, L, L, L, L, L, L, L, L, L, L, L, L, L, L,
+  L, L, L, L, L, L, L, L, L, L, L, ON, ON, ON, ON, BN,
+]
+
+///|
+/// `bsearch_range_value_table` over `bidi_class_table`, with O(1) ASCII path.
 fn bidi_class_of(c : Int32) -> BidiClass {
+  if c >= 0 && c < 0x80 {
+    return ascii_bidi_classes.unsafe_get(c)
+  }
   let table = bidi_class_table
   let n = table.length() / 3
   for lo = 0, hi = n; lo < hi; {
     let mid = lo + (hi - lo) / 2
-    if c < table[3 * mid] {
+    let idx = 3 * mid
+    if c < table.unsafe_get(idx) {
       continue lo, mid
-    } else if c > table[3 * mid + 1] {
+    } else if c > table.unsafe_get(idx + 1) {
       continue mid + 1, hi
     } else {
-      break bidi_classes[table[3 * mid + 2]]
+      break bidi_classes.unsafe_get(table.unsafe_get(idx + 2))
     }
   } nobreak {
     L

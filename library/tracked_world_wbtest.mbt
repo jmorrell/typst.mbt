@@ -196,7 +196,11 @@ fn ReadTest::ran(self : ReadTest, tag : Int32) -> Int32 {
 /// fingerprints.
 fn ReadTest::kept(self : ReadTest, tag : Int32) -> String {
   let key = memo_fingerprint(state => state.write_usize(tag)).hash()
-  let entries = self.store.entries.get(key).unwrap_or([])
+  let entries = match self.store.entries.get(key) {
+    Some(One(entry)) => [entry]
+    Some(Many(entries)) => entries
+    None => []
+  }
   entries
   .map(entry => entry.world.reads.map(read => read.describe()).join(", "))
   .join(" | ")

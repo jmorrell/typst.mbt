@@ -42,11 +42,72 @@ pub fn realize(
     cached_target: Paged,
     cached_has_regex: false,
     cached_has_recipe: false,
+    last_cap_elem: None,
+    last_cap_bits: 0,
   }
   update_style_cache(s, styles)
   visit(s, content, styles)
   finish(s)
   s.sink
+}
+
+///|
+/// Cached capability bitmask per `Element` (avoids 5 hash/string lookups per
+/// visited element).
+const CAP_MATHY : Int32 = 1
+
+///|
+const CAP_SYNTHESIZE : Int32 = 2
+
+///|
+const CAP_SHOW_SET : Int32 = 4
+
+///|
+const CAP_LOCATABLE : Int32 = 8
+
+///|
+const CAP_TAGGED : Int32 = 16
+
+///|
+let elem_caps_cache : Map[Element, Int32] = Map([])
+
+///|
+fn compute_elem_caps(elem : Element) -> Int32 {
+  let mut bits = 0
+  if elem.can("Mathy") {
+    bits = bits | CAP_MATHY
+  }
+  if elem.can("Synthesize") {
+    bits = bits | CAP_SYNTHESIZE
+  }
+  if elem.can("ShowSet") {
+    bits = bits | CAP_SHOW_SET
+  }
+  if elem.is_locatable() {
+    bits = bits | CAP_LOCATABLE
+  }
+  if elem.is_tagged() {
+    bits = bits | CAP_TAGGED
+  }
+  if elem_caps_cache.length() >= 512 {
+    elem_caps_cache.clear()
+  }
+  elem_caps_cache[elem] = bits
+  bits
+}
+
+///|
+fn elem_caps(s : State, elem : Element) -> Int32 {
+  if s.last_cap_elem is Some(prev) && physical_equal(prev.0, elem.0) {
+    return s.last_cap_bits
+  }
+  let bits = match elem_caps_cache.get(elem) {
+    Some(bits) => bits
+    None => compute_elem_caps(elem)
+  }
+  s.last_cap_elem = Some(elem)
+  s.last_cap_bits = bits
+  bits
 }
 
 ///|
@@ -79,6 +140,9 @@ priv struct State {
   mut cached_has_regex : Bool
   /// Whether `cached_styles` contains any `Recipe` entry.
   mut cached_has_recipe : Bool
+  /// 1-slot cache of `elem_caps` for consecutive elements of the same type.
+  mut last_cap_elem : Element?
+  mut last_cap_bits : Int32
 }
 
 ///|
@@ -89,9 +153,10 @@ fn update_style_cache(s : State, styles : StyleChain) -> Unit {
     return
   }
   let prev = s.cached_styles
+  let target_elem = @library.target_elem()
+  let has_recipe = styles.recipe_count() > 0
   let mut saw_target = false
   let mut saw_regex = false
-  let mut saw_recipe = false
   let mut hit_prev = false
   let mut link : StyleChain? = Some(styles)
   while link is Some(l) {
@@ -99,20 +164,22 @@ fn update_style_cache(s : State, styles : StyleChain) -> Unit {
       hit_prev = true
       break
     }
+    let tail_recipes = match l.tail {
+      Some(t) => t.recipe_count()
+      None => 0
+    }
+    let link_has_recipes = l.recipe_count() > tail_recipes
     let head = l.head
     for k = head.length() - 1; k >= 0; k = k - 1 {
-      let entry = head[k]
-      match entry {
-        Property(_) =>
-          if !saw_target && entry.element() == Some(@library.target_elem()) {
+      match head.unsafe_get(k) {
+        Property(p) =>
+          if !saw_target && physical_equal(p.elem.0, target_elem.0) {
             saw_target = true
           }
-        Recipe(r) => {
-          saw_recipe = true
-          if !saw_regex && r.selector is Some(Regex(_)) {
+        Recipe(r) =>
+          if link_has_recipes && !saw_regex && r.selector is Some(Regex(_)) {
             saw_regex = true
           }
-        }
         Revocation(_) => ()
       }
     }
@@ -123,15 +190,12 @@ fn update_style_cache(s : State, styles : StyleChain) -> Unit {
   } else {
     s.cached_target
   }
-  let has_regex = if hit_prev {
+  let has_regex = if !has_recipe {
+    false
+  } else if hit_prev {
     saw_regex || s.cached_has_regex
   } else {
     saw_regex
-  }
-  let has_recipe = if hit_prev {
-    saw_recipe || s.cached_has_recipe
-  } else {
-    saw_recipe
   }
   s.cached_styles = Some(styles)
   s.cached_target = target
@@ -152,8 +216,6 @@ priv struct GroupingRule {
   /// realization will transparently take care of tags and they will not
   /// be visible to `finish`.
   tags : Bool
-  /// Defines how the element relates to this kind of grouping.
-  effect : (Content) -> GroupingEffect
   /// Defines whether styles for this kind of element interrupt the grouping.
   interrupt : (Element) -> Bool
 }
@@ -381,7 +443,8 @@ fn visit_kind_rules(
     }
   } else {
     // Transparently wrap mathy content into equations.
-    if content.can("Mathy") && !content.is_(@library.equation_elem()) {
+    if (elem_caps(s, content.elem()) & CAP_MATHY) != 0 &&
+      !content.is_(@library.equation_elem()) {
       let eq = @library.EquationElem::new(content)
         .pack()
         .spanned(content.span())
@@ -415,12 +478,14 @@ fn visit_show_rules(
 ) -> Bool raise SourceError {
   // Determines whether and how to proceed with show rule application.
   update_style_cache(s, styles)
+  let caps = elem_caps(s, content.elem())
   guard verdict(
       s.engine,
       content,
       styles,
       s.cached_target,
       s.cached_has_recipe,
+      caps,
     )
     is Some({ prepared, map, step, }) else {
     return false
@@ -516,6 +581,7 @@ fn verdict(
   styles : StyleChain,
   target : @library.Target,
   has_recipe : Bool,
+  caps : Int32,
 ) -> Verdict? {
   let prepared = elem.is_prepared()
   let mut map : Styles? = None
@@ -526,7 +592,7 @@ fn verdict(
   // unfortunate that we have to do this, but otherwise
   // `show figure.where(kind: table)` won't work :(
   let mut elem = elem
-  if !prepared && elem.can("Synthesize") {
+  if !prepared && (caps & CAP_SYNTHESIZE) != 0 {
     if elem.elem().hooks().synthesize is Some(synthesize) {
       elem = synthesize(engine, elem, styles) catch { _ => elem }
     }
@@ -539,63 +605,75 @@ fn verdict(
   let mut depth = -1
   let mut r = 0
   // `for recipe in styles.recipes()`, walking the chain's links directly
-  // (innermost first) instead of allocating the closure-based iterators.
+  // (innermost first) instead of allocating the closure-based iterators, and
+  // skipping links whose `head` holds no recipes.
   let mut link : StyleChain? = if has_recipe { Some(styles) } else { None }
   let mut done = false
   while !done && link is Some(l) {
-    link = l.tail
-    for k = l.head.length() - 1; k >= 0; k = k - 1 {
-      guard l.head[k] is Recipe(recipe) else { continue }
-      let i = r
-      r += 1
+    let tail = l.tail
+    let tail_recipes = match tail {
+      Some(t) => t.recipe_count()
+      None => 0
+    }
+    if l.recipe_count() > tail_recipes {
+      let head = l.head
+      for k = head.length() - 1; k >= 0; k = k - 1 {
+        guard head.unsafe_get(k) is Recipe(recipe) else { continue }
+        let i = r
+        r += 1
 
-      // We're not interested in recipes that don't match.
-      guard recipe.selector is Some(selector) &&
-        selector.matches(elem, Some(styles)) else {
-        continue
-      }
-
-      // Special handling for show-set rules.
-      if recipe.transform is Style(transform) {
-        if !prepared {
-          let m = match map {
-            Some(m) => m
-            None => {
-              let m = Styles::new()
-              map = Some(m)
-              m
-            }
-          }
-          m.apply(transform.copy())
+        // We're not interested in recipes that don't match.
+        guard recipe.selector is Some(selector) &&
+          selector.matches(elem, Some(styles)) else {
+          continue
         }
-        continue
-      }
 
-      // If we already have a show step, don't look for one.
-      if step is Some(_) {
-        continue
-      }
+        // Special handling for show-set rules.
+        if recipe.transform is Style(transform) {
+          if !prepared {
+            let m = match map {
+              Some(m) => m
+              None => {
+                let m = Styles::new()
+                map = Some(m)
+                m
+              }
+            }
+            m.apply(transform.copy())
+          }
+          continue
+        }
 
-      // Check whether this show rule was already applied to the element.
-      if depth < 0 {
-        depth = styles.recipe_count()
-      }
-      let index = depth - i
-      if elem.is_guarded(index) {
-        continue
-      }
+        // If we already have a show step, don't look for one.
+        if step is Some(_) {
+          continue
+        }
 
-      // We'll apply this recipe.
-      step = Some(Recipe(recipe, index))
+        // Check whether this show rule was already applied to the element.
+        if depth < 0 {
+          depth = styles.recipe_count()
+        }
+        let index = depth - i
+        if elem.is_guarded(index) {
+          continue
+        }
 
-      // If we found a show rule and are already prepared, there is nothing
-      // else to do, so we can just break. If we are not yet prepared,
-      // continue searching for potential show-set styles.
-      if prepared {
-        done = true
-        break
+        // We'll apply this recipe.
+        step = Some(Recipe(recipe, index))
+
+        // If we found a show rule and are already prepared, there is nothing
+        // else to do, so we can just break. If we are not yet prepared,
+        // continue searching for potential show-set styles.
+        if prepared {
+          done = true
+          break
+        }
       }
     }
+    if tail_recipes == 0 {
+      break
+    }
+    link = tail
   }
 
   // If we found no user-defined rule, also consider the built-in show rule.
@@ -613,10 +691,8 @@ fn verdict(
       (
         elem.label() is None &&
         elem.location() is None &&
-        !elem.can("ShowSet") &&
-        !elem.elem().is_locatable() &&
-        !elem.elem().is_tagged() &&
-        !elem.can("Synthesize")
+        (caps & (CAP_SHOW_SET | CAP_LOCATABLE | CAP_TAGGED | CAP_SYNTHESIZE)) ==
+        0
       )
     ) {
     return None
@@ -812,16 +888,95 @@ fn visit_styled(
 }
 
 ///|
+/// Direct dispatch for grouping rule effects (avoids indirect closure calls
+/// on every visited element).
+fn rule_effect(kind : RuleKind, content : Content) -> GroupingEffect {
+  let elem = content.elem()
+  match kind {
+    Textual =>
+      if elem == @library.text_elem() ||
+        elem == @library.linebreak_elem() ||
+        elem == @library.smart_quote_elem() {
+        Trigger
+      } else if elem == @library.space_elem() {
+        Inner
+      } else {
+        Interrupt
+      }
+    Par =>
+      if elem == @library.text_elem() ||
+        elem == @library.h_elem() ||
+        elem == @library.linebreak_elem() ||
+        elem == @library.smart_quote_elem() ||
+        elem == @library.inline_elem() ||
+        elem == @library.box_elem() {
+        Trigger
+      } else if elem == @library.space_elem() {
+        Inner
+      } else if @library.HtmlElem::of(content) is Some(elem) {
+        if elem.tag().should_group_into_pars() {
+          Trigger
+        } else {
+          Neutral
+        }
+      } else {
+        Interrupt
+      }
+    Cites =>
+      if elem == @library.cite_elem() {
+        Trigger
+      } else if elem == @library.space_elem() {
+        Inner
+      } else {
+        Interrupt
+      }
+    List =>
+      if elem == @library.list_item_elem() {
+        Trigger
+      } else if elem == @library.space_elem() ||
+        elem == @library.parbreak_elem() {
+        Inner
+      } else {
+        Interrupt
+      }
+    Enum =>
+      if elem == @library.enum_item_elem() {
+        Trigger
+      } else if elem == @library.space_elem() ||
+        elem == @library.parbreak_elem() {
+        Inner
+      } else {
+        Interrupt
+      }
+    Terms =>
+      if elem == @library.term_item_elem() {
+        Trigger
+      } else if elem == @library.space_elem() ||
+        elem == @library.parbreak_elem() {
+        Inner
+      } else {
+        Interrupt
+      }
+  }
+}
+
+///|
 /// The first rule that the content triggers (upstream: `s.rules.iter()
-/// .find(|&rule| (rule.effect)(content) == GroupingEffect::Trigger)`; a
-/// loop, since the iterator and its closure are four allocations for every
-/// element that is visited).
+/// .find(|&rule| (rule.effect)(content) == GroupingEffect::Trigger)`; direct
+/// dispatch without closures or scanning rules for spaces/tags/parbreaks).
 fn triggered_rule(
   rules : ReadOnlyArray[GroupingRule],
   content : Content,
 ) -> GroupingRule? {
-  for rule in rules[:] {
-    if (rule.effect)(content) is Trigger {
+  let elem = content.elem()
+  if elem == @library.space_elem() ||
+    elem == @library.tag_elem() ||
+    elem == @library.parbreak_elem() {
+    return None
+  }
+  for i in 0..<rules.length() {
+    let rule = rules.unsafe_get(i)
+    if rule_effect(rule.kind, content) is Trigger {
       return Some(rule)
     }
   }
@@ -847,7 +1002,7 @@ fn visit_grouping_rules(
     }
 
     // If the element can be added to the active grouping, do it.
-    let effect = (active.rule.effect)(content)
+    let effect = rule_effect(active.rule.kind, content)
     if !active.interrupted && effect != Interrupt {
       active.contains_neutral = active.contains_neutral || effect == Neutral
       s.sink.push((content, styles))
@@ -948,7 +1103,14 @@ fn finish_interrupted(s : State, local_ : Styles) -> Unit raise SourceError {
       continue
     }
     finish_grouping_while(s, s => {
-      s.groupings.iter().any(grouping => (grouping.rule.interrupt)(elem)) &&
+      let mut any = false
+      for i in 0..<s.groupings.length() {
+        if (s.groupings.unsafe_get(i).rule.interrupt)(elem) {
+          any = true
+          break
+        }
+      }
+      any &&
       (if is_fully_inline_or_neutral(s) {
         s.groupings[0].interrupted = true
         false
@@ -992,7 +1154,7 @@ fn finish_innermost_grouping(s : State) -> Unit raise SourceError {
     // then finish the individual subgroups separately.
     let elems = s.sink[start:].to_owned()
     s.sink.truncate(start)
-    let is_neutral = (pair : Pair) => (rule.effect)(pair.0) is Neutral
+    let is_neutral = (pair : Pair) => rule_effect(rule.kind, pair.0) is Neutral
     for slice in group_by_key(elems, is_neutral) {
       if is_neutral(slice[0]) {
         for pair in slice {
@@ -1005,7 +1167,7 @@ fn finish_innermost_grouping(s : State) -> Unit raise SourceError {
         // element.
         let mut split = 0
         while split < slice.length() &&
-              !((rule.effect)(slice[split].0) is Trigger) {
+              !(rule_effect(rule.kind, slice[split].0) is Trigger) {
           split += 1
         }
         for pair in slice[:split] {
@@ -1060,7 +1222,7 @@ fn finish_grouping(
   // Trim trailing non-trigger elements. At the start, they are already not
   // included precisely because they are not triggers.
   let mut end = s.sink.length()
-  while end > start && !((rule.effect)(s.sink[end - 1].0) is Trigger) {
+  while end > start && !(rule_effect(rule.kind, s.sink[end - 1].0) is Trigger) {
     end -= 1
   }
 
@@ -1186,21 +1348,6 @@ let textual : GroupingRule = {
   kind: Textual,
   priority: 3,
   tags: true,
-  effect: content => {
-    let elem = content.elem()
-    // Note that `SymbolElem` converts into `TextElem` before textual show
-    // rules run, and we apply textual rules to elements manually during
-    // math realization, so we don't check for it here.
-    if elem == @library.text_elem() ||
-      elem == @library.linebreak_elem() ||
-      elem == @library.smart_quote_elem() {
-      Trigger
-    } else if elem == @library.space_elem() {
-      Inner
-    } else {
-      Interrupt
-    }
-  },
   // Any kind of style interrupts this kind of grouping since regex show
   // rules cannot match over style changes anyway.
   interrupt: _ => true,
@@ -1212,27 +1359,6 @@ let par : GroupingRule = {
   kind: Par,
   priority: 1,
   tags: true,
-  effect: content => {
-    let elem = content.elem()
-    if elem == @library.text_elem() ||
-      elem == @library.h_elem() ||
-      elem == @library.linebreak_elem() ||
-      elem == @library.smart_quote_elem() ||
-      elem == @library.inline_elem() ||
-      elem == @library.box_elem() {
-      Trigger
-    } else if elem == @library.space_elem() {
-      Inner
-    } else if @library.HtmlElem::of(content) is Some(elem) {
-      if elem.tag().should_group_into_pars() {
-        Trigger
-      } else {
-        Neutral
-      }
-    } else {
-      Interrupt
-    }
-  },
   interrupt: elem => {
     elem == @library.par_elem() || elem == @library.align_elem()
   },
@@ -1244,16 +1370,6 @@ let cites : GroupingRule = {
   kind: Cites,
   priority: 2,
   tags: false,
-  effect: content => {
-    let elem = content.elem()
-    if elem == @library.cite_elem() {
-      Trigger
-    } else if elem == @library.space_elem() {
-      Inner
-    } else {
-      Interrupt
-    }
-  },
   interrupt: elem => {
     elem == @library.cite_group_elem() ||
     elem == @library.par_elem() ||
@@ -1263,50 +1379,23 @@ let cites : GroupingRule = {
 
 ///|
 /// Builds a `ListElem` from grouped `ListItems`s.
-let list : GroupingRule = list_like_grouping(
-  @library.list_elem(),
-  @library.list_item_elem(),
-  List,
-)
+let list : GroupingRule = list_like_grouping(@library.list_elem(), List)
 
 ///|
 /// Builds an `EnumElem` from grouped `EnumItem`s.
-let enum_ : GroupingRule = list_like_grouping(
-  @library.enum_elem(),
-  @library.enum_item_elem(),
-  Enum,
-)
+let enum_ : GroupingRule = list_like_grouping(@library.enum_elem(), Enum)
 
 ///|
 /// Builds a `TermsElem` from grouped `TermItem`s.
-let terms : GroupingRule = list_like_grouping(
-  @library.terms_elem(),
-  @library.term_item_elem(),
-  Terms,
-)
+let terms : GroupingRule = list_like_grouping(@library.terms_elem(), Terms)
 
 ///|
 /// Collects `ListItemLike` elements into a `ListLike` element.
-fn list_like_grouping(
-  list : Element,
-  item : Element,
-  kind : RuleKind,
-) -> GroupingRule {
+fn list_like_grouping(list : Element, kind : RuleKind) -> GroupingRule {
   {
     kind,
     priority: 2,
     tags: false,
-    effect: content => {
-      let elem = content.elem()
-      if elem == item {
-        Trigger
-      } else if elem == @library.space_elem() ||
-        elem == @library.parbreak_elem() {
-        Inner
-      } else {
-        Interrupt
-      }
-    },
     interrupt: elem => elem == list || elem == @library.align_elem(),
   }
 }
@@ -1373,7 +1462,8 @@ fn is_fully_inline_or_neutral(s : State) -> Bool {
   s.sink[:grouping.start]
   .iter()
   .all(pair => {
-    pair.0.is_(@library.tag_elem()) || (grouping.rule.effect)(pair.0) is Neutral
+    pair.0.is_(@library.tag_elem()) ||
+    rule_effect(grouping.rule.kind, pair.0) is Neutral
   })
 }
 

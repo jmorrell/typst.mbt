@@ -52,12 +52,21 @@ fn linebreak_simple(
   let mut start = 0
   let mut last : (Line, Int32)? = None
   let (ends, kinds) = ensure_breakpoints(p)
+  let cache = ItemMetricsCache::new(p.items.length())
   let bp_len = ends.length()
   for bi in 0..<bp_len {
     let end = ends.unsafe_get(bi)
     let breakpoint = kinds.unsafe_get(bi)
     // Compute the line and its size.
-    let mut attempt = line(engine, p, start, end, breakpoint, lines.last())
+    let mut attempt = line(
+      engine,
+      p,
+      start,
+      end,
+      breakpoint,
+      lines.last(),
+      cache~,
+    )
 
     // If the line doesn't fit anymore, we push the last fitting attempt
     // into the stack and rebuild the line from the attempt's end. The
@@ -66,7 +75,7 @@ fn linebreak_simple(
       last = None
       lines.push(last_attempt)
       start = last_end
-      attempt = line(engine, p, start, end, breakpoint, lines.last())
+      attempt = line(engine, p, start, end, breakpoint, lines.last(), cache~)
     }
 
     // Finish the current line if there is a mandatory line break (i.e. due
@@ -110,14 +119,17 @@ fn linebreak_optimized(
   width : @library.Abs,
 ) -> Array[Line] {
   let metrics = CostMetrics::compute(p)
+  let cache = ItemMetricsCache::new(p.items.length())
 
   // Determines the exact costs of a likely good layout through Knuth-Plass
   // with approximate metrics. We can use this cost as an upper bound to
   // prune the search space in our proper optimization pass below.
-  let upper_bound = linebreak_optimized_approximate(engine, p, width, metrics)
+  let upper_bound = linebreak_optimized_approximate(
+    engine, p, width, metrics, cache,
+  )
 
   // Using the upper bound, perform exact optimized linebreaking.
-  linebreak_optimized_bounded(engine, p, width, metrics, upper_bound)
+  linebreak_optimized_bounded(engine, p, width, metrics, upper_bound, cache)
 }
 
 ///|
@@ -140,6 +152,7 @@ fn linebreak_optimized_bounded(
   width : @library.Abs,
   metrics : CostMetrics,
   upper_bound : Double,
+  cache : ItemMetricsCache,
 ) -> Array[Line] {
   // Dynamic programming table.
   let table : Array[BoundedEntry] = [
@@ -189,6 +202,7 @@ fn linebreak_optimized_bounded(
         trim_end,
         Some(pred.line),
         scratch,
+        cache~,
       )
 
       // Determine the cost of the line and its stretch ratio.
@@ -200,6 +214,7 @@ fn linebreak_optimized_bounded(
         attempt,
         breakpoint,
         unbreakable,
+        cache,
       )
 
       // If the line is overfull, we adjust the set of active candidate line
@@ -270,11 +285,11 @@ fn linebreak_optimized_bounded(
   // happen!
   if table[idx].end != p.text.len() {
     return linebreak_optimized_bounded(
-      engine, p, width, metrics, @double.infinity,
+      engine, p, width, metrics, @double.infinity, cache,
     )
   }
   while idx != 0 {
-    let entry = table[idx]
+    let entry = table.unsafe_get(idx)
     lines.push(entry.line)
     idx = entry.pred
   }
@@ -331,6 +346,7 @@ fn linebreak_optimized_approximate(
   p : Preparation,
   width : @library.Abs,
   metrics : CostMetrics,
+  cache : ItemMetricsCache,
 ) -> Double {
   // Determine the cumulative estimation metrics.
   let estimates = Estimates::compute(p)
@@ -480,7 +496,9 @@ fn linebreak_optimized_approximate(
   // We now computes its exact cost as that gives us a sound upper bound for
   // the proper optimization pass.
   for k = indices.length() - 1; k >= 0; k = k - 1 {
-    let { end, breakpoint, unbreakable, .. } = table[indices[k]]
+    let { end, breakpoint, unbreakable, .. } = table.unsafe_get(
+      indices.unsafe_get(k),
+    )
     let trim_end = trim_end_for_breakpoint(text, end, breakpoint)
     let attempt = line_with_trim_into(
       engine,
@@ -491,9 +509,11 @@ fn linebreak_optimized_approximate(
       trim_end,
       Some(pred),
       scratch,
+      cache~,
     )
     let { ratio, cost: line_cost, } = ratio_and_cost(
       half_font_size, metrics, width, pred, attempt, breakpoint, unbreakable,
+      cache,
     )
 
     // If approximation produces a valid layout without too much shrinking,
@@ -523,15 +543,16 @@ fn ratio_and_cost(
   attempt : Line,
   breakpoint : @linebreak.Breakpoint,
   unbreakable : Bool,
+  cache : ItemMetricsCache,
 ) -> RatioAndCost {
   let mut delta = available_width - attempt.width
   if delta.approx_eq(@library.Abs::zero()) {
     delta = @library.Abs::zero()
   }
   let adjustability = if delta >= @library.Abs::zero() {
-    attempt.stretchability()
+    attempt.stretchability_cached(cache)
   } else {
-    attempt.shrinkability()
+    attempt.shrinkability_cached(cache)
   }
   let mut ratio = delta.to_raw() /
     adjustability.max(@library.Abs::zero()).to_raw()
@@ -539,7 +560,7 @@ fn ratio_and_cost(
     ratio = 0.0
   }
   if ratio > 1.0 {
-    let justifiables = attempt.justifiables()
+    let justifiables = attempt.justifiables_cached(cache)
     let extra_stretch = (delta - adjustability).div_by(
       (if justifiables > 1 { justifiables } else { 1 }).to_double(),
     )

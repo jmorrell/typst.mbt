@@ -162,8 +162,9 @@ pub fn Frame::kind(self : Frame) -> FrameKind {
 pub fn Frame::is_empty(self : Frame) -> Bool {
   // From the end: what was pushed last is content more often than not, so
   // marks before it are not scanned again for each push.
-  for i = self.items.length() - 1; i >= 0; i = i - 1 {
-    if !(self.items[i].1 is Mark(_)) {
+  let items = self.items
+  for i = items.length() - 1; i >= 0; i = i - 1 {
+    if !(items.unsafe_get(i).1 is Mark(_)) {
       return false
     }
   }
@@ -347,7 +348,29 @@ pub fn Frame::insert(
   pos : Point,
   item : FrameItem,
 ) -> Unit {
-  self.make_mut().insert(layer, (pos, item))
+  if self.shared && layer < self.items.length() {
+    let old = self.items
+    let len = old.length()
+    let items = []
+    items.reserve_capacity(len + 1)
+    for i in 0..<layer {
+      items.push(clone_entry(old.unsafe_get(i)))
+    }
+    items.push((pos, item))
+    for i in layer..<len {
+      items.push(clone_entry(old.unsafe_get(i)))
+    }
+    self.items = items
+    self.shared = false
+    self.cacheable_state = 0
+    return
+  }
+  let sink = self.make_mut()
+  if layer == sink.length() {
+    sink.push((pos, item))
+  } else {
+    sink.insert(layer, (pos, item))
+  }
 }
 
 ///|
@@ -423,29 +446,44 @@ fn Frame::inline(
   // zero (upstream then transfers them unchanged, which matters for signed
   // zeros). Group items are cloned so that the moved frame's items are not
   // aliased.
+  let src = frame.items
+  let src_len = src.length()
   let sink = self.make_mut()
-  if layer == sink.length() && !physical_equal(sink, frame.items) {
+  let sink_len = sink.length()
+  if layer == sink_len && !physical_equal(sink, src) {
     // Inserting at the top layer (`push_frame`): append in place instead of
     // rebuilding the whole item list (performance).
+    sink.reserve_capacity(sink_len + src_len)
     if pos.is_zero() {
-      for entry in frame.items {
-        sink.push(clone_entry(entry))
+      for i in 0..<src_len {
+        sink.push(clone_entry(src.unsafe_get(i)))
       }
     } else {
-      for entry in frame.items {
+      for i in 0..<src_len {
+        let entry = src.unsafe_get(i)
         sink.push((entry.0 + pos, entry.1.clone()))
       }
     }
     return
   }
-  let moved = if pos.is_zero() {
-    frame.items.map(clone_entry)
-  } else {
-    frame.items.map(entry => (entry.0 + pos, entry.1.clone()))
+  let items = []
+  items.reserve_capacity(sink_len + src_len)
+  for i in 0..<layer {
+    items.push(sink.unsafe_get(i))
   }
-  let items = sink[:layer].to_owned()
-  items.append(moved)
-  items.append(sink[layer:])
+  if pos.is_zero() {
+    for i in 0..<src_len {
+      items.push(clone_entry(src.unsafe_get(i)))
+    }
+  } else {
+    for i in 0..<src_len {
+      let entry = src.unsafe_get(i)
+      items.push((entry.0 + pos, entry.1.clone()))
+    }
+  }
+  for i in layer..<sink_len {
+    items.push(sink.unsafe_get(i))
+  }
   self.items = items
 }
 

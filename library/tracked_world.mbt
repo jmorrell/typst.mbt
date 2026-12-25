@@ -190,8 +190,10 @@ priv struct WorldScope {
   today_slots : Array[Int32]
   /// The fonts with an index that `fonts` does not hold.
   other_fonts : Map[Int32, Int32]
-  /// The read lists made last ([WorldScope::kept_reads]).
-  lists : Array[WorldReads]
+  /// The read lists interned in this scope, keyed by slot-list hash
+  /// ([WorldScope::kept_reads]).
+  lists : Map[UInt64, Array[WorldReads]]
+  mut lists_count : Int32
   /// The reads of the memoized calls in progress, as slots.
   log : Array[Int32]
   /// Where the part of the innermost call in progress starts.
@@ -251,7 +253,8 @@ fn WorldScope::new() -> WorldScope {
     today_offsets: [],
     today_slots: [],
     other_fonts: {},
-    lists: [],
+    lists: {},
+    lists_count: 0,
     log: [],
     call_start: 0,
     calls: 0,
@@ -840,16 +843,26 @@ pub fn TrackedWorld::reads_end(
 }
 
 ///|
-/// The number of read lists a scope remembers ([WorldScope::kept_reads]).
-let world_kept_reads_max : Int32 = 8
+/// The maximum number of distinct read lists a scope interns
+/// ([WorldScope::kept_reads]).
+let world_kept_reads_max : Int32 = 512
+
+///|
+fn slots_hash(log : Array[Int32], start : Int32, count : Int32) -> UInt64 {
+  let mut h : UInt64 = 0xcbf29ce484222325UL
+  for i in 0..<count {
+    h = (h ^ log.unsafe_get(start + i).to_uint64()) * 0x100000001b3UL
+  }
+  h ^ count.to_uint64()
+}
 
 ///|
 /// The reads from `start` to the end of the log, which are deduplicated,
 /// with their fingerprints. Most calls of a compilation read what a call
 /// before them read (the book and the fonts of the text), so the scope
-/// remembers the last lists it made and hands out the same object for the
-/// same reads: one object and four arrays less per entry, and one check
-/// for all of them when they are validated in another scope.
+/// interns the lists it makes by slot-sequence hash and hands out the same
+/// object for the same reads: one object and three arrays less per entry,
+/// and one check for all of them when they are validated in another scope.
 fn WorldScope::kept_reads(
   self : WorldScope,
   start : Int32,
@@ -857,39 +870,47 @@ fn WorldScope::kept_reads(
 ) -> WorldReads {
   let log = self.log
   let count = log.length() - start
+  let hash = if !unstorable { slots_hash(log, start, count) } else { 0UL }
   if !unstorable {
-    for known in self.lists {
-      // The slots of a list are this scope's as long as its stamp is.
-      if known.stamp == self.token && known.slots.length() == count {
-        let slots = known.slots
-        let mut same = true
-        for i in 0..<count {
-          if slots[i] != log[start + i] {
-            same = false
-            break
+    if self.lists.get(hash) is Some(bucket) {
+      for j in 0..<bucket.length() {
+        let known = bucket.unsafe_get(j)
+        // The slots of a list are this scope's as long as its stamp is.
+        if known.stamp == self.token && known.slots.length() == count {
+          let slots = known.slots
+          let mut same = true
+          for i in 0..<count {
+            if slots.unsafe_get(i) != log.unsafe_get(start + i) {
+              same = false
+              break
+            }
           }
-        }
-        if same {
-          return known
+          if same {
+            return known
+          }
         }
       }
     }
   }
   let slots = []
+  slots.reserve_capacity(count)
   let reads = []
+  reads.reserve_capacity(count)
   let prints = []
+  prints.reserve_capacity(count)
   for i in start..<log.length() {
-    let slot = log[i]
+    let slot = log.unsafe_get(i)
     slots.push(slot)
-    reads.push(self.reads[slot])
-    prints.push(self.prints[slot])
+    reads.push(self.reads.unsafe_get(slot))
+    prints.push(self.prints.unsafe_get(slot))
   }
   let list = { reads, prints, stamp: self.token, slots, unstorable, }
-  if !unstorable {
-    if self.lists.length() >= world_kept_reads_max {
-      self.lists.pop() |> ignore
+  if !unstorable && self.lists_count < world_kept_reads_max {
+    match self.lists.get(hash) {
+      Some(bucket) => bucket.push(list)
+      None => self.lists[hash] = [list]
     }
-    self.lists.insert(0, list)
+    self.lists_count += 1
   }
   list
 }
@@ -956,10 +977,12 @@ pub fn TrackedWorld::validate(self : TrackedWorld, reads : WorldReads) -> Bool {
         }
       }
     }
+    let len = reads.reads.length()
     let slots = []
-    for i, read in reads.reads {
-      let slot = self.slot_of(scope, read)
-      if scope.prints[slot] != reads.prints[i] {
+    slots.reserve_capacity(len)
+    for i in 0..<len {
+      let slot = self.slot_of(scope, reads.reads.unsafe_get(i))
+      if scope.prints.unsafe_get(slot) != reads.prints.unsafe_get(i) {
         return false
       }
       slots.push(slot)
@@ -967,8 +990,11 @@ pub fn TrackedWorld::validate(self : TrackedWorld, reads : WorldReads) -> Bool {
     reads.slots = slots
     reads.stamp = scope.token
   }
-  for slot in reads.slots {
-    scope.push(slot)
+  if scope.calls != 0 {
+    let slots = reads.slots
+    for i in 0..<slots.length() {
+      scope.push(slots.unsafe_get(i))
+    }
   }
   true
 }
