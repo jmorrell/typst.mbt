@@ -130,10 +130,17 @@ test "owned: a call without effects keeps no sink" {
   })
   |> ignore
   let mut entries = 0
-  for _, list in layout_store.entries {
-    for entry in list {
-      entries += 1
-      assert_true(entry.sink is None)
+  for _, bucket in layout_store.entries {
+    match bucket {
+      One(entry) => {
+        entries += 1
+        assert_true(entry.sink is None)
+      }
+      Many(list) =>
+        for entry in list {
+          entries += 1
+          assert_true(entry.sink is None)
+        }
     }
   }
   assert_eq(entries, 1)
@@ -287,13 +294,23 @@ test "owned: an entry knows its introspector by a number, not by the object" {
   assert_eq(runs, 2)
   // The entry holds no introspector: only numbers.
   let mut entries = 0
-  for _, list in closure_store.entries {
-    for entry in list {
-      entries += 1
-      assert_true(
-        entry.introspector == hosted.serial() ||
-        entry.introspector == again.serial(),
-      )
+  for _, bucket in closure_store.entries {
+    match bucket {
+      One(entry) => {
+        entries += 1
+        assert_true(
+          entry.introspector == hosted.serial() ||
+          entry.introspector == again.serial(),
+        )
+      }
+      Many(list) =>
+        for entry in list {
+          entries += 1
+          assert_true(
+            entry.introspector == hosted.serial() ||
+            entry.introspector == again.serial(),
+          )
+        }
     }
   }
   assert_eq(entries, 2)

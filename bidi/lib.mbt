@@ -119,10 +119,11 @@ fn compute_initial_info(
   default_para_level : Level?,
   split_paragraphs : (Array[ParagraphInfo], Array[ParagraphInfoFlags])?,
 ) -> (Array[BidiClass], Level, Bool, Bool) {
-  let original_classes : Array[BidiClass] = Array(capacity=text.len())
+  let text_len = text.len()
+  let original_classes : Array[BidiClass] = Array(capacity=text_len)
 
-  // The stack contains the starting code unit index for each nested isolate we're inside.
-  let isolate_stack : Array[Int32] = []
+  // Lazily allocated stack of starting code unit indices for nested isolates.
+  let mut isolate_stack : Array[Int32]? = None
   let mut para_start = 0
   let mut para_level = default_para_level
 
@@ -131,13 +132,54 @@ fn compute_initial_info(
   let mut is_pure_ltr = true
   // Set to true if any bidi isolation controls are present in the paragraph.
   let mut has_isolate_controls = false
-  // (`for (i, c) in text.char_indices()`, without the array of pairs.)
-  for at in text.start..<text.end {
-    let c = text.cps[at]
+  let cps = text.cps
+  let start_at = text.start
+  let end_at = text.end
+  // (`for (i, c) in text.char_indices()`, skipping `-1` continuation slots.)
+  let mut at = start_at
+  while at < end_at {
+    let c = cps.unsafe_get(at)
     if c < 0 {
+      at += 1
       continue
     }
-    let i = at - text.start
+    if c < 0x80 {
+      let class = ascii_bidi_classes.unsafe_get(c)
+      original_classes.push(class)
+      if class is L {
+        match isolate_stack {
+          Some(stack) =>
+            if stack.last() is Some(start) && original_classes[start] == FSI {
+              for j in 0..<utf8_char_len(char_fsi) {
+                original_classes[start + j] = LRI
+              }
+            }
+          None =>
+            if para_level is None {
+              para_level = Some(ltr_level)
+            }
+        }
+      } else if class is B {
+        if split_paragraphs is Some((paragraphs, flags)) {
+          let para_end = at - start_at + 1
+          paragraphs.push({
+            range: { start: para_start, end: para_end, },
+            level: para_level.unwrap_or(ltr_level),
+          })
+          flags.push({ is_pure_ltr, has_isolate_controls, })
+          para_start = para_end
+          para_level = default_para_level
+          is_pure_ltr = true
+          has_isolate_controls = false
+          if isolate_stack is Some(stack) {
+            stack.clear()
+          }
+        }
+      }
+      at += 1
+      continue
+    }
+    let i = at - start_at
     let class = bidi_class_of(c)
     let len = utf8_char_len(c)
     for _ in 0..<len {
@@ -163,14 +205,16 @@ fn compute_initial_info(
           para_level = default_para_level
           is_pure_ltr = true
           has_isolate_controls = false
-          isolate_stack.clear()
+          if isolate_stack is Some(stack) {
+            stack.clear()
+          }
         }
       L | R | AL => {
         if class != L {
           is_pure_ltr = false
         }
-        match isolate_stack.last() {
-          Some(start) =>
+        match isolate_stack {
+          Some(stack) if stack.last() is Some(start) =>
             if original_classes[start] == FSI {
               // X5c. If the first strong character between FSI and its matching
               // PDI is R or AL, treat it as RLI. Otherwise, treat it as LRI.
@@ -178,7 +222,7 @@ fn compute_initial_info(
                 original_classes[start + j] = if class == L { LRI } else { RLI }
               }
             }
-          None =>
+          _ =>
             if para_level is None {
               // P2. Find the first character of type L, AL, or R, while skipping
               // any characters between an isolate initiator and its matching
@@ -191,16 +235,23 @@ fn compute_initial_info(
       RLI | LRI | FSI => {
         is_pure_ltr = false
         has_isolate_controls = true
-        isolate_stack.push(i)
+        match isolate_stack {
+          Some(stack) => stack.push(i)
+          None => isolate_stack = Some([i])
+        }
       }
-      PDI => ignore(isolate_stack.pop())
+      PDI =>
+        if isolate_stack is Some(stack) {
+          ignore(stack.pop())
+        }
       _ => ()
     }
+    at += len
   }
   if split_paragraphs is Some((paragraphs, flags)) {
-    if para_start < text.len() {
+    if para_start < text_len {
       paragraphs.push({
-        range: { start: para_start, end: text.len(), },
+        range: { start: para_start, end: text_len, },
         level: para_level.unwrap_or(ltr_level),
       })
       flags.push({ is_pure_ltr, has_isolate_controls, })
@@ -236,6 +287,41 @@ pub struct BidiInfo {
 ///|
 /// Split the text into paragraphs and determine the bidi embedding levels for each paragraph.
 pub fn BidiInfo::new(text : String, default_para_level : Level?) -> BidiInfo {
+  let n = text.length()
+  if n == 0 {
+    return {
+      text,
+      utf8: { text, cps: [], },
+      original_classes: [],
+      paragraphs: [],
+      levels: [],
+    }
+  }
+  if default_para_level is None || default_para_level == Some(ltr_level) {
+    let mut ascii_single = true
+    for i in 0..<n {
+      let cu = text.code_unit_at(i).to_int()
+      if cu >= 0x80 || ascii_bidi_classes.unsafe_get(cu) is B {
+        ascii_single = false
+        break
+      }
+    }
+    if ascii_single {
+      let cps = FixedArray::make(n, 0)
+      let original_classes = Array::make(n, L)
+      for i in 0..<n {
+        let cu = text.code_unit_at(i).to_int()
+        cps.unsafe_set(i, cu)
+        let cls = ascii_bidi_classes.unsafe_get(cu)
+        if !(cls is L) {
+          original_classes.unsafe_set(i, cls)
+        }
+      }
+      let paragraphs = [{ range: { start: 0, end: n, }, level: ltr_level, }]
+      let levels = Array::make(n, ltr_level)
+      return { text, utf8: { text, cps, }, original_classes, paragraphs, levels, }
+    }
+  }
   let utf8 = Utf8Text::new(text)
   let paragraphs = []
   let flags = []
@@ -244,10 +330,21 @@ pub fn BidiInfo::new(text : String, default_para_level : Level?) -> BidiInfo {
     default_para_level,
     Some((paragraphs, flags)),
   )
+  let mut needs_processing = false
+  for k, para in paragraphs {
+    if !(para.level == ltr_level && flags.unsafe_get(k).is_pure_ltr) {
+      needs_processing = true
+      break
+    }
+  }
+  if !needs_processing {
+    let levels = Array::make(utf8.len(), ltr_level)
+    return { text, utf8, original_classes, paragraphs, levels, }
+  }
   let levels : Array[Level] = Array(capacity=utf8.len())
   let processing_classes = original_classes.copy()
   for k, para in paragraphs {
-    let flags : ParagraphInfoFlags = flags[k]
+    let flags : ParagraphInfoFlags = flags.unsafe_get(k)
     let text = utf8.view().subrange(para.range.start, para.range.end)
     let original_classes = original_classes[para.range.start:para.range.end]
     compute_bidi_info_for_para(

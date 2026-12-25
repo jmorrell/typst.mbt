@@ -97,6 +97,42 @@ pub fn layout_inline(
 }
 
 ///|
+/// Build a `Utf8Str` in a single pass using the already-known UTF-8 byte
+/// length from `collect_inline`, with an ASCII fast path.
+fn fast_utf8_str(s : String, byte_len : Int32) -> Utf8Str {
+  let n = s.length()
+  let u16 = FixedArray::make(byte_len + 1, -1)
+  let cps = FixedArray::make(byte_len, -1)
+  if byte_len == n {
+    for i in 0..<n {
+      u16.unsafe_set(i, i)
+      cps.unsafe_set(i, s.code_unit_at(i).to_int())
+    }
+    u16.unsafe_set(n, n)
+    return { s, u16, cps, }
+  }
+  let mut pos = 0
+  let mut i = 0
+  while i < n {
+    let cu = s.code_unit_at(i).to_int()
+    if cu < 0x80 {
+      u16.unsafe_set(pos, i)
+      cps.unsafe_set(pos, cu)
+      pos += 1
+      i += 1
+    } else {
+      let { cp: c, idx: next, } = @unicode.decode_at(s, i)
+      u16.unsafe_set(pos, i)
+      cps.unsafe_set(pos, c)
+      pos += utf8_char_len(c)
+      i = next
+    }
+  }
+  u16.unsafe_set(byte_len, n)
+  { s, u16, cps, }
+}
+
+///|
 /// The internal implementation of [`layout_inline`].
 fn layout_inline_impl(
   engine : @library.Engine,
@@ -112,10 +148,10 @@ fn layout_inline_impl(
   let config = inline_configuration(base, children, shared, par)
 
   // Collect all text into one string for BiDi analysis.
-  let (text, segments, spans) = collect_inline(
+  let (text, byte_len, segments, spans) = collect_inline(
     children, engine, locator, config, region,
   )
-  let text = Utf8Str::new(text).full()
+  let text = fast_utf8_str(text, byte_len).full()
 
   // Perform BiDi analysis and performs some preparation steps before we
   // proceed to line breaking.
@@ -139,6 +175,7 @@ fn inline_configuration(
   let justify = base.justify
   let font_size = @library.TextElem::size_in(shared).resolve(shared)
   let dir = @library.TextElem::dir_in(shared).resolve(shared)
+  let (hyphenate, lang) = shared_hyphenate_and_lang(children, shared)
   {
     justify,
     justification_limits: @library.ParElem::justification_limits_in(shared),
@@ -183,15 +220,13 @@ fn inline_configuration(
     align: @library.AlignElem::alignment_in(shared).fix(dir).x,
     font_size,
     dir,
-    hyphenate: shared_get(children, shared, s => {
-      @library.TextElem::hyphenate_in(s)
-    }).map(uniform => {
+    hyphenate: hyphenate.map(uniform => {
       match uniform {
         Custom(v) => v
         Auto => justify
       }
     }),
-    lang: shared_get(children, shared, s => @library.TextElem::lang_in(s)),
+    lang,
     fallback: @library.TextElem::fallback_in(shared),
     cjk_latin_spacing: @library.TextElem::cjk_latin_spacing_in(shared).is_auto(),
     costs: @library.TextElem::costs_in(shared),
@@ -261,27 +296,37 @@ priv struct InlineConfig {
 }
 
 ///|
-/// Get a style property, but only if it is the same for all of the
-/// children.
-fn[T : Eq] shared_get(
+/// Get `hyphenate` and `lang` in a single pass over `children`, returning
+/// `Some(v)` for each property only if uniform across all children.
+fn shared_hyphenate_and_lang(
   children : ArrayView[@library.Pair],
   styles : @library.StyleChain,
-  getter : (@library.StyleChain) -> T,
-) -> T? {
-  let value = getter(styles)
+) -> (@library.Smart[Bool]?, @library.Lang?) {
+  let hyph_val = @library.TextElem::hyphenate_in(styles)
+  let lang_val = @library.TextElem::lang_in(styles)
+  let mut same_hyph = true
+  let mut same_lang = true
   let mut prev : @library.StyleChain? = None
-  for pair in children {
-    let s = pair.1
-    // Consecutive children with the same styles form one group.
-    if prev is Some(p) && p == s {
+  for i in 0..<children.length() {
+    let s = children.unsafe_get(i).1
+    if prev is Some(p) && (physical_equal(p, s) || p == s) {
       continue
     }
     prev = Some(s)
-    if getter(s) != value {
-      return None
+    if same_hyph && @library.TextElem::hyphenate_in(s) != hyph_val {
+      same_hyph = false
+    }
+    if same_lang && @library.TextElem::lang_in(s) != lang_val {
+      same_lang = false
+    }
+    if !same_hyph && !same_lang {
+      return (None, None)
     }
   }
-  Some(value)
+  (
+    if same_hyph { Some(hyph_val) } else { None },
+    if same_lang { Some(lang_val) } else { None },
+  )
 }
 
 ///|

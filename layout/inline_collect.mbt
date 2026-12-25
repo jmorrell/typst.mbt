@@ -136,7 +136,7 @@ fn collect_inline(
   locator : @library.SplitLocator,
   config : InlineConfig,
   region : @library.Axes[@library.Abs],
-) -> (String, Array[Segment], SpanMapper) raise @library.SourceError {
+) -> (String, Int32, Array[Segment], SpanMapper) raise @library.SourceError {
   let collector = InlineCollector::new()
   let quoter = @library.SmartQuoter::new()
   if !config.first_line_indent.is_zero() {
@@ -147,31 +147,48 @@ fn collect_inline(
     collector.push_item(Absolute(-config.hanging_indent, false))
     collector.spans.push(1, @syntax.Span::detached())
   }
-  for pair in children {
-    let (child, styles) = pair
+  let mut last_text_styles : @library.StyleChain? = None
+  let mut last_text_dir = config.dir
+  let mut last_text_case : @library.Case? = None
+  for i in 0..<children.length() {
+    let (child, styles) = children.unsafe_get(i)
     let prev_len = collector.len
     if child.is_(@library.space_elem()) {
-      collector.push_text(" ", styles)
+      collector.push_space(styles)
     } else if @library.TextElem::of(child) is Some(elem) {
-      let dir = @library.TextElem::dir_in(styles).resolve(styles)
-      let buf = StringBuilder()
-      if dir != config.dir {
-        // Insert "Explicit Directional Embedding".
-        match dir {
-          LTR => buf.write_string(ltr_embedding)
-          RTL => buf.write_string(rtl_embedding)
-          _ => ()
+      let (dir, case) = if last_text_styles is Some(prev) &&
+        physical_equal(prev, styles) {
+        (last_text_dir, last_text_case)
+      } else {
+        let dir = @library.TextElem::dir_in(styles).resolve(styles)
+        let case = @library.TextElem::case_in(styles)
+        last_text_styles = Some(styles)
+        last_text_dir = dir
+        last_text_case = case
+        (dir, case)
+      }
+      if dir == config.dir && case is None {
+        collector.push_text(elem.text(), styles)
+      } else {
+        let buf = StringBuilder()
+        if dir != config.dir {
+          // Insert "Explicit Directional Embedding".
+          match dir {
+            LTR => buf.write_string(ltr_embedding)
+            RTL => buf.write_string(rtl_embedding)
+            _ => ()
+          }
         }
+        match case {
+          Some(case) => buf.write_string(case.apply(elem.text()))
+          None => buf.write_string(elem.text())
+        }
+        if dir != config.dir {
+          // Insert "Pop Directional Formatting".
+          buf.write_string(pop_embedding)
+        }
+        collector.push_text(buf.to_string(), styles)
       }
-      match @library.TextElem::case_in(styles) {
-        Some(case) => buf.write_string(case.apply(elem.text()))
-        None => buf.write_string(elem.text())
-      }
-      if dir != config.dir {
-        // Insert "Pop Directional Formatting".
-        buf.write_string(pop_embedding)
-      }
-      collector.push_text(buf.to_string(), styles)
     } else if @library.HElem::of(child) is Some(elem) {
       let amount = elem.amount()
       let is_zero = match amount {
@@ -255,7 +272,7 @@ fn collect_inline(
     let len = collector.len - prev_len
     collector.spans.push(len, child.span())
   }
-  (collector.full.to_string(), collector.segments, collector.spans)
+  (collector.full.to_string(), collector.len, collector.segments, collector.spans)
 }
 
 ///|
@@ -283,15 +300,46 @@ fn InlineCollector::new() -> InlineCollector {
 }
 
 ///|
-/// Append a string to the full text.
+/// Append a string to the full text (with fast ASCII path: no Unicode
+/// default-ignorable code point exists below `0xAD`).
 fn InlineCollector::push_str(self : InlineCollector, text : String) -> Unit {
   self.full.write_string(text)
-  for c in text {
-    self.len += utf8_char_len(c.to_int())
-    if !@unicode.is_default_ignorable(c) {
-      self.last_visible = Some(c)
+  let n = text.length()
+  let mut i = 0
+  while i < n {
+    let cu = text.code_unit_at(i).to_int()
+    if cu < 0x80 {
+      self.len += 1
+      self.last_visible = Some(cu.unsafe_to_char())
+      i += 1
+    } else {
+      let { cp, idx: next, } = @unicode.decode_at(text, i)
+      self.len += utf8_char_len(cp)
+      let c = cp.unsafe_to_char()
+      if !@unicode.is_default_ignorable(c) {
+        self.last_visible = Some(c)
+      }
+      i = next
     }
   }
+}
+
+///|
+fn InlineCollector::push_space(
+  self : InlineCollector,
+  styles : @library.StyleChain,
+) -> Unit {
+  self.full.write_char(' ')
+  self.len += 1
+  self.last_visible = Some(' ')
+  let last_idx = self.segments.length() - 1
+  if last_idx >= 0 &&
+    self.segments.unsafe_get(last_idx) is Text(last_len, last_styles) &&
+    (physical_equal(last_styles, styles) || last_styles == styles) {
+    self.segments[last_idx] = Text(last_len + 1, last_styles)
+    return
+  }
+  self.segments.push(Text(1, styles))
 }
 
 ///|
@@ -305,12 +353,11 @@ fn InlineCollector::push_text(
   let segment_len = self.len - prev
 
   // Merge adjacent text segments with the same styles.
-  if self.segments.last() is Some(Text(last_len, last_styles)) &&
-    last_styles == styles {
-    self.segments[self.segments.length() - 1] = Text(
-      last_len + segment_len,
-      last_styles,
-    )
+  let last_idx = self.segments.length() - 1
+  if last_idx >= 0 &&
+    self.segments.unsafe_get(last_idx) is Text(last_len, last_styles) &&
+    (physical_equal(last_styles, styles) || last_styles == styles) {
+    self.segments[last_idx] = Text(last_len + segment_len, last_styles)
     return
   }
   self.segments.push(Text(segment_len, styles))

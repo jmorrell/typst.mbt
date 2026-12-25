@@ -214,6 +214,157 @@ fn trim_from_end(
 }
 
 ///|
+/// Per-`linebreak` lazy cache of `width`, `stretchability`, `shrinkability`,
+/// and `justifiables` for unmodified items borrowed from `p.items`. Avoids
+/// re-scanning every glyph of unchanged `ShapedText` runs on every Knuth-Plass
+/// candidate line.
+priv struct ItemMetricsCache {
+  flags : FixedArray[Byte]
+  width : FixedArray[Double]
+  stretch : FixedArray[Double]
+  shrink : FixedArray[Double]
+  just : FixedArray[Int32]
+}
+
+///|
+fn ItemMetricsCache::new(n : Int32) -> ItemMetricsCache {
+  {
+    flags: FixedArray::make(n, b'\x00'),
+    width: FixedArray::make(n, 0.0),
+    stretch: FixedArray::make(n, 0.0),
+    shrink: FixedArray::make(n, 0.0),
+    just: FixedArray::make(n, 0),
+  }
+}
+
+///|
+fn line_natural_width(
+  items : Items,
+  cache : ItemMetricsCache?,
+) -> @library.Abs {
+  let mut width = abs_sum_start()
+  let arr = items.items
+  match cache {
+    None =>
+      for i in 0..<arr.length() {
+        width = width + arr.unsafe_get(i).natural_width()
+      }
+    Some(c) => {
+      let idxs = items.idxs
+      let owned = items.owned
+      for i in 0..<arr.length() {
+        let item = arr.unsafe_get(i)
+        if !owned.unsafe_get(i) && item is Text(shaped) {
+          let item_idx = (idxs.unsafe_get(i) - 1) >> 1
+          let f = c.flags.unsafe_get(item_idx)
+          if (f & b'\x01') != b'\x00' {
+            width = width + @library.Abs::raw(c.width.unsafe_get(item_idx))
+          } else {
+            let w = shaped.width()
+            c.width.unsafe_set(item_idx, w.to_raw())
+            c.flags.unsafe_set(item_idx, f | b'\x01')
+            width = width + w
+          }
+        } else {
+          width = width + item.natural_width()
+        }
+      }
+    }
+  }
+  width
+}
+
+///|
+fn Line::stretchability_cached(
+  self : Line,
+  cache : ItemMetricsCache,
+) -> @library.Abs {
+  let mut sum = abs_sum_start()
+  let arr = self.items.items
+  let idxs = self.items.idxs
+  let owned = self.items.owned
+  for i in 0..<arr.length() {
+    if arr.unsafe_get(i) is Text(s) {
+      if !owned.unsafe_get(i) {
+        let item_idx = (idxs.unsafe_get(i) - 1) >> 1
+        let f = cache.flags.unsafe_get(item_idx)
+        if (f & b'\x02') != b'\x00' {
+          sum = sum + @library.Abs::raw(cache.stretch.unsafe_get(item_idx))
+        } else {
+          let v = s.stretchability()
+          cache.stretch.unsafe_set(item_idx, v.to_raw())
+          cache.flags.unsafe_set(item_idx, f | b'\x02')
+          sum = sum + v
+        }
+      } else {
+        sum = sum + s.stretchability()
+      }
+    }
+  }
+  sum
+}
+
+///|
+fn Line::shrinkability_cached(
+  self : Line,
+  cache : ItemMetricsCache,
+) -> @library.Abs {
+  let mut sum = abs_sum_start()
+  let arr = self.items.items
+  let idxs = self.items.idxs
+  let owned = self.items.owned
+  for i in 0..<arr.length() {
+    if arr.unsafe_get(i) is Text(s) {
+      if !owned.unsafe_get(i) {
+        let item_idx = (idxs.unsafe_get(i) - 1) >> 1
+        let f = cache.flags.unsafe_get(item_idx)
+        if (f & b'\x04') != b'\x00' {
+          sum = sum + @library.Abs::raw(cache.shrink.unsafe_get(item_idx))
+        } else {
+          let v = s.shrinkability()
+          cache.shrink.unsafe_set(item_idx, v.to_raw())
+          cache.flags.unsafe_set(item_idx, f | b'\x04')
+          sum = sum + v
+        }
+      } else {
+        sum = sum + s.shrinkability()
+      }
+    }
+  }
+  sum
+}
+
+///|
+fn Line::justifiables_cached(self : Line, cache : ItemMetricsCache) -> Int32 {
+  let mut count = 0
+  let arr = self.items.items
+  let idxs = self.items.idxs
+  let owned = self.items.owned
+  for i in 0..<arr.length() {
+    if arr.unsafe_get(i) is Text(s) {
+      if !owned.unsafe_get(i) {
+        let item_idx = (idxs.unsafe_get(i) - 1) >> 1
+        let f = cache.flags.unsafe_get(item_idx)
+        if (f & b'\x08') != b'\x00' {
+          count += cache.just.unsafe_get(item_idx)
+        } else {
+          let v = s.justifiables()
+          cache.just.unsafe_set(item_idx, v)
+          cache.flags.unsafe_set(item_idx, f | b'\x08')
+          count += v
+        }
+      } else {
+        count += s.justifiables()
+      }
+    }
+  }
+  if self.items.trailing_text() is Some(s) && s.cjk_justifiable_at_last() {
+    count -= 1
+  }
+  count
+}
+
+///|
 /// Create a line which spans the given range.
 fn line(
   engine : @library.Engine,
@@ -222,23 +373,9 @@ fn line(
   end : Int32,
   breakpoint : @linebreak.Breakpoint,
   pred : Line?,
+  cache? : ItemMetricsCache,
 ) -> Line {
   let trim_end = trim_end_for_breakpoint(p.text, end, breakpoint)
-  line_with_trim(engine, p, start, end, breakpoint, trim_end, pred)
-}
-
-///|
-/// Create a line which spans the given range using a precomputed `trim_end`
-/// from [trim_end_for_breakpoint].
-fn line_with_trim(
-  engine : @library.Engine,
-  p : Preparation,
-  start : Int32,
-  end : Int32,
-  breakpoint : @linebreak.Breakpoint,
-  trim_end : Int32,
-  pred : Line?,
-) -> Line {
   line_with_trim_into(
     engine,
     p,
@@ -248,12 +385,47 @@ fn line_with_trim(
     trim_end,
     pred,
     Items::new(),
+    cache?,
   )
 }
 
 ///|
-/// Like [line_with_trim], reusing `items` (which must be cleared by the caller
-/// or will be cleared here) to avoid per-candidate array allocations.
+fn first_char_in_range(
+  text : Utf8Slice,
+  start : Int32,
+  end : Int32,
+) -> Int32? {
+  let base = text.start
+  let cps = text.src.cps
+  for i = start; i < end; i = i + 1 {
+    let cp = cps.unsafe_get(base + i)
+    if cp >= 0 {
+      return Some(cp)
+    }
+  }
+  None
+}
+
+///|
+fn last_char_in_range(
+  text : Utf8Slice,
+  start : Int32,
+  end : Int32,
+) -> Int32? {
+  let base = text.start
+  let cps = text.src.cps
+  for i = end - 1; i >= start; i = i - 1 {
+    let cp = cps.unsafe_get(base + i)
+    if cp >= 0 {
+      return Some(cp)
+    }
+  }
+  None
+}
+
+///|
+/// Like [line], reusing `items` (which must be cleared by the caller or will
+/// be cleared here) to avoid per-candidate array allocations.
 fn line_with_trim_into(
   engine : @library.Engine,
   p : Preparation,
@@ -263,10 +435,10 @@ fn line_with_trim_into(
   trim_end : Int32,
   pred : Line?,
   items : Items,
+  cache? : ItemMetricsCache,
 ) -> Line {
-  // The line's full text.
-  let full = p.text.slice(start, end)
-  let last = full.last_char()
+  // The last char in the line's full text (without building a slice).
+  let last = last_char_in_range(p.text, start, end)
 
   // Whether the line is justified.
   let justify = last == Some(line_separator.to_int()) ||
@@ -296,7 +468,7 @@ fn line_with_trim_into(
   if pred is Some(pred) &&
     pred.dash == Some(Hard) &&
     pred.items.trailing_text() is Some(pred_text) &&
-    should_repeat_hyphen(pred_text.lang, full) &&
+    should_repeat_hyphen(pred_text.lang, p.text.slice(start, end)) &&
     items.leading_text_indexed() is Some((base_idx, base)) &&
     ShapedText::hyphen(engine, p.config.fallback, base, trim.shaping, false)
     is Some(hyphen) {
@@ -321,12 +493,8 @@ fn line_with_trim_into(
   // Deal with stretchability of glyphs at the end of the line.
   adjust_glyph_stretch_at_line_end(p, items)
 
-  // Compute the line's width.
-  let mut width = abs_sum_start()
-  let arr = items.items
-  for i in 0..<arr.length() {
-    width = width + arr.unsafe_get(i).natural_width()
-  }
+  // Compute the line's width (reusing cached widths for unmodified items).
+  let width = line_natural_width(items, cache)
   {
     items,
     width,
@@ -471,8 +639,14 @@ fn collect_range(
   level : Int32?,
 ) -> (Int32, InlineItem)? {
   let mut fallback = prev_fallback
-  // `p.slice(start, end)` without collecting the indices (performance).
-  let first = p.slice_start(start)
+  // `p.slice(start, end)` without collecting the indices or boxing `Option`.
+  let first = if start == 0 {
+    0
+  } else if start >= 0 && start < p.indices.length() {
+    p.indices.unsafe_get(start)
+  } else {
+    0
+  }
   let p_items = p.items
   let p_len = p_items.length()
   for i in first..<p_len {
@@ -511,16 +685,29 @@ fn collect_range(
     }
     let mut is_owned = split
 
-    // Trim end-of-line whitespace glyphs.
+    // Trim end-of-line whitespace glyphs (only when any edge glyph is
+    // trimmed or the item was already trimmed, avoiding a clone on interior
+    // words).
     if trim.layout < end {
-      if !is_owned {
-        shaped = shaped.clone()
-        is_owned = true
+      let glyphs = shaped.glyphs
+      let inner = glyphs.inner
+      let n = inner.length()
+      if n > 0 &&
+        (
+          inner.unsafe_get(0).range_start >= trim.layout ||
+          inner.unsafe_get(n - 1).range_start >= trim.layout ||
+          glyphs.kept_start != 0 ||
+          glyphs.kept_end != n
+        ) {
+        if !is_owned {
+          shaped = shaped.clone()
+          is_owned = true
+        }
+        // Make sure not to trim glyphs that have overlapping ranges, for
+        // example due to zero width spaces included in the cluster.
+        // Otherwise these glyphs would protrude into the margin.
+        shaped.glyphs.trim_from(trim.layout)
       }
-      // Make sure not to trim glyphs that have overlapping ranges, for
-      // example due to zero width spaces included in the cluster.
-      // Otherwise these glyphs would protrude into the margin.
-      shaped.glyphs.trim_from(trim.layout)
     }
     // The level it is reordered at: whitespace that ends the line is at the
     // paragraph's.
@@ -549,8 +736,7 @@ fn adjust_cj_at_line_boundaries(
   end : Int32,
   items : Items,
 ) -> Unit {
-  let text = p.text.slice(start, end)
-  let first = text.first_char()
+  let first = first_char_in_range(p.text, start, end)
   if first is Some(c) &&
     (
       (c >= 0x2018 && begin_punct_pat.contains(char_of(c))) ||
@@ -558,7 +744,7 @@ fn adjust_cj_at_line_boundaries(
     ) {
     adjust_cj_at_line_start(p, items)
   }
-  let last = text.last_char()
+  let last = last_char_in_range(p.text, start, end)
   if last is Some(c) &&
     (
       (c >= 0x2019 && end_punct_pat.contains(char_of(c))) ||

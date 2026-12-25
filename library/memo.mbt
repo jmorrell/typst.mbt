@@ -111,6 +111,15 @@ priv struct MemoEntry[T, I] {
 }
 
 ///|
+/// A bucket of cached results under one key. Most keys hold a single entry
+/// (98%+ in layout), so storing it inline avoids allocating an `Array` wrapper
+/// and backing buffer per key.
+priv enum MemoBucket[E] {
+  One(E)
+  Many(Array[E])
+}
+
+///|
 /// The cached results of one memoized function.
 ///
 /// An entry outlives its compilation: a later one finds it if its
@@ -122,7 +131,7 @@ priv struct MemoEntry[T, I] {
 /// whose key holds a host closure ends with its compilation
 /// ([MemoKey::compilation]).
 priv struct MemoStore[T, I] {
-  mut entries : Map[U128, Array[MemoEntry[T, I]]]
+  mut entries : Map[U128, MemoBucket[MemoEntry[T, I]]]
   /// The keys of the entries that end with their compilation.
   bound : Array[U128]
   /// Whether [evict] and the end of a compilation know the store.
@@ -144,17 +153,33 @@ fn[T, I] MemoStore::new() -> MemoStore[T, I] {
 /// (all of them for zero).
 fn[T, I] MemoStore::evict(self : MemoStore[T, I], max_age : Int32) -> Unit {
   let empty = []
-  for key, entries in self.entries {
-    entries.retain(entry => {
-      entry.age += 1
-      entry.age <= max_age
-    })
-    if entries.is_empty() {
-      empty.push(key)
+  let shrunk = []
+  for key, bucket in self.entries {
+    match bucket {
+      One(entry) => {
+        entry.age += 1
+        if entry.age > max_age {
+          empty.push(key)
+        }
+      }
+      Many(entries) => {
+        entries.retain(entry => {
+          entry.age += 1
+          entry.age <= max_age
+        })
+        if entries.is_empty() {
+          empty.push(key)
+        } else if entries.length() == 1 {
+          shrunk.push((key, entries.unsafe_get(0)))
+        }
+      }
     }
   }
   for key in empty {
     self.entries.remove(key)
+  }
+  for pair in shrunk {
+    self.entries[pair.0] = One(pair.1)
   }
 }
 
@@ -163,10 +188,20 @@ fn[T, I] MemoStore::evict(self : MemoStore[T, I], max_age : Int32) -> Unit {
 /// ([end_compilation_entries]).
 fn[T, I] MemoStore::end_compilation(self : MemoStore[T, I]) -> Unit {
   for key in self.bound {
-    guard self.entries.get(key) is Some(entries) else { continue }
-    entries.retain(entry => entry.compilation == 0)
-    if entries.is_empty() {
-      self.entries.remove(key)
+    guard self.entries.get(key) is Some(bucket) else { continue }
+    match bucket {
+      One(entry) =>
+        if entry.compilation != 0 {
+          self.entries.remove(key)
+        }
+      Many(entries) => {
+        entries.retain(entry => entry.compilation == 0)
+        if entries.is_empty() {
+          self.entries.remove(key)
+        } else if entries.length() == 1 {
+          self.entries[key] = One(entries.unsafe_get(0))
+        }
+      }
     }
   }
   self.bound.clear()
@@ -176,8 +211,11 @@ fn[T, I] MemoStore::end_compilation(self : MemoStore[T, I]) -> Unit {
 /// The number of results that the store keeps.
 fn[T, I] MemoStore::length(self : MemoStore[T, I]) -> Int32 {
   let mut count = 0
-  for _, entries in self.entries {
-    count += entries.length()
+  for _, bucket in self.entries {
+    match bucket {
+      One(_) => count += 1
+      Many(entries) => count += entries.length()
+    }
   }
   count
 }
@@ -491,37 +529,73 @@ fn[T, I : Eq] memoize(
   }
   let parent = engine.introspector.recorder
   let introspector = engine.introspector.serial
-  if store.entries.get(key) is Some(entries) {
-    for entry in entries {
-      if compilation_finds(entry.compilation) &&
-        entry.input == input &&
-        physical_equal(entry.library, engine.library) &&
-        (
-          entry.introspector == introspector ||
-          (match entry.reads {
-            None => true
-            Some(reads) => !reads.lossy && reads.validate(engine.introspector)
-          })
-        ) &&
-        // Last: this makes the world reads that the scope has no answer
-        // for and notes them for the calls around this one.
-        world.validate(entry.world) {
-        // A hit makes the entry young (comemo: `lookup` stores age 0).
-        entry.age = 0
-        if parent is Some(parent) && entry.reads is Some(reads) {
-          reads.merge_into(parent)
+  if store.entries.get(key) is Some(bucket) {
+    match bucket {
+      One(entry) =>
+        if compilation_finds(entry.compilation) &&
+          entry.input == input &&
+          physical_equal(entry.library, engine.library) &&
+          (
+            entry.introspector == introspector ||
+            (match entry.reads {
+              None => true
+              Some(reads) =>
+                !reads.lossy && reads.validate(engine.introspector)
+            })
+          ) &&
+          // Last: this makes the world reads that the scope has no answer
+          // for and notes them for the calls around this one.
+          world.validate(entry.world) {
+          // A hit makes the entry young (comemo: `lookup` stores age 0).
+          entry.age = 0
+          if parent is Some(parent) && entry.reads is Some(reads) {
+            reads.merge_into(parent)
+          }
+          if entry.sink is Some(kept) {
+            engine.sink.extend_from_kept(kept)
+          }
+          // The key holds the whole route: for a closure call around this
+          // one, the result is that of this depth only. (An entry that
+          // tracks its route asked nothing of it.)
+          if !tracks_route {
+            note_route_shift(0, 0)
+          }
+          return copy(entry.output)
         }
-        if entry.sink is Some(kept) {
-          engine.sink.extend_from_kept(kept)
+      Many(entries) =>
+        for i in 0..<entries.length() {
+          let entry = entries.unsafe_get(i)
+          if compilation_finds(entry.compilation) &&
+            entry.input == input &&
+            physical_equal(entry.library, engine.library) &&
+            (
+              entry.introspector == introspector ||
+              (match entry.reads {
+                None => true
+                Some(reads) =>
+                  !reads.lossy && reads.validate(engine.introspector)
+              })
+            ) &&
+            // Last: this makes the world reads that the scope has no answer
+            // for and notes them for the calls around this one.
+            world.validate(entry.world) {
+            // A hit makes the entry young (comemo: `lookup` stores age 0).
+            entry.age = 0
+            if parent is Some(parent) && entry.reads is Some(reads) {
+              reads.merge_into(parent)
+            }
+            if entry.sink is Some(kept) {
+              engine.sink.extend_from_kept(kept)
+            }
+            // The key holds the whole route: for a closure call around this
+            // one, the result is that of this depth only. (An entry that
+            // tracks its route asked nothing of it.)
+            if !tracks_route {
+              note_route_shift(0, 0)
+            }
+            return copy(entry.output)
+          }
         }
-        // The key holds the whole route: for a closure call around this
-        // one, the result is that of this depth only. (An entry that
-        // tracks its route asked nothing of it.)
-        if !tracks_route {
-          note_route_shift(0, 0)
-        }
-        return copy(entry.output)
-      }
     }
   }
   let reads = IntrospectionRecorder::new()
@@ -602,7 +676,8 @@ fn[T, I : Eq] memoize(
     store.bound.push(key)
   }
   match store.entries.get(key) {
-    Some(entries) => {
+    Some(One(other)) => store.entries[key] = Many([other, entry])
+    Some(Many(entries)) => {
       // The oldest of the young ones makes room ([memo_max_entries]).
       let mut young = 0
       let mut oldest = -1
@@ -633,7 +708,7 @@ fn[T, I : Eq] memoize(
           store.entries.remove(k)
         }
       }
-      store.entries[key] = [entry]
+      store.entries[key] = One(entry)
     }
   }
   output
@@ -904,11 +979,12 @@ fn value_arrays_memo_equal(a : Array[Value], b : Array[Value]) -> Bool {
   if physical_equal(a, b) {
     return true
   }
-  if a.length() != b.length() {
+  let len = a.length()
+  if len != b.length() {
     return false
   }
-  for i in 0..<a.length() {
-    if !values_memo_equal(a[i], b[i]) {
+  for i in 0..<len {
+    if !values_memo_equal(a.unsafe_get(i), b.unsafe_get(i)) {
       return false
     }
   }
@@ -917,12 +993,13 @@ fn value_arrays_memo_equal(a : Array[Value], b : Array[Value]) -> Bool {
 
 ///|
 fn args_memo_equal(a : Args, b : Args) -> Bool {
-  if a.items.length() != b.items.length() {
+  let len = a.items.length()
+  if len != b.items.length() {
     return false
   }
-  for i in 0..<a.items.length() {
-    let x = a.items[i]
-    let y = b.items[i]
+  for i in 0..<len {
+    let x = a.items.unsafe_get(i)
+    let y = b.items.unsafe_get(i)
     if x.name != y.name || !values_memo_equal(x.value.v, y.value.v) {
       return false
     }
@@ -1035,14 +1112,21 @@ fn same_hosts(a : () -> Unit, b : () -> Unit) -> Bool {
 /// Content equality over all stored fields (also internal and synthesized
 /// ones), recursively with [values_memo_equal].
 fn content_memo_equal(a : Content, b : Content) -> Bool {
-  if physical_equal(a, b) || physical_equal(a.fields, b.fields) {
-    return a.elem == b.elem
+  if physical_equal(a, b) {
+    return true
   }
-  if a.elem != b.elem || a.fields.length() != b.fields.length() {
+  if !physical_equal(a.elem.0, b.elem.0) {
     return false
   }
-  for i in 0..<a.fields.length() {
-    match (a.fields[i], b.fields[i]) {
+  if physical_equal(a.fields, b.fields) {
+    return true
+  }
+  let len = a.fields.length()
+  if len != b.fields.length() {
+    return false
+  }
+  for i in 0..<len {
+    match (a.fields.unsafe_get(i), b.fields.unsafe_get(i)) {
       (None, None) => ()
       (Some(x), Some(y)) => if !values_memo_equal(x, y) { return false }
       _ => return false
@@ -1053,27 +1137,30 @@ fn content_memo_equal(a : Content, b : Content) -> Bool {
 
 ///|
 fn style_memo_equal(a : Style, b : Style) -> Bool {
+  if physical_equal(a, b) {
+    return true
+  }
   match (a, b) {
     (Property(x), Property(y)) =>
       physical_equal(x, y) ||
       (
-        x.elem == y.elem &&
         x.id == y.id &&
-        x.span == y.span &&
+        physical_equal(x.elem.0, y.elem.0) &&
         x.liftable == y.liftable &&
         x.outside == y.outside &&
+        x.span == y.span &&
         values_memo_equal(x.value, y.value)
       )
     (Recipe(x), Recipe(y)) =>
       physical_equal(x, y) ||
       (
+        x.outside == y.outside &&
+        x.span == y.span &&
         (match (x.selector, y.selector) {
           (None, None) => true
           (Some(s1), Some(s2)) => selectors_memo_equal(s1, s2)
           _ => false
         }) &&
-        x.span == y.span &&
-        x.outside == y.outside &&
         (match (x.transform, y.transform) {
           (Content(c1), Content(c2)) => content_memo_equal(c1, c2)
           (Func(f1), Func(f2)) => funcs_memo_equal(f1, f2)
@@ -1091,11 +1178,12 @@ fn styles_memo_equal(a : Array[Style], b : Array[Style]) -> Bool {
   if physical_equal(a, b) {
     return true
   }
-  if a.length() != b.length() {
+  let len = a.length()
+  if len != b.length() {
     return false
   }
-  for i in 0..<a.length() {
-    if !style_memo_equal(a[i], b[i]) {
+  for i in 0..<len {
+    if !style_memo_equal(a.unsafe_get(i), b.unsafe_get(i)) {
       return false
     }
   }
@@ -1110,6 +1198,18 @@ fn chain_memo_equal(a : StyleChain, b : StyleChain) -> Bool {
   while true {
     if physical_equal(a, b) {
       return true
+    }
+    if a.head_lo != b.head_lo ||
+      a.head_hi != b.head_hi ||
+      a.mask_lo != b.mask_lo ||
+      a.mask_hi != b.mask_hi ||
+      a.recipe_cnt != b.recipe_cnt {
+      return false
+    }
+    if a.memo_hash is Some((ha, _)) &&
+      b.memo_hash is Some((hb, _)) &&
+      ha != hb {
+      return false
     }
     if !styles_memo_equal(a.head, b.head) {
       return false
@@ -1370,7 +1470,7 @@ priv struct ClosureStore {
   /// than the age of an entry under it.
   mut asked : Map[U128, Int32]
   /// By that fingerprint and the parts of the context in `asked`.
-  mut entries : Map[U128, Array[ClosureEntry]]
+  mut entries : Map[U128, MemoBucket[ClosureEntry]]
   /// The keys of the entries that end with their compilation, and the
   /// fingerprints of function and arguments in `asked` that hold a host
   /// closure themselves: no later compilation asks for those either.
@@ -1380,7 +1480,7 @@ priv struct ClosureStore {
   mut registered : Bool
   /// In a second run of the recording check (`memo_check.mbt`): what was
   /// set aside, for [ClosureStore::original].
-  mut aside : (Map[U128, Int32], Map[U128, Array[ClosureEntry]])?
+  mut aside : (Map[U128, Int32], Map[U128, MemoBucket[ClosureEntry]])?
 }
 
 ///|
@@ -1404,17 +1504,33 @@ let closure_asked_bits : Int32 = 3
 /// more than `max_age` calls.
 fn ClosureStore::evict(self : ClosureStore, max_age : Int32) -> Unit {
   let empty = []
-  for key, entries in self.entries {
-    entries.retain(entry => {
-      entry.age += 1
-      entry.age <= max_age
-    })
-    if entries.is_empty() {
-      empty.push(key)
+  let shrunk = []
+  for key, bucket in self.entries {
+    match bucket {
+      One(entry) => {
+        entry.age += 1
+        if entry.age > max_age {
+          empty.push(key)
+        }
+      }
+      Many(entries) => {
+        entries.retain(entry => {
+          entry.age += 1
+          entry.age <= max_age
+        })
+        if entries.is_empty() {
+          empty.push(key)
+        } else if entries.length() == 1 {
+          shrunk.push((key, entries.unsafe_get(0)))
+        }
+      }
     }
   }
   for key in empty {
     self.entries.remove(key)
+  }
+  for pair in shrunk {
+    self.entries[pair.0] = One(pair.1)
   }
   let now = evictions.val
   empty.clear()
@@ -1433,10 +1549,20 @@ fn ClosureStore::evict(self : ClosureStore, max_age : Int32) -> Unit {
 /// ([end_compilation_entries]).
 fn ClosureStore::end_compilation(self : ClosureStore) -> Unit {
   for key in self.bound {
-    guard self.entries.get(key) is Some(entries) else { continue }
-    entries.retain(entry => entry.compilation == 0)
-    if entries.is_empty() {
-      self.entries.remove(key)
+    guard self.entries.get(key) is Some(bucket) else { continue }
+    match bucket {
+      One(entry) =>
+        if entry.compilation != 0 {
+          self.entries.remove(key)
+        }
+      Many(entries) => {
+        entries.retain(entry => entry.compilation == 0)
+        if entries.is_empty() {
+          self.entries.remove(key)
+        } else if entries.length() == 1 {
+          self.entries[key] = One(entries.unsafe_get(0))
+        }
+      }
     }
   }
   self.bound.clear()
@@ -1480,13 +1606,22 @@ fn ClosureStore::original(
   fingerprint_flags.val = flags
   let key = state.finish128()
   return_hasher(state)
-  guard entries.get(key) is Some(entries) else { return None }
-  for entry in entries {
-    if compilation_finds(entry.compilation) &&
-      (!collecting || entry.traced_files is Some(_)) &&
-      entry.matches(func, engine, context, args, depth - entry.depth) {
-      return Some(kept_value(entry.output))
-    }
+  guard entries.get(key) is Some(bucket) else { return None }
+  match bucket {
+    One(entry) =>
+      if compilation_finds(entry.compilation) &&
+        (!collecting || entry.traced_files is Some(_)) &&
+        entry.matches(func, engine, context, args, depth - entry.depth) {
+        return Some(kept_value(entry.output))
+      }
+    Many(entries) =>
+      for entry in entries {
+        if compilation_finds(entry.compilation) &&
+          (!collecting || entry.traced_files is Some(_)) &&
+          entry.matches(func, engine, context, args, depth - entry.depth) {
+          return Some(kept_value(entry.output))
+        }
+      }
   }
   None
 }
@@ -1496,8 +1631,11 @@ fn ClosureStore::original(
 /// measurements).
 pub fn closure_memo_entries() -> Int32 {
   let mut count = 0
-  for _, entries in closure_store.entries {
-    count += entries.length()
+  for _, bucket in closure_store.entries {
+    match bucket {
+      One(_) => count += 1
+      Many(entries) => count += entries.length()
+    }
   }
   count
 }
@@ -1896,34 +2034,66 @@ pub fn memoized_closure(
       flags: fingerprint_flags.val,
     }
     return_hasher(state)
-    if key.memoizable() && store.entries.get(key.hash) is Some(entries) {
-      for entry in entries {
-        let shift = depth - entry.depth
-        if compilation_finds(entry.compilation) &&
-          (!collecting || entry.traced_files is Some(_)) &&
-          entry.matches(func, engine, context, args, shift) {
-          fingerprint_flags.val = outer_flags
-          closure_memo_counts[0] += 1
-          // A hit makes the entry young (comemo: `lookup` stores age 0).
-          entry.age = 0
-          // What the call did to its tracked arguments.
-          context.reads = context.reads | entry.asked
-          note_route_shift(entry.shift_lo - shift, entry.shift_hi - shift)
-          note_route_queries(entry.queried)
-          if entry.traced_files is Some(files) {
-            note_traced_files(files)
+    if key.memoizable() && store.entries.get(key.hash) is Some(bucket) {
+      match bucket {
+        One(entry) => {
+          let shift = depth - entry.depth
+          if compilation_finds(entry.compilation) &&
+            (!collecting || entry.traced_files is Some(_)) &&
+            entry.matches(func, engine, context, args, shift) {
+            fingerprint_flags.val = outer_flags
+            closure_memo_counts[0] += 1
+            // A hit makes the entry young (comemo: `lookup` stores age 0).
+            entry.age = 0
+            // What the call did to its tracked arguments.
+            context.reads = context.reads | entry.asked
+            note_route_shift(entry.shift_lo - shift, entry.shift_hi - shift)
+            note_route_queries(entry.queried)
+            if entry.traced_files is Some(files) {
+              note_traced_files(files)
+            }
+            if entry.reads is Some(reads) && parent is Some(parent) {
+              reads.merge_into(parent)
+            }
+            if entry.sink is Some(kept) {
+              engine.sink.extend_from_kept(kept)
+            }
+            // The call consumed all of its arguments (`args.finish()`), which
+            // a caller that passed its own arguments on goes on to check.
+            args.items.clear()
+            return kept_value(entry.output)
           }
-          if entry.reads is Some(reads) && parent is Some(parent) {
-            reads.merge_into(parent)
-          }
-          if entry.sink is Some(kept) {
-            engine.sink.extend_from_kept(kept)
-          }
-          // The call consumed all of its arguments (`args.finish()`), which
-          // a caller that passed its own arguments on goes on to check.
-          args.items.clear()
-          return kept_value(entry.output)
         }
+        Many(entries) =>
+          for i in 0..<entries.length() {
+            let entry = entries.unsafe_get(i)
+            let shift = depth - entry.depth
+            if compilation_finds(entry.compilation) &&
+              (!collecting || entry.traced_files is Some(_)) &&
+              entry.matches(func, engine, context, args, shift) {
+              fingerprint_flags.val = outer_flags
+              closure_memo_counts[0] += 1
+              // A hit makes the entry young (comemo: `lookup` stores age 0).
+              entry.age = 0
+              // What the call did to its tracked arguments.
+              context.reads = context.reads | entry.asked
+              note_route_shift(entry.shift_lo - shift, entry.shift_hi - shift)
+              note_route_queries(entry.queried)
+              if entry.traced_files is Some(files) {
+                note_traced_files(files)
+              }
+              if entry.reads is Some(reads) && parent is Some(parent) {
+                reads.merge_into(parent)
+              }
+              if entry.sink is Some(kept) {
+                engine.sink.extend_from_kept(kept)
+              }
+              // The call consumed all of its arguments (`args.finish()`), which
+              // a caller that passed its own arguments on goes on to check.
+              args.items.clear()
+              return kept_value(entry.output)
+            }
+          }
       }
     }
   }
@@ -2092,7 +2262,8 @@ pub fn memoized_closure(
     }
   }
   match store.entries.get(key) {
-    Some(entries) => {
+    Some(One(other)) => store.entries[key] = Many([other, entry])
+    Some(Many(entries)) => {
       // The oldest of the young ones makes room ([memo_max_entries]).
       let mut young = 0
       let mut oldest = -1
@@ -2109,7 +2280,7 @@ pub fn memoized_closure(
       }
       entries.push(entry)
     }
-    None => store.entries[key] = [entry]
+    None => store.entries[key] = One(entry)
   }
   output
 }

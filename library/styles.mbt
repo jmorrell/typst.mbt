@@ -619,8 +619,8 @@ fn StyleChain::first_property(
       let head = link.head
       for i = head.length() - 1; i >= 0; i = i - 1 {
         if head.unsafe_get(i) is Property(p) &&
-          physical_equal(p.elem.0, elem.0) &&
-          p.id == id {
+          p.id == id &&
+          physical_equal(p.elem.0, elem.0) {
           return Some(p.value)
         }
       }
@@ -649,35 +649,71 @@ pub fn StyleChain::get_value_with_local(
   info : FieldInfo,
   local_ : Value?,
 ) -> Value {
+  if info.fold is None {
+    if local_ is Some(value) {
+      return value
+    }
+    let id = info.id
+    let h = prop_bloom_hash(elem, id)
+    let b1 = 1UL << (h & 63U).reinterpret_as_int()
+    let b2 = 1UL << ((h >> 6) & 63U).reinterpret_as_int()
+    if (self.mask_lo & b1) == 0UL || (self.mask_hi & b2) == 0UL {
+      return info.default_value()
+    }
+    let mut link = self
+    while true {
+      if (link.head_lo & b1) != 0UL && (link.head_hi & b2) != 0UL {
+        let head = link.head
+        for i = head.length() - 1; i >= 0; i = i - 1 {
+          if head.unsafe_get(i) is Property(p) &&
+            p.id == id &&
+            physical_equal(p.elem.0, elem.0) {
+            return p.value
+          }
+        }
+      }
+      match link.tail {
+        Some(t) if (t.mask_lo & b1) != 0UL && (t.mask_hi & b2) != 0UL =>
+          link = t
+        _ => break
+      }
+    }
+    return info.default_value()
+  }
   match info.fold {
     Some(fold) => {
       // Fold all values in the chain, innermost first.
-      let mut folded : Value? = None
       let id = info.id
       let h = prop_bloom_hash(elem, id)
       let b1 = 1UL << (h & 63U).reinterpret_as_int()
       let b2 = 1UL << ((h >> 6) & 63U).reinterpret_as_int()
-      if (self.mask_lo & b1) != 0UL && (self.mask_hi & b2) != 0UL {
-        let mut link = self
-        while true {
-          if (link.head_lo & b1) != 0UL && (link.head_hi & b2) != 0UL {
-            let head = link.head
-            for i = head.length() - 1; i >= 0; i = i - 1 {
-              if head.unsafe_get(i) is Property(p) &&
-                physical_equal(p.elem.0, elem.0) &&
-                p.id == id {
-                folded = match folded {
-                  None => Some(p.value)
-                  Some(inner) => Some(fold(inner, p.value))
-                }
+      if (self.mask_lo & b1) == 0UL || (self.mask_hi & b2) == 0UL {
+        let default = info.default_value()
+        return match local_ {
+          Some(value) => fold(value, default)
+          None => default
+        }
+      }
+      let mut folded : Value? = None
+      let mut link = self
+      while true {
+        if (link.head_lo & b1) != 0UL && (link.head_hi & b2) != 0UL {
+          let head = link.head
+          for i = head.length() - 1; i >= 0; i = i - 1 {
+            if head.unsafe_get(i) is Property(p) &&
+              p.id == id &&
+              physical_equal(p.elem.0, elem.0) {
+              folded = match folded {
+                None => Some(p.value)
+                Some(inner) => Some(fold(inner, p.value))
               }
             }
           }
-          match link.tail {
-            Some(t) if (t.mask_lo & b1) != 0UL && (t.mask_hi & b2) != 0UL =>
-              link = t
-            _ => break
-          }
+        }
+        match link.tail {
+          Some(t) if (t.mask_lo & b1) != 0UL && (t.mask_hi & b2) != 0UL =>
+            link = t
+          _ => break
         }
       }
       let default = info.default_value()
@@ -690,15 +726,7 @@ pub fn StyleChain::get_value_with_local(
       }
       res
     }
-    None =>
-      match local_ {
-        Some(value) => value
-        None =>
-          match self.first_property(elem, info.id) {
-            Some(v) => v
-            None => info.default_value()
-          }
-      }
+    None => abort("unreachable")
   }
 }
 
@@ -709,7 +737,7 @@ pub fn StyleChain::get_field(
   elem : Element,
   id : Int32,
 ) -> Value {
-  self.get_value_with_local(elem, elem.fields()[id], None)
+  self.get_value_with_local(elem, elem.fields().unsafe_get(id), None)
 }
 
 ///|

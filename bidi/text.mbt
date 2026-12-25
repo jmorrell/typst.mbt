@@ -29,19 +29,52 @@ pub struct Utf8Text {
 ///|
 /// Index a string by UTF-8 byte offsets.
 pub fn Utf8Text::new(text : String) -> Utf8Text {
+  let n = text.length()
   let mut len = 0
-  for i = 0; i < text.length(); {
-    let { cp: c, idx: next, } = @unicode.decode_at(text, i)
-    len += utf8_char_len(c)
-    continue next
+  let mut i = 0
+  while i < n {
+    let cu = text.code_unit_at(i).to_int()
+    if cu < 0x80 {
+      len += 1
+      i += 1
+    } else if cu < 0x800 {
+      len += 2
+      i += 1
+    } else if cu >= 0xD800 && cu <= 0xDBFF && i + 1 < n {
+      let lo = text.code_unit_at(i + 1).to_int()
+      if lo >= 0xDC00 && lo <= 0xDFFF {
+        len += 4
+        i += 2
+      } else {
+        len += 3
+        i += 1
+      }
+    } else {
+      len += 3
+      i += 1
+    }
   }
   let cps = FixedArray::make(len, -1)
+  if len == n {
+    for j in 0..<n {
+      cps.unsafe_set(j, text.code_unit_at(j).to_int())
+    }
+    return { text, cps, }
+  }
   let mut pos = 0
-  for i = 0; i < text.length(); {
-    let { cp: c, idx: next, } = @unicode.decode_at(text, i)
-    cps[pos] = c
-    pos += utf8_char_len(c)
-    continue next
+  i = 0
+  while i < n {
+    let cu = text.code_unit_at(i).to_int()
+    if cu < 0x80 {
+      cps.unsafe_set(pos, cu)
+      pos += 1
+      i += 1
+    } else {
+      let { cp: c, idx: next, } = @unicode.decode_at(text, i)
+      cps.unsafe_set(pos, c)
+      pos += utf8_char_len(c)
+      i = next
+    }
   }
   { text, cps, }
 }

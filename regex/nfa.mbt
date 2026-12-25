@@ -35,6 +35,13 @@ priv struct Nfa {
   /// Capture(1) -> Match`), its ranges: searches then just scan for a char
   /// in the class.
   single_class : FixedArray[Int32]?
+  /// Sound start-character filter over all reachable initial `Ranges` states
+  /// (covering `Union`, `Look`, `Capture`, and `Empty` prefixes). Disabled
+  /// when the regex can match empty or matches all characters.
+  has_start_filter : Bool
+  start_ascii_lo : UInt64
+  start_ascii_hi : UInt64
+  start_allow_non_ascii : Bool
 }
 
 ///|
@@ -259,6 +266,81 @@ fn Compiler::c_at_least(
 }
 
 ///|
+/// Computes a sound bitmap of ASCII characters (plus a non-ASCII flag) that
+/// any match starting at `start` must begin with. Returns `(false, ...)` if
+/// the regex can match empty or accepts every character.
+fn compute_start_filter(
+  states : Array[State],
+  start : Int32,
+) -> (Bool, UInt64, UInt64, Bool) {
+  let visited = FixedArray::make(states.length(), false)
+  let stack = [start]
+  let mut lo = 0UL
+  let mut hi = 0UL
+  let mut allow_non_ascii = false
+  let mut can_match_empty = false
+  while stack.pop() is Some(sid) {
+    if visited[sid] {
+      continue
+    }
+    visited[sid] = true
+    match states[sid] {
+      Ranges(ranges, ..) => {
+        let len = ranges.length()
+        let mut i = 0
+        while i < len {
+          let r0 = ranges[i]
+          let r1 = ranges[i + 1]
+          if r1 >= 0x80 {
+            allow_non_ascii = true
+          }
+          if r0 < 0x80 {
+            let s = if r0 < 0 { 0 } else { r0 }
+            let e = if r1 > 0x7F { 0x7F } else { r1 }
+            for c in s..<=e {
+              if c < 64 {
+                lo = lo | (1UL << c)
+              } else {
+                hi = hi | (1UL << (c - 64))
+              }
+            }
+          }
+          i += 2
+        }
+      }
+      Capture(_, next~) | Empty(next~) | Look(_, next~) => stack.push(next)
+      Union(alts, ..) =>
+        for alt in alts {
+          stack.push(alt)
+        }
+      Match => {
+        can_match_empty = true
+        break
+      }
+      Fail => ()
+    }
+  }
+  if can_match_empty ||
+    (lo == 0xFFFF_FFFF_FFFF_FFFFUL && hi == 0xFFFF_FFFF_FFFF_FFFFUL &&
+    allow_non_ascii) {
+    (false, 0UL, 0UL, true)
+  } else {
+    (true, lo, hi, allow_non_ascii)
+  }
+}
+
+///|
+fn Nfa::start_char_ok(self : Nfa, c : Int32) -> Bool {
+  if c < 64 {
+    (self.start_ascii_lo & (1UL << c)) != 0UL
+  } else if c < 128 {
+    (self.start_ascii_hi & (1UL << (c - 64))) != 0UL
+  } else {
+    self.start_allow_non_ascii
+  }
+}
+
+///|
 /// Compile a HIR into an NFA, wrapping it in capture group 0.
 fn compile(hir : Hir, group_len : Int32) -> Nfa {
   let c : Compiler = { states: [], }
@@ -277,12 +359,18 @@ fn compile(hir : Hir, group_len : Int32) -> Nfa {
       }
     _ => None
   }
+  let (has_start_filter, start_ascii_lo, start_ascii_hi, start_allow_non_ascii) =
+    compute_start_filter(c.states, inner.start)
   {
     states: c.states,
     start: inner.start,
     group_len,
     cache: { val: None, },
     single_class,
+    has_start_filter,
+    start_ascii_lo,
+    start_ascii_hi,
+    start_allow_non_ascii,
   }
 }
 
@@ -447,12 +535,30 @@ fn Haystack::look_matches(self : Haystack, look : Look, at : Int32) -> Bool {
 
 ///|
 fn ranges_contain(ranges : FixedArray[Int32], c : Int32) -> Bool {
-  let n = ranges.length() / 2
+  let len = ranges.length()
+  if len == 2 {
+    return c >= ranges.unsafe_get(0) && c <= ranges.unsafe_get(1)
+  }
+  if len <= 8 {
+    let mut i = 0
+    while i < len {
+      if c < ranges.unsafe_get(i) {
+        return false
+      }
+      if c <= ranges.unsafe_get(i + 1) {
+        return true
+      }
+      i += 2
+    }
+    return false
+  }
+  let n = len / 2
   for lo = 0, hi = n; lo < hi; {
     let mid = lo + (hi - lo) / 2
-    if c < ranges[2 * mid] {
+    let idx = 2 * mid
+    if c < ranges.unsafe_get(idx) {
       continue lo, mid
-    } else if c > ranges[2 * mid + 1] {
+    } else if c > ranges.unsafe_get(idx + 1) {
       continue mid + 1, hi
     } else {
       break true
@@ -464,11 +570,13 @@ fn ranges_contain(ranges : FixedArray[Int32], c : Int32) -> Bool {
 
 ///|
 /// A set of active states with a slot table (upstream `ActiveStates`).
+/// Uses generation stamping so `clear()` is O(1).
 priv struct ActiveStates {
   /// The states in insertion order.
   dense : Array[Int32]
-  /// Whether a state is in the set.
-  present : FixedArray[Bool]
+  /// Generation stamp for each state (`stamp[sid] == gen` iff present).
+  stamp : FixedArray[Int32]
+  mut gen : Int32
   /// The capture slots of each state (`nslots` per state, flattened).
   slots : FixedArray[Int32]
   nslots : Int32
@@ -478,7 +586,8 @@ priv struct ActiveStates {
 fn ActiveStates::new(nstates : Int32, nslots : Int32) -> ActiveStates {
   {
     dense: [],
-    present: FixedArray::make(nstates, false),
+    stamp: FixedArray::make(nstates, 0),
+    gen: 1,
     slots: FixedArray::make(nstates * nslots, -1),
     nslots,
   }
@@ -486,34 +595,34 @@ fn ActiveStates::new(nstates : Int32, nslots : Int32) -> ActiveStates {
 
 ///|
 fn ActiveStates::clear(self : ActiveStates) -> Unit {
-  for s in self.dense {
-    self.present[s] = false
+  let next_gen = self.gen + 1
+  if next_gen == 0x7FFF_FFFF {
+    self.stamp.fill(0)
+    self.gen = 1
+  } else {
+    self.gen = next_gen
   }
   self.dense.clear()
 }
 
 ///|
 fn ActiveStates::insert(self : ActiveStates, sid : Int32) -> Bool {
-  if self.present[sid] {
+  if self.stamp.unsafe_get(sid) == self.gen {
     return false
   }
-  self.present[sid] = true
+  self.stamp.unsafe_set(sid, self.gen)
   self.dense.push(sid)
   true
 }
 
 ///|
-priv enum FollowEpsilon {
-  Explore(Int32)
-  RestoreCapture(Int32, Int32)
-}
-
-///|
 /// The reusable search state of an NFA (upstream `pikevm::Cache`).
+/// `stack` encodes `Explore(sid)` as `sid >= 0`, and `RestoreCapture(slot,
+/// offset)` as `[offset, -1 - slot]` (zero heap allocations per push/pop).
 priv struct Cache {
   curr : ActiveStates
   next : ActiveStates
-  stack : Array[FollowEpsilon]
+  stack : Array[Int32]
   scratch : FixedArray[Int32]
 }
 
@@ -542,7 +651,7 @@ fn Nfa::cache(self : Nfa, nslots : Int32) -> Cache {
 fn Nfa::epsilon_closure(
   self : Nfa,
   hay : Haystack,
-  stack : Array[FollowEpsilon],
+  stack : Array[Int32],
   curr_slots : FixedArray[Int32],
   curr_base : Int32,
   next : ActiveStates,
@@ -550,49 +659,61 @@ fn Nfa::epsilon_closure(
   sid : Int32,
 ) -> Unit {
   let nslots = next.nslots
-  stack.push(Explore(sid))
-  while stack.pop() is Some(frame) {
-    match frame {
-      RestoreCapture(slot, offset) => curr_slots[curr_base + slot] = offset
-      Explore(sid) => {
-        let mut sid = sid
-        while true {
-          if !next.insert(sid) {
+  let states = self.states
+  let next_slots = next.slots
+  stack.push(sid)
+  while stack.pop() is Some(tag) {
+    if tag < 0 {
+      let offset = stack.pop().unwrap()
+      curr_slots.unsafe_set(curr_base + (-1 - tag), offset)
+      continue
+    }
+    let mut sid = tag
+    while true {
+      if !next.insert(sid) {
+        break
+      }
+      match states.unsafe_get(sid) {
+        Fail | Match | Ranges(_, ..) => {
+          let dst = sid * nslots
+          if nslots == 2 {
+            next_slots.unsafe_set(dst, curr_slots.unsafe_get(curr_base))
+            next_slots.unsafe_set(dst + 1, curr_slots.unsafe_get(curr_base + 1))
+          } else {
+            for i in 0..<nslots {
+              next_slots.unsafe_set(
+                dst + i,
+                curr_slots.unsafe_get(curr_base + i),
+              )
+            }
+          }
+          break
+        }
+        Look(look, next~) => {
+          if !hay.look_matches(look, at) {
             break
           }
-          match self.states[sid] {
-            Fail | Match | Ranges(_, ..) => {
-              let dst = sid * nslots
-              for i in 0..<nslots {
-                next.slots[dst + i] = curr_slots[curr_base + i]
-              }
-              break
-            }
-            Look(look, next~) => {
-              if !hay.look_matches(look, at) {
-                break
-              }
-              sid = next
-            }
-            Union(alts, ..) => {
-              if alts.is_empty() {
-                break
-              }
-              for i = alts.length() - 1; i >= 1; i = i - 1 {
-                stack.push(Explore(alts[i]))
-              }
-              sid = alts[0]
-            }
-            Capture(slot, next~) => {
-              if slot < nslots {
-                stack.push(RestoreCapture(slot, curr_slots[curr_base + slot]))
-                curr_slots[curr_base + slot] = at
-              }
-              sid = next
-            }
-            Empty(next~) => sid = next
-          }
+          sid = next
         }
+        Union(alts, ..) => {
+          let alts_len = alts.length()
+          if alts_len == 0 {
+            break
+          }
+          for i = alts_len - 1; i >= 1; i = i - 1 {
+            stack.push(alts.unsafe_get(i))
+          }
+          sid = alts.unsafe_get(0)
+        }
+        Capture(slot, next~) => {
+          if slot < nslots {
+            stack.push(curr_slots.unsafe_get(curr_base + slot))
+            stack.push(-1 - slot)
+            curr_slots.unsafe_set(curr_base + slot, at)
+          }
+          sid = next
+        }
+        Empty(next~) => sid = next
       }
     }
   }
@@ -611,20 +732,32 @@ fn Nfa::search(
   out : FixedArray[Int32],
 ) -> Bool {
   let nslots = out.length()
+  let len = hay.len
+  let chars = hay.chars
   if self.single_class is Some(ranges) {
     // Fast path: the leftmost match is the first char in the class.
-    let end = if anchored { start + 1 } else { hay.len }
+    let end = if anchored {
+      if start + 1 < len { start + 1 } else { len }
+    } else {
+      len
+    }
     for at in start..<end {
-      if at < hay.len && ranges_contain(ranges, hay.chars[at]) {
-        out[0] = at
-        out[1] = at + 1
+      if ranges_contain(ranges, chars.unsafe_get(at)) {
+        out.unsafe_set(0, at)
+        out.unsafe_set(1, at + 1)
         for i in 2..<nslots {
-          out[i] = -1
+          out.unsafe_set(i, -1)
         }
         return true
       }
     }
     return false
+  }
+  let has_start_filter = self.has_start_filter
+  if anchored && has_start_filter {
+    if start >= len || !self.start_char_ok(chars.unsafe_get(start)) {
+      return false
+    }
   }
   let cache = self.cache(nslots)
   let mut curr = cache.curr
@@ -634,34 +767,52 @@ fn Nfa::search(
   let stack = cache.stack
   stack.clear()
   let scratch = cache.scratch
+  let states = self.states
   let mut matched = false
-  let len = hay.len
-  for at = start; at <= len; at = at + 1 {
+  let mut at = start
+  while at <= len {
     if curr.dense.is_empty() && (matched || (anchored && at > start)) {
       break
     }
     // Simulate the unanchored `(?s:.)*?` prefix.
     if !matched && (!anchored || at == start) {
+      if !anchored && curr.dense.is_empty() && has_start_filter {
+        while at < len && !self.start_char_ok(chars.unsafe_get(at)) {
+          at += 1
+        }
+        if at >= len {
+          break
+        }
+      }
       scratch.fill(-1)
       self.epsilon_closure(hay, stack, scratch, 0, curr, at, self.start)
     }
     // Step over the char at `at`.
-    for sid in curr.dense {
-      match self.states[sid] {
+    let dense = curr.dense
+    let dense_len = dense.length()
+    let curr_slots = curr.slots
+    for di in 0..<dense_len {
+      let sid = dense.unsafe_get(di)
+      match states.unsafe_get(sid) {
         Match => {
           let base = sid * nslots
-          for i in 0..<nslots {
-            out[i] = curr.slots[base + i]
+          if nslots == 2 {
+            out.unsafe_set(0, curr_slots.unsafe_get(base))
+            out.unsafe_set(1, curr_slots.unsafe_get(base + 1))
+          } else {
+            for i in 0..<nslots {
+              out.unsafe_set(i, curr_slots.unsafe_get(base + i))
+            }
           }
           matched = true
           break
         }
         Ranges(ranges, next=to) =>
-          if at < len && ranges_contain(ranges, hay.chars[at]) {
+          if at < len && ranges_contain(ranges, chars.unsafe_get(at)) {
             self.epsilon_closure(
               hay,
               stack,
-              curr.slots,
+              curr_slots,
               sid * nslots,
               next,
               at + 1,
@@ -675,6 +826,7 @@ fn Nfa::search(
     curr = next
     next = tmp
     next.clear()
+    at += 1
   }
   curr.clear()
   next.clear()
