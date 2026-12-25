@@ -1,5 +1,7 @@
 import {
   "moonbitlang/typst/syntect",
+  "moonbitlang/core/compress/flate",
+  "moonbitlang/core/encoding/utf8",
 }
 
 import {
@@ -7,3 +9,9 @@ import {
   "moonbitlang/typst/unicode",
   "moonbitlang/core/encoding/utf8",
 } for "wbtest"
+
+options(
+  "allow-experimental-packages": [
+    "moonbitlang/core/compress/flate",
+  ],
+)

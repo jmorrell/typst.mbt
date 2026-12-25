@@ -5,7 +5,14 @@ import {
   "moonbitlang/typst/bib/citationberg",
   "moonbitlang/typst/data/serde",
   "moonbitlang/typst/data/yaml",
+  "moonbitlang/core/compress/flate",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string",
   "moonbitlang/core/debug",
 }
+
+options(
+  "allow-experimental-packages": [
+    "moonbitlang/core/compress/flate",
+  ],
+)

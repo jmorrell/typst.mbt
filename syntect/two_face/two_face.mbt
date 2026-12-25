@@ -8,17 +8,39 @@
 let extra_no_newlines_cell : Ref[@syntect.SyntaxSet?] = Ref(None)
 
 ///|
-/// A generated string: the generator splits what would be a source line of
-/// more than 65535 columns into several literals.
-fn join_chunks(chunks : ReadOnlyArray[String]) -> String {
-  if chunks.length() == 1 {
-    return chunks[0]
+fn read_u32_le(b : Bytes, off : Int32) -> Int32 {
+  b[off].to_int() |
+  (b[off + 1].to_int() << 8) |
+  (b[off + 2].to_int() << 16) |
+  (b[off + 3].to_int() << 24)
+}
+
+///|
+fn inflate_utf8(comp : Bytes) -> String {
+  let raw = @flate.inflate_exact(comp[:]) catch {
+    e => abort("syntect data inflate failed: \{e}")
   }
-  let buf = StringBuilder()
-  for chunk in chunks[:] {
-    buf.write_string(chunk)
+  @utf8.decode(raw[:]) catch {
+    _ => abort("syntect data utf8 decode failed")
   }
-  buf.to_string()
+}
+
+///|
+fn unpack_context(idx : Int32) -> String {
+  let chunk = idx / SYNTAX_CTX_CHUNK_SIZE
+  let slot = idx % SYNTAX_CTX_CHUNK_SIZE
+  let raw = @flate.inflate_exact(syntax_context_chunk_compressed(chunk)[:]) catch {
+    e => abort("syntect context inflate failed: \{e}")
+  }
+  let n = read_u32_le(raw, 0)
+  let mut off = 4 + 4 * n
+  for i in 0..<slot {
+    off += read_u32_le(raw, 4 + 4 * i)
+  }
+  let len = read_u32_le(raw, 4 + 4 * slot)
+  @utf8.decode(raw.exact_view(start=off, end=off + len)) catch {
+    _ => abort("syntect context utf8 decode failed")
+  }
 }
 
 ///|
@@ -31,9 +53,8 @@ pub fn extra_no_newlines() -> @syntect.SyntaxSet {
   match extra_no_newlines_cell.val {
     Some(set) => set
     None => {
-      let set = @syntect.SyntaxSet::from_compact(join_chunks(syntax_header), i => {
-        join_chunks(syntax_contexts[i])
-      })
+      let header = inflate_utf8(syntax_header_compressed())
+      let set = @syntect.SyntaxSet::from_compact(header, unpack_context)
       extra_no_newlines_cell.val = Some(set)
       set
     }

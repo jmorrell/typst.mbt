@@ -11,8 +11,7 @@ priv struct Matrix {
 }
 
 ///|
-fn Matrix::from_base64(b64 : String, dims : ReadOnlyArray[Int32]) -> Matrix {
-  let bytes = decode_base64(b64)
+fn Matrix::from_bytes(bytes : Bytes, dims : ReadOnlyArray[Int32]) -> Matrix {
   let n = bytes.length() / 4
   let data = FixedArray::make(n, (0.0 : Float))
   for i in 0..<n {
@@ -54,7 +53,7 @@ fn Matrix::submatrix(self : Matrix, index : Int32) -> Matrix {
 /// A word break segmenter using an LSTM model. Input strings have to be of
 /// the same complex script.
 priv struct LstmSegmenter {
-  dic : Map[String, Int32]
+  dic : Map[Int32, Int32]
   dic_len : Int32
   grapheme_clusters : Bool
   embedding : Matrix
@@ -71,20 +70,22 @@ priv struct LstmSegmenter {
 
 ///|
 fn LstmSegmenter::new(
-  model_type : String,
-  dic : ReadOnlyArray[(String, Int32)],
-  matrices : ReadOnlyArray[(String, ReadOnlyArray[Int32])],
+  grapheme_clusters : Bool,
+  dic_u16 : Bytes,
+  matrices : ReadOnlyArray[(Bytes, ReadOnlyArray[Int32])],
 ) -> LstmSegmenter {
-  let m = matrices.map(p => Matrix::from_base64(p.0, p.1))
-  let map : Map[String, Int32] = Map([])
-  for entry in dic[:] {
-    map[entry.0] = entry.1
+  let m = matrices.map(p => Matrix::from_bytes(p.0, p.1))
+  let dic_len = dic_u16.length() / 2
+  let map : Map[Int32, Int32] = Map([], capacity=dic_len)
+  for i in 0..<dic_len {
+    let cp = dic_u16[i * 2].to_int() | (dic_u16[i * 2 + 1].to_int() << 8)
+    map[cp] = i
   }
   let time_w = m[7]
   {
     dic: map,
-    dic_len: dic.length(),
-    grapheme_clusters: model_type == "GraphemeClusters",
+    dic_len,
+    grapheme_clusters,
     embedding: m[0],
     fw_w: m[1],
     fw_u: m[2],
@@ -110,8 +111,7 @@ fn LstmSegmenter::segment_str(
     abort("grapheme cluster LSTM models are not supported")
   }
   let input_seq = input.map(c => {
-    let s = Int32::unsafe_to_char(c).to_string()
-    match self.dic.get(s) {
+    match self.dic.get(c) {
       Some(id) => id
       None => self.dic_len
     }
@@ -336,9 +336,18 @@ fn unrolled_dot(
 }
 
 ///|
+#valtype
+priv enum LstmId {
+  Burmese
+  Khmer
+  Lao
+  Thai
+}
+
+///|
 /// A lazily loaded model.
 priv struct LazyModel {
-  load : () -> LstmSegmenter
+  id : LstmId
   mut value : LstmSegmenter?
 }
 
@@ -347,7 +356,12 @@ fn LazyModel::get(self : LazyModel) -> LstmSegmenter {
   match self.value {
     Some(v) => v
     None => {
-      let v = (self.load)()
+      let v = match self.id {
+        Burmese => load_burmese_lstm()
+        Khmer => load_khmer_lstm()
+        Lao => load_lao_lstm()
+        Thai => load_thai_lstm()
+      }
       self.value = Some(v)
       v
     }
@@ -355,112 +369,13 @@ fn LazyModel::get(self : LazyModel) -> LstmSegmenter {
 }
 
 ///|
-let lstm_burmese : LazyModel = {
-  load: () => {
-    LstmSegmenter::new(burmese_model_type, burmese_dic, [
-      (burmese_embedding_data, burmese_embedding_dims),
-      (burmese_fw_w_data, burmese_fw_w_dims),
-      (burmese_fw_u_data, burmese_fw_u_dims),
-      (burmese_fw_b_data, burmese_fw_b_dims),
-      (burmese_bw_w_data, burmese_bw_w_dims),
-      (burmese_bw_u_data, burmese_bw_u_dims),
-      (burmese_bw_b_data, burmese_bw_b_dims),
-      (burmese_time_w_data, burmese_time_w_dims),
-      (burmese_time_b_data, burmese_time_b_dims),
-    ])
-  },
-  value: None,
-}
+let lstm_burmese : LazyModel = { id: Burmese, value: None, }
 
 ///|
-let lstm_khmer : LazyModel = {
-  load: () => {
-    LstmSegmenter::new(khmer_model_type, khmer_dic, [
-      (khmer_embedding_data, khmer_embedding_dims),
-      (khmer_fw_w_data, khmer_fw_w_dims),
-      (khmer_fw_u_data, khmer_fw_u_dims),
-      (khmer_fw_b_data, khmer_fw_b_dims),
-      (khmer_bw_w_data, khmer_bw_w_dims),
-      (khmer_bw_u_data, khmer_bw_u_dims),
-      (khmer_bw_b_data, khmer_bw_b_dims),
-      (khmer_time_w_data, khmer_time_w_dims),
-      (khmer_time_b_data, khmer_time_b_dims),
-    ])
-  },
-  value: None,
-}
+let lstm_khmer : LazyModel = { id: Khmer, value: None, }
 
 ///|
-let lstm_lao : LazyModel = {
-  load: () => {
-    LstmSegmenter::new(lao_model_type, lao_dic, [
-      (lao_embedding_data, lao_embedding_dims),
-      (lao_fw_w_data, lao_fw_w_dims),
-      (lao_fw_u_data, lao_fw_u_dims),
-      (lao_fw_b_data, lao_fw_b_dims),
-      (lao_bw_w_data, lao_bw_w_dims),
-      (lao_bw_u_data, lao_bw_u_dims),
-      (lao_bw_b_data, lao_bw_b_dims),
-      (lao_time_w_data, lao_time_w_dims),
-      (lao_time_b_data, lao_time_b_dims),
-    ])
-  },
-  value: None,
-}
+let lstm_lao : LazyModel = { id: Lao, value: None, }
 
 ///|
-let lstm_thai : LazyModel = {
-  load: () => {
-    LstmSegmenter::new(thai_model_type, thai_dic, [
-      (thai_embedding_data, thai_embedding_dims),
-      (thai_fw_w_data, thai_fw_w_dims),
-      (thai_fw_u_data, thai_fw_u_dims),
-      (thai_fw_b_data, thai_fw_b_dims),
-      (thai_bw_w_data, thai_bw_w_dims),
-      (thai_bw_u_data, thai_bw_u_dims),
-      (thai_bw_b_data, thai_bw_b_dims),
-      (thai_time_w_data, thai_time_w_dims),
-      (thai_time_b_data, thai_time_b_dims),
-    ])
-  },
-  value: None,
-}
-
-///|
-/// Decode base64 data, ignoring newlines.
-fn decode_base64(s : String) -> Bytes {
-  fn value(c : Int32) -> Int32 {
-    if c >= 'A' && c <= 'Z' {
-      c - 'A'
-    } else if c >= 'a' && c <= 'z' {
-      c - 'a' + 26
-    } else if c >= '0' && c <= '9' {
-      c - '0' + 52
-    } else if c == '+' {
-      62
-    } else if c == '/' {
-      63
-    } else {
-      -1
-    }
-  }
-
-  let out = FixedArray::make(s.length() / 4 * 3 + 3, b'\x00')
-  let mut len = 0
-  let mut acc = 0
-  let mut bits = 0
-  for i in 0..<s.length() {
-    let v = value(s[i].to_int())
-    if v < 0 {
-      continue
-    }
-    acc = ((acc << 6) | v) & 0xFFFFFF
-    bits += 6
-    if bits >= 8 {
-      bits -= 8
-      out[len] = ((acc >> bits) & 0xFF).to_byte()
-      len += 1
-    }
-  }
-  Bytes::from_array(out[:len])
-}
+let lstm_thai : LazyModel = { id: Thai, value: None, }

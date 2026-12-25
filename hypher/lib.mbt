@@ -324,7 +324,7 @@ fn is_char_boundary(b : Int32) -> Bool {
 
 ///|
 /// The decoded tries, indexed by `Lang::index`.
-let trie_cache : FixedArray[Bytes?] = FixedArray::make(tries.length(), None)
+let trie_cache : FixedArray[Bytes?] = FixedArray::make(48, None)
 
 ///|
 fn Lang::root(self : Lang) -> State {
@@ -332,7 +332,9 @@ fn Lang::root(self : Lang) -> State {
   let data = match trie_cache[idx] {
     Some(data) => data
     None => {
-      let data = decode_base64(tries[idx])
+      let data = @flate.inflate_exact(raw_trie(idx)[:]) catch {
+        e => abort("failed to inflate hyphenation trie: \{e}")
+      }
       trie_cache[idx] = Some(data)
       data
     }
@@ -375,43 +377,4 @@ fn encode_char(out : FixedArray[Int32], offset : Int32, c : Int32) -> Int32 {
     out[offset + 3] = 0x80 | (c & 0x3F)
     offset + 4
   }
-}
-
-///|
-/// Decode base64 data, ignoring newlines.
-fn decode_base64(s : String) -> Bytes {
-  fn value(c : Int32) -> Int32 {
-    if c >= 'A' && c <= 'Z' {
-      c - 'A'
-    } else if c >= 'a' && c <= 'z' {
-      c - 'a' + 26
-    } else if c >= '0' && c <= '9' {
-      c - '0' + 52
-    } else if c == '+' {
-      62
-    } else if c == '/' {
-      63
-    } else {
-      -1
-    }
-  }
-
-  let out = FixedArray::make(s.length() / 4 * 3 + 3, b'\x00')
-  let mut len = 0
-  let mut acc = 0
-  let mut bits = 0
-  for i in 0..<s.length() {
-    let v = value(s[i].to_int())
-    if v < 0 {
-      continue
-    }
-    acc = ((acc << 6) | v) & 0xFFFFFF
-    bits += 6
-    if bits >= 8 {
-      bits -= 8
-      out[len] = ((acc >> bits) & 0xFF).to_byte()
-      len += 1
-    }
-  }
-  Bytes::from_array(out[:len])
 }
