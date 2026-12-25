@@ -11,7 +11,16 @@ fn translations_u16_le(b : Bytes, off : Int32) -> Int32 {
 }
 
 ///|
+let translations_cache : Map[String, Map[String, String]] = Map([])
+
+///|
+let translations_empty : Map[String, String] = Map([])
+
+///|
 fn translations_lookup_bundle(name : String) -> Map[String, String] {
+  if translations_cache.get(name) is Some(cached) {
+    return cached
+  }
   let b = translations_packed
   let nkeys = b[0].to_int()
   let nlangs = translations_u16_le(b, 1)
@@ -50,7 +59,10 @@ fn translations_lookup_bundle(name : String) -> Map[String, String] {
     lp += 1
   }
   if target_cnt < 0 {
-    return Map([])
+    if translations_cache.length() < 256 {
+      translations_cache[name] = translations_empty
+    }
+    return translations_empty
   }
   let keys : Array[String] = Array(capacity=nkeys)
   let mut kp = o_keys
@@ -79,6 +91,9 @@ fn translations_lookup_bundle(name : String) -> Map[String, String] {
     }
     map[keys[kidx]] = @utf8.decode_lossy(b[s:vp])
     vp += 1
+  }
+  if translations_cache.length() < 256 {
+    translations_cache[name] = map
   }
   map
 }
