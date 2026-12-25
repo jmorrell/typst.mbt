@@ -17,11 +17,21 @@ let hyphen_char : Char = '-'
 let rusty_faces : Map[@library.FontInstance, @shape.Face] = Map([])
 
 ///|
+let last_rusty_face : Ref[(@library.FontInstance, @shape.Face)?] = { val: None, }
+
+///|
 /// A reference to the underlying `rustybuzz` face of a font instance
 /// (upstream `FontInstance::rusty`).
 pub fn rusty(font : @library.FontInstance) -> @shape.Face {
+  if last_rusty_face.val is Some((cached_font, cached_face)) &&
+    physical_equal(cached_font, font) {
+    return cached_face
+  }
   match rusty_faces.get(font) {
-    Some(face) => face
+    Some(face) => {
+      last_rusty_face.val = Some((font, face))
+      face
+    }
     None => {
       let base = font.font()
       let face = @shape.Face::from_slice(base.data()[:], base.index()).unwrap()
@@ -31,14 +41,31 @@ pub fn rusty(font : @library.FontInstance) -> @shape.Face {
       }
       // (A function of its key; a cache that is full starts again: a
       // document can make font instances without end, by variations.)
-      if rusty_faces.length() >= 1024 {
+      if rusty_faces.length() >= 64 {
         rusty_faces.clear()
+        last_rusty_face.val = None
       }
       rusty_faces[font] = face
+      last_rusty_face.val = Some((font, face))
       face
     }
   }
 }
+
+///|
+#derive(Eq, Hash)
+priv struct PlanKeyNoFeat {
+  font : @library.FontInstance
+  direction : @shape.Direction
+  script : @shape.Script
+  language : @shape.Language?
+}
+
+///|
+let shape_plans_no_features : Map[PlanKeyNoFeat, @shape.ShapePlan] = Map([])
+
+///|
+let last_no_feat_plan : Ref[(PlanKeyNoFeat, @shape.ShapePlan)?] = { val: None, }
 
 ///|
 #derive(Eq, Hash)
@@ -62,30 +89,58 @@ pub fn create_shape_plan(
   language : @shape.Language?,
   features : ArrayView[@shape.Feature],
 ) -> @shape.ShapePlan {
-  let key = {
-    font,
-    direction,
-    script,
-    language,
-    features: features.to_owned(),
-  }
-  match shape_plans.get(key) {
-    Some(plan) => plan
-    None => {
-      let plan = @shape.ShapePlan::new(
-        rusty(font),
-        direction,
-        Some(script),
-        language,
-        key.features,
-      )
-      // (A function of its key, which has the features of the text: a
-      // cache that is full starts again.)
-      if shape_plans.length() >= 4096 {
-        shape_plans.clear()
+  if features.is_empty() {
+    if last_no_feat_plan.val is Some((k, plan)) &&
+      physical_equal(k.font, font) &&
+      k.direction == direction &&
+      k.script == script &&
+      k.language == language {
+      return plan
+    }
+    let key : PlanKeyNoFeat = { font, direction, script, language, }
+    match shape_plans_no_features.get(key) {
+      Some(plan) => {
+        last_no_feat_plan.val = Some((key, plan))
+        plan
       }
-      shape_plans[key] = plan
-      plan
+      None => {
+        let plan = @shape.ShapePlan::new(
+          rusty(font),
+          direction,
+          Some(script),
+          language,
+          empty_features,
+        )
+        if shape_plans_no_features.length() >= 512 {
+          shape_plans_no_features.clear()
+          last_no_feat_plan.val = None
+        }
+        shape_plans_no_features[key] = plan
+        last_no_feat_plan.val = Some((key, plan))
+        plan
+      }
+    }
+  } else {
+    let owned = features.to_owned()
+    let key = { font, direction, script, language, features: owned, }
+    match shape_plans.get(key) {
+      Some(plan) => plan
+      None => {
+        let plan = @shape.ShapePlan::new(
+          rusty(font),
+          direction,
+          Some(script),
+          language,
+          owned,
+        )
+        // (A function of its key, which has the features of the text: a
+        // cache that is full starts again.)
+        if shape_plans.length() >= 512 {
+          shape_plans.clear()
+        }
+        shape_plans[key] = plan
+        plan
+      }
     }
   }
 }
@@ -96,67 +151,185 @@ fn ot_tag(s : String) -> @otf.Tag {
 }
 
 ///|
+let tag_kern : @otf.Tag = @otf.Tag::from_str("kern")
+
+///|
+let tag_smcp : @otf.Tag = @otf.Tag::from_str("smcp")
+
+///|
+let tag_c2sc : @otf.Tag = @otf.Tag::from_str("c2sc")
+
+///|
+let tag_salt : @otf.Tag = @otf.Tag::from_str("salt")
+
+///|
+let tag_liga : @otf.Tag = @otf.Tag::from_str("liga")
+
+///|
+let tag_clig : @otf.Tag = @otf.Tag::from_str("clig")
+
+///|
+let tag_dlig : @otf.Tag = @otf.Tag::from_str("dlig")
+
+///|
+let tag_hlig : @otf.Tag = @otf.Tag::from_str("hlig")
+
+///|
+let tag_lnum : @otf.Tag = @otf.Tag::from_str("lnum")
+
+///|
+let tag_onum : @otf.Tag = @otf.Tag::from_str("onum")
+
+///|
+let tag_pnum : @otf.Tag = @otf.Tag::from_str("pnum")
+
+///|
+let tag_tnum : @otf.Tag = @otf.Tag::from_str("tnum")
+
+///|
+let tag_zero : @otf.Tag = @otf.Tag::from_str("zero")
+
+///|
+let tag_frac : @otf.Tag = @otf.Tag::from_str("frac")
+
+///|
+let tag_ssty : @otf.Tag = @otf.Tag::from_str("ssty")
+
+///|
+let tag_subs : @otf.Tag = @otf.Tag::from_str("subs")
+
+///|
+let tag_sups : @otf.Tag = @otf.Tag::from_str("sups")
+
+///|
+let empty_features : Array[@shape.Feature] = []
+
+///|
 /// Collect the OpenType features to apply.
+///
+/// Callers must not mutate the returned array when it may be empty (the shared
+/// empty array is returned to avoid allocating on the common path).
 pub fn features(styles : @library.StyleChain) -> Array[@shape.Feature] {
-  let tags = []
-  let feat = (tag : String, value : UInt32) => {
-    tags.push(@shape.Feature::new(ot_tag(tag), value))
-  }
+  let mut tags = empty_features
 
   // Features that are on by default in Harfbuzz are only added if disabled.
   if !@library.TextElem::kerning_in(styles) {
-    feat("kern", 0)
+    if physical_equal(tags, empty_features) {
+      tags = []
+    }
+    tags.push(@shape.Feature::new(tag_kern, 0))
   }
 
   // Features that are off by default in Harfbuzz are only added if enabled.
   if @library.TextElem::smallcaps_in(styles) is Some(sc) {
-    feat("smcp", 1)
+    if physical_equal(tags, empty_features) {
+      tags = []
+    }
+    tags.push(@shape.Feature::new(tag_smcp, 1))
     if sc == All {
-      feat("c2sc", 1)
+      tags.push(@shape.Feature::new(tag_c2sc, 1))
     }
   }
   match @library.TextElem::alternates_in(styles).0 {
     0L => ()
-    v => feat("salt", v.reinterpret_as_uint64().to_uint())
+    v => {
+      if physical_equal(tags, empty_features) {
+        tags = []
+      }
+      tags.push(
+        @shape.Feature::new(tag_salt, v.reinterpret_as_uint64().to_uint()),
+      )
+    }
   }
   for set in @library.TextElem::stylistic_set_in(styles).sets() {
     let tens = (set / 10 + '0'.to_int()).unsafe_to_char()
     let ones = (set % 10 + '0'.to_int()).unsafe_to_char()
-    feat("ss\{tens}\{ones}", 1)
+    if physical_equal(tags, empty_features) {
+      tags = []
+    }
+    tags.push(@shape.Feature::new(ot_tag("ss\{tens}\{ones}"), 1))
   }
   if !@library.TextElem::ligatures_in(styles) {
-    feat("liga", 0)
-    feat("clig", 0)
+    if physical_equal(tags, empty_features) {
+      tags = []
+    }
+    tags.push(@shape.Feature::new(tag_liga, 0))
+    tags.push(@shape.Feature::new(tag_clig, 0))
   }
   if @library.TextElem::discretionary_ligatures_in(styles) {
-    feat("dlig", 1)
+    if physical_equal(tags, empty_features) {
+      tags = []
+    }
+    tags.push(@shape.Feature::new(tag_dlig, 1))
   }
   if @library.TextElem::historical_ligatures_in(styles) {
-    feat("hlig", 1)
+    if physical_equal(tags, empty_features) {
+      tags = []
+    }
+    tags.push(@shape.Feature::new(tag_hlig, 1))
   }
   match @library.TextElem::number_type_in(styles) {
     Auto => ()
-    Custom(Lining) => feat("lnum", 1)
-    Custom(OldStyle) => feat("onum", 1)
+    Custom(Lining) => {
+      if physical_equal(tags, empty_features) {
+        tags = []
+      }
+      tags.push(@shape.Feature::new(tag_lnum, 1))
+    }
+    Custom(OldStyle) => {
+      if physical_equal(tags, empty_features) {
+        tags = []
+      }
+      tags.push(@shape.Feature::new(tag_onum, 1))
+    }
   }
   match @library.TextElem::number_width_in(styles) {
     Auto => ()
-    Custom(Proportional) => feat("pnum", 1)
-    Custom(Tabular) => feat("tnum", 1)
+    Custom(Proportional) => {
+      if physical_equal(tags, empty_features) {
+        tags = []
+      }
+      tags.push(@shape.Feature::new(tag_pnum, 1))
+    }
+    Custom(Tabular) => {
+      if physical_equal(tags, empty_features) {
+        tags = []
+      }
+      tags.push(@shape.Feature::new(tag_tnum, 1))
+    }
   }
   if @library.TextElem::slashed_zero_in(styles) {
-    feat("zero", 1)
+    if physical_equal(tags, empty_features) {
+      tags = []
+    }
+    tags.push(@shape.Feature::new(tag_zero, 1))
   }
   if @library.TextElem::fractions_in(styles) {
-    feat("frac", 1)
+    if physical_equal(tags, empty_features) {
+      tags = []
+    }
+    tags.push(@shape.Feature::new(tag_frac, 1))
   }
   match @library.EquationElem::size_in(styles) {
-    Script => feat("ssty", 1)
-    ScriptScript => feat("ssty", 2)
+    Script => {
+      if physical_equal(tags, empty_features) {
+        tags = []
+      }
+      tags.push(@shape.Feature::new(tag_ssty, 1))
+    }
+    ScriptScript => {
+      if physical_equal(tags, empty_features) {
+        tags = []
+      }
+      tags.push(@shape.Feature::new(tag_ssty, 2))
+    }
     _ => ()
   }
   for pair in @library.TextElem::features_in(styles).0 {
     let (tag, value) = pair
+    if physical_equal(tags, empty_features) {
+      tags = []
+    }
     tags.push(
       @shape.Feature::new(
         ot_tag(tag.0),
@@ -168,14 +341,25 @@ pub fn features(styles : @library.StyleChain) -> Array[@shape.Feature] {
 }
 
 ///|
-/// Process the language and region of a style chain into a
-/// rustybuzz-compatible BCP 47 language.
-pub fn language(styles : @library.StyleChain) -> @shape.Language {
-  let mut bcp = @library.TextElem::lang_in(styles).as_str()
-  if @library.TextElem::region_in(styles) is Some(region) {
+fn language_from_parts(
+  lang : @library.Lang,
+  region : @library.Region?,
+) -> @shape.Language {
+  let mut bcp = lang.as_str()
+  if region is Some(region) {
     bcp = bcp + "-" + region.as_str()
   }
   @shape.Language::from_str(bcp).unwrap()
+}
+
+///|
+/// Process the language and region of a style chain into a
+/// rustybuzz-compatible BCP 47 language.
+pub fn language(styles : @library.StyleChain) -> @shape.Language {
+  language_from_parts(
+    @library.TextElem::lang_in(styles),
+    @library.TextElem::region_in(styles),
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -277,12 +461,19 @@ fn Glyphs::to_mut(self : Glyphs) -> ArrayView[ShapedGlyph] {
 }
 
 ///|
-/// Trims glyphs that satisfy the given condition from the start and end.
-///
-/// Those glyphs will not be visible during normal operation anymore, only
-/// through [`all`](Self::all).
-fn Glyphs::trim(self : Glyphs, f : (ShapedGlyph) -> Bool) -> Unit {
-  let (start, end) = split_prefix_suffix(self.inner, f)
+/// Trims glyphs with `range_start >= layout` from the start and end without
+/// allocating a closure.
+fn Glyphs::trim_from(self : Glyphs, layout : Int32) -> Unit {
+  let inner = self.inner
+  let len = inner.length()
+  let mut start = 0
+  while start < len && inner.unsafe_get(start).range_start >= layout {
+    start += 1
+  }
+  let mut end = len
+  while end > start && inner.unsafe_get(end - 1).range_start >= layout {
+    end -= 1
+  }
   self.kept_start = start
   self.kept_end = end
 }
@@ -400,6 +591,9 @@ fn ShapedGlyph::is_cj_script(self : ShapedGlyph) -> Bool {
 
 ///|
 fn ShapedGlyph::is_cjk_punctuation(self : ShapedGlyph) -> Bool {
+  if self.c.to_int() < 0x00B7 {
+    return false
+  }
   self.is_cjk_left_aligned_punctuation(Gb) ||
   self.is_cjk_right_aligned_punctuation() ||
   self.is_cjk_center_aligned_punctuation(Gb)
@@ -441,9 +635,14 @@ fn ShapedGlyph::is_cjk_center_aligned_punctuation(
 ///|
 /// Whether the glyph is a western letter or number.
 fn ShapedGlyph::is_letter_or_number(self : ShapedGlyph) -> Bool {
-  @unicode.script(self.c) is ("Latin" | "Greek" | "Cyrillic") ||
-  self.c is ('#' | '$' | '%' | '&') ||
-  self.c is ('0'..<='9')
+  let cp = self.c.to_int()
+  if cp < 0x80 {
+    return (cp >= 'A' && cp <= 'Z') ||
+      (cp >= 'a' && cp <= 'z') ||
+      (cp >= '0' && cp <= '9') ||
+      cp is ('#' | '$' | '%' | '&')
+  }
+  @unicode.script(self.c) is ("Latin" | "Greek" | "Cyrillic")
 }
 
 ///|
@@ -869,7 +1068,10 @@ fn saturating_u16(v : UInt64) -> UInt16 {
 /// accounting for their individual scaling factors and other font metrics.
 fn ShapedText::width(self : ShapedText) -> @library.Abs {
   let mut sum = abs_sum_start()
-  for g in self.glyphs.kept() {
+  let inner = self.glyphs.inner
+  let end = self.glyphs.kept_end
+  for i in self.glyphs.kept_start..<end {
+    let g = inner.unsafe_get(i)
     sum = sum + g.x_advance.at(g.size)
   }
   sum
@@ -931,8 +1133,10 @@ fn ShapedText::measure(
 /// when encountering underfull lines.
 fn ShapedText::justifiables(self : ShapedText) -> Int32 {
   let mut count = 0
-  for g in self.glyphs.kept() {
-    if g.is_justifiable() {
+  let inner = self.glyphs.inner
+  let end = self.glyphs.kept_end
+  for i in self.glyphs.kept_start..<end {
+    if inner.unsafe_get(i).is_justifiable() {
       count += 1
     }
   }
@@ -943,10 +1147,11 @@ fn ShapedText::justifiables(self : ShapedText) -> Int32 {
 /// Whether the last glyph is a CJK character which should not be justified
 /// on line end.
 fn ShapedText::cjk_justifiable_at_last(self : ShapedText) -> Bool {
-  let kept = self.glyphs.kept()
-  match kept.last() {
-    Some(g) => g.is_cj_script() || g.is_cjk_punctuation()
-    None => false
+  if self.glyphs.kept_end > self.glyphs.kept_start {
+    let g = self.glyphs.inner.unsafe_get(self.glyphs.kept_end - 1)
+    g.is_cj_script() || g.is_cjk_punctuation()
+  } else {
+    false
   }
 }
 
@@ -954,7 +1159,10 @@ fn ShapedText::cjk_justifiable_at_last(self : ShapedText) -> Bool {
 /// The stretchability of the text.
 fn ShapedText::stretchability(self : ShapedText) -> @library.Abs {
   let mut sum = abs_sum_start()
-  for g in self.glyphs.kept() {
+  let inner = self.glyphs.inner
+  let end = self.glyphs.kept_end
+  for i in self.glyphs.kept_start..<end {
+    let g = inner.unsafe_get(i)
     let a = g.adjustability
     sum = sum + (a.stretch_left + a.stretch_right).at(g.size)
   }
@@ -965,7 +1173,10 @@ fn ShapedText::stretchability(self : ShapedText) -> @library.Abs {
 /// The shrinkability of the text
 fn ShapedText::shrinkability(self : ShapedText) -> @library.Abs {
   let mut sum = abs_sum_start()
-  for g in self.glyphs.kept() {
+  let inner = self.glyphs.inner
+  let end = self.glyphs.kept_end
+  for i in self.glyphs.kept_start..<end {
+    let g = inner.unsafe_get(i)
     let a = g.adjustability
     sum = sum + (a.shrink_left + a.shrink_right).at(g.size)
   }
@@ -1138,7 +1349,8 @@ fn ShapedText::slice_safe_to_break(
   }
   guard self.find_safe_to_break(start) is Some(left) else { return None }
   guard self.find_safe_to_break(end) is Some(right) else { return None }
-  Some(self.glyphs.kept()[left:right])
+  let kept_start = self.glyphs.kept_start
+  Some(self.glyphs.inner[kept_start + left:kept_start + right])
 }
 
 ///|
@@ -1149,10 +1361,11 @@ fn ShapedText::find_safe_to_break(
   text_index : Int32,
 ) -> Int32? {
   let ltr = self.dir.is_positive()
-  let glyphs = self.glyphs.kept()
+  let inner = self.glyphs.inner
+  let kept_start = self.glyphs.kept_start
+  let len = self.glyphs.kept_end - kept_start
 
   // Handle edge cases.
-  let len = glyphs.length()
   if text_index == self.base {
     return Some(if ltr { 0 } else { len })
   } else if text_index == self.base + self.text.len() {
@@ -1165,15 +1378,19 @@ fn ShapedText::find_safe_to_break(
   let mut found = -1
   while lo < hi {
     let mid = lo + (hi - lo) / 2
-    let s = glyphs[mid].range_start
-    let ordering = if ltr {
-      s.compare(text_index)
-    } else {
-      text_index.compare(s)
-    }
-    if ordering < 0 {
+    let s = inner.unsafe_get(kept_start + mid).range_start
+    if ltr {
+      if s < text_index {
+        lo = mid + 1
+      } else if s > text_index {
+        hi = mid
+      } else {
+        found = mid
+        break
+      }
+    } else if text_index < s {
       lo = mid + 1
-    } else if ordering > 0 {
+    } else if text_index > s {
       hi = mid
     } else {
       found = mid
@@ -1197,7 +1414,7 @@ fn ShapedText::find_safe_to_break(
     // - glyphs[0].end == text_index == 3
     // - text[3] == '\n'
     return if idx > 0 &&
-      glyphs[idx - 1].range_end == text_index &&
+      inner.unsafe_get(kept_start + idx - 1).range_end == text_index &&
       self.text.char_at(text_index - self.base) == '\n'.to_int() {
       Some(idx)
     } else {
@@ -1210,10 +1427,10 @@ fn ShapedText::find_safe_to_break(
   // line.
   while true {
     let next = if ltr { idx - 1 } else { idx + 1 }
-    if next < 0 {
+    if next < 0 || next >= len {
       break
     }
-    if next >= len || glyphs[next].range_start != text_index {
+    if inner.unsafe_get(kept_start + next).range_start != text_index {
       break
     }
     idx = next
@@ -1222,7 +1439,7 @@ fn ShapedText::find_safe_to_break(
   // RTL needs offset one because the left side of the range should be
   // exclusive and the right side inclusive, contrary to the normal
   // behaviour of ranges.
-  if glyphs[idx].safe_to_break {
+  if inner.unsafe_get(kept_start + idx).safe_to_break {
     Some(idx + (if ltr { 0 } else { 1 }))
   } else {
     None
@@ -1266,7 +1483,12 @@ fn shape_range(
     }
     let level = bidi.levels[i]
     let curr_script = match script {
-      Auto => @unicode.script(char_of(c))
+      Auto =>
+        if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') {
+          "Latin"
+        } else {
+          @unicode.script(char_of(c))
+        }
       Custom(_) => "Unknown"
     }
     if level != prev_level || !is_compatible(curr_script, prev_script) {
@@ -1314,6 +1536,8 @@ fn shape(
     glyphs: [],
     used: [],
     styles,
+    language: language_from_parts(lang, region),
+    script_setting: @library.TextElem::script_in(styles),
     variant: @library.variant(styles),
     features: features(styles),
     variations: @library.TextElem::variations_in(styles),
@@ -1380,6 +1604,8 @@ priv struct ShapingContext {
   glyphs : Array[ShapedGlyph]
   used : Array[@library.FontInstance]
   styles : @library.StyleChain
+  language : @shape.Language
+  script_setting : @library.Smart[@library.WritingScript]
   size : @library.Abs
   variant : @library.FontVariant
   features : Array[@shape.Feature]
@@ -1565,6 +1791,10 @@ fn shape_segment(
     if c < 0 {
       continue
     }
+    if c >= 0x20 && c < 0x7F {
+      all_ignorable = false
+      break
+    }
     if !(c == '\n' || c == '\t' || @unicode.is_default_ignorable(char_of(c))) {
       all_ignorable = false
       break
@@ -1584,8 +1814,8 @@ fn shape_segment(
   // Fill the buffer with our text.
   let buffer = take_shaping_buffer()
   buffer.push_str(text_str)
-  buffer.set_language(language(ctx.styles))
-  if @library.TextElem::script_in(ctx.styles) is Custom(script) &&
+  buffer.set_language(ctx.language)
+  if ctx.script_setting is Custom(script) &&
     @shape.Script::from_iso15924_tag(ot_tag(script.as_str())) is Some(script) {
     buffer.set_script(script)
   }
@@ -1608,23 +1838,33 @@ fn shape_segment(
     None => (@library.Em::zero(), @library.Em::zero(), @library.Em::one(), None)
     Some(settings) => determine_shift(text, font, settings)
   }
-  let has_shift_feature = shift_feature is Some(_)
+  let mut pushed_shift = false
+  let mut temp_features : Array[@shape.Feature]? = None
   if shift_feature is Some(feat) {
-    // Temporarily push the feature.
-    ctx.features.push(feat)
+    // Avoid mutating the shared empty features array.
+    if ctx.features.is_empty() {
+      temp_features = Some([feat])
+    } else {
+      ctx.features.push(feat)
+      pushed_shift = true
+    }
   }
 
   // Prepare the shape plan. This plan depends on direction, script,
   // language, and features, but is independent from the text and can thus
   // be memoized.
+  let plan_features : ArrayView[@shape.Feature] = match temp_features {
+    Some(f) => f[:]
+    None => ctx.features[:]
+  }
   let plan = create_shape_plan(
     font,
     buffer.direction(),
     buffer.script(),
     buffer.language(),
-    ctx.features,
+    plan_features,
   )
-  if has_shift_feature {
+  if pushed_shift {
     ctx.features.pop() |> ignore
   }
 
@@ -1632,29 +1872,27 @@ fn shape_segment(
   let buffer = @shape.shape_with_plan(rusty(font), plan, buffer)
   let infos = buffer.glyph_infos()
   let pos = buffer.glyph_positions()
+  let infos_len = infos.length()
+  ctx.glyphs.reserve_capacity(ctx.glyphs.length() + infos_len)
   let ltr = ctx.dir.is_positive()
-
-  // Whether the character at the given offset is covered by the coverage.
-  let is_covered = (offset : Int32) => {
-    match covers {
-      None => true
-      Some(cov) => {
-        let c = text.char_at(offset)
-        let end = offset + utf8_char_len(c)
-        cov.is_match(text.slice(offset, end).to_string())
-      }
-    }
-  }
 
   // Collect the shaped glyphs, doing fallback and shaping parts again with
   // the next font if necessary.
   let mut i = 0
-  while i < infos.length() {
-    let info = infos[i]
+  while i < infos_len {
+    let info = infos.unsafe_get(i)
     let cluster = info.cluster.reinterpret_as_int()
+    let covered = match covers {
+      None => true
+      Some(cov) => {
+        let c = text.char_at(cluster)
+        let end = cluster + utf8_char_len(c)
+        cov.is_match(text.slice(cluster, end).to_string())
+      }
+    }
 
     // Add the glyph to the shaped output.
-    if info.glyph_id != 0 && is_covered(cluster) {
+    if info.glyph_id != 0 && covered {
       // Each glyph in the same cluster should be assigned the full text
       // range. This is necessary because only this way krilla can properly
       // assign `ActualText` attributes in complex shaping scenarios.
@@ -1670,11 +1908,11 @@ fn shape_segment(
         // If we've reached the end of the glyphs, the `end` of the range
         // should be the end of the full text.
         let next = k + step
-        if next < 0 || next >= infos.length() {
+        if next < 0 || next >= infos_len {
           end = base + text.len()
           break
         }
-        let next_info = infos[next]
+        let next_info = infos.unsafe_get(next)
 
         // If the cluster doesn't match anymore, we've reached the end.
         if next_info.cluster != info.cluster {
@@ -1683,16 +1921,22 @@ fn shape_segment(
         }
         k = next
       }
-      let c = char_of(text.char_at(cluster))
-      let script = @unicode.script(c)
-      let x_advance = font.to_em(pos[i].x_advance.to_double())
+      let cp = text.char_at(cluster)
+      let c = char_of(cp)
+      let script = if (cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z') {
+        "Latin"
+      } else {
+        @unicode.script(c)
+      }
+      let gp = pos.unsafe_get(i)
+      let x_advance = font.to_em(gp.x_advance.to_double())
       ctx.glyphs.push({
         font,
         glyph_id: info.glyph_id.reinterpret_as_int(),
         // TODO: Don't ignore y_advance.
         x_advance,
-        x_offset: font.to_em(pos[i].x_offset.to_double()) + script_compensation,
-        y_offset: font.to_em(pos[i].y_offset.to_double()) + script_shift,
+        x_offset: font.to_em(gp.x_offset.to_double()) + script_compensation,
+        y_offset: font.to_em(gp.y_offset.to_double()) + script_shift,
         script_shift,
         size: scale.at(ctx.size),
         adjustability: Adjustability::default(),
@@ -1714,12 +1958,22 @@ fn shape_segment(
     } else {
       // First, search for the end of the tofu sequence.
       let k = i
-      while i + 1 < infos.length() &&
-            (
-              infos[i + 1].glyph_id == 0 ||
-              !is_covered(infos[i + 1].cluster.reinterpret_as_int())
-            ) {
-        i += 1
+      while i + 1 < infos_len {
+        let next_info = infos.unsafe_get(i + 1)
+        let next_covered = match covers {
+          None => true
+          Some(cov) => {
+            let next_cluster = next_info.cluster.reinterpret_as_int()
+            let c = text.char_at(next_cluster)
+            let end = next_cluster + utf8_char_len(c)
+            cov.is_match(text.slice(next_cluster, end).to_string())
+          }
+        }
+        if next_info.glyph_id == 0 || !next_covered {
+          i += 1
+        } else {
+          break
+        }
       }
 
       // Then, determine the start and end text index for the tofu
@@ -1784,11 +2038,15 @@ fn determine_shift(
 ) -> (@library.Em, @library.Em, @library.Em, @shape.Feature?) {
   if settings.typographic && typographic_shift_supported(text, font, settings) {
     // If we can use the OpenType feature, we can keep the text as is.
+    let tag = match settings.kind {
+      Sub => tag_subs
+      Super => tag_sups
+    }
     return (
       @library.Em::zero(),
       @library.Em::zero(),
       @library.Em::one(),
-      Some(@shape.Feature::new(ot_tag(settings.kind.feature()), 1)),
+      Some(@shape.Feature::new(tag, 1)),
     )
   }
   // Reunite the cases where `typographic` is `false` or where using the
@@ -1819,7 +2077,11 @@ fn typographic_shift_supported(
 ) -> Bool {
   guard font.ttf() is Some(ttf) else { return false }
   guard ttf.tables().gsub is Some(gsub) else { return false }
-  guard gsub.features.find(ot_tag(settings.kind.feature())) is Some(feature) else {
+  let tag = match settings.kind {
+    Sub => tag_subs
+    Super => tag_sups
+  }
+  guard gsub.features.find(tag) is Some(feature) else {
     return false
   }
   let lookups = feature.lookup_indices
@@ -2035,13 +2297,16 @@ fn cjk_punct_style(
 ///|
 /// Whether the glyph is a space.
 fn is_space(c : Char) -> Bool {
-  c is (' ' | '\u{00A0}' | '　')
+  c == ' ' || (c.to_int() >= 0x00A0 && (c == '\u{00A0}' || c == '　'))
 }
 
 ///|
 /// Whether the glyph is part of Chinese or Japanese script (i.e. CJ, not
 /// CJK).
 fn is_of_cj_script(c : Char) -> Bool {
+  if c.to_int() < 0x2E80 {
+    return false
+  }
   is_cj_script(c, @unicode.script(c))
 }
 
@@ -2050,6 +2315,9 @@ fn is_of_cj_script(c : Char) -> Bool {
 /// CJK). The function is dedicated to typesetting Chinese or Japanese,
 /// which do not have spaces between words, so K is not checked here.
 fn is_cj_script(c : Char, script : String) -> Bool {
+  if c.to_int() < 0x2E80 {
+    return false
+  }
   // U+30FC: Katakana-Hiragana Prolonged Sound Mark
   script is ("Hiragana" | "Katakana" | "Han") || c == '\u{30FC}'
 }
@@ -2065,6 +2333,9 @@ fn is_cjk_left_aligned_punctuation(
   stretch_right : @library.Em,
   style : CjkPunctStyle,
 ) -> Bool {
+  if c.to_int() < 0x2019 {
+    return false
+  }
   // CJK quotation marks shares codepoints with latin quotation marks.
   // But only the CJK ones have full width.
   if c is ('”' | '’') && x_advance + stretch_right == @library.Em::one() {
@@ -2107,6 +2378,9 @@ fn is_cjk_right_aligned_punctuation(
   x_advance : @library.Em,
   stretch_left : @library.Em,
 ) -> Bool {
+  if c.to_int() < 0x2018 {
+    return false
+  }
   // CJK quotation marks shares codepoints with latin quotation marks.
   // But only the CJK ones have full width.
   if c is ('“' | '‘') && x_advance + stretch_left == @library.Em::one() {
@@ -2133,13 +2407,19 @@ fn is_cjk_right_aligned_punctuation(
 ///|
 /// See <https://www.w3.org/TR/clreq/#punctuation_width_adjustment>
 fn is_cjk_center_aligned_punctuation(c : Char, style : CjkPunctStyle) -> Bool {
+  let cp = c.to_int()
+  if cp < 0x00B7 {
+    return false
+  }
+  if cp < 0x3001 {
+    return c == '\u{00B7}'
+  }
   if style is Cns && c is ('，' | '。' | '．' | '、' | '：' | '；') {
     return true
   }
 
   // U+30FB: Katakana Middle Dot
-  // U+00B7: Middle Dot
-  c is ('\u{30FB}' | '\u{00B7}')
+  c == '\u{30FB}'
 }
 
 ///|
@@ -2159,6 +2439,9 @@ fn is_justifiable(
   stretch_left : @library.Em,
   stretch_right : @library.Em,
 ) -> Bool {
+  if c.to_int() < 0x00B7 {
+    return c == ' ' || c == '\u{00A0}'
+  }
   // punctuation style is not relevant here.
   let style = Gb
   is_space(c) ||

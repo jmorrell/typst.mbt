@@ -49,8 +49,9 @@ fn Line::empty() -> Line {
 /// when encountering underfull lines.
 fn Line::justifiables(self : Line) -> Int32 {
   let mut count = 0
-  for entry in self.items.0 {
-    if entry.1.item is Text(shaped) {
+  let arr = self.items.items
+  for i in 0..<arr.length() {
+    if arr.unsafe_get(i) is Text(shaped) {
       count += shaped.justifiables()
     }
   }
@@ -66,8 +67,9 @@ fn Line::justifiables(self : Line) -> Int32 {
 /// How much the line can stretch.
 fn Line::stretchability(self : Line) -> @library.Abs {
   let mut sum = abs_sum_start()
-  for entry in self.items.0 {
-    if entry.1.item is Text(s) {
+  let arr = self.items.items
+  for i in 0..<arr.length() {
+    if arr.unsafe_get(i) is Text(s) {
       sum = sum + s.stretchability()
     }
   }
@@ -78,8 +80,9 @@ fn Line::stretchability(self : Line) -> @library.Abs {
 /// How much the line can shrink.
 fn Line::shrinkability(self : Line) -> @library.Abs {
   let mut sum = abs_sum_start()
-  for entry in self.items.0 {
-    if entry.1.item is Text(s) {
+  let arr = self.items.items
+  for i in 0..<arr.length() {
+    if arr.unsafe_get(i) is Text(s) {
       sum = sum + s.shrinkability()
     }
   }
@@ -91,8 +94,9 @@ fn Line::shrinkability(self : Line) -> @library.Abs {
 fn Line::has_negative_width_items(self : Line) -> Bool {
   // (A loop instead of `iter().any(..)`, which allocates the iterator and
   // the closure per call.)
-  for entry in self.items.0 {
-    let negative = match entry.1.item {
+  let arr = self.items.items
+  for i in 0..<arr.length() {
+    let negative = match arr.unsafe_get(i) {
       Absolute(amount, _) => amount < @library.Abs::zero()
       Frame(frame) => frame.width() < @library.Abs::zero()
       _ => false
@@ -108,8 +112,9 @@ fn Line::has_negative_width_items(self : Line) -> Bool {
 /// The sum of fractions in the line.
 fn Line::fr(self : Line) -> @library.Fr {
   let mut sum = @library.Fr::new(-0.0)
-  for entry in self.items.0 {
-    if entry.1.item is Fractional(fr, _) {
+  let arr = self.items.items
+  for i in 0..<arr.length() {
+    if arr.unsafe_get(i) is Fractional(fr, _) {
       sum = sum + fr
     }
   }
@@ -129,6 +134,86 @@ priv enum Dash {
 }
 
 ///|
+/// The end byte offset after trimming trailing chars for `breakpoint`
+/// (without allocating a closure).
+fn trim_end_for_breakpoint(
+  text : Utf8Slice,
+  end : Int32,
+  breakpoint : @linebreak.Breakpoint,
+) -> Int32 {
+  match breakpoint {
+    Normal => {
+      let base = text.start
+      let cps = text.src.cps
+      let mut e = end
+      while e > 0 {
+        let mut j = e - 1
+        while j > 0 && cps.unsafe_get(base + j) < 0 {
+          j -= 1
+        }
+        let cp = cps.unsafe_get(base + j)
+        let trim = if cp < 0x80 {
+          cp == 0x20 || (cp >= 0x09 && cp <= 0x0D)
+        } else {
+          let ch = char_of(cp)
+          @unicode.is_whitespace(ch) || @unicode.is_default_ignorable(ch)
+        }
+        if !trim {
+          break
+        }
+        e = j
+      }
+      e
+    }
+    Mandatory => {
+      let base = text.start
+      let cps = text.src.cps
+      let mut e = end
+      while e > 0 {
+        let mut j = e - 1
+        while j > 0 && cps.unsafe_get(base + j) < 0 {
+          j -= 1
+        }
+        let cp = cps.unsafe_get(base + j)
+        let trim = if cp < 0x80 {
+          cp == 0x0A || cp == 0x0D || cp == 0x0B || cp == 0x0C
+        } else {
+          @linebreak.line_break(cp)
+          is (MandatoryBreak | CarriageReturn | LineFeed | NextLine)
+        }
+        if !trim {
+          break
+        }
+        e = j
+      }
+      e
+    }
+    Hyphen(_, _) => end
+  }
+}
+
+///|
+/// Clamp a precomputed `trim_end` to a candidate line starting at `start`.
+fn trim_from_end(
+  start : Int32,
+  end : Int32,
+  breakpoint : @linebreak.Breakpoint,
+  trim_end : Int32,
+) -> @linebreak.Trim {
+  match breakpoint {
+    Normal => {
+      layout: if trim_end > start { trim_end } else { start },
+      shaping: end,
+    }
+    Mandatory => {
+      let pos = if trim_end > start { trim_end } else { start }
+      { layout: pos, shaping: pos, }
+    }
+    Hyphen(_, _) => { layout: end, shaping: end, }
+  }
+}
+
+///|
 /// Create a line which spans the given range.
 fn line(
   engine : @library.Engine,
@@ -138,31 +223,73 @@ fn line(
   breakpoint : @linebreak.Breakpoint,
   pred : Line?,
 ) -> Line {
+  let trim_end = trim_end_for_breakpoint(p.text, end, breakpoint)
+  line_with_trim(engine, p, start, end, breakpoint, trim_end, pred)
+}
+
+///|
+/// Create a line which spans the given range using a precomputed `trim_end`
+/// from [trim_end_for_breakpoint].
+fn line_with_trim(
+  engine : @library.Engine,
+  p : Preparation,
+  start : Int32,
+  end : Int32,
+  breakpoint : @linebreak.Breakpoint,
+  trim_end : Int32,
+  pred : Line?,
+) -> Line {
+  line_with_trim_into(
+    engine,
+    p,
+    start,
+    end,
+    breakpoint,
+    trim_end,
+    pred,
+    Items::new(),
+  )
+}
+
+///|
+/// Like [line_with_trim], reusing `items` (which must be cleared by the caller
+/// or will be cleared here) to avoid per-candidate array allocations.
+fn line_with_trim_into(
+  engine : @library.Engine,
+  p : Preparation,
+  start : Int32,
+  end : Int32,
+  breakpoint : @linebreak.Breakpoint,
+  trim_end : Int32,
+  pred : Line?,
+  items : Items,
+) -> Line {
   // The line's full text.
   let full = p.text.slice(start, end)
+  let last = full.last_char()
 
   // Whether the line is justified.
-  let justify = full.ends_with_char(line_separator) ||
+  let justify = last == Some(line_separator.to_int()) ||
     (p.config.justify && breakpoint != Mandatory)
 
   // Process dashes.
-  let dash = if breakpoint.is_hyphen() || full.ends_with_char(shy_char) {
+  let dash = if breakpoint.is_hyphen() || last == Some(shy_char.to_int()) {
     Some(Soft)
-  } else if full.ends_with_char(hyphen_char) {
-    Some(Hard)
-  } else if full.ends_with_char('–') || full.ends_with_char('—') {
-    Some(Other)
   } else {
-    None
+    match last {
+      Some(c) if c == hyphen_char.to_int() => Some(Hard)
+      Some(c) if c == '–'.to_int() || c == '—'.to_int() => Some(Other)
+      _ => None
+    }
   }
 
   // Trim the line at the end, if necessary for this breakpoint.
-  let trim = breakpoint.trim_by(start, end, pred => full.trim_end_len(pred))
+  let trim = trim_from_end(start, end, breakpoint, trim_end)
   let trimmed_start = start
   let trimmed_end = trim.layout
 
   // Collect the items for the line.
-  let items = Items::new()
+  items.clear()
   collect_items(items, engine, p, start, end, trim)
 
   // Add a hyphen at the line start, if a previous dash should be repeated.
@@ -173,7 +300,7 @@ fn line(
     items.leading_text_indexed() is Some((base_idx, base)) &&
     ShapedText::hyphen(engine, p.config.fallback, base, trim.shaping, false)
     is Some(hyphen) {
-    items.prepend(ItemEntry::owned(Text(hyphen)), base_idx - 1)
+    items.prepend(Text(hyphen), base_idx - 1)
   }
 
   // Add a hyphen at the line end, if we ended on a soft hyphen.
@@ -181,7 +308,7 @@ fn line(
     items.trailing_text_indexed() is Some((base_idx, base)) &&
     ShapedText::hyphen(engine, p.config.fallback, base, trim.shaping, true)
     is Some(hyphen) {
-    items.push(ItemEntry::owned(Text(hyphen)), base_idx + 1)
+    items.push_owned(Text(hyphen), base_idx + 1)
   }
 
   // Ensure that there is no weak spacing at the start and end of the line.
@@ -196,8 +323,9 @@ fn line(
 
   // Compute the line's width.
   let mut width = abs_sum_start()
-  for entry in items.0 {
-    width = width + entry.1.item.natural_width()
+  let arr = items.items
+  for i in 0..<arr.length() {
+    width = width + arr.unsafe_get(i).natural_width()
   }
   {
     items,
@@ -226,39 +354,41 @@ fn collect_items(
   end : Int32,
   trim : @linebreak.Trim,
 ) -> Unit {
-  let fallback : Ref[(Int32, ItemEntry)?] = Ref(None)
-
   // Collect the items for each consecutively ordered run.
-  if p.bidi is None || start == end {
+  let fallback = if p.bidi is None || start == end {
     // `reorder` calls `f` once for the whole range; done directly so that
-    // the closure is not allocated for every candidate line.
-    let from = items.0.length()
-    collect_range(engine, p, start, end, trim, items, fallback, None)
+    // the closure and `Ref` are not allocated for every candidate line.
+    let from = items.items.length()
+    let fb = collect_range(engine, p, start, end, trim, items, None, None)
     if p.config.dir == RTL {
       items.reorder(from)
     }
+    fb
   } else {
+    let mut fb : (Int32, InlineItem)? = None
     reorder(p, start, end, (s, e, rtl, level) => {
-      let from = items.0.length()
-      collect_range(engine, p, s, e, trim, items, fallback, level)
+      let from = items.items.length()
+      fb = collect_range(engine, p, s, e, trim, items, fb, level)
       if rtl {
         items.reorder(from)
       }
     })
+    fb
   }
 
   // Add fallback text to expand the line height, if necessary.
-  if !items_have_text(items) && fallback.val is Some((idx, fallback)) {
-    items.push(fallback, idx)
+  if !items_have_text(items) && fallback is Some((idx, fallback)) {
+    items.push_owned(fallback, idx)
   }
 }
 
 ///|
-/// `items.0.iter().any(entry => entry.1.item is Text(_))` without allocating
+/// `items.items.iter().any(item => item is Text(_))` without allocating
 /// the iterator and the closure.
 fn items_have_text(items : Items) -> Bool {
-  for entry in items.0 {
-    if entry.1.item is Text(_) {
+  let arr = items.items
+  for i in 0..<arr.length() {
+    if arr.unsafe_get(i) is Text(_) {
       return true
     }
   }
@@ -269,17 +399,22 @@ fn items_have_text(items : Items) -> Bool {
 /// Trims weak spacing from the start and end of the line.
 fn trim_weak_spacing(items : Items) -> Unit {
   // Trim weak spacing at the start of the line.
+  let arr = items.items
   let mut prefix = 0
-  while prefix < items.0.length() && items.0[prefix].1.item is Absolute(_, true) {
+  while prefix < arr.length() && arr.unsafe_get(prefix) is Absolute(_, true) {
     prefix += 1
   }
   if prefix > 0 {
-    items.0.drain(0, prefix) |> ignore
+    items.idxs.drain(0, prefix) |> ignore
+    arr.drain(0, prefix) |> ignore
+    items.owned.drain(0, prefix) |> ignore
   }
 
   // Trim weak spacing at the end of the line.
-  while items.0.last() is Some((_, entry)) && entry.item is Absolute(_, true) {
-    items.0.pop() |> ignore
+  while arr.last() is Some(Absolute(_, true)) {
+    items.idxs.pop() |> ignore
+    arr.pop() |> ignore
+    items.owned.pop() |> ignore
   }
 }
 
@@ -332,21 +467,24 @@ fn collect_range(
   end : Int32,
   trim : @linebreak.Trim,
   items : Items,
-  fallback : Ref[(Int32, ItemEntry)?],
+  prev_fallback : (Int32, InlineItem)?,
   level : Int32?,
-) -> Unit {
+) -> (Int32, InlineItem)? {
+  let mut fallback = prev_fallback
   // `p.slice(start, end)` without collecting the indices (performance).
   let first = p.slice_start(start)
-  for i in first..<p.items.length() {
-    let (sub_start, sub_end, item) = p.items[i]
+  let p_items = p.items
+  let p_len = p_items.length()
+  for i in first..<p_len {
+    let (sub_start, sub_end, item) = p_items.unsafe_get(i)
     if !(sub_start < end || sub_end <= end) {
       break
     }
     let idx = logical_index_from_item_index(i)
 
     // All non-text items are just kept, they can't be split.
-    guard item is Text(shaped) else {
-      items.push(ItemEntry::borrowed(item), idx)
+    guard item is Text(orig_shaped) else {
+      items.push_raw(idx, item, false)
       continue
     }
 
@@ -361,34 +499,41 @@ fn collect_range(
       // When there is no text, still keep this as a fallback item, which
       // we can use to force a non-zero line-height when the line doesn't
       // contain any other text.
-      fallback.val = Some((idx, ItemEntry::owned(Text(shaped.empty()))))
+      fallback = Some((idx, Text(orig_shaped.empty())))
       continue
     }
-    let item = if split {
+    let mut shaped = if split {
       // When the item is split in half, reshape it.
-      let reshaped = shaped.reshape(engine, sliced_start, sliced_end)
-      ItemEntry::owned(Text(reshaped))
+      orig_shaped.reshape(engine, sliced_start, sliced_end)
     } else {
       // When the item is fully contained, just keep it.
-      ItemEntry::borrowed(item)
+      orig_shaped
     }
+    let mut is_owned = split
 
     // Trim end-of-line whitespace glyphs.
     if trim.layout < end {
-      let shaped = item.text_mut().unwrap()
+      if !is_owned {
+        shaped = shaped.clone()
+        is_owned = true
+      }
       // Make sure not to trim glyphs that have overlapping ranges, for
       // example due to zero width spaces included in the cluster.
       // Otherwise these glyphs would protrude into the margin.
-      let layout = trim.layout
-      shaped.glyphs.trim(glyph => glyph.range_start >= layout)
+      shaped.glyphs.trim_from(trim.layout)
     }
     // The level it is reordered at: whitespace that ends the line is at the
     // paragraph's.
-    if level is Some(level) && shaped.level != level {
-      item.text_mut().unwrap().level = level
+    if level is Some(level) && orig_shaped.level != level {
+      if !is_owned {
+        shaped = shaped.clone()
+        is_owned = true
+      }
+      shaped.level = level
     }
-    items.push(item, idx)
+    items.push_raw(idx, Text(shaped), is_owned)
   }
+  fallback
 }
 
 ///|
@@ -406,20 +551,18 @@ fn adjust_cj_at_line_boundaries(
 ) -> Unit {
   let text = p.text.slice(start, end)
   let first = text.first_char()
-  let last = text.last_char()
-  if (first is Some(c) && begin_punct_pat.contains(char_of(c))) ||
+  if first is Some(c) &&
     (
-      p.config.cjk_latin_spacing &&
-      first is Some(c) &&
-      is_of_cj_script(char_of(c))
+      (c >= 0x2018 && begin_punct_pat.contains(char_of(c))) ||
+      (p.config.cjk_latin_spacing && c >= 0x2E80 && is_of_cj_script(char_of(c)))
     ) {
     adjust_cj_at_line_start(p, items)
   }
-  if (last is Some(c) && end_punct_pat.contains(char_of(c))) ||
+  let last = text.last_char()
+  if last is Some(c) &&
     (
-      p.config.cjk_latin_spacing &&
-      last is Some(c) &&
-      is_of_cj_script(char_of(c))
+      (c >= 0x2019 && end_punct_pat.contains(char_of(c))) ||
+      (p.config.cjk_latin_spacing && c >= 0x2E80 && is_of_cj_script(char_of(c)))
     ) {
     adjust_cj_at_line_end(p, items)
   }
@@ -429,7 +572,9 @@ fn adjust_cj_at_line_boundaries(
 /// Remove stretchability from the last glyph in the line to avoid trailing
 /// space after a glyph due to glyph-level justification.
 fn adjust_glyph_stretch_at_line_end(p : Preparation, items : Items) -> Unit {
-  let glyph_limits = p.config.justification_limits.tracking_limits()
+  guard p.config.justification_limits.tracking is Some(glyph_limits) else {
+    return
+  }
   if glyph_limits.min.is_zero() && glyph_limits.max.is_zero() {
     return
   }
@@ -589,7 +734,7 @@ fn commit(
     text.glyphs.kept().get(0) is Some(glyph) &&
     !text.dir.is_positive() &&
     @library.TextElem::overhang_in(text.styles) &&
-    (line.items.0.length() > 1 || text.glyphs.kept().length() > 1) {
+    (line.items.items.length() > 1 || text.glyphs.kept().length() > 1) {
     let amount = overhang(glyph)
     offset = offset - amount
     remaining = remaining + amount
@@ -600,7 +745,7 @@ fn commit(
     text.glyphs.kept().last() is Some(glyph) &&
     text.dir.is_positive() &&
     @library.TextElem::overhang_in(text.styles) &&
-    (line.items.0.length() > 1 || text.glyphs.kept().length() > 1) {
+    (line.items.items.length() > 1 || text.glyphs.kept().length() > 1) {
     let amount = overhang(glyph)
     remaining = remaining + amount
   }
@@ -650,9 +795,9 @@ fn commit(
     frames.push((offset, frame, idx))
     offset = offset + width
   }
-  for entry in line.items.0 {
-    let (idx, item) = entry
-    match item.item {
+  for i in 0..<line.items.items.length() {
+    let idx = line.items.idxs.unsafe_get(i)
+    match line.items.items.unsafe_get(i) {
       Absolute(v, _) => offset = offset + v
       Fractional(v, elem) => {
         let amount = v.share(fr, remaining)
@@ -709,8 +854,8 @@ fn commit(
   // paragraph's direction, and whether a mandatory break ends it.
   let mut empty = None
   let mut drawn = false
-  for entry in line.items.0 {
-    match entry.1.item {
+  for i in 0..<line.items.items.length() {
+    match line.items.items.unsafe_get(i) {
       Text(shaped) =>
         if shaped.glyphs.kept().length() > 0 {
           drawn = true
@@ -796,6 +941,9 @@ fn overhang(glyph : ShapedGlyph) -> @library.Abs {
 let overhang_tables : Map[@library.FontInstance, Array[(Int32, Double)]] = Map([])
 
 ///|
+let overhang_tables_registered : Ref[Bool] = { val: false, }
+
+///|
 /// Generates a sorted table with overhang ratios indexed by glyph ID for a
 /// particular font.
 fn font_overhang_table(font : @library.FontInstance) -> Array[(Int32, Double)] {
@@ -813,9 +961,17 @@ fn font_overhang_table(font : @library.FontInstance) -> Array[(Int32, Double)] {
       }
       // A stable sort keeps the table order among glyphs with equal IDs.
       stable_sort_by(table, (a, b) => a.0.compare(b.0))
+      if !overhang_tables_registered.val {
+        overhang_tables_registered.val = true
+        @library.register_evictor(max_age => {
+          if max_age == 0 {
+            overhang_tables.clear()
+          }
+        })
+      }
       // (A function of its key; a cache that is full starts again: a
       // document can make font instances without end, by variations.)
-      if overhang_tables.length() >= 1024 {
+      if overhang_tables.length() >= 256 {
         overhang_tables.clear()
       }
       overhang_tables[font] = table
@@ -846,33 +1002,61 @@ let default_overhang_table : ReadOnlyArray[(Char, Double)] = [
 ]
 
 ///|
-/// A collection of owned or borrowed inline items, with the logical
-/// indices that define their logical order.
-priv struct Items(Array[(Int32, ItemEntry)])
+/// A collection of owned or borrowed inline items, stored as parallel arrays
+/// to avoid per-item tuple and wrapper allocations during linebreaking.
+priv struct Items {
+  idxs : Array[Int32]
+  items : Array[InlineItem]
+  owned : Array[Bool]
+}
 
 ///|
 /// Create empty items.
 fn Items::new() -> Items {
-  Items([])
+  { idxs: [], items: [], owned: [], }
 }
 
 ///|
-/// Push a new item.
-fn Items::push(self : Items, entry : ItemEntry, idx : Int32) -> Unit {
-  self.0.push((idx, entry))
+/// Clear items while retaining backing array capacity for reuse.
+fn Items::clear(self : Items) -> Unit {
+  self.idxs.clear()
+  self.items.clear()
+  self.owned.clear()
 }
 
 ///|
-/// Insert a new item at the start of the line.
-fn Items::prepend(self : Items, entry : ItemEntry, idx : Int32) -> Unit {
-  self.0.insert(0, (idx, entry))
+/// Push a new item with explicit ownership.
+fn Items::push_raw(
+  self : Items,
+  idx : Int32,
+  item : InlineItem,
+  is_owned : Bool,
+) -> Unit {
+  self.idxs.push(idx)
+  self.items.push(item)
+  self.owned.push(is_owned)
+}
+
+///|
+/// Push a new owned item.
+fn Items::push_owned(self : Items, item : InlineItem, idx : Int32) -> Unit {
+  self.push_raw(idx, item, true)
+}
+
+///|
+/// Insert a new owned item at the start of the line.
+fn Items::prepend(self : Items, item : InlineItem, idx : Int32) -> Unit {
+  self.idxs.insert(0, idx)
+  self.items.insert(0, item)
+  self.owned.insert(0, true)
 }
 
 ///|
 /// The position of the first unskippable item.
 fn Items::leading_pos(self : Items) -> Int32? {
-  for i, entry in self.0 {
-    if !entry.1.item.is_skippable() {
+  let items = self.items
+  for i in 0..<items.length() {
+    if !items.unsafe_get(i).is_skippable() {
       return Some(i)
     }
   }
@@ -882,8 +1066,9 @@ fn Items::leading_pos(self : Items) -> Int32? {
 ///|
 /// The position of the last unskippable item.
 fn Items::trailing_pos(self : Items) -> Int32? {
-  for i = self.0.length() - 1; i >= 0; i = i - 1 {
-    if !self.0[i].1.item.is_skippable() {
+  let items = self.items
+  for i = items.length() - 1; i >= 0; i = i - 1 {
+    if !items.unsafe_get(i).is_skippable() {
       return Some(i)
     }
   }
@@ -894,55 +1079,68 @@ fn Items::trailing_pos(self : Items) -> Int32? {
 /// Access the first unskippable item, if it is text.
 fn Items::leading_text(self : Items) -> ShapedText? {
   guard self.leading_pos() is Some(i) else { return None }
-  self.0[i].1.item.text()
+  self.items.unsafe_get(i).text()
 }
 
 ///|
 /// Access the first unskippable item alongside its index, if it is text.
 fn Items::leading_text_indexed(self : Items) -> (Int32, ShapedText)? {
   guard self.leading_pos() is Some(i) else { return None }
-  let (idx, entry) = self.0[i]
-  guard entry.item.text() is Some(text) else { return None }
-  Some((idx, text))
+  guard self.items.unsafe_get(i).text() is Some(text) else { return None }
+  Some((self.idxs.unsafe_get(i), text))
 }
 
 ///|
 /// Access the first unskippable item mutably, if it is text.
 fn Items::leading_text_mut(self : Items) -> ShapedText? {
   guard self.leading_pos() is Some(i) else { return None }
-  self.0[i].1.text_mut()
+  self.text_mut_at(i)
 }
 
 ///|
 /// Access the last unskippable item, if it is text.
 fn Items::trailing_text(self : Items) -> ShapedText? {
   guard self.trailing_pos() is Some(i) else { return None }
-  self.0[i].1.item.text()
+  self.items.unsafe_get(i).text()
 }
 
 ///|
 /// Access the last unskippable item alongside its index, if it is text.
 fn Items::trailing_text_indexed(self : Items) -> (Int32, ShapedText)? {
   guard self.trailing_pos() is Some(i) else { return None }
-  let (idx, entry) = self.0[i]
-  guard entry.item.text() is Some(text) else { return None }
-  Some((idx, text))
+  guard self.items.unsafe_get(i).text() is Some(text) else { return None }
+  Some((self.idxs.unsafe_get(i), text))
 }
 
 ///|
 /// Access the last unskippable item mutably, if it is text.
 fn Items::trailing_text_mut(self : Items) -> ShapedText? {
   guard self.trailing_pos() is Some(i) else { return None }
-  self.0[i].1.text_mut()
+  self.text_mut_at(i)
+}
+
+///|
+fn Items::text_mut_at(self : Items, i : Int32) -> ShapedText? {
+  guard self.items.unsafe_get(i) is Text(text) else { return None }
+  if !self.owned.unsafe_get(i) {
+    let text = text.clone()
+    self.items[i] = Text(text)
+    self.owned[i] = true
+    Some(text)
+  } else {
+    Some(text)
+  }
 }
 
 ///|
 /// Reorder the items starting at the given index to RTL.
 fn Items::reorder(self : Items, from : Int32) -> Unit {
   let mut i = from
-  let mut j = self.0.length() - 1
+  let mut j = self.items.length() - 1
   while i < j {
-    self.0.swap(i, j)
+    self.idxs.swap(i, j)
+    self.items.swap(i, j)
+    self.owned.swap(i, j)
     i += 1
     j -= 1
   }
@@ -959,36 +1157,4 @@ fn Items::reorder(self : Items, from : Int32) -> Unit {
 /// the last one (for hyphens, `idx - 1` and `idx + 1`).
 fn logical_index_from_item_index(i : Int32) -> Int32 {
   2 * i + 1
-}
-
-///|
-/// A reference to or a boxed item.
-priv struct ItemEntry {
-  mut item : InlineItem
-  /// Whether the item is owned by this entry (upstream `ItemEntry::Box`)
-  /// rather than borrowed from the preparation (`ItemEntry::Ref`).
-  mut owned : Bool
-}
-
-///|
-fn ItemEntry::owned(item : InlineItem) -> ItemEntry {
-  { item, owned: true, }
-}
-
-///|
-fn ItemEntry::borrowed(item : InlineItem) -> ItemEntry {
-  { item, owned: false, }
-}
-
-///|
-fn ItemEntry::text_mut(self : ItemEntry) -> ShapedText? {
-  guard self.item is Text(text) else { return None }
-  if !self.owned {
-    let text = text.clone()
-    self.item = Text(text)
-    self.owned = true
-    Some(text)
-  } else {
-    Some(text)
-  }
 }

@@ -70,9 +70,15 @@ fn prepare(
     _ => @bidi.Level::ltr()
   }
   let bidi = @bidi.BidiInfo::new(text.to_string(), Some(default_level))
-  let is_bidi = bidi.levels
-    .iter()
-    .any(level => level.is_ltr() != default_level.is_ltr())
+  let default_ltr = default_level.is_ltr()
+  let mut is_bidi = false
+  let levels = bidi.levels
+  for i in 0..<levels.length() {
+    if levels.unsafe_get(i).is_ltr() != default_ltr {
+      is_bidi = true
+      break
+    }
+  }
   let mut cursor = 0
   let items = []
 

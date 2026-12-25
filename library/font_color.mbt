@@ -66,6 +66,9 @@ pub fn GlyphFrameItem::pos(self : GlyphFrameItem) -> Point {
 let glyph_frame_cache : Map[(FontInstance, UInt16), GlyphFrame?] = Map([])
 
 ///|
+let glyph_frame_cache_registered : Ref[Bool] = { val: false, }
+
+///|
 /// Returns a frame representing a glyph and whether it is a fallback tofu
 /// frame.
 ///
@@ -78,8 +81,16 @@ pub fn glyph_frame(font : FontInstance, glyph_id : UInt16) -> GlyphFrame? {
     Some(frame) => frame
     None => {
       let frame = glyph_frame_impl(font, glyph_id)
+      if !glyph_frame_cache_registered.val {
+        glyph_frame_cache_registered.val = true
+        register_evictor(max_age => {
+          if max_age == 0 {
+            glyph_frame_cache.clear()
+          }
+        })
+      }
       // (A function of its key; a cache that is full starts again.)
-      if glyph_frame_cache.length() >= 65536 {
+      if glyph_frame_cache.length() >= 512 {
         glyph_frame_cache.clear()
       }
       glyph_frame_cache[(font, glyph_id)] = frame

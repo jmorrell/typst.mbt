@@ -11,15 +11,50 @@ let fallback_families : Array[FontFamily] = [
 ].map(FontFamily::new)
 
 ///|
+/// Small pointer-keyed cache mapping a font list to its fallback-extended copy.
+let families_cache : Array[(Array[FontFamily], Array[FontFamily])] = []
+
+///|
+let families_cache_next : Ref[Int32] = { val: 0, }
+
+///|
+let families_cache_registered : Ref[Bool] = { val: false, }
+
+///|
 /// Resolve a prioritized list of the font families.
 pub fn families(styles : StyleChain) -> Array[FontFamily] {
   let list = TextElem::font_in(styles).0
   if TextElem::fallback_in(styles) {
+    if list.is_empty() {
+      return fallback_families
+    }
+    for i in 0..<families_cache.length() {
+      let entry = families_cache.unsafe_get(i)
+      if physical_equal(entry.0, list) {
+        return entry.1
+      }
+    }
     // `[..list, ..fallback_families]` without the spread's iterators.
     let out : Array[FontFamily] = []
     out.reserve_capacity(list.length() + fallback_families.length())
     out.append(list)
     out.append(fallback_families)
+    if !families_cache_registered.val {
+      families_cache_registered.val = true
+      register_evictor(max_age => {
+        if max_age == 0 {
+          families_cache.clear()
+          families_cache_next.val = 0
+        }
+      })
+    }
+    if families_cache.length() < 4 {
+      families_cache.push((list, out))
+    } else {
+      let slot = families_cache_next.val
+      families_cache[slot] = (list, out)
+      families_cache_next.val = (slot + 1) & 3
+    }
     out
   } else {
     list
@@ -113,6 +148,11 @@ pub fn ScriptKind::feature(self : ScriptKind) -> String {
   }
 }
 
+let default_spacing_limits : Limits[Rel[Length]] = limits_spacing_default()
+
+///|
+let default_tracking_limits : Limits[Length] = limits_tracking_default()
+
 ///|
 /// Access the spacing limits.
 pub fn JustificationLimits::spacing_limits(
@@ -121,7 +161,7 @@ pub fn JustificationLimits::spacing_limits(
   // (A match: `unwrap_or` would build the default on every call.)
   match self.spacing {
     Some(spacing) => spacing
-    None => limits_spacing_default()
+    None => default_spacing_limits
   }
 }
 
@@ -132,6 +172,6 @@ pub fn JustificationLimits::tracking_limits(
 ) -> Limits[Length] {
   match self.tracking {
     Some(tracking) => tracking
-    None => limits_tracking_default()
+    None => default_tracking_limits
   }
 }
