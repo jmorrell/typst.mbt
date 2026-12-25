@@ -238,11 +238,13 @@ pub fn transient_data_hash(data : Bytes) -> U128 {
 
 ///|
 fn data_hash_uncached(data : Bytes) -> U128 {
-  let h = SipHasher128::new()
+  let h = take_hasher()
   // `[u8]`: a length prefix, then the bytes.
   h.write_usize(data.length())
   h.write_bytes(data[:])
-  h.finish128()
+  let hash = h.finish128()
+  return_hasher(h)
+  hash
 }
 
 ///|

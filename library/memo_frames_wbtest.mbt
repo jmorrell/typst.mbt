@@ -81,3 +81,85 @@ test "owned: the frames of a kept layout are not the caller's" {
   }
   assert_eq(runs, 1)
 }
+
+///|
+test "frame_cacheable: caches state and invalidates on mutation" {
+  let size = Axes::new(Abs::pt(10.0), Abs::pt(10.0))
+  let call : NativeFn = (_, _, _) => None
+  let host = Value::Func(Func::host(HostFunc::new(hash128("fc"), call)))
+  let host_content = Content::from_fields(TextElem::packed("x").elem(), [
+    Some(host),
+  ])
+  let host_tag = FrameItem::Tag(
+    Start(host_content, { introspectable: false, tagged: false, }),
+  )
+  let rect = FrameItem::Shape(
+    Geometry::Rect(size).filled(Solid(color_black)),
+    @syntax.Span::detached(),
+  )
+
+  let frame = Frame::soft(size)
+  assert_eq(frame.cacheable_state(), 1)
+  assert_true(frame_cacheable(frame))
+
+  frame.push(Point::zero(), rect)
+  assert_eq(frame.cacheable_state(), 0)
+  assert_true(frame_cacheable(frame))
+  assert_eq(frame.cacheable_state(), 1)
+
+  // Translating preserves cached cacheability.
+  frame.translate(Point::new(Abs::pt(2.0), Abs::pt(3.0)))
+  assert_eq(frame.cacheable_state(), 1)
+
+  // Clones diverge cleanly when one clone is mutated with a host-closure tag.
+  let clone = frame.clone()
+  assert_eq(clone.cacheable_state(), 1)
+  clone.push(Point::zero(), host_tag)
+  assert_eq(clone.cacheable_state(), 0)
+  assert_eq(frame.cacheable_state(), 1)
+  assert_false(frame_cacheable(clone))
+  assert_eq(clone.cacheable_state(), -1)
+  assert_true(frame_cacheable(frame))
+
+  // Wrapping in a group preserves non-cacheable state.
+  let clone2 = clone.deep_clone()
+  assert_eq(clone2.cacheable_state(), -1)
+  assert_false(frame_cacheable(clone2))
+  let outer = Frame::soft(size)
+  outer.push(Point::zero(), Group(GroupItem::new(clone)))
+  assert_eq(outer.cacheable_state(), 0)
+  assert_false(frame_cacheable(outer))
+  assert_eq(outer.cacheable_state(), -1)
+
+  // Inline adoption into empty frame preserves cacheability.
+  let adopted = Frame::soft(size)
+  adopted.push_frame(Point::zero(), clone2)
+  assert_false(frame_cacheable(adopted))
+
+  // Clear and hide restore cacheability.
+  clone.clear()
+  assert_eq(clone.cacheable_state(), 1)
+  assert_true(frame_cacheable(clone))
+  outer.hide()
+  assert_eq(outer.cacheable_state(), 0)
+  assert_true(frame_cacheable(outer))
+}
+
+///|
+test "set_layout_memo_max_keys: bounds stored keys when enabled" {
+  memo_test_begin()
+  defer memo_test_end()
+  set_layout_memo_max_keys(4)
+  defer set_layout_memo_max_keys(0)
+  let styles = StyleChain::empty()
+  for i in 0..<10 {
+    let content = TextElem::packed("k\{i}")
+    let key = memo_fingerprint(state => state.write_usize(i))
+    let engine = memo_engine()
+    memoized_layout(engine, key, content, styles, None, _ => {
+      Fragment([Frame::soft(Axes::new(Abs::pt(1.0), Abs::pt(1.0)))])
+    })
+    |> ignore
+  }
+  assert_true(layout_memo_entries() <= 4)
+}

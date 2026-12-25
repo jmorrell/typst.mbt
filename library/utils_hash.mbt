@@ -86,14 +86,12 @@ pub struct SipHasher128 {
 ///|
 /// Create a new hasher.
 pub fn SipHasher128::new() -> SipHasher128 {
-  let k0 : UInt64 = 0
-  let k1 : UInt64 = 0
   {
-    v0: k0 ^ 0x736f6d6570736575UL,
+    v0: 0x736f6d6570736575UL,
     // The 128-bit variant xors `0xee` into `v1`.
-    v1: k1 ^ 0x646f72616e646f6dUL ^ 0xeeUL,
-    v2: k0 ^ 0x6c7967656e657261UL,
-    v3: k1 ^ 0x7465646279746573UL,
+    v1: 0x646f72616e646f6dUL ^ 0xeeUL,
+    v2: 0x6c7967656e657261UL,
+    v3: 0x7465646279746573UL,
     tail: 0,
     ntail: 0,
     length: 0,
@@ -113,40 +111,41 @@ fn SipHasher128::reset(self : SipHasher128) -> Unit {
 }
 
 ///|
-fn rotl(x : UInt64, b : Int32) -> UInt64 {
-  (x << b) | (x >> (64 - b))
-}
-
-///|
-fn SipHasher128::round(self : SipHasher128) -> Unit {
-  self.v0 = self.v0 + self.v1
-  self.v1 = rotl(self.v1, 13)
-  self.v1 = self.v1 ^ self.v0
-  self.v0 = rotl(self.v0, 32)
-  self.v2 = self.v2 + self.v3
-  self.v3 = rotl(self.v3, 16)
-  self.v3 = self.v3 ^ self.v2
-  self.v0 = self.v0 + self.v3
-  self.v3 = rotl(self.v3, 21)
-  self.v3 = self.v3 ^ self.v0
-  self.v2 = self.v2 + self.v1
-  self.v1 = rotl(self.v1, 17)
-  self.v1 = self.v1 ^ self.v2
-  self.v2 = rotl(self.v2, 32)
-}
-
-///|
-/// Process one 64-bit message word (one compression round for SipHash-1-3).
-fn SipHasher128::compress(self : SipHasher128, m : UInt64) -> Unit {
-  self.v3 = self.v3 ^ m
-  self.round()
-  self.v0 = self.v0 ^ m
-}
-
-///|
 /// Write a single byte.
 pub fn SipHasher128::write_u8(self : SipHasher128, b : Byte) -> Unit {
-  self.write_short(b.to_int().reinterpret_as_uint().to_uint64(), 1)
+  let ntail = self.ntail
+  self.length += 1
+  let v = b.to_int().reinterpret_as_uint().to_uint64()
+  let word = self.tail | (v << (8 * ntail))
+  if ntail < 7 {
+    self.tail = word
+    self.ntail = ntail + 1
+  } else {
+    let mut v0 = self.v0
+    let mut v1 = self.v1
+    let mut v2 = self.v2
+    let mut v3 = self.v3 ^ word
+    v0 = v0 + v1
+    v1 = (v1 << 13) | (v1 >> 51)
+    v1 = v1 ^ v0
+    v0 = (v0 << 32) | (v0 >> 32)
+    v2 = v2 + v3
+    v3 = (v3 << 16) | (v3 >> 48)
+    v3 = v3 ^ v2
+    v0 = v0 + v3
+    v3 = (v3 << 21) | (v3 >> 43)
+    v3 = v3 ^ v0
+    v2 = v2 + v1
+    v1 = (v1 << 17) | (v1 >> 47)
+    v1 = v1 ^ v2
+    v2 = (v2 << 32) | (v2 >> 32)
+    self.v0 = v0 ^ word
+    self.v1 = v1
+    self.v2 = v2
+    self.v3 = v3
+    self.tail = 0
+    self.ntail = 0
+  }
 }
 
 ///|
@@ -165,7 +164,28 @@ fn SipHasher128::write_short(
     self.tail = word
     self.ntail = filled
   } else {
-    self.compress(word)
+    let mut v0 = self.v0
+    let mut v1 = self.v1
+    let mut v2 = self.v2
+    let mut v3 = self.v3 ^ word
+    v0 = v0 + v1
+    v1 = (v1 << 13) | (v1 >> 51)
+    v1 = v1 ^ v0
+    v0 = (v0 << 32) | (v0 >> 32)
+    v2 = v2 + v3
+    v3 = (v3 << 16) | (v3 >> 48)
+    v3 = v3 ^ v2
+    v0 = v0 + v3
+    v3 = (v3 << 21) | (v3 >> 43)
+    v3 = v3 ^ v0
+    v2 = v2 + v1
+    v1 = (v1 << 17) | (v1 >> 47)
+    v1 = v1 ^ v2
+    v2 = (v2 << 32) | (v2 >> 32)
+    self.v0 = v0 ^ word
+    self.v1 = v1
+    self.v2 = v2
+    self.v3 = v3
     // The bytes of `v` that did not fit (`8 - ntail` did; `ntail >= 1`
     // here, as `n <= 7`).
     self.tail = v >> (8 * (8 - ntail))
@@ -176,17 +196,38 @@ fn SipHasher128::write_short(
 ///|
 /// Write a 64-bit integer (little endian, like Rust's `write_u64`).
 pub fn SipHasher128::write_u64(self : SipHasher128, v : UInt64) -> Unit {
-  if self.ntail == 0 {
-    self.compress(v)
-    self.length += 8
+  let n = self.ntail
+  let word = if n == 0 {
+    v
   } else {
     // Merge into the unaligned tail.
-    let n = self.ntail
-    let word = self.tail | (v << (8 * n))
-    self.compress(word)
+    let w = self.tail | (v << (8 * n))
     self.tail = v >> (64 - 8 * n)
-    self.length += 8
+    w
   }
+  self.length += 8
+  let mut v0 = self.v0
+  let mut v1 = self.v1
+  let mut v2 = self.v2
+  let mut v3 = self.v3 ^ word
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  self.v0 = v0 ^ word
+  self.v1 = v1
+  self.v2 = v2
+  self.v3 = v3
 }
 
 ///|
@@ -201,18 +242,48 @@ pub fn SipHasher128::write_bytes(
   let data = bytes.data()
   let start = bytes.start_offset()
   let n = bytes.length()
-  // All reads below are of `data[start + i]` with `0 <= i < n`, inside the
-  // view.
+  if n == 0 {
+    return
+  }
+  // Keep state in locals across the whole buffer to avoid GC struct
+  // field reads/writes in the compression loop.
+  let mut v0 = self.v0
+  let mut v1 = self.v1
+  let mut v2 = self.v2
+  let mut v3 = self.v3
+  let mut tail = self.tail
+  let mut ntail = self.ntail
   let mut i = 0
   // Until the pending word is full.
-  while i < n && self.ntail != 0 {
-    self.write_u8(data.unsafe_get(start + i))
+  while i < n && ntail != 0 {
+    let b = data.unsafe_get(start + i).to_int().reinterpret_as_uint().to_uint64()
+    tail = tail | (b << (8 * ntail))
+    ntail += 1
+    if ntail == 8 {
+      v3 = v3 ^ tail
+      v0 = v0 + v1
+      v1 = (v1 << 13) | (v1 >> 51)
+      v1 = v1 ^ v0
+      v0 = (v0 << 32) | (v0 >> 32)
+      v2 = v2 + v3
+      v3 = (v3 << 16) | (v3 >> 48)
+      v3 = v3 ^ v2
+      v0 = v0 + v3
+      v3 = (v3 << 21) | (v3 >> 43)
+      v3 = v3 ^ v0
+      v2 = v2 + v1
+      v1 = (v1 << 17) | (v1 >> 47)
+      v1 = v1 ^ v2
+      v2 = (v2 << 32) | (v2 >> 32)
+      v0 = v0 ^ tail
+      tail = 0
+      ntail = 0
+    }
     i += 1
   }
   // Whole words (little endian).
-  let words_end = i + (n - i) / 8 * 8
-  self.length += (words_end - i).reinterpret_as_uint().to_uint64()
-  while i < words_end {
+  let limit = n - 8
+  while i <= limit {
     let p = start + i
     let lo = data.unsafe_get(p).to_int() |
       (data.unsafe_get(p + 1).to_int() << 8) |
@@ -222,17 +293,40 @@ pub fn SipHasher128::write_bytes(
       (data.unsafe_get(p + 5).to_int() << 8) |
       (data.unsafe_get(p + 6).to_int() << 16) |
       (data.unsafe_get(p + 7).to_int() << 24)
-    self.compress(
-      lo.reinterpret_as_uint().to_uint64() |
-      (hi.reinterpret_as_uint().to_uint64() << 32),
-    )
+    let m = lo.reinterpret_as_uint().to_uint64() |
+      (hi.reinterpret_as_uint().to_uint64() << 32)
+    v3 = v3 ^ m
+    v0 = v0 + v1
+    v1 = (v1 << 13) | (v1 >> 51)
+    v1 = v1 ^ v0
+    v0 = (v0 << 32) | (v0 >> 32)
+    v2 = v2 + v3
+    v3 = (v3 << 16) | (v3 >> 48)
+    v3 = v3 ^ v2
+    v0 = v0 + v3
+    v3 = (v3 << 21) | (v3 >> 43)
+    v3 = v3 ^ v0
+    v2 = v2 + v1
+    v1 = (v1 << 17) | (v1 >> 47)
+    v1 = v1 ^ v2
+    v2 = (v2 << 32) | (v2 >> 32)
+    v0 = v0 ^ m
     i += 8
   }
-  // The rest.
+  // The rest (at most 7 bytes; ntail is 0 whenever i < n here).
   while i < n {
-    self.write_u8(data.unsafe_get(start + i))
+    let b = data.unsafe_get(start + i).to_int().reinterpret_as_uint().to_uint64()
+    tail = tail | (b << (8 * ntail))
+    ntail += 1
     i += 1
   }
+  self.v0 = v0
+  self.v1 = v1
+  self.v2 = v2
+  self.v3 = v3
+  self.tail = tail
+  self.ntail = ntail
+  self.length += n.reinterpret_as_uint().to_uint64()
 }
 
 ///|
@@ -256,8 +350,62 @@ pub fn SipHasher128::write_i64(self : SipHasher128, v : Int64) -> Unit {
 ///|
 /// Write a 128-bit integer.
 pub fn SipHasher128::write_u128(self : SipHasher128, v : U128) -> Unit {
-  self.write_u64(v.lo)
-  self.write_u64(v.hi)
+  let n = self.ntail
+  let mut tail = self.tail
+  let w0 = if n == 0 {
+    v.lo
+  } else {
+    let w = tail | (v.lo << (8 * n))
+    tail = v.lo >> (64 - 8 * n)
+    w
+  }
+  let w1 = if n == 0 {
+    v.hi
+  } else {
+    let w = tail | (v.hi << (8 * n))
+    tail = v.hi >> (64 - 8 * n)
+    w
+  }
+  let mut v0 = self.v0
+  let mut v1 = self.v1
+  let mut v2 = self.v2
+  let mut v3 = self.v3 ^ w0
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  v0 = v0 ^ w0
+  v3 = v3 ^ w1
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  self.v0 = v0 ^ w1
+  self.v1 = v1
+  self.v2 = v2
+  self.v3 = v3
+  self.tail = tail
+  self.length += 16
 }
 
 ///|
@@ -284,13 +432,85 @@ pub fn SipHasher128::write_f64(self : SipHasher128, v : Double) -> Unit {
 /// hash).
 pub fn SipHasher128::write_str(self : SipHasher128, s : StringView) -> Unit {
   // ASCII, which most hashed strings are (names, keys): the bytes are the
-  // code units, collected into words here. This is the loop below with
-  // `write_u8` written out; strings are a large part of what the
-  // memoization of closure calls hashes.
+  // code units, collected into words here in locals to avoid GC struct
+  // field reads/writes and per-byte calls.
   let len = s.length()
+  let mut v0 = self.v0
+  let mut v1 = self.v1
+  let mut v2 = self.v2
+  let mut v3 = self.v3
   let mut tail = self.tail
   let mut ntail = self.ntail
   let mut i = 0
+  // Align to an 8-byte word boundary if bytes are already pending.
+  while i < len && ntail != 0 {
+    let unit = s.unsafe_get(i).to_int()
+    if unit >= 0x80 {
+      break
+    }
+    tail = tail | (unit.reinterpret_as_uint().to_uint64() << (8 * ntail))
+    ntail += 1
+    if ntail == 8 {
+      v3 = v3 ^ tail
+      v0 = v0 + v1
+      v1 = (v1 << 13) | (v1 >> 51)
+      v1 = v1 ^ v0
+      v0 = (v0 << 32) | (v0 >> 32)
+      v2 = v2 + v3
+      v3 = (v3 << 16) | (v3 >> 48)
+      v3 = v3 ^ v2
+      v0 = v0 + v3
+      v3 = (v3 << 21) | (v3 >> 43)
+      v3 = v3 ^ v0
+      v2 = v2 + v1
+      v1 = (v1 << 17) | (v1 >> 47)
+      v1 = v1 ^ v2
+      v2 = (v2 << 32) | (v2 >> 32)
+      v0 = v0 ^ tail
+      tail = 0
+      ntail = 0
+    }
+    i += 1
+  }
+  // Fast path: 8 ASCII code units packed directly into one word.
+  if ntail == 0 {
+    let limit = len - 8
+    while i <= limit {
+      let u0 = s.unsafe_get(i).to_int()
+      let u1 = s.unsafe_get(i + 1).to_int()
+      let u2 = s.unsafe_get(i + 2).to_int()
+      let u3 = s.unsafe_get(i + 3).to_int()
+      let u4 = s.unsafe_get(i + 4).to_int()
+      let u5 = s.unsafe_get(i + 5).to_int()
+      let u6 = s.unsafe_get(i + 6).to_int()
+      let u7 = s.unsafe_get(i + 7).to_int()
+      if (u0 | u1 | u2 | u3 | u4 | u5 | u6 | u7) >= 0x80 {
+        break
+      }
+      let lo = u0 | (u1 << 8) | (u2 << 16) | (u3 << 24)
+      let hi = u4 | (u5 << 8) | (u6 << 16) | (u7 << 24)
+      let m = lo.reinterpret_as_uint().to_uint64() |
+        (hi.reinterpret_as_uint().to_uint64() << 32)
+      v3 = v3 ^ m
+      v0 = v0 + v1
+      v1 = (v1 << 13) | (v1 >> 51)
+      v1 = v1 ^ v0
+      v0 = (v0 << 32) | (v0 >> 32)
+      v2 = v2 + v3
+      v3 = (v3 << 16) | (v3 >> 48)
+      v3 = v3 ^ v2
+      v0 = v0 + v3
+      v3 = (v3 << 21) | (v3 >> 43)
+      v3 = v3 ^ v0
+      v2 = v2 + v1
+      v1 = (v1 << 17) | (v1 >> 47)
+      v1 = v1 ^ v2
+      v2 = (v2 << 32) | (v2 >> 32)
+      v0 = v0 ^ m
+      i += 8
+    }
+  }
+  // Remaining ASCII code units before the end or the first non-ASCII unit.
   while i < len {
     let unit = s.unsafe_get(i).to_int()
     if unit >= 0x80 {
@@ -299,19 +519,67 @@ pub fn SipHasher128::write_str(self : SipHasher128, s : StringView) -> Unit {
     tail = tail | (unit.reinterpret_as_uint().to_uint64() << (8 * ntail))
     ntail += 1
     if ntail == 8 {
-      self.compress(tail)
+      v3 = v3 ^ tail
+      v0 = v0 + v1
+      v1 = (v1 << 13) | (v1 >> 51)
+      v1 = v1 ^ v0
+      v0 = (v0 << 32) | (v0 >> 32)
+      v2 = v2 + v3
+      v3 = (v3 << 16) | (v3 >> 48)
+      v3 = v3 ^ v2
+      v0 = v0 + v3
+      v3 = (v3 << 21) | (v3 >> 43)
+      v3 = v3 ^ v0
+      v2 = v2 + v1
+      v1 = (v1 << 17) | (v1 >> 47)
+      v1 = v1 ^ v2
+      v2 = (v2 << 32) | (v2 >> 32)
+      v0 = v0 ^ tail
       tail = 0
       ntail = 0
     }
     i += 1
   }
+  if i == len {
+    // Append the `0xff` terminator directly in locals.
+    tail = tail | (0xffUL << (8 * ntail))
+    ntail += 1
+    if ntail == 8 {
+      v3 = v3 ^ tail
+      v0 = v0 + v1
+      v1 = (v1 << 13) | (v1 >> 51)
+      v1 = v1 ^ v0
+      v0 = (v0 << 32) | (v0 >> 32)
+      v2 = v2 + v3
+      v3 = (v3 << 16) | (v3 >> 48)
+      v3 = v3 ^ v2
+      v0 = v0 + v3
+      v3 = (v3 << 21) | (v3 >> 43)
+      v3 = v3 ^ v0
+      v2 = v2 + v1
+      v1 = (v1 << 17) | (v1 >> 47)
+      v1 = v1 ^ v2
+      v2 = (v2 << 32) | (v2 >> 32)
+      v0 = v0 ^ tail
+      tail = 0
+      ntail = 0
+    }
+    self.v0 = v0
+    self.v1 = v1
+    self.v2 = v2
+    self.v3 = v3
+    self.tail = tail
+    self.ntail = ntail
+    self.length += (len + 1).reinterpret_as_uint().to_uint64()
+    return
+  }
+  self.v0 = v0
+  self.v1 = v1
+  self.v2 = v2
+  self.v3 = v3
   self.tail = tail
   self.ntail = ntail
   self.length += i.reinterpret_as_uint().to_uint64()
-  if i == len {
-    self.write_u8(b'\xff')
-    return
-  }
   // The rest, from the first character that is not ASCII (a character
   // boundary: everything before it is one code unit per character).
   let s = s.exact_view(start=i)
@@ -341,17 +609,61 @@ pub fn SipHasher128::write_str(self : SipHasher128, s : StringView) -> Unit {
 /// used afterwards.
 pub fn SipHasher128::finish128(self : SipHasher128) -> U128 {
   let b = ((self.length & 0xff) << 56) | self.tail
-  self.compress(b)
-  self.v2 = self.v2 ^ 0xee
-  self.round()
-  self.round()
-  self.round()
-  let h1 = self.v0 ^ self.v1 ^ self.v2 ^ self.v3
-  self.v1 = self.v1 ^ 0xdd
-  self.round()
-  self.round()
-  self.round()
-  let h2 = self.v0 ^ self.v1 ^ self.v2 ^ self.v3
+  let mut v0 = self.v0
+  let mut v1 = self.v1
+  let mut v2 = self.v2
+  let mut v3 = self.v3 ^ b
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  v0 = v0 ^ b
+  v2 = v2 ^ 0xee
+  for _ in 0..<3 {
+    v0 = v0 + v1
+    v1 = (v1 << 13) | (v1 >> 51)
+    v1 = v1 ^ v0
+    v0 = (v0 << 32) | (v0 >> 32)
+    v2 = v2 + v3
+    v3 = (v3 << 16) | (v3 >> 48)
+    v3 = v3 ^ v2
+    v0 = v0 + v3
+    v3 = (v3 << 21) | (v3 >> 43)
+    v3 = v3 ^ v0
+    v2 = v2 + v1
+    v1 = (v1 << 17) | (v1 >> 47)
+    v1 = v1 ^ v2
+    v2 = (v2 << 32) | (v2 >> 32)
+  }
+  let h1 = v0 ^ v1 ^ v2 ^ v3
+  v1 = v1 ^ 0xdd
+  for _ in 0..<3 {
+    v0 = v0 + v1
+    v1 = (v1 << 13) | (v1 >> 51)
+    v1 = v1 ^ v0
+    v0 = (v0 << 32) | (v0 >> 32)
+    v2 = v2 + v3
+    v3 = (v3 << 16) | (v3 >> 48)
+    v3 = v3 ^ v2
+    v0 = v0 + v3
+    v3 = (v3 << 21) | (v3 >> 43)
+    v3 = v3 ^ v0
+    v2 = v2 + v1
+    v1 = (v1 << 17) | (v1 >> 47)
+    v1 = v1 ^ v2
+    v2 = (v2 << 32) | (v2 >> 32)
+  }
+  let h2 = v0 ^ v1 ^ v2 ^ v3
   // `Hash128::as_u128` puts `h2` into the upper half.
   { hi: h2, lo: h1, }
 }
@@ -482,13 +794,10 @@ pub fn fingerprint_lossy_in(f : () -> Unit) -> Bool {
 }
 
 ///|
-/// Calculate a 128-bit SipHash of a value (upstream `typst_utils::hash128`).
-pub fn[T : Fingerprint] hash128(value : T) -> U128 {
-  // (Upstream's hasher is on the stack. Here it is an object, so the one
-  // that the last call put back is taken again. While it is taken it is
-  // nobody else's: a call inside `write` makes its own, or takes what a
-  // call before it inside the same `write` put back.)
-  let state = match spare_hasher.val {
+/// Borrow a reset hasher from [spare_hasher], or allocate one if it is
+/// currently taken by an enclosing computation.
+fn take_hasher() -> SipHasher128 {
+  match spare_hasher.val {
     Some(state) => {
       spare_hasher.val = None
       state.reset()
@@ -496,9 +805,25 @@ pub fn[T : Fingerprint] hash128(value : T) -> U128 {
     }
     None => SipHasher128::new()
   }
+}
+
+///|
+/// Return a finished or reset hasher to [spare_hasher].
+fn return_hasher(state : SipHasher128) -> Unit {
+  spare_hasher.val = Some(state)
+}
+
+///|
+/// Calculate a 128-bit SipHash of a value (upstream `typst_utils::hash128`).
+pub fn[T : Fingerprint] hash128(value : T) -> U128 {
+  // (Upstream's hasher is on the stack. Here it is an object, so the one
+  // that the last call put back is taken again. While it is taken it is
+  // nobody else's: a call inside `write` makes its own, or takes what a
+  // call before it inside the same `write` put back.)
+  let state = take_hasher()
   state.write(value)
   let hash = state.finish128()
-  spare_hasher.val = Some(state)
+  return_hasher(state)
   hash
 }
 
@@ -773,7 +1098,7 @@ fn LazyFingerprint::compute(
   let depth = lazy_depth.val + 1
   lazy_depth.val = depth
   self.busy = depth
-  let inner = SipHasher128::new()
+  let inner = take_hasher()
   let flags = fingerprint_flags_in(() => f(inner))
   self.busy = 0
   lazy_depth.val = depth - 1
@@ -785,11 +1110,13 @@ fn LazyFingerprint::compute(
   if self.cached {
     // Only the collector of host closures needed the visit: the data and
     // its fingerprint are what they were.
+    return_hasher(inner)
     mark_fingerprint_flags(self.flags)
     state.write_u128(self.hash)
     return self.flags
   }
   let hash = inner.finish128()
+  return_hasher(inner)
   if !cut {
     self.hash = hash
     self.flags = flags
@@ -808,7 +1135,10 @@ pub fn LazyFingerprint::flags(
   if self.cached {
     self.flags
   } else {
-    self.compute(SipHasher128::new(), f)
+    let h = take_hasher()
+    let flags = self.compute(h, f)
+    return_hasher(h)
+    flags
   }
 }
 

@@ -97,7 +97,7 @@ priv struct MemoEntry[T, I] {
   /// ([Introspector::serial]).
   introspector : Int64
   /// The introspector reads of the call.
-  reads : IntrospectionRecorder
+  reads : IntrospectionRecorder?
   /// The sink side effects of the call (`None`: none), as a copy that no
   /// caller has ([Sink::kept]).
   sink : Sink?
@@ -129,11 +129,13 @@ priv struct MemoStore[T, I] {
   mut registered : Bool
   /// Whether [set_memo_check] knows the store (`memo_check.mbt`).
   mut checked : Bool
+  /// Optional soft cap on keys kept by the store (`0` = unlimited).
+  mut max_keys : Int32
 }
 
 ///|
 fn[T, I] MemoStore::new() -> MemoStore[T, I] {
-  { entries: {}, bound: [], registered: false, checked: false, }
+  { entries: {}, bound: [], registered: false, checked: false, max_keys: 0, }
 }
 
 ///|
@@ -178,6 +180,16 @@ fn[T, I] MemoStore::length(self : MemoStore[T, I]) -> Int32 {
     count += entries.length()
   }
   count
+}
+
+///|
+/// Set an optional soft cap on keys kept by [layout_store] (`0` = unlimited,
+/// the default; `< 0` disables storing in [layout_store]). When `max_keys > 0`
+/// and a new key arrives at capacity, the oldest 25% of keys (at least 1) are
+/// dropped in insertion order to bound live heap during large compilations
+/// while preserving intra-table temporal hits.
+pub fn set_layout_memo_max_keys(max_keys : Int32) -> Unit {
+  layout_store.max_keys = max_keys
 }
 
 ///|
@@ -374,13 +386,15 @@ pub struct MemoKey {
 ///|
 /// The fingerprint written by `f` (a memoization key), with its flags.
 pub fn memo_fingerprint(f : (SipHasher128) -> Unit) -> MemoKey {
-  let state = SipHasher128::new()
+  let state = take_hasher()
   let outer = fingerprint_flags.val
   fingerprint_flags.val = 0
   f(state)
   let flags = fingerprint_flags.val
   fingerprint_flags.val = outer | flags
-  { hash: state.finish128(), flags, }
+  let hash = state.finish128()
+  return_hasher(state)
+  { hash, flags, }
 }
 
 ///|
@@ -457,16 +471,22 @@ fn[T, I : Eq] memoize(
   if memo_generation.val == 0 || !world.in_scope() || !key.memoizable() {
     return f(engine)
   }
+  let cap = store.max_keys
+  if cap < 0 {
+    return f(engine)
+  }
   let compilation = key.compilation()
   // The traced span is not one per compilation (an evaluated string runs
   // without): a result computed there replays no traced values.
   let key = match engine.traced.0 {
     None => key.hash
     Some(span) => {
-      let state = SipHasher128::new()
+      let state = take_hasher()
       state.write_u128(key.hash)
       state.write(span)
-      state.finish128()
+      let hash = state.finish128()
+      return_hasher(state)
+      hash
     }
   }
   let parent = engine.introspector.recorder
@@ -478,15 +498,18 @@ fn[T, I : Eq] memoize(
         physical_equal(entry.library, engine.library) &&
         (
           entry.introspector == introspector ||
-          (!entry.reads.lossy && entry.reads.validate(engine.introspector))
+          (match entry.reads {
+            None => true
+            Some(reads) => !reads.lossy && reads.validate(engine.introspector)
+          })
         ) &&
         // Last: this makes the world reads that the scope has no answer
         // for and notes them for the calls around this one.
         world.validate(entry.world) {
         // A hit makes the entry young (comemo: `lookup` stores age 0).
         entry.age = 0
-        if parent is Some(parent) {
-          entry.reads.merge_into(parent)
+        if parent is Some(parent) && entry.reads is Some(reads) {
+          reads.merge_into(parent)
         }
         if entry.sink is Some(kept) {
           engine.sink.extend_from_kept(kept)
@@ -508,12 +531,6 @@ fn[T, I : Eq] memoize(
     introspector: engine.introspector.track_with(reads),
     sink,
   }
-  let finish = () => {
-    if parent is Some(parent) {
-      reads.merge_into(parent)
-    }
-    engine.sink.extend_from_sink(sink)
-  }
   let route_mark = if tracks_route { Some(RouteMark::begin()) } else { None }
   let mark = world.reads_begin()
   let output = {
@@ -522,13 +539,20 @@ fn[T, I : Eq] memoize(
       if route_mark is Some(route_mark) {
         route_mark.end() |> ignore
       }
-      finish()
+      if parent is Some(parent) && (!reads.calls.is_empty() || reads.lossy) {
+        reads.merge_into(parent)
+      }
+      engine.sink.extend_from_sink(sink)
     }
     f(inner)
   }
   let world_reads = world.reads_end(mark)
   let asked_route = route_mark is Some(route_mark) && route_mark.end()
-  finish()
+  let has_reads = !reads.calls.is_empty() || reads.lossy
+  if parent is Some(parent) && has_reads {
+    reads.merge_into(parent)
+  }
+  engine.sink.extend_from_sink(sink)
   // A call that read a file that changes during the scope is not kept, nor
   // one that asked a route its key does not hold.
   if world_reads.is_volatile() || asked_route || !cacheable(output) {
@@ -555,7 +579,11 @@ fn[T, I : Eq] memoize(
     library: engine.library,
     world: world_reads,
     introspector,
-    reads,
+    reads: if has_reads {
+      Some(reads)
+    } else {
+      None
+    },
     sink: if sink.is_empty() {
       None
     } else {
@@ -591,7 +619,22 @@ fn[T, I : Eq] memoize(
       }
       entries.push(entry)
     }
-    None => store.entries[key] = [entry]
+    None => {
+      if cap > 0 && store.entries.length() >= cap {
+        let drop_n = if cap <= 8 { 1 } else { cap / 4 }
+        let doomed = []
+        for k, _ in store.entries {
+          doomed.push(k)
+          if doomed.length() >= drop_n {
+            break
+          }
+        }
+        for k in doomed {
+          store.entries.remove(k)
+        }
+      }
+      store.entries[key] = [entry]
+    }
   }
   output
 }
@@ -712,14 +755,15 @@ fn values_memo_equal(a : Value, b : Value) -> Bool {
       if x.map.length() != y.map.length() {
         return false
       }
-      let ys = y.map.iter().collect()
-      let mut i = 0
+      let ys = y.map.iter()
       for k, v in x.map {
-        let (k2, v2) = ys[i]
-        if k != k2 || !values_memo_equal(v, v2) {
-          return false
+        match ys.next() {
+          Some((k2, v2)) =>
+            if k != k2 || !values_memo_equal(v, v2) {
+              return false
+            }
+          None => return false
         }
-        i += 1
       }
       true
     }
@@ -912,18 +956,30 @@ fn closures_memo_equal(a : Closure, b : Closure) -> Bool {
   // be running around this comparison.
   let outer = fingerprint_flags.val
   fingerprint_flags.val = 0
-  let x = SipHasher128::new()
-  a.fingerprint_lazy(x)
-  let y = SipHasher128::new()
-  b.fingerprint_lazy(y)
+  let state = take_hasher()
+  a.fingerprint_lazy(state)
+  let hx = state.finish128()
+  state.reset()
+  b.fingerprint_lazy(state)
+  let hy = state.finish128()
+  return_hasher(state)
   let flags = fingerprint_flags.val
   fingerprint_flags.val = outer
-  x.finish128() == y.finish128() &&
+  hx == hy &&
   (
     (flags & fingerprint_host) == 0 ||
-    same_hosts(() => a.fingerprint_lazy(SipHasher128::new()), () => {
-      b.fingerprint_lazy(SipHasher128::new())
-    })
+    same_hosts(
+      () => {
+        let h = take_hasher()
+        a.fingerprint_lazy(h)
+        return_hasher(h)
+      },
+      () => {
+        let h = take_hasher()
+        b.fingerprint_lazy(h)
+        return_hasher(h)
+      },
+    )
   )
 }
 
@@ -1074,6 +1130,16 @@ fn chain_memo_equal(a : StyleChain, b : StyleChain) -> Bool {
 let layout_store : MemoStore[Array[Frame], LayoutInput] = MemoStore::new()
 
 ///|
+fn clone_frames(frames : Array[Frame]) -> Array[Frame] {
+  frames.map(frame => frame.clone())
+}
+
+///|
+fn frames_cacheable(frames : Array[Frame]) -> Bool {
+  frames.all(frame_cacheable)
+}
+
+///|
 /// Memoize a layout function of `content` and `styles` (and `extra`
 /// content) producing frames, keyed by `key` (which must fingerprint every
 /// argument of the call except the engine; see the module docs). `f` must
@@ -1091,9 +1157,9 @@ pub fn memoized_layout(
     engine,
     key,
     { content, styles, extra, },
-    frames => frames.map(frame => frame.clone()),
+    clone_frames,
     engine => f(engine).0,
-    cacheable=frames => frames.all(frame_cacheable),
+    cacheable=frames_cacheable,
     label=input => "layout of \{input.content.elem.name()}",
   )
   Fragment(frames)
@@ -1120,41 +1186,71 @@ fn kept_value(value : Value) -> Value {
 /// fingerprint is a key of the host's. The same holds for the frames of
 /// its tiling paints.
 pub fn frame_cacheable(frame : Frame) -> Bool {
+  let cached = frame.cacheable_state()
+  if cached != 0 {
+    return cached > 0
+  }
+  let h = take_hasher()
+  let ok = frame_cacheable_with(frame, h)
+  return_hasher(h)
+  ok
+}
+
+///|
+fn frame_cacheable_with(frame : Frame, h : SipHasher128) -> Bool {
+  let cached = frame.cacheable_state()
+  if cached != 0 {
+    return cached > 0
+  }
   for entry in frame.items() {
     match entry.1 {
-      Group(group) => if !frame_cacheable(group.frame) { return false }
+      Group(group) =>
+        if !frame_cacheable_with(group.frame, h) {
+          frame.set_cacheable_state(-1)
+          return false
+        }
       Tag(Start(content, _)) => {
-        let flags = fingerprint_flags_in(() => {
-          SipHasher128::new().write(content)
-        })
+        let outer = fingerprint_flags.val
+        fingerprint_flags.val = 0
+        h.reset()
+        h.write(content)
+        let flags = fingerprint_flags.val
+        fingerprint_flags.val = outer | flags
         if (flags & fingerprint_identity) != 0 {
+          frame.set_cacheable_state(-1)
           return false
         }
       }
       Shape(shape, _) => {
         if shape.fill is Some(fill) && !paint_cacheable(fill) {
+          frame.set_cacheable_state(-1)
           return false
         }
         if shape.stroke is Some(stroke) && !paint_cacheable(stroke.paint) {
+          frame.set_cacheable_state(-1)
           return false
         }
       }
       Text(text) => {
         if !paint_cacheable(text.fill) {
+          frame.set_cacheable_state(-1)
           return false
         }
         if text.stroke is Some(stroke) && !paint_cacheable(stroke.paint) {
+          frame.set_cacheable_state(-1)
           return false
         }
       }
       // An underline's stroke, which layout states for exporters.
       Mark(Underline(stroke)) =>
         if !paint_cacheable(stroke.paint) {
+          frame.set_cacheable_state(-1)
           return false
         }
       _ => ()
     }
   }
+  frame.set_cacheable_state(1)
   true
 }
 
@@ -1378,11 +1474,13 @@ fn ClosureStore::original(
   guard self.aside is Some((asked, entries)) else { return None }
   guard asked.get(base) is Some(known) else { return None }
   let flags = fingerprint_flags.val
-  let state = SipHasher128::new()
+  let state = take_hasher()
   state.write_u128(base)
   write_asked_context(state, context, known & ((1 << closure_asked_bits) - 1))
   fingerprint_flags.val = flags
-  guard entries.get(state.finish128()) is Some(entries) else { return None }
+  let key = state.finish128()
+  return_hasher(state)
+  guard entries.get(key) is Some(entries) else { return None }
   for entry in entries {
     if compilation_finds(entry.compilation) &&
       (!collecting || entry.traced_files is Some(_)) &&
@@ -1764,7 +1862,7 @@ pub fn memoized_closure(
   // be running around this call.
   let outer_flags = fingerprint_flags.val
   fingerprint_flags.val = 0
-  let state = SipHasher128::new()
+  let state = take_hasher()
   state.write(func)
   state.write(args)
   // The traced span is not one per compilation: an evaluated string runs
@@ -1773,6 +1871,7 @@ pub fn memoized_closure(
   // the call returns does not depend on it.)
   state.write(engine.traced.0)
   let base = state.finish128()
+  return_hasher(state)
   let depth = engine.route.depth()
   let parent = engine.introspector.recorder
   let known = match store.asked.get(base) {
@@ -1789,13 +1888,14 @@ pub fn memoized_closure(
   }
   let collecting = traced_files_active()
   if known is Some(asked) {
-    let state = SipHasher128::new()
+    let state = take_hasher()
     state.write_u128(base)
     write_asked_context(state, context, asked)
     let key : MemoKey = {
       hash: state.finish128(),
       flags: fingerprint_flags.val,
     }
+    return_hasher(state)
     if key.memoizable() && store.entries.get(key.hash) is Some(entries) {
       for entry in entries {
         let shift = depth - entry.depth
@@ -1855,39 +1955,48 @@ pub fn memoized_closure(
   let queries = route_queries_begin()
   let traced_start = if collecting { traced_files_begin() } else { -1 }
   let mark = world.reads_begin()
-  let mut asked = 0
-  let mut shift_lo = 0
-  let mut shift_hi = 0
-  let mut queried = no_route_queries
-  let mut traced_files : Array[@syntax.FileId]? = None
-  // What the call did, it also did for the calls around it.
-  let finish = () => {
-    asked = context.reads
-    context.reads = outer_asked | asked
-    shift_lo = route_shift_lo.val
-    shift_hi = route_shift_hi.val
-    route_shift_lo.val = outer_lo
-    route_shift_hi.val = outer_hi
-    route_shift_scopes.val -= 1
-    note_route_shift(shift_lo, shift_hi)
-    queried = route_queries_end(queries)
-    if collecting {
-      traced_files = Some(traced_files_end(traced_start))
-    }
-    if parent is Some(parent) {
-      reads.merge_into(parent)
-    }
-    engine.sink.extend_from_sink(sink)
-  }
   let output = {
     errdefer {
       world.reads_abort(mark)
-      finish()
+      let err_asked = context.reads
+      context.reads = outer_asked | err_asked
+      let err_lo = route_shift_lo.val
+      let err_hi = route_shift_hi.val
+      route_shift_lo.val = outer_lo
+      route_shift_hi.val = outer_hi
+      route_shift_scopes.val -= 1
+      note_route_shift(err_lo, err_hi)
+      route_queries_end(queries) |> ignore
+      if collecting {
+        traced_files_end(traced_start) |> ignore
+      }
+      if parent is Some(parent) && (!reads.calls.is_empty() || reads.lossy) {
+        reads.merge_into(parent)
+      }
+      engine.sink.extend_from_sink(sink)
     }
     f(func, closure, inner, context, args)
   }
   let world_reads = world.reads_end(mark)
-  finish()
+  // What the call did, it also did for the calls around it.
+  let asked = context.reads
+  context.reads = outer_asked | asked
+  let shift_lo = route_shift_lo.val
+  let shift_hi = route_shift_hi.val
+  route_shift_lo.val = outer_lo
+  route_shift_hi.val = outer_hi
+  route_shift_scopes.val -= 1
+  note_route_shift(shift_lo, shift_hi)
+  let queried = route_queries_end(queries)
+  let traced_files : Array[@syntax.FileId]? = if collecting {
+    Some(traced_files_end(traced_start))
+  } else {
+    None
+  }
+  if parent is Some(parent) && (!reads.calls.is_empty() || reads.lossy) {
+    reads.merge_into(parent)
+  }
+  engine.sink.extend_from_sink(sink)
   // In a second run of the recording check the call answers what the
   // first run was answered ([ClosureStore::original]).
   let output = if memo_check_running.val {
@@ -1912,7 +2021,7 @@ pub fn memoized_closure(
   store.asked[base] = all | (evictions.val << closure_asked_bits)
   let outer_flags = fingerprint_flags.val
   fingerprint_flags.val = 0
-  let state = SipHasher128::new()
+  let state = take_hasher()
   state.write_u128(base)
   write_asked_context(state, context, all)
   // The parts of the context that the call asked for are part of its key,
@@ -1921,6 +2030,7 @@ pub fn memoized_closure(
     hash: state.finish128(),
     flags: base_flags | fingerprint_flags.val,
   }
+  return_hasher(state)
   fingerprint_flags.val = outer_flags
   guard key.memoizable() else { return output }
   if memo_check_enabled() {
