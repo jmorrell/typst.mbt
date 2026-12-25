@@ -358,6 +358,43 @@ pub impl FromValue for Transformation with fn from_value(v) {
 }
 
 ///|
+/// Split 64+64-bit bloom hash for a `(elem, id)` property key.
+fn prop_bloom_hash(elem : Element, id : Int32) -> UInt32 {
+  let h = elem.0.serial.to_int().reinterpret_as_uint() * 0x9e3779b1U +
+    id.reinterpret_as_uint() * 0x85ebca6bU
+  let h = h ^ (h >> 16)
+  let h = h * 0x7feb352dU
+  h ^ (h >> 15)
+}
+
+///|
+#valtype
+priv struct HeadBloom {
+  lo : UInt64
+  hi : UInt64
+  recipes : Int32
+}
+
+///|
+fn compute_head_bloom(items : Array[Style]) -> HeadBloom {
+  let mut lo = 0UL
+  let mut hi = 0UL
+  let mut recipes = 0
+  for i in 0..<items.length() {
+    match items.unsafe_get(i) {
+      Property(p) => {
+        let h = prop_bloom_hash(p.elem, p.id)
+        lo = lo | (1UL << (h & 63U).reinterpret_as_int())
+        hi = hi | (1UL << ((h >> 6) & 63U).reinterpret_as_int())
+      }
+      Recipe(_) => recipes += 1
+      Revocation(_) => ()
+    }
+  }
+  { lo, hi, recipes, }
+}
+
+///|
 /// A chain of styles, similar to a linked list.
 pub struct StyleChain {
   /// The first link of this chain.
@@ -367,24 +404,54 @@ pub struct StyleChain {
   /// The cached fingerprint of [StyleChain::memo_hash] and its flags (see
   /// `fingerprint_flags`; not upstream).
   priv mut memo_hash : (U128, Int32)?
+  /// 128-bit split bloom filter of `Property(p)` keys in `head` only.
+  priv head_lo : UInt64
+  priv head_hi : UInt64
+  /// Cumulative 128-bit split bloom filter of `head` OR `tail.mask`.
+  priv mask_lo : UInt64
+  priv mask_hi : UInt64
+  /// Cumulative count of `Recipe` entries in the chain.
+  priv recipe_cnt : Int32
 }
 
 ///|
 /// Start a new style chain with root styles.
 pub fn StyleChain::new(root : Styles) -> StyleChain {
-  { head: root.items, tail: None, memo_hash: None, }
+  let bloom = compute_head_bloom(root.items)
+  {
+    head: root.items,
+    tail: None,
+    memo_hash: None,
+    head_lo: bloom.lo,
+    head_hi: bloom.hi,
+    mask_lo: bloom.lo,
+    mask_hi: bloom.hi,
+    recipe_cnt: bloom.recipes,
+  }
 }
 
 ///|
 /// An empty style chain.
 pub fn StyleChain::empty() -> StyleChain {
-  // All empty chains share their (empty) head so that they compare equal,
-  // like upstream's default chains do.
-  { head: empty_style_head, tail: None, memo_hash: None, }
+  // All empty chains share their (empty) head and root link so that they
+  // compare equal, like upstream's default chains do.
+  empty_style_chain
 }
 
 ///|
 let empty_style_head : Array[Style] = []
+
+///|
+let empty_style_chain : StyleChain = {
+  head: empty_style_head,
+  tail: None,
+  memo_hash: None,
+  head_lo: 0UL,
+  head_hi: 0UL,
+  mask_lo: 0UL,
+  mask_hi: 0UL,
+  recipe_cnt: 0,
+}
 
 ///|
 /// Make the given chainable the first link of this chain.
@@ -392,14 +459,45 @@ pub fn StyleChain::chain(self : StyleChain, local_ : Styles) -> StyleChain {
   if local_.is_empty() {
     self
   } else {
-    { head: local_.items, tail: Some(self), memo_hash: None, }
+    let bloom = compute_head_bloom(local_.items)
+    {
+      head: local_.items,
+      tail: Some(self),
+      memo_hash: None,
+      head_lo: bloom.lo,
+      head_hi: bloom.hi,
+      mask_lo: self.mask_lo | bloom.lo,
+      mask_hi: self.mask_hi | bloom.hi,
+      recipe_cnt: self.recipe_cnt + bloom.recipes,
+    }
   }
 }
 
 ///|
 /// Make a single style the first link of this chain.
 pub fn StyleChain::chain_one(self : StyleChain, style : Style) -> StyleChain {
-  { head: [style], tail: Some(self), memo_hash: None, }
+  let mut head_lo = 0UL
+  let mut head_hi = 0UL
+  let mut recipes = 0
+  match style {
+    Property(p) => {
+      let h = prop_bloom_hash(p.elem, p.id)
+      head_lo = 1UL << (h & 63U).reinterpret_as_int()
+      head_hi = 1UL << ((h >> 6) & 63U).reinterpret_as_int()
+    }
+    Recipe(_) => recipes = 1
+    Revocation(_) => ()
+  }
+  {
+    head: [style],
+    tail: Some(self),
+    memo_hash: None,
+    head_lo,
+    head_hi,
+    mask_lo: self.mask_lo | head_lo,
+    mask_hi: self.mask_hi | head_hi,
+    recipe_cnt: self.recipe_cnt + recipes,
+  }
 }
 
 ///|
@@ -457,19 +555,9 @@ pub fn StyleChain::entries(self : StyleChain) -> Iter[Style] {
 }
 
 ///|
-/// `self.recipes().count()` without allocating the iterators.
+/// `self.recipes().count()` in O(1).
 pub fn StyleChain::recipe_count(self : StyleChain) -> Int32 {
-  let mut n = 0
-  let mut link : StyleChain? = Some(self)
-  while link is Some(l) {
-    for style in l.head {
-      if style is Recipe(_) {
-        n += 1
-      }
-    }
-    link = l.tail
-  }
-  n
+  self.recipe_cnt
 }
 
 ///|
@@ -496,10 +584,16 @@ pub fn StyleChain::links(self : StyleChain) -> Array[Array[Style]] {
 pub fn StyleChain::suffix(self : StyleChain, len : Int32) -> Styles {
   let links = self.links()
   let take = if links.length() > len { links.length() - len } else { 0 }
+  let mut cap = 0
+  for i in 0..<take {
+    cap += links.unsafe_get(i).length()
+  }
   let items = []
+  items.reserve_capacity(cap)
   for i = take - 1; i >= 0; i = i - 1 {
-    for style in links[i] {
-      items.push(style)
+    let link = links.unsafe_get(i)
+    for j in 0..<link.length() {
+      items.push(link.unsafe_get(j))
     }
   }
   { items, }
@@ -513,19 +607,27 @@ fn StyleChain::first_property(
   elem : Element,
   id : Int32,
 ) -> Value? {
+  let h = prop_bloom_hash(elem, id)
+  let b1 = 1UL << (h & 63U).reinterpret_as_int()
+  let b2 = 1UL << ((h >> 6) & 63U).reinterpret_as_int()
+  if (self.mask_lo & b1) == 0UL || (self.mask_hi & b2) == 0UL {
+    return None
+  }
   let mut link = self
   while true {
-    let head = link.head
-    for i = head.length() - 1; i >= 0; i = i - 1 {
-      if head.unsafe_get(i) is Property(p) &&
-        physical_equal(p.elem.0, elem.0) &&
-        p.id == id {
-        return Some(p.value)
+    if (link.head_lo & b1) != 0UL && (link.head_hi & b2) != 0UL {
+      let head = link.head
+      for i = head.length() - 1; i >= 0; i = i - 1 {
+        if head.unsafe_get(i) is Property(p) &&
+          physical_equal(p.elem.0, elem.0) &&
+          p.id == id {
+          return Some(p.value)
+        }
       }
     }
     match link.tail {
-      Some(t) => link = t
-      None => break
+      Some(t) if (t.mask_lo & b1) != 0UL && (t.mask_hi & b2) != 0UL => link = t
+      _ => break
     }
   }
   None
@@ -551,23 +653,31 @@ pub fn StyleChain::get_value_with_local(
     Some(fold) => {
       // Fold all values in the chain, innermost first.
       let mut folded : Value? = None
-      let mut link = self
       let id = info.id
-      while true {
-        let head = link.head
-        for i = head.length() - 1; i >= 0; i = i - 1 {
-          if head.unsafe_get(i) is Property(p) &&
-            physical_equal(p.elem.0, elem.0) &&
-            p.id == id {
-            folded = match folded {
-              None => Some(p.value)
-              Some(inner) => Some(fold(inner, p.value))
+      let h = prop_bloom_hash(elem, id)
+      let b1 = 1UL << (h & 63U).reinterpret_as_int()
+      let b2 = 1UL << ((h >> 6) & 63U).reinterpret_as_int()
+      if (self.mask_lo & b1) != 0UL && (self.mask_hi & b2) != 0UL {
+        let mut link = self
+        while true {
+          if (link.head_lo & b1) != 0UL && (link.head_hi & b2) != 0UL {
+            let head = link.head
+            for i = head.length() - 1; i >= 0; i = i - 1 {
+              if head.unsafe_get(i) is Property(p) &&
+                physical_equal(p.elem.0, elem.0) &&
+                p.id == id {
+                folded = match folded {
+                  None => Some(p.value)
+                  Some(inner) => Some(fold(inner, p.value))
+                }
+              }
             }
           }
-        }
-        match link.tail {
-          Some(t) => link = t
-          None => break
+          match link.tail {
+            Some(t) if (t.mask_lo & b1) != 0UL && (t.mask_hi & b2) != 0UL =>
+              link = t
+            _ => break
+          }
         }
       }
       let default = info.default_value()
@@ -605,7 +715,22 @@ pub fn StyleChain::get_field(
 ///|
 /// Convert to a style map.
 pub fn StyleChain::to_map(self : StyleChain) -> Styles {
-  let items = self.entries().collect()
+  let mut cap = 0
+  let mut link : StyleChain? = Some(self)
+  while link is Some(l) {
+    cap += l.head.length()
+    link = l.tail
+  }
+  let items = []
+  items.reserve_capacity(cap)
+  link = Some(self)
+  while link is Some(l) {
+    let head = l.head
+    for i = head.length() - 1; i >= 0; i = i - 1 {
+      items.push(head.unsafe_get(i))
+    }
+    link = l.tail
+  }
   items.rev_in_place()
   { items, }
 }
@@ -636,7 +761,16 @@ pub fn StyleChain::depth(self : StyleChain) -> Int32 {
 /// a chain in an arena yields a new address, so links chained onto the copy
 /// are not equal to links chained onto the original).
 pub fn StyleChain::fresh(self : StyleChain) -> StyleChain {
-  { head: self.head, tail: self.tail, memo_hash: self.memo_hash, }
+  {
+    head: self.head,
+    tail: self.tail,
+    memo_hash: self.memo_hash,
+    head_lo: self.head_lo,
+    head_hi: self.head_hi,
+    mask_lo: self.mask_lo,
+    mask_hi: self.mask_hi,
+    recipe_cnt: self.recipe_cnt,
+  }
 }
 
 ///|

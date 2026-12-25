@@ -51,7 +51,11 @@ fn linebreak_simple(
   let lines : Array[Line] = []
   let mut start = 0
   let mut last : (Line, Int32)? = None
-  breakpoints(p, (end, breakpoint) => {
+  let (ends, kinds) = ensure_breakpoints(p)
+  let bp_len = ends.length()
+  for bi in 0..<bp_len {
+    let end = ends.unsafe_get(bi)
+    let breakpoint = kinds.unsafe_get(bi)
     // Compute the line and its size.
     let mut attempt = line(engine, p, start, end, breakpoint, lines.last())
 
@@ -75,7 +79,7 @@ fn linebreak_simple(
     } else {
       last = Some((attempt, end))
     }
-  })
+  }
   if last is Some((line, _)) {
     lines.push(line)
   }
@@ -143,7 +147,17 @@ fn linebreak_optimized_bounded(
   ]
   let mut active = 0
   let mut prev_end = 0
-  breakpoints(p, (end, breakpoint) => {
+  let upper_eps = upper_bound + BOUND_EPS
+  let min_ratio = metrics.min_ratio
+  let half_font_size = p.config.font_size.div_by(2.0).to_raw()
+  let (ends, kinds) = ensure_breakpoints(p)
+  let bp_len = ends.length()
+  let text = p.text
+  let mut scratch = Items::new()
+  for bi in 0..<bp_len {
+    let end = ends.unsafe_get(bi)
+    let breakpoint = kinds.unsafe_get(bi)
+    let trim_end = trim_end_for_breakpoint(text, end, breakpoint)
     // Find the optimal predecessor (`best`, kept in locals to not allocate
     // an entry per candidate).
     let mut best_line : Line? = None
@@ -151,25 +165,35 @@ fn linebreak_optimized_bounded(
     let mut best_total = 0.0
 
     // A lower bound for the cost of all following line attempts.
-    let mut line_lower_bound : Double? = None
-    for pred_index in active..<table.length() {
-      let pred = table[pred_index]
+    let mut has_lower_bound = false
+    let mut line_lower_bound = 0.0
+    let table_len = table.length()
+    for pred_index in active..<table_len {
+      let pred = table.unsafe_get(pred_index)
       let start = pred.end
       let unbreakable = prev_end == start
 
       // If the minimum cost we've established for the line is already too
       // much, skip this attempt.
-      if line_lower_bound is Some(lower) &&
-        pred.total + lower > upper_bound + BOUND_EPS {
+      if has_lower_bound && pred.total + line_lower_bound > upper_eps {
         continue
       }
 
-      // Build the line.
-      let attempt = line(engine, p, start, end, breakpoint, Some(pred.line))
+      // Build the line, reusing `scratch` (swapped out only when kept).
+      let attempt = line_with_trim_into(
+        engine,
+        p,
+        start,
+        end,
+        breakpoint,
+        trim_end,
+        Some(pred.line),
+        scratch,
+      )
 
       // Determine the cost of the line and its stretch ratio.
       let { ratio: line_ratio, cost: line_cost, } = ratio_and_cost(
-        p,
+        half_font_size,
         metrics,
         width,
         pred.line,
@@ -188,7 +212,7 @@ fn linebreak_optimized_bounded(
       // earlier one (active < i), then the logically shorter line was in
       // fact longer (can happen with negative spacing) and we can't trim
       // the active set just yet.
-      if line_ratio < metrics.min_ratio && active == pred_index {
+      if line_ratio < min_ratio && active == pred_index {
         active += 1
       }
 
@@ -202,20 +226,25 @@ fn linebreak_optimized_bounded(
       // negative spacing, we can't know for sure, so we don't assign the
       // lower bound in that case.
       if line_ratio > 0.0 &&
-        line_lower_bound is None &&
+        !has_lower_bound &&
         !attempt.has_negative_width_items() {
-        line_lower_bound = Some(line_cost)
+        has_lower_bound = true
+        line_lower_bound = line_cost
       }
 
       // If the cost already exceeds the upper bound, we don't need to
       // integrate this result into the table.
-      if total > upper_bound + BOUND_EPS {
+      if total > upper_eps {
         continue
       }
 
       // If this attempt is better than what we had before, take it!
       let better = best_line is None || best_total >= total
       if better {
+        scratch = match best_line {
+          Some(prev_best) => prev_best.items
+          None => Items::new()
+        }
         best_line = Some(attempt)
         best_pred = pred_index
         best_total = total
@@ -231,7 +260,7 @@ fn linebreak_optimized_bounded(
       table.push({ pred: best_pred, total: best_total, line, end, })
     }
     prev_end = end
-  })
+  }
 
   // Retrace the best path.
   let lines = []
@@ -264,6 +293,32 @@ priv struct ApproxEntry {
 }
 
 ///|
+/// Trim trailing whitespace ending at `end`, returning the absolute byte
+/// offset within `text` (without allocating a closure or slice).
+fn trim_end_whitespace_pos(text : Utf8Slice, end : Int32) -> Int32 {
+  let base = text.start
+  let cps = text.src.cps
+  let mut pos = end
+  while pos > 0 {
+    let mut j = pos - 1
+    while j > 0 && cps.unsafe_get(base + j) < 0 {
+      j -= 1
+    }
+    let cp = cps.unsafe_get(base + j)
+    let is_ws = if cp < 0x80 {
+      cp == 0x20 || (cp >= 0x09 && cp <= 0x0D)
+    } else {
+      @unicode.is_whitespace(char_of(cp))
+    }
+    if !is_ws {
+      break
+    }
+    pos = j
+  }
+  pos
+}
+
+///|
 /// Runs the normal Knuth-Plass algorithm, but instead of building proper
 /// lines (which is costly) to determine costs, it determines approximate
 /// costs using cumulative arrays.
@@ -279,6 +334,14 @@ fn linebreak_optimized_approximate(
 ) -> Double {
   // Determine the cumulative estimation metrics.
   let estimates = Estimates::compute(p)
+  let widths = estimates.widths.summed
+  let stretchability = estimates.stretchability.summed
+  let shrinkability = estimates.shrinkability.summed
+  let justifiables = estimates.justifiables.summed
+  let config_justify = p.config.justify
+  let min_ratio = metrics.min_ratio
+  let half_font_size = p.config.font_size.div_by(2.0).to_raw()
+  let approx_hyph = metrics.approx_hyphen_width
 
   // Dynamic programming table.
   let table : Array[ApproxEntry] = [
@@ -286,45 +349,76 @@ fn linebreak_optimized_approximate(
   ]
   let mut active = 0
   let mut prev_end = 0
-  breakpoints(p, (end, breakpoint) => {
+  let (ends, kinds) = ensure_breakpoints(p)
+  let bp_len = ends.length()
+  let text = p.text
+  for bi in 0..<bp_len {
+    let end = ends.unsafe_get(bi)
+    let breakpoint = kinds.unsafe_get(bi)
+    let is_hyph = breakpoint.is_hyphen()
+    let justify = config_justify && breakpoint != Mandatory
+    let end_ws_pos = trim_end_whitespace_pos(text, end)
     // Find the optimal predecessor (`best`, kept in locals to not allocate
     // an entry per candidate).
     let mut has_best = false
     let mut best_pred = 0
     let mut best_total = 0.0
     let mut best_unbreakable = false
-    for pred_index in active..<table.length() {
-      let pred = table[pred_index]
+    let table_len = table.length()
+    for pred_index in active..<table_len {
+      let pred = table.unsafe_get(pred_index)
       let start = pred.end
       let unbreakable = prev_end == start
-
-      // Whether the line is justified. This is not 100% accurate w.r.t to
-      // line()'s behaviour, but good enough.
-      let justify = p.config.justify && breakpoint != Mandatory
 
       // We don't really know whether the line naturally ends with a dash
       // here, so we can miss that case, but it's ok, since all of this
       // just an estimate.
-      let consecutive_dash = pred.breakpoint.is_hyphen() &&
-        breakpoint.is_hyphen()
+      let consecutive_dash = pred.breakpoint.is_hyphen() && is_hyph
 
       // Estimate how much the line's spaces would need to be stretched to
       // make it the desired width. We trim at the end to not take into
       // account trailing spaces. This is, again, only an approximation of
       // the real behaviour of `line`.
-      let trimmed_end = start + p.text.trim_end_whitespace_len(start, end)
-      let line_ratio = raw_ratio(
-        p,
-        width,
-        estimates.widths.estimate(start, trimmed_end) +
-        (if breakpoint.is_hyphen() {
-          metrics.approx_hyphen_width
-        } else {
+      let trimmed_end = if end_ws_pos > start { end_ws_pos } else { start }
+      let est_w = (if trimmed_end == 0 {
           @library.Abs::zero()
-        }),
-        estimates.stretchability.estimate(start, trimmed_end),
-        estimates.shrinkability.estimate(start, trimmed_end),
-        estimates.justifiables.estimate(start, trimmed_end),
+        } else {
+          widths.unsafe_get(trimmed_end - 1)
+        }) -
+        (if start == 0 {
+          @library.Abs::zero()
+        } else {
+          widths.unsafe_get(start - 1)
+        }) +
+        (if is_hyph { approx_hyph } else { @library.Abs::zero() })
+      let est_stretch = (if trimmed_end == 0 {
+          @library.Abs::zero()
+        } else {
+          stretchability.unsafe_get(trimmed_end - 1)
+        }) -
+        (if start == 0 {
+          @library.Abs::zero()
+        } else {
+          stretchability.unsafe_get(start - 1)
+        })
+      let est_shrink = (if trimmed_end == 0 {
+          @library.Abs::zero()
+        } else {
+          shrinkability.unsafe_get(trimmed_end - 1)
+        }) -
+        (if start == 0 {
+          @library.Abs::zero()
+        } else {
+          shrinkability.unsafe_get(start - 1)
+        })
+      let est_just = (if trimmed_end == 0 {
+          0
+        } else {
+          justifiables.unsafe_get(trimmed_end - 1)
+        }) -
+        (if start == 0 { 0 } else { justifiables.unsafe_get(start - 1) })
+      let line_ratio = raw_ratio(
+        half_font_size, width, est_w, est_stretch, est_shrink, est_just,
       )
 
       // Determine the line's cost.
@@ -335,7 +429,7 @@ fn linebreak_optimized_approximate(
 
       // Adjust the set of active breakpoints.
       // See `linebreak_optimized` for details.
-      if line_ratio < metrics.min_ratio && active == pred_index {
+      if line_ratio < min_ratio && active == pred_index {
         active += 1
       }
 
@@ -367,7 +461,7 @@ fn linebreak_optimized_approximate(
       })
     }
     prev_end = end
-  })
+  }
 
   // Retrace the best path.
   let indices = []
@@ -377,6 +471,7 @@ fn linebreak_optimized_approximate(
     idx = table[idx].pred
   }
   let mut pred = Line::empty()
+  let mut scratch = Items::new()
   let mut start = 0
   let mut exact = 0.0
 
@@ -386,9 +481,19 @@ fn linebreak_optimized_approximate(
   // the proper optimization pass.
   for k = indices.length() - 1; k >= 0; k = k - 1 {
     let { end, breakpoint, unbreakable, .. } = table[indices[k]]
-    let attempt = line(engine, p, start, end, breakpoint, Some(pred))
+    let trim_end = trim_end_for_breakpoint(text, end, breakpoint)
+    let attempt = line_with_trim_into(
+      engine,
+      p,
+      start,
+      end,
+      breakpoint,
+      trim_end,
+      Some(pred),
+      scratch,
+    )
     let { ratio, cost: line_cost, } = ratio_and_cost(
-      p, metrics, width, pred, attempt, breakpoint, unbreakable,
+      half_font_size, metrics, width, pred, attempt, breakpoint, unbreakable,
     )
 
     // If approximation produces a valid layout without too much shrinking,
@@ -397,9 +502,10 @@ fn linebreak_optimized_approximate(
     // becomes useless and actively harmful (it could be lower than what
     // optimal layout produces). Thus, we immediately bail with an infinite
     // bound in this case.
-    if ratio < metrics.min_ratio {
+    if ratio < min_ratio {
       return @double.infinity
     }
+    scratch = pred.items
     pred = attempt
     start = end
     exact += line_cost
@@ -410,7 +516,7 @@ fn linebreak_optimized_approximate(
 ///|
 /// Compute the stretch ratio and cost of a line.
 fn ratio_and_cost(
-  p : Preparation,
+  half_font_size : Double,
   metrics : CostMetrics,
   available_width : @library.Abs,
   pred : Line,
@@ -418,14 +524,28 @@ fn ratio_and_cost(
   breakpoint : @linebreak.Breakpoint,
   unbreakable : Bool,
 ) -> RatioAndCost {
-  let ratio = raw_ratio(
-    p,
-    available_width,
-    attempt.width,
-    attempt.stretchability(),
-    attempt.shrinkability(),
-    attempt.justifiables(),
-  )
+  let mut delta = available_width - attempt.width
+  if delta.approx_eq(@library.Abs::zero()) {
+    delta = @library.Abs::zero()
+  }
+  let adjustability = if delta >= @library.Abs::zero() {
+    attempt.stretchability()
+  } else {
+    attempt.shrinkability()
+  }
+  let mut ratio = delta.to_raw() /
+    adjustability.max(@library.Abs::zero()).to_raw()
+  if ratio.is_nan() {
+    ratio = 0.0
+  }
+  if ratio > 1.0 {
+    let justifiables = attempt.justifiables()
+    let extra_stretch = (delta - adjustability).div_by(
+      (if justifiables > 1 { justifiables } else { 1 }).to_double(),
+    )
+    ratio = 1.0 + extra_stretch.to_raw() / half_font_size
+  }
+  let ratio = f64_clamp(ratio, MIN_RATIO - 1.0, 10.0)
   let cost = raw_cost(
     metrics,
     breakpoint,
@@ -456,7 +576,7 @@ priv struct RatioAndCost {
 /// - A ratio of zero indicates a perfect line.
 /// - A positive ratio indicates a line that needs stretching.
 fn raw_ratio(
-  p : Preparation,
+  half_font_size : Double,
   available_width : @library.Abs,
   line_width : @library.Abs,
   stretchability : @library.Abs,
@@ -503,8 +623,7 @@ fn raw_ratio(
       (if justifiables > 1 { justifiables } else { 1 }).to_double(),
     )
     // Normalize the amount by half the em size.
-    ratio = 1.0 +
-      extra_stretch.to_raw() / p.config.font_size.div_by(2.0).to_raw()
+    ratio = 1.0 + extra_stretch.to_raw() / half_font_size
   }
 
   // The min value must be < MIN_RATIO, but how much smaller doesn't matter
@@ -526,27 +645,6 @@ fn f64_clamp(x : Double, min : Double, max : Double) -> Double {
     x = max
   }
   x
-}
-
-///|
-/// Rust's `f64::powi(n)` for small positive `n` (LLVM expands constant
-/// exponents into repeated multiplication).
-fn powi(x : Double, n : Int32) -> Double {
-  // `__powidf2`: repeated squaring.
-  let mut r = 1.0
-  let mut a = x
-  let mut b = n
-  while true {
-    if b % 2 != 0 {
-      r = r * a
-    }
-    b = b / 2
-    if b == 0 {
-      break
-    }
-    a = a * a
-  }
-  r
 }
 
 ///|
@@ -581,7 +679,8 @@ fn raw_cost(
     // If the line shall be justified or needs shrinking, it has normal
     // badness with cost 100|ratio|^3. We limit the ratio to 10 as to not
     // get to close to our maximum cost.
-    100.0 * scalar_new(powi(scalar_new(ratio.abs()), 3))
+    let r = scalar_new(ratio.abs())
+    100.0 * scalar_new(r * (r * r))
   } else {
     // If the line shouldn't be justified and doesn't need shrink, we don't
     // pay any cost.
@@ -619,78 +718,96 @@ fn raw_cost(
   //
   // We add one to minimize the number of lines when everything else is more
   // or less equal.
-  scalar_new(powi(scalar_new(1.0 + badness + penalty), 2))
+  let base = scalar_new(1.0 + badness + penalty)
+  scalar_new(base * base)
 }
 
 ///|
-/// Calls `f` for all possible points in the text where lines can broken.
-fn breakpoints(
+/// Convert a library language tag to a hypher language if it is 2 ASCII bytes.
+fn lang_to_hypher(lang : @library.Lang) -> @hypher.Lang? {
+  let s = lang.as_str()
+  if utf8_str_len(s) != 2 {
+    return None
+  }
+  @hypher.Lang::from_iso(s)
+}
+
+///|
+/// Ensure breakpoints are computed and return `(ends, kinds)`.
+fn ensure_breakpoints(
   p : Preparation,
-  f : (Int32, @linebreak.Breakpoint) -> Unit,
-) -> Unit {
-  let (ends, kinds) = match p.breakpoints {
+) -> (Array[Int32], Array[@linebreak.Breakpoint]) {
+  match p.breakpoints {
     Some(all) => all
     None => {
-      let ends = []
-      let kinds = []
+      let est_bps = p.text.len() / 4 + 4
+      let ends = Array(capacity=est_bps)
+      let kinds = Array(capacity=est_bps)
       let hyphenate = p.config.hyphenate != Some(false)
       let cj = p.config.lang is Some(lang) && lang.as_str() is ("zh" | "ja")
+      let fixed_lang = p.config.lang.map(lang_to_hypher)
+      let fixed_hyph = p.config.hyphenate
+      let mut last_lang_styles : @library.StyleChain? = None
+      let mut last_lang : @hypher.Lang? = None
+      let mut last_hyph_styles : @library.StyleChain? = None
+      let mut last_hyph = false
       @linebreak.breakpoints(
         p.text.to_string(),
         cj~,
         hyphenate~,
-        lang_at=offset => lang_at(p, offset),
-        hyphenate_at=offset => hyphenate_at(p, offset),
+        lang_at=offset => {
+          match fixed_lang {
+            Some(l) => l
+            None => {
+              let (_, _, item) = p.get(offset)
+              guard item.text() is Some(text) else { return None }
+              let styles = text.styles
+              if last_lang_styles is Some(s) && physical_equal(s, styles) {
+                last_lang
+              } else {
+                let l = lang_to_hypher(@library.TextElem::lang_in(styles))
+                last_lang_styles = Some(styles)
+                last_lang = l
+                l
+              }
+            }
+          }
+        },
+        hyphenate_at=offset => {
+          match fixed_hyph {
+            Some(v) => v
+            None => {
+              let (_, _, item) = p.get(offset)
+              match item.text() {
+                Some(text) => {
+                  let styles = text.styles
+                  if last_hyph_styles is Some(s) && physical_equal(s, styles) {
+                    last_hyph
+                  } else {
+                    let h = match @library.TextElem::hyphenate_in(styles) {
+                      Custom(v) => v
+                      Auto => p.config.justify
+                    }
+                    last_hyph_styles = Some(styles)
+                    last_hyph = h
+                    h
+                  }
+                }
+                None => false
+              }
+            }
+          }
+        },
         (end, breakpoint) => {
           ends.push(end)
           kinds.push(breakpoint)
         },
       )
-      p.breakpoints = Some((ends, kinds))
-      (ends, kinds)
+      let all = (ends, kinds)
+      p.breakpoints = Some(all)
+      all
     }
   }
-  for i in 0..<ends.length() {
-    f(ends[i], kinds[i])
-  }
-}
-
-///|
-/// Whether hyphenation is enabled at the given offset.
-fn hyphenate_at(p : Preparation, offset : Int32) -> Bool {
-  match p.config.hyphenate {
-    Some(v) => v
-    None => {
-      let (_, _, item) = p.get(offset)
-      match item.text() {
-        Some(text) =>
-          match @library.TextElem::hyphenate_in(text.styles) {
-            Custom(v) => v
-            Auto => p.config.justify
-          }
-        None => false
-      }
-    }
-  }
-}
-
-///|
-/// The text language at the given offset.
-fn lang_at(p : Preparation, offset : Int32) -> @hypher.Lang? {
-  let lang = match p.config.lang {
-    Some(lang) => lang
-    None => {
-      let (_, _, item) = p.get(offset)
-      guard item.text() is Some(text) else { return None }
-      @library.TextElem::lang_in(text.styles)
-    }
-  }
-  let s = lang.as_str()
-  // `lang.as_str().as_bytes().try_into()` requires exactly two bytes.
-  if utf8_str_len(s) != 2 {
-    return None
-  }
-  @hypher.Lang::from_iso(s)
 }
 
 ///|
@@ -797,7 +914,7 @@ priv struct CumulativeVec {
 /// Create a new instance with the given capacity.
 fn CumulativeVec::with_capacity(capacity : Int32) -> CumulativeVec {
   let total = @library.Abs::zero()
-  let summed = Array(capacity~)
+  let summed = Array(capacity=capacity + 1)
   summed.push(total)
   { total, summed, }
 }
@@ -821,29 +938,14 @@ fn CumulativeVec::push(
   byte_len : Int32,
   metric : @library.Abs,
 ) -> Unit {
-  self.total = self.total + metric
-  for _ in 0..<byte_len {
-    self.summed.push(self.total)
-  }
-}
-
-///|
-/// Estimates the metrics for the line spanned by the range.
-fn CumulativeVec::estimate(
-  self : CumulativeVec,
-  start : Int32,
-  end : Int32,
-) -> @library.Abs {
-  self.get(end) - self.get(start)
-}
-
-///|
-/// Get the metric at the given byte position.
-fn CumulativeVec::get(self : CumulativeVec, index : Int32) -> @library.Abs {
-  if index == 0 {
-    @library.Abs::zero()
+  let total = self.total + metric
+  self.total = total
+  if byte_len == 1 {
+    self.summed.push(total)
   } else {
-    self.summed[index - 1]
+    for _ in 0..<byte_len {
+      self.summed.push(total)
+    }
   }
 }
 
@@ -856,7 +958,7 @@ priv struct CumulativeIntVec {
 
 ///|
 fn CumulativeIntVec::with_capacity(capacity : Int32) -> CumulativeIntVec {
-  let summed = Array(capacity~)
+  let summed = Array(capacity=capacity + 1)
   summed.push(0)
   { total: 0, summed, }
 }
@@ -878,26 +980,13 @@ fn CumulativeIntVec::push(
   byte_len : Int32,
   metric : Int32,
 ) -> Unit {
-  self.total = self.total + metric
-  for _ in 0..<byte_len {
-    self.summed.push(self.total)
-  }
-}
-
-///|
-fn CumulativeIntVec::estimate(
-  self : CumulativeIntVec,
-  start : Int32,
-  end : Int32,
-) -> Int32 {
-  self.get(end) - self.get(start)
-}
-
-///|
-fn CumulativeIntVec::get(self : CumulativeIntVec, index : Int32) -> Int32 {
-  if index == 0 {
-    0
+  let total = self.total + metric
+  self.total = total
+  if byte_len == 1 {
+    self.summed.push(total)
   } else {
-    self.summed[index - 1]
+    for _ in 0..<byte_len {
+      self.summed.push(total)
+    }
   }
 }
