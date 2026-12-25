@@ -29,20 +29,20 @@ done
 
 if [ -z "${TYPST_MBT:-}" ]; then
   if [ "$build" = 1 ]; then
-    (cd "$root" && moon build cmd --target native --release)
+    (cd "$root" && moon build cli --target native --release)
   fi
   # The build path depends on whether a `moon.work` is present: take the
   # newer of the two (after a build, the one just built; with `--no-build`,
   # whatever was built last).
   mbt=""
-  for c in "$root"/_build/native/release/build/cmd/cmd.exe \
-    "$root"/_build/native/release/build/moonbitlang/typst/cmd/cmd.exe; do
+  for c in "$root"/_build/native/release/build/cli/cli.exe \
+    "$root"/_build/native/release/build/moonbitlang/typst/cli/cli.exe; do
     if [ -x "$c" ] && { [ -z "$mbt" ] || [ "$c" -nt "$mbt" ]; }; then
       mbt="$c"
     fi
   done
   if [ -z "$mbt" ]; then
-    echo "no cmd.exe: run \`moon build cmd --target native --release\` or set TYPST_MBT" >&2
+    echo "no cli.exe: run \`moon build cli --target native --release\` or set TYPST_MBT" >&2
     exit 1
   fi
 else

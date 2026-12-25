@@ -2441,7 +2441,7 @@ async fn main {
     i += 1
   }
   let command : Array[String] = match typst_opt {
-    None => [root + "/_build/native/release/build/cmd/cmd.exe"]
+    None => [root + "/_build/native/release/build/cli/cli.exe"]
     Some(s) => {
       let parts = split_shell_words(s)
       if parts.is_empty() {

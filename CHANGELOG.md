@@ -8,7 +8,8 @@ the module (`library` is `moonbitlang/typst/library`).
 
 ## Unreleased
 
-Nothing yet.
+- **Breaking:** Removed the `cmd` entry point. Use `moonx moonbitlang/typst/cli`
+  instead of `moonx moonbitlang/typst/cmd`, or `moon run cli` from a checkout.
 
 ## 0.1.19
 

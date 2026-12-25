@@ -20,8 +20,8 @@ them:
 
 ```sh
 scripts/packages.sh
-moon build cmd --target native --release
-_build/native/release/build/cmd/cmd.exe compile --package-path .repos/typst-packages \
+moon build cli --target native --release
+_build/native/release/build/cli/cli.exe compile --package-path .repos/typst-packages \
   examples/pptx/research-talk.typ research-talk.pptx
 ```
 

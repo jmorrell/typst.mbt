@@ -64,11 +64,8 @@ reference=tests/pptx/fidelity/results.txt
 out=target/pptx-powerpoint
 mkdir -p "$out"
 
-# The CLI package was `cli` before it moved to `cmd`.
-pkg=cmd
-[ -d cmd ] || pkg=cli
-moon build "$pkg" --target native --release >/dev/null
-cli=_build/native/release/build/$pkg/$pkg.exe
+moon build cli --target native --release >/dev/null
+cli=_build/native/release/build/cli/cli.exe
 
 tool=$out/ppttool
 src=scripts/pptx_powerpoint/ppttool.swift

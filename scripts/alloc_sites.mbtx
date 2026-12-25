@@ -24,12 +24,12 @@ import {
 // that the compiler wrote out inline where it knows the type (a count
 // lowered in place, or `moonbit_free`).
 //
-//     moon build cmd --target native --release
+//     moon build cli --target native --release
 //     moonx scripts/alloc_sites.mbtx instrument \
-//         _build/native/release/build/cmd/cmd.c _build/cli-alloc.c \
+//         _build/native/release/build/cli/cli.c _build/cli-alloc.c \
 //         [--calls <regex>] [--in-function <regex>]
-//     # Compile _build/cli-alloc.c with the command that `moon build cmd
-//     # --target native --release --dry-run` prints for cmd.c, adding
+//     # Compile _build/cli-alloc.c with the command that `moon build cli
+//     # --target native --release --dry-run` prints for cli.c, adding
 //     # `-include _build/cli-alloc.c.h -w` and another output name.
 //     ALLOC_COUNTS=counts.txt _build/cli-alloc.exe compile doc.typ out.svg
 //     moonx scripts/alloc_sites.mbtx report counts.txt [other.txt] [-n 40] [-k kinds]

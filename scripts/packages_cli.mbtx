@@ -643,7 +643,7 @@ async fn main {
     root + "/.repos/typst/target/release/typst",
   )
   let mut port = @env.get_env_var("TYPST_PORT").unwrap_or(
-    root + "/_build/native/release/build/cmd/cmd.exe",
+    root + "/_build/native/release/build/cli/cli.exe",
   )
   let mut packages = @env.get_env_var("TYPST_PACKAGES").unwrap_or(
     default_packages,

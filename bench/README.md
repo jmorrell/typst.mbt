@@ -1,6 +1,6 @@
 # Benchmarks
 
-Documents for comparing the MoonBit CLI (`cmd/`) with upstream Typst:
+Documents for comparing the MoonBit CLI (`cli/`) with upstream Typst:
 
 | File | Contents |
 | --- | --- |
@@ -26,7 +26,7 @@ file per page), `showcase` (→ PDF, with system fonts), `showcase-png`
 All but the showcase pass `--ignore-system-fonts`, so only the embedded
 fonts are used.
 
-To profile, run e.g. `moon run --profile --target native --release cmd --
+To profile, run e.g. `moon run --profile --target native --release cli --
 query --ignore-system-fonts bench/longer.typ heading` (macOS: needs Xcode's
 `xctrace`).
 

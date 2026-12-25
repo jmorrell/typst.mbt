@@ -4,8 +4,8 @@ Use the same project root as the application that will resolve the paths.
 Without `--root` the CLI normally uses the input file's parent directory.
 
 ```sh
-moon run cmd --target native -- compile --root . --source-map embed docs/main.typ report.pdf
-moon run cmd --target native -- watch --root . --source-map sidecar slides/main.typ slides.pptx
+moon run cli --target native -- compile --root . --source-map embed docs/main.typ report.pdf
+moon run cli --target native -- watch --root . --source-map sidecar slides/main.typ slides.pptx
 ```
 
 Maps are opt-in. An embedded map travels with the document. A sidecar leaves

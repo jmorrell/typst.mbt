@@ -13,8 +13,6 @@ fn set_failed() -> Unit {
 
 ///|
 /// Runs the CLI with the process's arguments and returns the exit code.
-/// The runnable packages `cmd` and `cli` (kept for `moonx
-/// moonbitlang/typst/cli`) exit with it.
 pub async fn run() -> Int32 {
   let args = parse_args(@platform.args()) catch {
     Display(text) => {
