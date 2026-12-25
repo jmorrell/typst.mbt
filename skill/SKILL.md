@@ -22,11 +22,12 @@ moonx moonbitlang/typst/cli -- compile deck.typ deck.pdf
 
 To set the PDF `/Creator` field, pass `--pdf-creator "My App"` to `compile` or `watch`. To omit it, pass `--pdf-creator ""`.
 
-For source navigation in a PDF or PPTX, pass `--source-map embed` to `compile` or `watch`. Set `--root` to the workspace directory. Maps share project-relative paths and source digests, not source text. If the PDF profile forbids attachments or the map should stay separate, use `--source-map sidecar` and keep `<output>.sourcemap.json` alongside the unchanged output file.
+For source navigation in a PDF, PPTX or HTML document, pass `--source-map embed` to `compile` or `watch`. Set `--root` to the workspace directory. Maps share project-relative paths and source digests, not source text. If the PDF profile forbids attachments or the map should stay separate, use `--source-map sidecar` and keep `<output>.sourcemap.json` alongside the unchanged output file.
 
 ```sh
 moonx moonbitlang/typst/cli -- compile --root . --source-map embed main.typ main.pdf
 moonx moonbitlang/typst/cli -- watch --root . --source-map sidecar deck.typ deck.pptx
+moonx moonbitlang/typst/cli -- compile --root . --features html --source-map sidecar main.typ main.html
 ```
 
 ## Limits not explained by the upstream help

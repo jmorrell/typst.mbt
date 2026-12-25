@@ -145,23 +145,30 @@ pub struct SourceMap {
 }
 
 ///|
-/// Supply `document` for a sidecar, omit it for an embedded map. Reject a
-/// missing binding as well as a mismatched one for an external file.
-pub fn decode(data : Bytes, document? : Bytes) -> SourceMap? {
-  let payload : Payload = try {
+fn[T : @json.FromJson] parse_payload(data : Bytes) -> T? {
+  try {
     let json = @json.parse(@utf8.decode(data), reject_duplicate_keys=true)
-    @json.from_json(json)
+    Some(@json.from_json(json))
   } catch {
-    _ => return None
+    _ => None
   }
-  guard payload.version == 1 else { return None }
-  match (payload.output_sha256, document) {
+}
+
+///|
+/// A sidecar must be bound to the supplied document, an embedded map must
+/// omit the binding. Neither a missing nor a mismatched digest is a hit.
+fn[T] index_files(
+  files : ArrayView[File],
+  sources : ArrayView[Source],
+  output_sha256 : String?,
+  document : Bytes?,
+) -> Map[String, Array[T]]? {
+  match (output_sha256, document) {
     (None, None) => ()
     (Some(hash), Some(bytes)) if hash == digest(bytes) => ()
     _ => return None
   }
-  let { files, sources, pages, .. } = payload
-  let by_file : Map[String, Array[(Int32, Region)]] = Map([])
+  let by_file : Map[String, Array[T]] = Map([])
   for file in files {
     guard relative_path(file.path) &&
       !by_file.contains(file.path) &&
@@ -178,6 +185,17 @@ pub fn decode(data : Bytes, document? : Bytes) -> SourceMap? {
       source.start < source.end else {
       return None
     }
+  }
+  Some(by_file)
+}
+
+///|
+/// Supply `document` for a sidecar, omit it for an embedded map.
+pub fn decode(data : Bytes, document? : Bytes) -> SourceMap? {
+  let payload : Payload? = parse_payload(data)
+  guard payload is Some({ version: 1, files, sources, pages, output_sha256, }) &&
+    index_files(files, sources, output_sha256, document) is Some(by_file) else {
+    return None
   }
   for i, page in pages {
     guard positive(page.width) && positive(page.height) else { return None }
@@ -263,6 +281,15 @@ pub fn SourceMap::rectangle(
 }
 
 ///|
+fn Source::overlaps(self : Source, start : Int32, end : Int32?) -> Bool {
+  start < self.end &&
+  (match end {
+    Some(end) => start < end && self.start < end
+    None => self.start <= start
+  })
+}
+
+///|
 /// Output page and region for each hit on `[start, end)`. Omit `end` to
 /// query a cursor at `start` instead of a selection.
 pub fn SourceMap::reverse(
@@ -272,12 +299,5 @@ pub fn SourceMap::reverse(
   end? : Int32,
 ) -> Array[(Int32, Region)] {
   guard start >= 0 && self.by_file.get(path) is Some(hits) else { return [] }
-  hits.filter(hit => {
-    let source = self.sources[hit.1.source]
-    start < source.end &&
-    (match end {
-      Some(end) => start < end && source.start < end
-      None => source.start <= start
-    })
-  })
+  hits.filter(hit => self.sources[hit.1.source].overlaps(start, end))
 }

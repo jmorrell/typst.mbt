@@ -9,7 +9,7 @@ pub(all) struct Origin {
 }
 
 ///|
-/// The world must still describe the compilation that produced the pages.
+/// The world must still describe the compilation that produced the document.
 /// The optional resolver takes precedence over world files for EDSL spans.
 pub struct Request {
   priv world : &@library.World
@@ -30,7 +30,7 @@ pub fn Request::new(
 
 ///|
 /// A collector belongs to one export, not to the request or the document:
-/// two exports can select different pages and apply different transforms.
+/// only the source ranges used by that output should be disclosed.
 pub struct Collector {
   priv request : Request
   priv builder : @sourcemap.Builder

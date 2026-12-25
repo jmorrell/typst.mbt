@@ -5,6 +5,9 @@ import {
   "moonbitlang/typst/html_assets",
   "moonbitlang/core/hashset",
   "moonbitlang/typst/svg",
+  "moonbitlang/typst/sourcemap",
+  "moonbitlang/typst/sourcemap/export" @mapping,
+  "moonbitlang/core/encoding/utf8",
 }
 
 import {

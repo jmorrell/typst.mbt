@@ -293,7 +293,7 @@ fn help_text(key : String, long : Bool) -> String? {
 }
 
 ///|
-let source_map_help : String = "Embed a PDF or PPTX source map or write <output>.sourcemap.json"
+let source_map_help : String = "Embed a PDF, PPTX, or HTML source map or write <output>.sourcemap.json"
 
 ///|
 let pdf_creator_help : String = "Set the PDF /Creator field (pass an empty string to omit it)"

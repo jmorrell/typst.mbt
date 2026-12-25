@@ -1,10 +1,12 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitlang/typst/html"
 
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/hashset",
   "moonbitlang/typst/library",
+  "moonbitlang/typst/sourcemap",
+  "moonbitlang/typst/sourcemap/export",
   "moonbitlang/typst/syntax",
 }
 
@@ -34,6 +36,8 @@ pub fn html_math_fragment(@library.Engine, @library.Content, @library.SplitLocat
 pub fn html_mathml_body(@library.Content, @library.StyleChain) -> @library.Content??
 
 pub fn html_span_filled(@library.Content, @library.Color) -> @library.Content
+
+pub fn html_with_source_map(HtmlDocument, HtmlOptions, @export.Request) -> @sourcemap.Output raise @library.SourceError
 
 pub fn iter_with_dom_indices(ArrayView[HtmlNode]) -> Array[(HtmlNode, Int32)]
 

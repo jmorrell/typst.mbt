@@ -148,6 +148,25 @@ test "watch configuration" {
 }
 
 ///|
+test "HTML source map destinations in compile and watch" {
+  guard parse_args([
+      "compile", "--features=html", "-f", "html", "--source-map=embed", "a.typ",
+      "-",
+    ])
+    is { command: Compile(args), .. } else {
+    fail("not a compile command")
+  }
+  inspect(CompileConfig::new(args).source_map is Some(Embed), content="true")
+  inspect(
+    watch_config([
+      "--features=html", "--no-serve", "--source-map", "sidecar", "a.typ", "page.html",
+    ])
+    is Ok({ source_map: Some(Sidecar("page.html.sourcemap.json")), .. }),
+    content="true",
+  )
+}
+
+///|
 /// What a status prints, with the time of day replaced.
 fn status_text(
   status : Status,

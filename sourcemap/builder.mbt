@@ -173,15 +173,17 @@ fn region_from_parts(
 }
 
 ///|
-pub fn Builder::encode(self : Builder, document? : Bytes) -> Bytes {
-  // A span can be resolved before its run is clipped away. Only a surviving
-  // region may disclose a range, file name or digest in the exported map.
+/// A span can be resolved before its run is clipped away or omitted. Only
+/// surviving output may disclose a range, file name or digest in the map.
+fn[T] Builder::collect(
+  self : Builder,
+  build : ((Int32) -> Int32) -> Array[T],
+) -> (ArrayView[File], ArrayView[Source], ArrayView[T]) {
   let files : Array[File] = []
   let sources : Array[Source] = []
   let file_ids = Array::make(self.files.length(), -1)
   let source_ids = Array::make(self.sources.length(), -1)
-  fn export_region(region : Region) -> Region {
-    let index = region.source
+  fn remap(index : Int32) -> Int32 {
     if source_ids[index] < 0 {
       let source = self.sources[index]
       let file = source.file
@@ -193,22 +195,33 @@ pub fn Builder::encode(self : Builder, document? : Bytes) -> Bytes {
       source_ids[index] = sources.length()
       sources.push({ ..source, file: file_ids[file], })
     }
-    if index == source_ids[index] {
-      region
-    } else {
-      { ..region, source: source_ids[index], }
-    }
+    source_ids[index]
   }
-  let pages = self.pages.map(p => Page::{
-    width: p.width,
-    height: p.height,
-    regions: p.regions.map(export_region)[:],
+  let items = build(remap)
+  (files[:], sources[:], items[:])
+}
+
+///|
+pub fn Builder::encode(self : Builder, document? : Bytes) -> Bytes {
+  let (files, sources, pages) = self.collect(remap => {
+    self.pages.map(p => Page::{
+      width: p.width,
+      height: p.height,
+      regions: p.regions.map(region => {
+        let source = remap(region.source)
+        if source == region.source {
+          region
+        } else {
+          { ..region, source, }
+        }
+      })[:],
+    })
   })
   let payload : Payload = {
     version: 1,
-    files: files[:],
-    sources: sources[:],
-    pages: pages[:],
+    files,
+    sources,
+    pages,
     output_sha256: document.map(digest),
   }
   @utf8.encode(Json(payload).stringify())

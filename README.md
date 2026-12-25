@@ -67,7 +67,7 @@ show what the PPTX export gives PowerPoint.
 
 To set the PDF `/Creator` metadata field, pass `--pdf-creator "My App"` to `compile` or `watch`. Pass `--pdf-creator ""` to omit the field.
 
-For source navigation after reopening a PDF or PPTX, pass `--source-map embed` to `compile` or `watch`. Use `--source-map sidecar` to write a separate `<output>.sourcemap.json` instead. Both expose project-relative file names and source digests, not source text. See [document source maps](docs/sourcemap.md) for the wire format, library APIs and viewer queries.
+For source navigation in a PDF, PPTX or HTML document, pass `--source-map embed` to `compile` or `watch`. Use `--source-map sidecar` to write a separate `<output>.sourcemap.json` instead. Both expose project-relative file names and source digests, not source text. See [document source maps](docs/sourcemap.md) for the wire format, library APIs and viewer queries.
 
 `watch` recompiles when a file that the last compilation read changes (sources, imported and included files, data files, images, package files), is replaced, removed or created, like upstream's, and prints the same status. Like upstream, a recompilation reuses what the previous one computed where its inputs did not change (`docs/incremental-design.md`). It watches files through [`moonbitlang/core/async`](https://github.com/moonbitlang/core/tree/main/async), on the CLI's async event loop, which also runs font discovery.
 

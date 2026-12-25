@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitlang/typst/sourcemap"
 
 import {
@@ -10,6 +10,8 @@ pub let attachment_name : String
 
 pub fn decode(Bytes, document? : Bytes) -> SourceMap?
 
+pub fn decode_html(Bytes, document? : Bytes) -> HtmlMap?
+
 // Errors
 
 // Types and methods
@@ -17,7 +19,9 @@ pub struct Builder {
   // private fields
 }
 pub fn Builder::encode(Self, document? : Bytes) -> Bytes
+pub fn Builder::encode_html(Self, ArrayView[HtmlNode], document? : Bytes) -> Bytes
 pub fn Builder::file(Self, String, Bytes) -> Int32?
+pub fn Builder::html_sidecar(Self, ArrayView[HtmlNode], Bytes) -> Output
 pub fn Builder::new() -> Self
 pub fn Builder::page(Self, Double, Double) -> PageBuilder
 pub fn Builder::sidecar(Self, Bytes) -> Output
@@ -29,6 +33,28 @@ pub struct File {
   sha256 : String
 }
 pub fn File::matches(Self, Bytes) -> Bool
+
+pub struct HtmlMap {
+  files : ArrayView[File]
+  sources : ArrayView[Source]
+  nodes : ArrayView[HtmlNode]
+  // private fields
+}
+pub fn HtmlMap::lookup(Self, ArrayView[Int32], offset? : Int32) -> HtmlNode?
+pub fn HtmlMap::reverse(Self, String, Int32, end? : Int32) -> Array[HtmlNode]
+
+pub(all) struct HtmlNode {
+  source : Int32
+  path : ArrayView[Int32]
+  target : HtmlTarget
+}
+pub impl @json.FromJson for HtmlNode
+pub impl @json.ToJson for HtmlNode
+
+pub(all) enum HtmlTarget {
+  Element
+  Text(Int32, Int32)
+}
 
 #derive(Eq)
 pub(all) enum Mode {

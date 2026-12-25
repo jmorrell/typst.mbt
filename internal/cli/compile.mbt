@@ -262,8 +262,10 @@ fn CompileConfig::new_impl(
   }
   let source_map : SourceMapTarget? = match args.source_map {
     None => None
-    Some(_) if !(output_format is (Pdf | Pptx)) =>
-      raise bail("`--source-map` is only supported for PDF and PPTX output")
+    Some(_) if !(output_format is (Pdf | Pptx | Html)) =>
+      raise bail(
+        "`--source-map` is only supported for PDF, PPTX, and HTML output",
+      )
     Some(Embed) => Some(Embed)
     Some(Sidecar) => {
       guard output is Path(document) else {
@@ -413,9 +415,9 @@ fn[T, U] and_then(
 
 ///|
 /// A plain result as a warned result.
-fn plain(
-  result : Result[Array[Output], Array[@library.SourceDiagnostic]],
-) -> @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]] {
+fn[T] plain(
+  result : Result[T, Array[@library.SourceDiagnostic]],
+) -> @library.Warned[Result[T, Array[@library.SourceDiagnostic]]] {
   { output: result, warnings: [], }
 }
 
@@ -434,93 +436,6 @@ async fn compile_and_export(
   @library.Warned[Result[Array[Output], Array[@library.SourceDiagnostic]]],
   Destination?,
 ) noraise {
-  let warned = match config.output_format {
-    Pdf | Png | Svg | Pptx => {
-      let compiled : @library.Warned[
-        Result[@layout.PagedDocument, Array[@library.SourceDiagnostic]],
-      ] = @typst.compile(world)
-      if config.output_format is (Pdf | Pptx) {
-        let exported = and_then(compiled, doc => {
-          export_document(world, doc, config)
-        })
-        // Export can read sources too. Check this generation's complete input
-        // set even on failure, when JSON and Zero still write dependencies.
-        let targets = Destinations::prepare(world, config) catch {
-          @kit.StrError(message) => {
-            let errors = detached_error(message)
-            if exported.output is Err(more) {
-              errors.append(more)
-            }
-            return ({ output: Err(errors), warnings: exported.warnings, }, None)
-          }
-        }
-        let output = match exported.output {
-          Ok(data) => write_document(config, targets, data)
-          Err(errors) => Err(errors)
-        }
-        return ({ output, warnings: exported.warnings, }, targets.deps)
-      }
-      let fmt : ImageExportFormat = if config.output_format == Png {
-        Png
-      } else {
-        Svg
-      }
-      and_then(compiled, document => {
-        plain(
-          export_image(document, config, fmt) catch {
-            @kit.StrError(msg) => Err(detached_error(msg))
-          },
-        )
-      })
-    }
-    Html => {
-      let compiled : @library.Warned[
-        Result[@html.HtmlDocument, Array[@library.SourceDiagnostic]],
-      ] = @typst.compile(world)
-      and_then(compiled, document => {
-        plain(
-          try export_html(document, config) catch {
-            @library.SourceError(errors) => Err(errors)
-          } noraise {
-            _ => Ok([config.output])
-          },
-        )
-      })
-    }
-    Bundle => {
-      let compiled : @library.Warned[
-        Result[@bundle.Bundle, Array[@library.SourceDiagnostic]],
-      ] = @typst.compile(world)
-      and_then(compiled, bundle => export_bundle(bundle, config))
-    }
-  }
-  (warned, config.deps.map(dest => Direct(dest)))
-}
-
-///|
-/// Export to HTML.
-fn export_html(
-  document : @html.HtmlDocument,
-  config : CompileConfig,
-) -> Unit raise @library.SourceError {
-  let options = html_options(config)
-  let html = @html.html(document, options)
-  config.output.write(@utf8.encode(html)) catch {
-    err =>
-      raise @library.SourceError(
-        detached_error("failed to write HTML file (\{err})"),
-      )
-  }
-}
-
-///|
-fn export_document(
-  world : SystemWorld,
-  document : @layout.PagedDocument,
-  config : CompileConfig,
-) -> @library.Warned[
-  Result[@sourcemap.Output, Array[@library.SourceDiagnostic]],
-] {
   let request = config.source_map.map(target => {
     @mapping.Request::new(
       world,
@@ -530,19 +445,83 @@ fn export_document(
       },
     )
   })
-  if config.output_format == Pdf {
-    let options = pdf_options(config)
-    match request {
-      Some(req) => @pdf.pdf_with_source_map(document, options, req)
-      None => plain_document(@pdf.pdf(document, options))
+  let (format, exported) = match config.output_format {
+    Pdf => {
+      let exported = and_then(@typst.compile(world), document => {
+        let options = pdf_options(config)
+        match request {
+          Some(req) => @pdf.pdf_with_source_map(document, options, req)
+          None => plain_document(@pdf.pdf(document, options))
+        }
+      })
+      ("PDF", exported)
     }
-  } else {
-    let options = pptx_options(config)
-    match request {
-      Some(req) => @pptx.pptx_with_source_map(document, options, req)
-      None => plain_document(@pptx.pptx(document, options))
+    Pptx => {
+      let exported = and_then(@typst.compile(world), document => {
+        let options = pptx_options(config)
+        match request {
+          Some(req) => @pptx.pptx_with_source_map(document, options, req)
+          None => plain_document(@pptx.pptx(document, options))
+        }
+      })
+      ("PPTX", exported)
+    }
+    Html => {
+      let exported = and_then(@typst.compile(world), document => {
+        let options = html_options(config)
+        let data = try {
+          match request {
+            Some(req) => @html.html_with_source_map(document, options, req)
+            None =>
+              @sourcemap.Output::plain(
+                @utf8.encode(@html.html(document, options)),
+              )
+          }
+        } catch {
+          @library.SourceError(errors) => return plain(Err(errors))
+        }
+        plain(Ok(data))
+      })
+      ("HTML", exported)
+    }
+    Png | Svg => {
+      let fmt : ImageExportFormat = if config.output_format == Png {
+        Png
+      } else {
+        Svg
+      }
+      let warned = and_then(@typst.compile(world), document => {
+        plain(
+          export_image(document, config, fmt) catch {
+            @kit.StrError(msg) => Err(detached_error(msg))
+          },
+        )
+      })
+      return (warned, config.deps.map(dest => Direct(dest)))
+    }
+    Bundle => {
+      let warned = and_then(@typst.compile(world), bundle => {
+        export_bundle(bundle, config)
+      })
+      return (warned, config.deps.map(dest => Direct(dest)))
     }
   }
+  // Export can read sources too. Check this generation's complete input
+  // set even on failure, when JSON and Zero still write dependencies.
+  let targets = Destinations::prepare(world, config) catch {
+    @kit.StrError(message) => {
+      let errors = detached_error(message)
+      if exported.output is Err(more) {
+        errors.append(more)
+      }
+      return ({ output: Err(errors), warnings: exported.warnings, }, None)
+    }
+  }
+  let output = match exported.output {
+    Ok(data) => write_document(config.output, format, targets, data)
+    Err(errors) => Err(errors)
+  }
+  ({ output, warnings: exported.warnings, }, targets.deps)
 }
 
 ///|
@@ -570,15 +549,15 @@ fn plain_document(
 
 ///|
 async fn write_document(
-  config : CompileConfig,
+  output : Output,
+  format : String,
   targets : Destinations,
   data : @sourcemap.Output,
 ) -> Result[Array[Output], Array[@library.SourceDiagnostic]] noraise {
-  let format = if config.output_format == Pdf { "PDF" } else { "PPTX" }
   targets.document.write(data.document) catch {
     err => return Err(detached_error("failed to write \{format} file (\{err})"))
   }
-  let outputs = [config.output]
+  let outputs = [output]
   if targets.sidecar is Some(Atomic(path, ..) as sidecar) &&
     data.sidecar is Some(bytes) {
     sidecar.write(bytes) catch {
