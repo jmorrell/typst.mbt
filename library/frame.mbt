@@ -33,6 +33,9 @@ pub struct Frame {
   ///
   /// Determines whether it is a boundary for gradient drawing.
   priv mut kind : FrameKind
+  /// Cached result of [frame_cacheable]: 0 = unknown, 1 = cacheable,
+  /// -1 = not cacheable.
+  priv mut cacheable_state : Int32
 }
 
 // Constructor, accessors and setters.
@@ -43,7 +46,7 @@ pub struct Frame {
 /// Panics if the size is not finite.
 pub fn Frame::new(size : Axes[Abs], kind : FrameKind) -> Frame {
   guard size.is_finite_size() else { abort("frame size must be finite") }
-  { size, baseline: None, items: [], shared: false, kind, }
+  { size, baseline: None, items: [], shared: false, kind, cacheable_state: 1, }
 }
 
 ///|
@@ -79,6 +82,7 @@ pub fn Frame::clone(self : Frame) -> Frame {
     items: self.items,
     shared: true,
     kind: self.kind,
+    cacheable_state: self.cacheable_state,
   }
 }
 
@@ -119,6 +123,7 @@ pub fn Frame::deep_clone(self : Frame) -> Frame {
     items: items.map(deep_clone_entry),
     shared: false,
     kind: self.kind,
+    cacheable_state: self.cacheable_state,
   }
 }
 
@@ -255,9 +260,23 @@ pub fn Frame::items(self : Frame) -> ArrayView[(Point, FrameItem)] {
 }
 
 ///|
+/// Cached result of [frame_cacheable] (`0` = unknown, `1` = cacheable,
+/// `-1` = not cacheable).
+fn Frame::cacheable_state(self : Frame) -> Int32 {
+  self.cacheable_state
+}
+
+///|
+fn Frame::set_cacheable_state(self : Frame, state : Int32) -> Unit {
+  self.cacheable_state = state
+}
+
+///|
 /// The items for mutation, copied first if they are shared (upstream
-/// `Arc::make_mut`).
+/// `Arc::make_mut`). Resets the cached [frame_cacheable] state because the
+/// caller may insert or modify items.
 fn Frame::make_mut(self : Frame) -> Array[(Point, FrameItem)] {
+  self.cacheable_state = 0
   if self.shared {
     self.items = self.items.map(clone_entry)
     self.shared = false
@@ -396,6 +415,7 @@ fn Frame::inline(
     // The moved frame may still be referenced by the caller.
     self.shared = true
     frame.shared = true
+    self.cacheable_state = frame.cacheable_state
     return
   }
 
@@ -436,6 +456,7 @@ fn Frame::inline(
 pub fn Frame::clear(self : Frame) -> Unit {
   self.items = []
   self.shared = false
+  self.cacheable_state = 1
 }
 
 ///|
@@ -465,10 +486,12 @@ pub fn Frame::translate(self : Frame, offset : Point) -> Unit {
     if self.baseline is Some(baseline) {
       self.baseline = Some(baseline + offset.y)
     }
+    let cacheable = self.cacheable_state
     let items = self.make_mut()
     for i, entry in items {
       items[i] = (entry.0 + offset, entry.1)
     }
+    self.cacheable_state = cacheable
   }
 }
 
@@ -476,10 +499,12 @@ pub fn Frame::translate(self : Frame, offset : Point) -> Unit {
 /// Move the contents of the frame without changing the baseline.
 pub fn Frame::translate_visual(self : Frame, offset : Point) -> Unit {
   if !offset.is_zero() {
+    let cacheable = self.cacheable_state
     let items = self.make_mut()
     for i, entry in items {
       items[i] = (entry.0 + offset, entry.1)
     }
+    self.cacheable_state = cacheable
   }
 }
 
@@ -611,6 +636,7 @@ fn Frame::group(self : Frame, f : (GroupItem) -> Unit) -> Unit {
     items: self.items,
     shared: self.shared,
     kind: self.kind,
+    cacheable_state: self.cacheable_state,
   }
   let group = GroupItem::new(inner)
   f(group)
@@ -621,6 +647,7 @@ fn Frame::group(self : Frame, f : (GroupItem) -> Unit) -> Unit {
   self.items = wrapper.items
   self.shared = false
   self.kind = wrapper.kind
+  self.cacheable_state = inner.cacheable_state
 }
 
 // Tools for debugging.

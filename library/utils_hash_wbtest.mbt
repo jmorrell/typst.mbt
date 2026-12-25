@@ -2,13 +2,39 @@
 // into words themselves; they must hash what the byte-wise writers hash.
 
 ///|
+fn ref_compress(h : SipHasher128, m : UInt64) -> Unit {
+  let mut v0 = h.v0
+  let mut v1 = h.v1
+  let mut v2 = h.v2
+  let mut v3 = h.v3 ^ m
+  v0 = v0 + v1
+  v1 = (v1 << 13) | (v1 >> 51)
+  v1 = v1 ^ v0
+  v0 = (v0 << 32) | (v0 >> 32)
+  v2 = v2 + v3
+  v3 = (v3 << 16) | (v3 >> 48)
+  v3 = v3 ^ v2
+  v0 = v0 + v3
+  v3 = (v3 << 21) | (v3 >> 43)
+  v3 = v3 ^ v0
+  v2 = v2 + v1
+  v1 = (v1 << 17) | (v1 >> 47)
+  v1 = v1 ^ v2
+  v2 = (v2 << 32) | (v2 >> 32)
+  h.v0 = v0 ^ m
+  h.v1 = v1
+  h.v2 = v2
+  h.v3 = v3
+}
+
+///|
 /// `write_u8` as a byte of the stream, written out (the reference).
 fn ref_write_u8(h : SipHasher128, b : Byte) -> Unit {
   h.tail = h.tail | (b.to_uint64() << (8 * h.ntail))
   h.ntail += 1
   h.length += 1
   if h.ntail == 8 {
-    h.compress(h.tail)
+    ref_compress(h, h.tail)
     h.tail = 0
     h.ntail = 0
   }
@@ -142,4 +168,76 @@ test "SipHasher128: write_bytes hashes what a write_u8 per byte hashes" {
       }
     }
   }
+}
+
+///|
+test "SipHasher128: write_u128, buffers 0..32, mixed sequences, and reset/reuse" {
+  // Known empty SipHash-1-3 128-bit digest for zero key (matches upstream).
+  let empty = SipHasher128::new()
+  assert_eq(empty.finish128(), {
+    hi: 0xb91c5ed031fb3303UL,
+    lo: 0x2134935d61d9b40dUL,
+  })
+
+  // write_u128 at every pending-byte alignment 0..7.
+  let v : U128 = { hi: 0x0123456789ABCDEFUL, lo: 0xFEDCBA9876543210UL, }
+  for pad in 0..<8 {
+    let a = SipHasher128::new()
+    let b = SipHasher128::new()
+    for i in 0..<pad {
+      let byte = (i * 17 + 3).to_byte()
+      a.write_u8(byte)
+      ref_write_u8(b, byte)
+    }
+    a.write_u128(v)
+    for i in 0..<8 {
+      ref_write_u8(b, (v.lo >> (8 * i)).to_byte())
+    }
+    for i in 0..<8 {
+      ref_write_u8(b, (v.hi >> (8 * i)).to_byte())
+    }
+    a.write_u64(0xCAFEBABE11223344UL)
+    for i in 0..<8 {
+      ref_write_u8(b, (0xCAFEBABE11223344UL >> (8 * i)).to_byte())
+    }
+    assert_eq(a.finish128(), b.finish128())
+  }
+
+  // Exact 0..32 byte buffers and mixed write_u64 + write_bytes + write_str.
+  let buf = Bytes::makei(32, i => (i * 31 + 7).to_byte())
+  for n in 0..<=32 {
+    let a = SipHasher128::new()
+    let b = SipHasher128::new()
+    a.write_u64(0x0011223344556677UL)
+    for i in 0..<8 {
+      ref_write_u8(b, (0x0011223344556677UL >> (8 * i)).to_byte())
+    }
+    a.write_bytes(buf[:n])
+    for i in 0..<n {
+      ref_write_u8(b, buf[i])
+    }
+    a.write_str("0123456789abcdef")
+    ref_write_str(b, "0123456789abcdef")
+    a.write_str("abcdefg\u{e9}日本語😀")
+    ref_write_str(b, "abcdefg\u{e9}日本語😀")
+    assert_eq(a.finish128(), b.finish128())
+  }
+
+  // ASCII 8-byte boundary coverage and reused spare hasher parity.
+  let ascii_cases = [
+    "", "a", "abcdefg", "abcdefgh", "abcdefghi", "0123456789abcde",
+    "0123456789abcdef", "0123456789abcdefg", "01234567éabcdefg",
+    "abcdefgh01234567\u{10000}",
+  ]
+  let reused = take_hasher()
+  for s in ascii_cases {
+    reused.reset()
+    reused.write_str(s)
+    let h1 = reused.finish128()
+    let fresh = SipHasher128::new()
+    ref_write_str(fresh, s)
+    assert_eq(h1, fresh.finish128())
+  }
+  return_hasher(reused)
+  assert_eq(hash128("abcdefgh"), hash128("abcdefgh"))
 }
