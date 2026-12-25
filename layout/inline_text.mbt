@@ -158,16 +158,6 @@ fn Utf8Slice::char_start_before(self : Utf8Slice, i : Int32) -> Int32 {
 }
 
 ///|
-/// The last char, if any.
-fn Utf8Slice::last_char(self : Utf8Slice) -> Int32? {
-  if self.is_empty() {
-    None
-  } else {
-    Some(self.src.cps[self.start + self.char_start_before(self.len())])
-  }
-}
-
-///|
 fn char_of(c : Int32) -> Char {
   Int32::unsafe_to_char(c)
 }

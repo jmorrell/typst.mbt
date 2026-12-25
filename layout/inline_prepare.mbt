@@ -40,21 +40,6 @@ fn Preparation::get(
 }
 
 ///|
-/// The index of the first item that intersects a line starting at `start`
-/// (upstream `Preparation::slice`, which collects the intersecting items;
-/// callers iterate from here while `item.start < end || item.end <= end`
-/// instead).
-fn Preparation::slice_start(self : Preparation, start : Int32) -> Int32 {
-  // Usually, we don't want empty-range items at the start of the line
-  // (because they will be part of the previous line), but for the first
-  // line, we need to keep them.
-  match start {
-    0 => 0
-    n => self.indices.get(n).unwrap_or(0)
-  }
-}
-
-///|
 /// Performs BiDi analysis and then prepares further layout by building a
 /// representation on which we can do line breaking without layouting each
 /// and every line from scratch.
