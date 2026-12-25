@@ -1,14 +1,25 @@
 // Port of `typst-svg/src/text.rs`: rendering of text items.
 
 ///|
+/// Cached lookup entry for a `(font, size, glyph_id)` inside a single
+/// `SVGRenderer`, avoiding repeated `SipHasher128` calls and hex formatting.
+priv enum CachedGlyph {
+  Outlined(Bytes, @library.Ratio?)
+  Image(Bytes)
+  Missing
+}
+
+///|
 /// Represents a glyph to be rendered.
 priv enum RenderedGlyph {
   /// A frame that contains an image glpyh.
   Frame(@library.GlyphFrame)
-  /// A path is a sequence of drawing commands.
+  /// A path is a sequence of drawing commands (UTF-8 ASCII bytes), paired with
+  /// its precomputed bounding-box aspect ratio (or `None` if no bbox exists)
+  /// and its preformatted `#g<HEX>` ID reference bytes.
   ///
   /// It is in the format of `M x y L x y C x1 y1 x2 y2 x y Z`.
-  Path(String)
+  Path(Bytes, @library.Ratio?, Bytes)
 }
 
 ///|
@@ -27,6 +38,22 @@ let glyph_cache_limit : Int32 = 65536
 ///|
 /// The bounding boxes of glyphs (by font and glyph).
 let glyph_bboxes : Map[@library.U128, @otf.Rect?] = Map([])
+
+///|
+let glyph_cache_evictor_registered : Ref[Bool] = { val: false }
+
+///|
+fn ensure_glyph_cache_evictor() -> Unit {
+  if !glyph_cache_evictor_registered.val {
+    glyph_cache_evictor_registered.val = true
+    @library.register_evictor(max_age => {
+      if max_age == 0 {
+        glyph_paths.clear()
+        glyph_bboxes.clear()
+      }
+    })
+  }
+}
 
 ///|
 /// `text.font.ttf().glyph_bounding_box(id)`, memoized (not upstream: it
@@ -48,6 +75,7 @@ fn glyph_bounding_box(
         Some(ttf) => ttf.glyph_bounding_box(@otf.GlyphId(glyph_id))
         None => None
       }
+      ensure_glyph_cache_evictor()
       if glyph_bboxes.length() >= glyph_cache_limit {
         glyph_bboxes.clear()
       }
@@ -55,6 +83,32 @@ fn glyph_bounding_box(
       bbox
     }
   }
+}
+
+fn SVGRenderer::get_font_glyph_cache(
+  self : SVGRenderer,
+  font : @library.FontInstance,
+  size : @library.Abs,
+) -> Map[UInt16, CachedGlyph] {
+  let size_bits = size.to_raw().reinterpret_as_uint64()
+  if self.last_glyph_size_bits == size_bits &&
+    self.last_glyph_font is Some(prev_font) &&
+    prev_font == font &&
+    self.last_glyph_cache is Some(cache) {
+    return cache
+  }
+  let cache = match self.font_glyph_caches.get((font, size_bits)) {
+    Some(c) => c
+    None => {
+      let c : Map[UInt16, CachedGlyph] = Map([])
+      self.font_glyph_caches[(font, size_bits)] = c
+      c
+    }
+  }
+  self.last_glyph_font = Some(font)
+  self.last_glyph_size_bits = size_bits
+  self.last_glyph_cache = Some(cache)
+  cache
 }
 
 ///|
@@ -73,13 +127,31 @@ fn SVGRenderer::render_text(
   let state = state.pre_concat(
     @library.Transform::scale(@library.Ratio::one(), -@library.Ratio::one()),
   )
-  svg.attr("transform", SvgTransform(state.transform)) |> ignore
+  svg.attr_transform_raw(b"transform", state.transform) |> ignore
+  let solid_fill_bytes : Bytes? = match text.fill {
+    Solid(color) if text.glyphs.length() > 1 => {
+      let f = SvgFormatter::new()
+      write_color(f, color)
+      Some(f.to_bytes())
+    }
+    _ => None
+  }
+  let glyph_cache = self.get_font_glyph_cache(text.font, text.size)
   let mut x = @library.Abs::pt(0.0)
   let mut y = @library.Abs::pt(0.0)
   for glyph in text.glyphs {
     let x_offset = x + glyph.x_offset.at(text.size)
     let y_offset = y + glyph.y_offset.at(text.size)
-    self.render_glyph(svg, state, text, glyph.id, x_offset, y_offset)
+    self.render_glyph(
+      svg,
+      state,
+      text,
+      glyph.id,
+      x_offset,
+      y_offset,
+      solid_fill_bytes,
+      glyph_cache,
+    )
     x = x + glyph.x_advance.at(text.size)
     y = y + glyph.y_advance.at(text.size)
   }
@@ -95,7 +167,30 @@ fn SVGRenderer::render_glyph(
   glyph_id : UInt16,
   x_offset : @library.Abs,
   y_offset : @library.Abs,
+  solid_fill_bytes : Bytes?,
+  glyph_cache : Map[UInt16, CachedGlyph],
 ) -> Unit {
+  match glyph_cache.get(glyph_id) {
+    Some(Outlined(id_ref, aspect_ratio)) => {
+      self.render_path_glyph(
+        svg,
+        state,
+        text,
+        aspect_ratio,
+        x_offset,
+        y_offset,
+        id_ref,
+        solid_fill_bytes,
+      )
+      return
+    }
+    Some(Image(id_ref)) => {
+      self.render_image_glyph(svg, x_offset, y_offset, text, id_ref)
+      return
+    }
+    Some(Missing) => return
+    None => ()
+  }
   if @library.should_outline(text.font, glyph_id) {
     // Pre-scale outlined glyphs, so strokes and fill patterns don't need to
     // consider text size glyph scaling.
@@ -109,30 +204,83 @@ fn SVGRenderer::render_glyph(
       hash_ratio(h, scale)
       h.finish128()
     }
-    let (id, path) = self.glyphs.insert_with_val(key, () => {
-      // The outlines are shared by all pages (not upstream: each page's
-      // SVG outlines its glyphs again; performance).
-      match glyph_paths.get(key) {
-        Some(path) => return path
-        None => ()
-      }
-      let path = {
-        let builder = SvgPathBuilder::with_scale(scale)
-        guard text.font.ttf() is Some(ttf) else { return None }
-        guard ttf.outline_glyph(@otf.GlyphId(glyph_id), OutlineSink(builder))
-          is Some(_) else {
-          return None
+    let path = match self.glyphs.map.get(key) {
+      Some(v) => v
+      None => {
+        // The outlines are shared by all pages (not upstream: each page's
+        // SVG outlines its glyphs again; performance).
+        let v = match glyph_paths.get(key) {
+          Some(path) => path
+          None => {
+            let path = {
+              let builder = SvgPathBuilder::with_scale(scale)
+              guard text.font.ttf() is Some(ttf) else {
+                glyph_cache[glyph_id] = Missing
+                return
+              }
+              guard ttf.outline_glyph(@otf.GlyphId(glyph_id), OutlineSink(builder))
+                is Some(_) else {
+                ensure_glyph_cache_evictor()
+                if glyph_paths.length() >= glyph_cache_limit {
+                  glyph_paths.clear()
+                }
+                glyph_paths[key] = None
+                self.glyphs.map[key] = None
+                glyph_cache[glyph_id] = Missing
+                return
+              }
+              let aspect_ratio = glyph_bounding_box(text.font, glyph_id).map(
+                glyph_size => {
+                  (
+                    {
+                      x: @library.Abs::pt(glyph_size.width().to_int().to_double()),
+                      y: @library.Abs::pt(
+                        glyph_size.height().to_int().to_double(),
+                      ),
+                    } : @library.Axes[@library.Abs]).aspect_ratio()
+                },
+              )
+              let id_ref = write_dedup_id_ref_bytes('g', key)
+              Some(
+                RenderedGlyph::Path(
+                  builder.finsish_bytes(),
+                  aspect_ratio,
+                  id_ref,
+                ),
+              )
+            }
+            ensure_glyph_cache_evictor()
+            if glyph_paths.length() >= glyph_cache_limit {
+              glyph_paths.clear()
+            }
+            glyph_paths[key] = path
+            path
+          }
         }
-        Some(RenderedGlyph::Path(builder.finsish()))
+        self.glyphs.map[key] = v
+        v
       }
-      if glyph_paths.length() >= glyph_cache_limit {
-        glyph_paths.clear()
+    }
+    match path {
+      Some(Path(_, aspect_ratio, cached_id_ref)) => {
+        let id_ref = if self.glyphs.kind == 'g' {
+          cached_id_ref
+        } else {
+          write_dedup_id_ref_bytes(self.glyphs.kind, key)
+        }
+        glyph_cache[glyph_id] = Outlined(id_ref, aspect_ratio)
+        self.render_path_glyph(
+          svg,
+          state,
+          text,
+          aspect_ratio,
+          x_offset,
+          y_offset,
+          id_ref,
+          solid_fill_bytes,
+        )
       }
-      glyph_paths[key] = path
-      path
-    })
-    if path is Some(_) {
-      self.render_path_glyph(svg, state, text, glyph_id, x_offset, y_offset, id)
+      _ => glyph_cache[glyph_id] = Missing
     }
   } else {
     // Image glyphs apply a `scale` at use site, since colr, svg-, and bitmap
@@ -144,14 +292,23 @@ fn SVGRenderer::render_glyph(
       hash_u16(h, glyph_id.to_uint())
       h.finish128()
     }
-    let (id, frame) = self.glyphs.insert_with_val(key, () => {
-      match @library.glyph_frame(text.font, glyph_id) {
-        Some(frame) => Some(RenderedGlyph::Frame(frame))
-        None => None
+    let frame = match self.glyphs.map.get(key) {
+      Some(v) => v
+      None => {
+        let v = match @library.glyph_frame(text.font, glyph_id) {
+          Some(frame) => Some(RenderedGlyph::Frame(frame))
+          None => None
+        }
+        self.glyphs.map[key] = v
+        v
       }
-    })
+    }
     if frame is Some(_) {
-      self.render_image_glyph(svg, x_offset, y_offset, text, id)
+      let id_ref = write_dedup_id_ref_bytes(self.glyphs.kind, key)
+      glyph_cache[glyph_id] = Image(id_ref)
+      self.render_image_glyph(svg, x_offset, y_offset, text, id_ref)
+    } else {
+      glyph_cache[glyph_id] = Missing
     }
   }
 }
@@ -164,7 +321,7 @@ fn SVGRenderer::render_image_glyph(
   x_offset : @library.Abs,
   y_offset : @library.Abs,
   text : @library.TextItem,
-  id : DedupId,
+  id_ref : Bytes,
 ) -> Unit {
   let scale = @library.Ratio::new(text.size.to_pt() / text.font.units_per_em())
   // Flip the transform again, since images are drawn Y-Down.
@@ -173,8 +330,8 @@ fn SVGRenderer::render_image_glyph(
   )
   svg
   .elem("use")
-  .attr("xlink:href", SvgIdRef(id))
-  .attr("transform", SvgTransform(ts))
+  .attr_raw_kv(b"xlink:href", id_ref[:])
+  .attr_transform_raw(b"transform", ts)
   .end()
 }
 
@@ -185,41 +342,84 @@ fn SVGRenderer::render_path_glyph(
   svg : SvgElem,
   state : State,
   text : @library.TextItem,
-  glyph_id : UInt16,
+  aspect_ratio : @library.Ratio?,
   x_offset : @library.Abs,
   y_offset : @library.Abs,
-  id : DedupId,
+  id_ref : Bytes,
+  solid_fill_bytes : Bytes?,
 ) -> Unit {
-  // Apply the transform here, because the state transform is used to draw
-  // strokes and fills with gradients and tilings.
-  let state = state.pre_concat(
-    @library.Transform::translate(x_offset, y_offset),
-  )
-  let glyph_size = glyph_bounding_box(text.font, glyph_id)
-  guard glyph_size is Some(glyph_size) else {
+  guard aspect_ratio is Some(aspect_ratio) else {
     // This shouldn't happen, because the glyph has been successfully
     // outlined to create the path.
     return
   }
-  let aspect_ratio = (
-    {
-      x: @library.Abs::pt(glyph_size.width().to_int().to_double()),
-      y: @library.Abs::pt(glyph_size.height().to_int().to_double()),
-    } : @library.Axes[@library.Abs]).aspect_ratio()
+  if text.stroke is None && svg.xml.is_compact_double_quote() {
+    match solid_fill_bytes {
+      Some(bytes) => {
+        let buf = svg.xml.prepare_raw_child()
+        buf.write_bytesview(b"<use xlink:href=\"")
+        buf.write_bytesview(id_ref[:])
+        buf.write_bytesview(b"\" x=\"")
+        write_num_to_buf(buf, x_offset.to_pt())
+        buf.write_bytesview(b"\" y=\"")
+        write_num_to_buf(buf, y_offset.to_pt())
+        buf.write_bytesview(b"\" fill=\"")
+        buf.write_bytesview(bytes[:])
+        buf.write_bytesview(b"\" fill-rule=\"nonzero\"/>")
+        return
+      }
+      None =>
+        if text.fill is Solid(color) {
+          let buf = svg.xml.prepare_raw_child()
+          buf.write_bytesview(b"<use xlink:href=\"")
+          buf.write_bytesview(id_ref[:])
+          buf.write_bytesview(b"\" x=\"")
+          write_num_to_buf(buf, x_offset.to_pt())
+          buf.write_bytesview(b"\" y=\"")
+          write_num_to_buf(buf, y_offset.to_pt())
+          buf.write_bytesview(b"\" fill=\"")
+          let f = svg.fmt
+          f.buf = buf
+          f.escape_quote = true
+          f.use_single_quote = false
+          write_color(f, color)
+          buf.write_bytesview(b"\" fill-rule=\"nonzero\"/>")
+          return
+        }
+    }
+  }
   let use_ = svg.elem("use")
   use_
-  .attr("xlink:href", SvgIdRef(id))
-  .attr("x", x_offset.to_pt())
-  .attr("y", y_offset.to_pt())
+  .attr_raw_kv(b"xlink:href", id_ref[:])
+  .attr_num_raw(b"x", x_offset.to_pt())
+  .attr_num_raw(b"y", y_offset.to_pt())
   |> ignore
-  self.write_fill(
-    use_,
-    text.fill,
-    @library.FillRule::NonZero,
-    aspect_ratio,
-    self.text_paint_transform(state, text.fill),
-  )
+  match solid_fill_bytes {
+    Some(bytes) => {
+      use_.attr_raw_kv(b"fill", bytes[:]) |> ignore
+      use_.attr_raw_kv(b"fill-rule", b"nonzero") |> ignore
+    }
+    None =>
+      if text.fill is Solid(color) {
+        use_.attr_color_raw(b"fill", color) |> ignore
+        use_.attr_raw_kv(b"fill-rule", b"nonzero") |> ignore
+      } else {
+        let state = state.pre_concat(
+          @library.Transform::translate(x_offset, y_offset),
+        )
+        self.write_fill(
+          use_,
+          text.fill,
+          @library.FillRule::NonZero,
+          aspect_ratio,
+          self.text_paint_transform(state, text.fill),
+        )
+      }
+  }
   if text.stroke is Some(stroke) {
+    let state = state.pre_concat(
+      @library.Transform::translate(x_offset, y_offset),
+    )
     self.write_stroke(
       use_,
       stroke,
@@ -258,21 +458,32 @@ fn SVGRenderer::text_paint_transform(
 ///|
 /// Build the glyph definitions.
 fn SVGRenderer::write_glyph_defs(self : SVGRenderer, svg : SvgElem) -> Unit {
-  if self.glyphs.iter().iter().all(e => e.1 is None) {
+  let mut has_glyph = false
+  for _, glyph in self.glyphs.map {
+    if glyph is Some(_) {
+      has_glyph = true
+      break
+    }
+  }
+  if !has_glyph {
     return
   }
   let defs = svg.elem("defs")
   let glyphs = self.glyphs
+  let glyph_kind = glyphs.kind
   // Upstream takes the glyphs with `std::mem::take`, leaving a default
   // deduplicator whose kind is `'\0'`. Glyphs referenced while writing
   // tilings later on are thus written as `#\0<hash>` (sic).
   self.glyphs = Deduplicator::new('\u{0}')
-  for entry in glyphs.iter() {
-    let (id, glyph) = entry
+  self.font_glyph_caches.clear()
+  self.last_glyph_font = None
+  self.last_glyph_cache = None
+  for hash, glyph in glyphs.map {
     guard glyph is Some(glyph) else { continue }
+    let id : DedupId = { kind: glyph_kind, hash, }
     let symbol = defs.elem("symbol")
-    symbol.attr("id", id) |> ignore
-    symbol.attr("overflow", "visible") |> ignore
+    symbol.attr_id_raw(b"id", id) |> ignore
+    symbol.attr_raw_kv(b"overflow", b"visible") |> ignore
     match glyph {
       Frame(frame) => {
         let state = State::new(frame.size()).pre_translate(frame.item.pos())
@@ -281,7 +492,7 @@ fn SVGRenderer::write_glyph_defs(self : SVGRenderer, svg : SvgElem) -> Unit {
           Image(_, image, size) => self.render_image(symbol, state, image, size)
         }
       }
-      Path(path) => symbol.elem("path").attr("d", path).end()
+      Path(path, _, _) => symbol.elem("path").attr_raw_kv(b"d", path[:]).end()
     }
     symbol.end()
   }

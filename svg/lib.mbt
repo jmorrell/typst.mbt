@@ -39,16 +39,25 @@ pub fn SvgOptions::resolve(
 }
 
 ///|
-/// Export a frame into an SVG file.
-pub fn svg(page : @layout.Page, opts : CompleteSvgOptions) -> String {
+/// Export a frame into an SVG file as UTF-8 bytes.
+pub fn svg_bytes(page : @layout.Page, opts : CompleteSvgOptions) -> Bytes {
   let (size, ts) = page_bleed(page, opts)
   let renderer = SVGRenderer::new()
-  let xml = @xmlwriter.XmlWriter::new(xml_options(opts.format.pretty.v))
+  let xml = @xmlwriter.XmlWriter::with_capacity(
+    xml_options(opts.format.pretty.v),
+    65536,
+  )
   let svg = svg_header(xml, size)
   let state = State::new(size)
   renderer.render_page(svg, state, ts, page)
   renderer.finalize(svg)
-  xml.end_document()
+  xml.end_document_bytes()
+}
+
+///|
+/// Export a frame into an SVG file.
+pub fn svg(page : @layout.Page, opts : CompleteSvgOptions) -> String {
+  @utf8.decode_lossy(svg_bytes(page, opts))
 }
 
 ///|
@@ -66,7 +75,10 @@ pub fn svg_in_bundle(
 ) -> String {
   let (size, ts) = page_bleed(page, opts)
   let renderer = SVGRenderer::with_options(Some(link_resolver))
-  let xml = @xmlwriter.XmlWriter::new(xml_options(opts.format.pretty.v))
+  let xml = @xmlwriter.XmlWriter::with_capacity(
+    xml_options(opts.format.pretty.v),
+    65536,
+  )
   let svg = svg_header(xml, size)
   let state = State::new(size)
   renderer.render_page(svg, state, ts, page)
@@ -95,20 +107,20 @@ pub fn svg_in_html(
   link_resolver : @library.LateLinkResolver?,
 ) -> String {
   let renderer = SVGRenderer::with_options(link_resolver)
-  let xml = @xmlwriter.XmlWriter::new(xml_options(pretty))
+  let xml = @xmlwriter.XmlWriter::with_capacity(xml_options(pretty), 16384)
   let svg = svg_header_with_custom_attrs(xml, frame.size(), svg => {
     if id is Some(id) {
-      svg.attr("id", id) |> ignore
+      svg.attr_str("id", id) |> ignore
     }
     svg.attr_with("style", attr => {
       // TODO: Maybe make this a little more elegant?
-      attr.push_str("overflow: visible; width: ")
+      attr.push_bytes_raw(b"overflow: visible; width: ")
       attr.push_num(frame.width().ratio_to(text_size))
-      attr.push_str("em; height: ")
+      attr.push_bytes_raw(b"em; height: ")
       attr.push_num(frame.height().ratio_to(text_size))
-      attr.push_str("em;")
+      attr.push_bytes_raw(b"em;")
       if !styles.is_empty() {
-        attr.push_str(" ")
+        attr.push_byte_raw(b' ')
         attr.push_str(styles)
       }
     })
@@ -125,14 +137,15 @@ pub fn svg_in_html(
 }
 
 ///|
-/// Export a document with potentially multiple pages into a single SVG file.
+/// Export a document with potentially multiple pages into a single SVG file as
+/// UTF-8 bytes.
 ///
 /// The gap will be added between the individual pages.
-pub fn svg_merged(
+pub fn svg_merged_bytes(
   document : @layout.PagedDocument,
   opts : SvgOptions,
   gap : @library.Abs,
-) -> String {
+) -> Bytes {
   let opts = opts.resolve(SvgFormatOptions::get(document.options()))
   let pages = document.pages()
   let num_gaps = if pages.length() > 0 { pages.length() - 1 } else { 0 }
@@ -145,7 +158,18 @@ pub fn svg_merged(
     size = { x: size.x.max(page_size.x), y: size.y + page_size.y, }
   }
   let renderer = SVGRenderer::new()
-  let xml = @xmlwriter.XmlWriter::new(xml_options(opts.format.pretty.v))
+  let est = pages.length() * 131072
+  let init_cap = if est < 65536 {
+    65536
+  } else if est > 8388608 {
+    8388608
+  } else {
+    est
+  }
+  let xml = @xmlwriter.XmlWriter::with_capacity(
+    xml_options(opts.format.pretty.v),
+    init_cap,
+  )
   let svg = svg_header(xml, size)
   let mut y = @library.Abs::zero()
   for page in pages {
@@ -162,7 +186,19 @@ pub fn svg_merged(
     y = y + page_size.y + gap
   }
   renderer.finalize(svg)
-  xml.end_document()
+  xml.end_document_bytes()
+}
+
+///|
+/// Export a document with potentially multiple pages into a single SVG file.
+///
+/// The gap will be added between the individual pages.
+pub fn svg_merged(
+  document : @layout.PagedDocument,
+  opts : SvgOptions,
+  gap : @library.Abs,
+) -> String {
+  @utf8.decode_lossy(svg_merged_bytes(document, opts, gap))
 }
 
 ///|
@@ -205,7 +241,7 @@ priv struct SVGRenderer {
   /// the clipping region. The clip path is referenced by the `clip-path`
   /// attribute of the group. The clip path is in the format of
   /// `M x y L x y C x1 y1 x2 y2 x y Z`.
-  clip_paths : Deduplicator[String]
+  clip_paths : Deduplicator[Bytes]
   /// These are the actual gradients being written in the SVG file. These
   /// gradients are deduplicated because they do not contain the transform
   /// matrix, allowing them to be reused across multiple invocations.
@@ -228,6 +264,13 @@ priv struct SVGRenderer {
   /// Deduplicated tilings with transform matrices. They use a reference
   /// (`href`) to a "source" tiling instead of being defined inline.
   tiling_refs : Deduplicator[TilingRef]
+  /// Per-document glyph ref cache keyed by `(font, size.to_raw().bits)` to
+  /// avoid re-hashing repeated `(font, size, glyph_id)` tuples in prose.
+  font_glyph_caches : Map[(@library.FontInstance, UInt64), Map[UInt16, CachedGlyph]]
+  /// Single-entry MRU cache for the active `(font, size)`.
+  mut last_glyph_font : @library.FontInstance?
+  mut last_glyph_size_bits : UInt64
+  mut last_glyph_cache : Map[UInt16, CachedGlyph]?
 }
 
 ///|
@@ -288,6 +331,10 @@ fn SVGRenderer::with_options(
     conic_subgradients: Deduplicator::new('s'),
     tilings: Deduplicator::new('t'),
     tiling_refs: Deduplicator::new('p'),
+    font_glyph_caches: {},
+    last_glyph_font: None,
+    last_glyph_size_bits: 0UL,
+    last_glyph_cache: None,
   }
 }
 
@@ -302,7 +349,7 @@ fn SVGRenderer::render_page(
 ) -> Unit {
   let svg = svg.lazy_elem("g")
   if !ts.is_identity() {
-    svg.init().attr("transform", SvgTransform(ts)) |> ignore
+    svg.init().attr_transform("transform", ts) |> ignore
   }
   if page.fill_or_white() is Some(fill) {
     let shape = @library.Geometry::Rect(
@@ -325,13 +372,14 @@ fn SVGRenderer::render_frame(
 ) -> Unit {
   for entry in frame.items() {
     let (pos, item) = entry
-    let state = state.pre_translate(pos)
     match item {
-      Group(group) => self.render_group(svg, state, group)
-      Text(text) => self.render_text(svg, state, text)
-      Shape(shape, _) => self.render_shape(svg, state, shape)
-      Image(image, size, _) => self.render_image(svg, state, image, size)
-      Link(dest, size) => self.render_link(svg, state, dest, size)
+      Group(group) => self.render_group(svg, state.pre_translate(pos), group)
+      Text(text) => self.render_text(svg, state.pre_translate(pos), text)
+      Shape(shape, _) => self.render_shape(svg, state.pre_translate(pos), shape)
+      Image(image, size, _) =>
+        self.render_image(svg, state.pre_translate(pos), image, size)
+      Link(dest, size) =>
+        self.render_link(svg, state.pre_translate(pos), dest, size)
       Tag(_) | Mark(_) => ()
     }
   }
@@ -354,7 +402,7 @@ fn SVGRenderer::render_group(
       svg.init() |> ignore
       let transform = state.transform.pre_concat(group.transform)
       if !transform.is_identity() {
-        svg.init().attr("transform", SvgTransform(transform)) |> ignore
+        svg.init().attr_transform("transform", transform) |> ignore
       }
       state
       .with_transform(@library.Transform::identity())
@@ -362,7 +410,7 @@ fn SVGRenderer::render_group(
     }
   }
   if group.label is Some(label) {
-    svg.init().attr("data-typst-label", label.resolve()) |> ignore
+    svg.init().attr_str("data-typst-label", label.resolve()) |> ignore
   }
   if group.clip is Some(clip_curve) {
     let offset : @library.Point = {
@@ -375,10 +423,14 @@ fn SVGRenderer::render_group(
       hash_point(h, offset)
       h.finish128()
     }
-    let id = self.clip_paths.insert_with(key, () => {
-      convert_curve(offset, clip_curve)
-    })
-    svg.init().attr("clip-path", SvgUrl(id)) |> ignore
+    let id : DedupId = match self.clip_paths.map.get(key) {
+      Some(_) => { kind: self.clip_paths.kind, hash: key, }
+      None => {
+        self.clip_paths.map[key] = convert_curve_bytes(offset, clip_curve)
+        { kind: self.clip_paths.kind, hash: key, }
+      }
+    }
+    svg.init().attr_url("clip-path", id) |> ignore
   }
   self.render_frame(svg.lazy_(), state, group.frame)
   svg.finish()
@@ -395,12 +447,12 @@ fn SVGRenderer::render_link(
 ) -> Unit {
   let a = svg.elem("a")
   if !state.transform.is_identity() {
-    a.attr("transform", SvgTransform(state.transform)) |> ignore
+    a.attr_transform("transform", state.transform) |> ignore
   }
   match dest {
     Url(url) => {
       let url = url.into_inner()
-      a.attr("href", url).attr("xlink:href", url) |> ignore
+      a.attr_str("href", url).attr_str("xlink:href", url) |> ignore
     }
     Position(_) =>
       // TODO: Links on the same page could be supported.
@@ -412,16 +464,16 @@ fn SVGRenderer::render_link(
         resolver.resolve(loc) is Some(link) {
         let uri = link.into_relative_uri() catch { _ => "" }
         if !uri.is_empty() {
-          a.attr("href", uri).attr("xlink:href", uri) |> ignore
+          a.attr_str("href", uri).attr_str("xlink:href", uri) |> ignore
         }
       }
   }
   a
   .elem("rect")
-  .attr("width", size.x.to_pt())
-  .attr("height", size.y.to_pt())
-  .attr("fill", "transparent")
-  .attr("stroke", "none")
+  .attr_num("width", size.x.to_pt())
+  .attr_num("height", size.y.to_pt())
+  .attr_raw_bytes("fill", b"transparent")
+  .attr_raw_bytes("stroke", b"none")
   .end()
   a.end()
 }
@@ -436,8 +488,8 @@ fn SVGRenderer::render_anchor(
 ) -> Unit {
   svg
   .elem("g")
-  .attr("id", id)
-  .attr("transform", SvgTransform(@library.Transform::translate(pos.x, pos.y)))
+  .attr_str("id", id)
+  .attr_transform("transform", @library.Transform::translate(pos.x, pos.y))
   .end()
 }
 
@@ -460,10 +512,11 @@ fn SVGRenderer::write_clip_path_defs(self : SVGRenderer, svg : SvgElem) -> Unit 
     return
   }
   let defs = svg.elem("defs")
-  for entry in self.clip_paths.iter() {
-    let (id, path) = entry
-    let clip = defs.elem("clipPath").attr("id", id)
-    clip.elem("path").attr("d", path).end()
+  let kind = self.clip_paths.kind
+  for hash, path in self.clip_paths.map {
+    let id : DedupId = { kind, hash, }
+    let clip = defs.elem("clipPath").attr_id("id", id)
+    clip.elem("path").attr_raw_bytes("d", path[:]).end()
     clip.end()
   }
   defs.end()
@@ -496,22 +549,22 @@ fn svg_header_with_custom_attrs(
   let svg = SvgElem::new(xml, "svg")
   write_custom_attrs(svg)
   svg.attr_with("viewBox", attr => {
-    attr.push_nums([0.0, 0.0, size.x.to_pt(), size.y.to_pt()])
+    attr.push_num4(0.0, 0.0, size.x.to_pt(), size.y.to_pt())
   })
   |> ignore
   svg.attr_with("width", attr => {
     attr.push_num(size.x.to_pt())
-    attr.push_str("pt")
+    attr.push_bytes_raw(b"pt")
   })
   |> ignore
   svg.attr_with("height", attr => {
     attr.push_num(size.y.to_pt())
-    attr.push_str("pt")
+    attr.push_bytes_raw(b"pt")
   })
   |> ignore
-  svg.attr("xmlns", "http://www.w3.org/2000/svg") |> ignore
-  svg.attr("xmlns:xlink", "http://www.w3.org/1999/xlink") |> ignore
-  svg.attr("xmlns:h5", "http://www.w3.org/1999/xhtml") |> ignore
+  svg.attr_raw_bytes("xmlns", b"http://www.w3.org/2000/svg") |> ignore
+  svg.attr_raw_bytes("xmlns:xlink", b"http://www.w3.org/1999/xlink") |> ignore
+  svg.attr_raw_bytes("xmlns:h5", b"http://www.w3.org/1999/xhtml") |> ignore
   svg
 }
 
@@ -562,12 +615,6 @@ fn[T] Deduplicator::insert_with_val(
 }
 
 ///|
-/// Iterate over the elements alongside their ids.
-fn[T] Deduplicator::iter(self : Deduplicator[T]) -> Array[(DedupId, T)] {
-  self.map.iter().map(e => ({ kind: self.kind, hash: e.0, }, e.1)).collect()
-}
-
-///|
 /// Returns true if the deduplicator is empty.
 fn[T] Deduplicator::is_empty(self : Deduplicator[T]) -> Bool {
   self.map.is_empty()
@@ -582,20 +629,45 @@ pub(all) struct DedupId {
 }
 
 ///|
-pub impl SvgDisplay for DedupId with fn fmt(self, f) {
-  f.push_char(self.kind)
-  let digits = StringBuilder()
-  let hex = "0123456789ABCDEF"
-  for word in [self.hash.hi, self.hash.lo] {
-    for i = 15; i >= 0; i = i - 1 {
-      let nibble = ((word >> (i * 4)) & 0xF).to_int()
-      digits.write_char(hex.unsafe_get(nibble).unsafe_to_char())
+/// Writes the uppercase hex digits of `word` without leading zeros when
+/// `started` is false. Returns whether any digit has been written.
+fn write_hex_u64_upper(
+  buf : @buffer.Buffer,
+  word : UInt64,
+  started : Bool,
+) -> Bool {
+  if !started && word == 0UL {
+    return false
+  }
+  let mut started = started
+  let mut shift = 60
+  while shift >= 0 {
+    let nibble = ((word >> shift) & 0xFUL).to_int()
+    if started || nibble != 0 {
+      buf.write_byte((if nibble < 10 { 48 + nibble } else { 55 + nibble }).to_byte())
+      started = true
     }
+    shift -= 4
   }
-  let digits = digits.to_string()
-  let mut start = 0
-  while start < digits.length() && digits.unsafe_get(start) == '0' {
-    start += 1
-  }
-  f.push_str(digits.unsafe_substring(start~, end=digits.length()))
+  started
+}
+
+///|
+fn write_dedup_id_ref_bytes(kind : Char, hash : @library.U128) -> Bytes {
+  let f = SvgFormatter::new()
+  f.buf.write_byte(b'#')
+  write_dedup_id(f, { kind, hash, })
+  f.to_bytes()
+}
+
+///|
+fn write_dedup_id(f : SvgFormatter, id : DedupId) -> Unit {
+  f.push_char(id.kind)
+  let started = write_hex_u64_upper(f.buf, id.hash.hi, false)
+  write_hex_u64_upper(f.buf, id.hash.lo, started) |> ignore
+}
+
+///|
+pub impl SvgDisplay for DedupId with fn fmt(self, f) {
+  write_dedup_id(f, self)
 }

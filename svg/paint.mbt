@@ -8,17 +8,17 @@
 let num_conic_segments : Int32 = 360
 
 ///|
-/// Render a frame to a string.
+/// Render a frame to UTF-8 SVG bytes.
 fn SVGRenderer::render_tiling_frame(
   self : SVGRenderer,
   state : State,
   frame : @library.Frame,
-) -> String {
+) -> Bytes {
   let xml = @xmlwriter.XmlWriter::new(@xmlwriter.Options::default())
   let svg = SvgElem::new(xml, "g")
   self.render_frame(svg, state, frame)
   svg.end()
-  xml.end_document()
+  xml.end_document_bytes()
 }
 
 ///|
@@ -32,19 +32,19 @@ fn SVGRenderer::write_fill(
   ts : @library.Transform,
 ) -> Unit {
   match fill {
-    Solid(color) => svg.attr("fill", color) |> ignore
+    Solid(color) => svg.attr_color("fill", color) |> ignore
     Gradient(gradient) => {
       let id = self.push_gradient(gradient, aspect_ratio, ts)
-      svg.attr("fill", SvgUrl(id)) |> ignore
+      svg.attr_url("fill", id) |> ignore
     }
     Tiling(tiling) => {
       let id = self.push_tiling(tiling, ts)
-      svg.attr("fill", SvgUrl(id)) |> ignore
+      svg.attr_url("fill", id) |> ignore
     }
   }
   match fill_rule {
-    NonZero => svg.attr("fill-rule", "nonzero") |> ignore
-    EvenOdd => svg.attr("fill-rule", "evenodd") |> ignore
+    NonZero => svg.attr_raw_bytes("fill-rule", b"nonzero") |> ignore
+    EvenOdd => svg.attr_raw_bytes("fill-rule", b"evenodd") |> ignore
   }
 }
 
@@ -108,7 +108,9 @@ fn SVGRenderer::push_tiling(
     hash_size(h, tiling_size)
     hash_size(h, tiling_offset)
     hash_angle(h, tiling_angle)
-    h.write_str(rendered)
+    // Matches `SipHasher128::write_str`: UTF-8 bytes followed by `0xff`.
+    h.write_bytes(rendered[:])
+    h.write_u8(b'\xff')
     h.finish128()
   }
   let tiling_id = self.tilings.insert_with(key, () => tiling)
@@ -156,14 +158,16 @@ fn SVGRenderer::write_gradients(self : SVGRenderer, svg : SvgElem) -> Unit {
     return
   }
   let defs = svg.elem("defs")
-  for entry in self.gradients.iter() {
-    let (id, (gradient, aspect_ratio)) = entry
+  let grad_kind = self.gradients.kind
+  for hash, value in self.gradients.map {
+    let id : DedupId = { kind: grad_kind, hash, }
+    let (gradient, aspect_ratio) = value
     let svg = match gradient {
       Linear(linear) => {
         let gradient = defs.elem("linearGradient")
-        gradient.attr("id", id) |> ignore
-        gradient.attr("spreadMethod", "pad") |> ignore
-        gradient.attr("gradientUnits", "userSpaceOnUse") |> ignore
+        gradient.attr_id("id", id) |> ignore
+        gradient.attr_raw_bytes("spreadMethod", b"pad") |> ignore
+        gradient.attr_raw_bytes("gradientUnits", b"userSpaceOnUse") |> ignore
         let angle = correct_aspect_ratio(linear.angle, aspect_ratio)
         let (sin, cos) = (angle.sin(), angle.cos())
 
@@ -177,36 +181,36 @@ fn SVGRenderer::write_gradients(self : SVGRenderer, svg : SvgElem) -> Unit {
         }
         let x2 = x1 + cos * factor
         let y2 = y1 + sin * factor
-        gradient.attr("x1", x1) |> ignore
-        gradient.attr("y1", y1) |> ignore
-        gradient.attr("x2", x2) |> ignore
-        gradient.attr("y2", y2) |> ignore
+        gradient.attr_num("x1", x1) |> ignore
+        gradient.attr_num("y1", y1) |> ignore
+        gradient.attr_num("x2", x2) |> ignore
+        gradient.attr_num("y2", y2) |> ignore
         gradient
       }
       Radial(radial) => {
         let gradient = defs.elem("radialGradient")
-        gradient.attr("id", id) |> ignore
-        gradient.attr("spreadMethod", "pad") |> ignore
-        gradient.attr("gradientUnits", "userSpaceOnUse") |> ignore
-        gradient.attr("cx", radial.center.x.get()) |> ignore
-        gradient.attr("cy", radial.center.y.get()) |> ignore
-        gradient.attr("r", radial.radius.get()) |> ignore
-        gradient.attr("fx", radial.focal_center.x.get()) |> ignore
-        gradient.attr("fy", radial.focal_center.y.get()) |> ignore
-        gradient.attr("fr", radial.focal_radius.get()) |> ignore
+        gradient.attr_id("id", id) |> ignore
+        gradient.attr_raw_bytes("spreadMethod", b"pad") |> ignore
+        gradient.attr_raw_bytes("gradientUnits", b"userSpaceOnUse") |> ignore
+        gradient.attr_num("cx", radial.center.x.get()) |> ignore
+        gradient.attr_num("cy", radial.center.y.get()) |> ignore
+        gradient.attr_num("r", radial.radius.get()) |> ignore
+        gradient.attr_num("fx", radial.focal_center.x.get()) |> ignore
+        gradient.attr_num("fy", radial.focal_center.y.get()) |> ignore
+        gradient.attr_num("fr", radial.focal_radius.get()) |> ignore
         gradient
       }
       Conic(conic) => {
         let pattern = defs.elem("pattern")
-        pattern.attr("id", id) |> ignore
-        pattern.attr("viewBox", "0 0 1 1") |> ignore
-        pattern.attr("preserveAspectRatio", "none") |> ignore
-        pattern.attr("patternUnits", "userSpaceOnUse") |> ignore
-        pattern.attr("width", "2") |> ignore
-        pattern.attr("height", "2") |> ignore
+        pattern.attr_id("id", id) |> ignore
+        pattern.attr_raw_bytes("viewBox", b"0 0 1 1") |> ignore
+        pattern.attr_raw_bytes("preserveAspectRatio", b"none") |> ignore
+        pattern.attr_raw_bytes("patternUnits", b"userSpaceOnUse") |> ignore
+        pattern.attr_raw_bytes("width", b"2") |> ignore
+        pattern.attr_raw_bytes("height", b"2") |> ignore
         // TODO: Refactor this.
-        pattern.attr("x", "-0.5") |> ignore
-        pattern.attr("y", "-0.5") |> ignore
+        pattern.attr_raw_bytes("x", b"-0.5") |> ignore
+        pattern.attr_raw_bytes("y", b"-0.5") |> ignore
         let center = conic.center
 
         // Correct the angles with the inverse aspect-ratio, to compensate for
@@ -280,10 +284,10 @@ fn SVGRenderer::write_gradients(self : SVGRenderer, svg : SvgElem) -> Unit {
           // Add the path to the pattern.
           pattern
           .elem("path")
-          .attr("d", builder.finsish())
-          .attr("fill", SvgUrl(id))
-          .attr("stroke", "none")
-          .attr("shape-rendering", "optimizeSpeed")
+          .attr_raw_bytes("d", builder.finsish_bytes()[:])
+          .attr_url("fill", id)
+          .attr_raw_bytes("stroke", b"none")
+          .attr_raw_bytes("shape-rendering", b"optimizeSpeed")
           .end()
         }
 
@@ -302,8 +306,8 @@ fn SVGRenderer::write_gradients(self : SVGRenderer, svg : SvgElem) -> Unit {
       let (end_c, end_t) = stops[i + 1]
       svg
       .elem("stop")
-      .attr("offset", start_t.repr())
-      .attr("stop-color", color_to_hex(to_space(start_c, gradient_space)))
+      .attr_str("offset", start_t.repr())
+      .attr_color_hex("stop-color", to_space(start_c, gradient_space))
       .end()
 
       // Generate intermediate stops between the two stops. This is a
@@ -318,8 +322,8 @@ fn SVGRenderer::write_gradients(self : SVGRenderer, svg : SvgElem) -> Unit {
             let c = to_space(c, gradient.space())
             svg
             .elem("stop")
-            .attr("offset", t.repr())
-            .attr("stop-color", color_to_hex(c))
+            .attr_str("offset", t.repr())
+            .attr_color_hex("stop-color", c)
             .end()
           },
         )
@@ -328,8 +332,8 @@ fn SVGRenderer::write_gradients(self : SVGRenderer, svg : SvgElem) -> Unit {
     if stops.last() is Some((last_c, last_t)) {
       svg
       .elem("stop")
-      .attr("offset", last_t.repr())
-      .attr("stop-color", color_to_hex(to_space(last_c, gradient.space())))
+      .attr_str("offset", last_t.repr())
+      .attr_color_hex("stop-color", to_space(last_c, gradient.space()))
       .end()
     }
     svg.end()
@@ -349,11 +353,67 @@ fn to_space(
 }
 
 ///|
-/// Upstream `Color::to_hex`.
-fn color_to_hex(color : @library.Color) -> String {
+/// Rust `f32::min` (IEEE `minNum`, matching `library/palette.mbt`).
+fn f32_min_num(a : Float, b : Float) -> Float {
+  if a.is_nan() {
+    b
+  } else if b.is_nan() {
+    a
+  } else if a < b {
+    a
+  } else {
+    b
+  }
+}
+
+///|
+/// Palette's `f32` to `u8` stimulus conversion (`into_format`, matching
+/// `library/color.mbt`).
+fn f32_to_u8_stimulus(x : Float) -> Int32 {
+  let max : Float = 255.0
+  let scaled = f32_min_num(x * max, max)
+  let c23 : UInt32 = 0x4b00_0000
+  let f = scaled + Float::reinterpret_from_uint(c23)
+  let bits = f.reinterpret_as_uint()
+  let v = if bits < c23 { 0U } else { bits - c23 }
+  (v & 0xff).reinterpret_as_int()
+}
+
+///|
+fn write_hex_byte_lower(buf : @buffer.Buffer, v : Int32) -> Unit {
+  let hi = (v >> 4) & 0xF
+  let lo = v & 0xF
+  buf.write_byte((if hi < 10 { 48 + hi } else { 87 + hi }).to_byte())
+  buf.write_byte((if lo < 10 { 48 + lo } else { 87 + lo }).to_byte())
+}
+
+///|
+/// Zero-allocation equivalent of `ProcessColor::to_hex()`.
+fn write_process_color_hex(
+  f : SvgFormatter,
+  color : @library.ProcessColor,
+) -> Unit {
+  let c = color.to_rgb()
+  let r = f32_to_u8_stimulus(c.red)
+  let g = f32_to_u8_stimulus(c.green)
+  let b = f32_to_u8_stimulus(c.blue)
+  let a = f32_to_u8_stimulus(c.alpha)
+  f.push_byte_raw(b'#')
+  let buf = f.buf
+  write_hex_byte_lower(buf, r)
+  write_hex_byte_lower(buf, g)
+  write_hex_byte_lower(buf, b)
+  if a != 255 {
+    write_hex_byte_lower(buf, a)
+  }
+}
+
+///|
+/// Upstream `Color::to_hex`, written directly into `f`.
+fn write_color_hex(f : SvgFormatter, color : @library.Color) -> Unit {
   match color {
-    Process(c) => c.to_hex()
-    Spot(c) => c.fallback().to_hex()
+    Process(c) => write_process_color_hex(f, c)
+    Spot(c) => write_process_color_hex(f, c.fallback())
   }
 }
 
@@ -439,29 +499,30 @@ fn SVGRenderer::write_subgradients(self : SVGRenderer, svg : SvgElem) -> Unit {
     return
   }
   let defs = svg.elem("defs")
-  for entry in self.conic_subgradients.iter() {
-    let (id, gradient) = entry
+  let kind = self.conic_subgradients.kind
+  for hash, gradient in self.conic_subgradients.map {
+    let id : DedupId = { kind, hash, }
     let x1 = 2.0 - gradient.t0.cos() + gradient.center.x.get()
     let y1 = gradient.t0.sin() + gradient.center.y.get()
     let x2 = 2.0 - gradient.t1.cos() + gradient.center.x.get()
     let y2 = gradient.t1.sin() + gradient.center.y.get()
     let elem = defs
       .elem("linearGradient")
-      .attr("id", id)
-      .attr("gradientUnits", "objectBoundingBox")
-      .attr("x1", x1)
-      .attr("y1", y1)
-      .attr("x2", x2)
-      .attr("y2", y2)
+      .attr_id("id", id)
+      .attr_raw_bytes("gradientUnits", b"objectBoundingBox")
+      .attr_num("x1", x1)
+      .attr_num("y1", y1)
+      .attr_num("x2", x2)
+      .attr_num("y2", y2)
     elem
     .elem("stop")
-    .attr("offset", "0%")
-    .attr("stop-color", color_to_hex(gradient.c0))
+    .attr_raw_bytes("offset", b"0%")
+    .attr_color_hex("stop-color", gradient.c0)
     .end()
     elem
     .elem("stop")
-    .attr("offset", "100%")
-    .attr("stop-color", color_to_hex(gradient.c1))
+    .attr_raw_bytes("offset", b"100%")
+    .attr_color_hex("stop-color", gradient.c1)
     .end()
     elem.end()
   }
@@ -474,8 +535,9 @@ fn SVGRenderer::write_gradient_refs(self : SVGRenderer, svg : SvgElem) -> Unit {
     return
   }
   let defs = svg.elem("defs")
-  for entry in self.gradient_refs.iter() {
-    let (id, gradient_ref) = entry
+  let kind = self.gradient_refs.kind
+  for hash, gradient_ref in self.gradient_refs.map {
+    let id : DedupId = { kind, hash, }
     let (elem_name, transform_name) = match gradient_ref.kind {
       Linear => ("linearGradient", "gradientTransform")
       Radial => ("radialGradient", "gradientTransform")
@@ -483,12 +545,12 @@ fn SVGRenderer::write_gradient_refs(self : SVGRenderer, svg : SvgElem) -> Unit {
     }
     defs
     .elem(elem_name)
-    .attr(transform_name, SvgTransform(gradient_ref.transform))
-    .attr("id", id)
+    .attr_transform(transform_name, gradient_ref.transform)
+    .attr_id("id", id)
     // Writing the href attribute to the "reference" gradient.
-    .attr("href", SvgIdRef(gradient_ref.id))
+    .attr_id_ref("href", gradient_ref.id)
     // Also writing the xlink:href attribute for compatibility.
-    .attr("xlink:href", SvgIdRef(gradient_ref.id))
+    .attr_id_ref("xlink:href", gradient_ref.id)
     .end()
   }
   defs.end()
@@ -501,18 +563,19 @@ fn SVGRenderer::write_tilings(self : SVGRenderer, svg : SvgElem) -> Unit {
     return
   }
   let defs = svg.elem("defs")
-  for entry in self.tilings.iter() {
-    let (id, tiling) = entry
+  let kind = self.tilings.kind
+  for hash, tiling in self.tilings.map {
+    let id : DedupId = { kind, hash, }
     let size = tiling.size.add_size(tiling.spacing)
     let pattern = defs
       .elem("pattern")
-      .attr("id", id)
-      .attr("width", size.x.to_pt())
-      .attr("height", size.y.to_pt())
-      .attr("patternUnits", "userSpaceOnUse")
-      .attr("patternTransform", SvgTransform(tiling_transform(tiling)))
+      .attr_id("id", id)
+      .attr_num("width", size.x.to_pt())
+      .attr_num("height", size.y.to_pt())
+      .attr_raw_bytes("patternUnits", b"userSpaceOnUse")
+      .attr_transform("patternTransform", tiling_transform(tiling))
       .attr_with("viewBox", attr => {
-        attr.push_nums([0.0, 0.0, size.x.to_pt(), size.y.to_pt()])
+        attr.push_num4(0.0, 0.0, size.x.to_pt(), size.y.to_pt())
       })
     // Render the frame.
     let state = State::new(size)
@@ -529,16 +592,17 @@ fn SVGRenderer::write_tiling_refs(self : SVGRenderer, svg : SvgElem) -> Unit {
     return
   }
   let defs = svg.elem("defs")
-  for entry in self.tiling_refs.iter() {
-    let (id, tiling_ref) = entry
+  let kind = self.tiling_refs.kind
+  for hash, tiling_ref in self.tiling_refs.map {
+    let id : DedupId = { kind, hash, }
     defs
     .elem("pattern")
-    .attr("patternTransform", SvgTransform(tiling_ref.transform))
-    .attr("id", id)
+    .attr_transform("patternTransform", tiling_ref.transform)
+    .attr_id("id", id)
     // Writing the href attribute to the "reference" pattern.
-    .attr("href", SvgIdRef(tiling_ref.id))
+    .attr_id_ref("href", tiling_ref.id)
     // Also writing the xlink:href attribute for compatibility.
-    .attr("xlink:href", SvgIdRef(tiling_ref.id))
+    .attr_id_ref("xlink:href", tiling_ref.id)
     .end()
   }
   defs.end()
@@ -607,64 +671,69 @@ fn GradientKind::from_gradient(value : @library.Gradient) -> GradientKind {
 }
 
 ///|
-pub impl SvgDisplay for @library.Color with fn fmt(self, f) {
-  match self.to_process() {
-    Rgb(_) | Luma(_) | Cmyk(_) | Hsv(_) as c => f.push_str(c.to_hex())
+fn write_color(f : SvgFormatter, color : @library.Color) -> Unit {
+  match color.to_process() {
+    Rgb(_) | Luma(_) | Cmyk(_) | Hsv(_) as c => write_process_color_hex(f, c)
     LinearRgb(rgb) => {
-      f.push_str("color(srgb-linear ")
-      f.push_nums([
+      f.push_bytes_raw(b"color(srgb-linear ")
+      f.push_num3(
         round_f32(rgb.red, 5),
         round_f32(rgb.green, 5),
         round_f32(rgb.blue, 5),
-      ])
+      )
       if rgb.alpha != 1.0 {
-        f.push_str(" / ")
+        f.push_bytes_raw(b" / ")
         f.push_num(round_f32(rgb.alpha, 5))
       }
-      f.push_str(")")
+      f.push_byte_raw(b')')
     }
     Oklab(oklab) => {
-      f.push_str("oklab(")
+      f.push_bytes_raw(b"oklab(")
       f.push_num(round_f32((100.0 : Float) * oklab.l, 3))
-      f.push_str("% ")
-      f.push_nums([round_f32(oklab.a, 5), round_f32(oklab.b, 5)])
+      f.push_bytes_raw(b"% ")
+      f.push_num2(round_f32(oklab.a, 5), round_f32(oklab.b, 5))
       if oklab.alpha != 1.0 {
-        f.push_str(" / ")
+        f.push_bytes_raw(b" / ")
         f.push_num(round_f32(oklab.alpha, 5))
       }
-      f.push_str(")")
+      f.push_byte_raw(b')')
     }
     Oklch(oklch) => {
-      f.push_str("oklch(")
+      f.push_bytes_raw(b"oklch(")
       f.push_num(round_f32((100.0 : Float) * oklch.l, 3))
-      f.push_str("% ")
+      f.push_bytes_raw(b"% ")
       f.push_num(round_f32(oklch.chroma, 5))
-      f.push_str(" ")
+      f.push_byte_raw(b' ')
       f.push_num(round_f32(into_degrees(oklch.hue), 5))
       if oklch.alpha != 1.0 {
-        f.push_str(" / ")
+        f.push_bytes_raw(b" / ")
         f.push_num(round_f32(oklch.alpha, 5))
       }
-      f.push_str(")")
+      f.push_byte_raw(b')')
     }
     Hsl(hsl) => {
       if hsl.alpha != 1.0 {
-        f.push_str("hsla(")
+        f.push_bytes_raw(b"hsla(")
       } else {
-        f.push_str("hsl(")
+        f.push_bytes_raw(b"hsl(")
       }
       f.push_num(round_f32(into_degrees(hsl.hue), 3))
-      f.push_str("deg ")
+      f.push_bytes_raw(b"deg ")
       f.push_num(round_f32((100.0 : Float) * hsl.saturation, 3))
-      f.push_str("% ")
+      f.push_bytes_raw(b"% ")
       f.push_num(round_f32((100.0 : Float) * hsl.lightness, 3))
       if hsl.alpha != 1.0 {
-        f.push_str(" / ")
+        f.push_bytes_raw(b" / ")
         f.push_num(round_f32(hsl.alpha, 5))
       }
-      f.push_str(")")
+      f.push_byte_raw(b')')
     }
   }
+}
+
+///|
+pub impl SvgDisplay for @library.Color with fn fmt(self, f) {
+  write_color(f, self)
 }
 
 ///|

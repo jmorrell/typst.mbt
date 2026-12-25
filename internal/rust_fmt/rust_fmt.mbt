@@ -56,37 +56,44 @@ fn shortest_digits_fast(x : Double) -> (String, Int32)? {
     }
   }
   // The digits without the point, and the number of integer digits.
-  let digits = StringBuilder()
   let mut int_len = mant_end
-  let mut leading = 0
-  let mut seen_nonzero = false
-  let mut trailing_zeros = 0
+  let mut dot_idx = -1
+  let mut first_nz = -1
+  let mut last_nz = -1
+  let mut digit_count = 0
   for i in 0..<mant_end {
     let c = s.unsafe_get(i)
     if c == '.' {
       int_len = i
+      dot_idx = i
       continue
     }
     guard c >= '0' && c <= '9' else { return None }
-    if !seen_nonzero {
-      if c == '0' {
-        leading += 1
-        continue
+    if c != '0' {
+      if first_nz < 0 {
+        first_nz = i
       }
-      seen_nonzero = true
-    }
-    if c == '0' {
-      trailing_zeros += 1
-    } else {
-      for _ in 0..<trailing_zeros {
-        digits.write_char('0')
-      }
-      trailing_zeros = 0
-      digits.write_char(c.unsafe_to_char())
+      last_nz = i
     }
   }
-  let digits = digits.to_string()
-  guard digits.length() > 0 && digits.length() <= 15 else { return None }
+  guard first_nz >= 0 else { return None }
+  let leading = if dot_idx >= 0 && first_nz > dot_idx {
+    first_nz - 1
+  } else {
+    first_nz
+  }
+  let digits = if dot_idx > first_nz && dot_idx < last_nz {
+    digit_count = last_nz - first_nz
+    guard digit_count <= 15 else { return None }
+    let buf = StringBuilder(capacity=digit_count)
+    buf.write_view(s.exact_view(start=first_nz, end=dot_idx))
+    buf.write_view(s.exact_view(start=dot_idx + 1, end=last_nz + 1))
+    buf.to_string()
+  } else {
+    digit_count = last_nz - first_nz + 1
+    guard digit_count <= 15 else { return None }
+    s.unsafe_substring(start=first_nz, end=last_nz + 1)
+  }
   Some((digits, int_len - leading + exp10))
 }
 

@@ -3,6 +3,52 @@
 // conversion.
 
 ///|
+let b64_alphabet : Bytes = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+///|
+fn write_base64_to_buf(buf : @buffer.Buffer, data : Bytes) -> Unit {
+  let len = data.length()
+  let mut i = 0
+  while i + 3 <= len {
+    let b0 = data.unsafe_get(i).to_int()
+    let b1 = data.unsafe_get(i + 1).to_int()
+    let b2 = data.unsafe_get(i + 2).to_int()
+    let n = (b0 << 16) | (b1 << 8) | b2
+    let c0 = b64_alphabet.unsafe_get((n >> 18) & 0x3F).to_uint()
+    let c1 = b64_alphabet.unsafe_get((n >> 12) & 0x3F).to_uint()
+    let c2 = b64_alphabet.unsafe_get((n >> 6) & 0x3F).to_uint()
+    let c3 = b64_alphabet.unsafe_get(n & 0x3F).to_uint()
+    buf.write_uint_be((c0 << 24) | (c1 << 16) | (c2 << 8) | c3)
+    i += 3
+  }
+  let rem = len - i
+  if rem == 1 {
+    let n = data.unsafe_get(i).to_int() << 16
+    let c0 = b64_alphabet.unsafe_get((n >> 18) & 0x3F).to_uint()
+    let c1 = b64_alphabet.unsafe_get((n >> 12) & 0x3F).to_uint()
+    buf.write_uint_be((c0 << 24) | (c1 << 16) | 0x3D3DU)
+  } else if rem == 2 {
+    let n = (data.unsafe_get(i).to_int() << 16) |
+      (data.unsafe_get(i + 1).to_int() << 8)
+    let c0 = b64_alphabet.unsafe_get((n >> 18) & 0x3F).to_uint()
+    let c1 = b64_alphabet.unsafe_get((n >> 12) & 0x3F).to_uint()
+    let c2 = b64_alphabet.unsafe_get((n >> 6) & 0x3F).to_uint()
+    buf.write_uint_be((c0 << 24) | (c1 << 16) | (c2 << 8) | 0x3DU)
+  }
+}
+
+///|
+fn WebImageFormat::mime_bytes(self : WebImageFormat) -> BytesView {
+  match self {
+    Png => b"image/png"
+    Jpg => b"image/jpeg"
+    Gif => b"image/gif"
+    Webp => b"image/webp"
+    Svg => b"image/svg+xml"
+  }
+}
+
+///|
 /// Render an image element.
 fn SVGRenderer::render_image(
   _self : SVGRenderer,
@@ -11,18 +57,23 @@ fn SVGRenderer::render_image(
   image : @library.Image,
   size : @library.Axes[@library.Abs],
 ) -> Unit {
-  let url = WebImage::new(image).to_base64_url()
+  let web = WebImage::new(image)
   let svg = svg.elem("image")
   if !state.transform.is_identity() {
-    svg.attr("transform", SvgTransform(state.transform)) |> ignore
+    svg.attr_transform_raw(b"transform", state.transform) |> ignore
   }
-  svg.attr("xlink:href", url) |> ignore
-  svg.attr("width", size.x.to_pt()) |> ignore
-  svg.attr("height", size.y.to_pt()) |> ignore
-  svg.attr("preserveAspectRatio", "none") |> ignore
+  let buf = svg.xml.begin_attribute_raw(b"xlink:href")
+  buf.write_bytesview(b"data:")
+  buf.write_bytesview(web.format.mime_bytes())
+  buf.write_bytesview(b";base64,")
+  write_base64_to_buf(buf, web.data)
+  svg.xml.end_attribute()
+  svg.attr_num_raw(b"width", size.x.to_pt()) |> ignore
+  svg.attr_num_raw(b"height", size.y.to_pt()) |> ignore
+  svg.attr_raw_kv(b"preserveAspectRatio", b"none") |> ignore
   if convert_image_scaling(image.scaling()) is Some(value) {
     svg.attr_with("style", attr => {
-      attr.push_str("image-rendering: ")
+      attr.push_bytes_raw(b"image-rendering: ")
       attr.push_str(value)
     })
     |> ignore
@@ -135,7 +186,14 @@ pub fn WebImage::new(image : @library.Image) -> WebImage {
 ///
 /// The format of the URL is `data:{mime};base64,`.
 pub fn WebImage::to_base64_url(self : WebImage) -> String {
-  "data:\{self.format.mime()};base64," + @base64.encode(self.data[:])
+  let mime = self.format.mime_bytes()
+  let cap = 5 + mime.length() + 8 + (self.data.length() + 2) / 3 * 4
+  let buf = @buffer.Buffer(capacity=cap)
+  buf.write_bytesview(b"data:")
+  buf.write_bytesview(mime)
+  buf.write_bytesview(b";base64,")
+  write_base64_to_buf(buf, self.data)
+  @utf8.decode_lossy(buf.to_bytes())
 }
 
 ///|

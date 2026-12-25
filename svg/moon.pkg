@@ -5,10 +5,14 @@ import {
   "moonbitlang/typst/xmlwriter",
   "moonbitlang/typst/codecs",
   "moonbitlang/typst/kurbo",
-  "moonbitlang/x/codec/base64",
+  "moonbitlang/core/buffer",
   "moonbitlang/core/math",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/typst/hayro/interpret" @hayro_interpret,
   "moonbitlang/typst/hayro/svg" @hayro_svg,
   "moonbitlang/typst/typst_assets/pdf" @pdf_fonts,
 }
+
+import {
+  "moonbitlang/x/codec/base64",
+} for "test"

@@ -17,11 +17,15 @@ pub fn shape_bbox(@library.Shape, Bool) -> @library.Rect
 
 pub fn svg(@layout.Page, CompleteSvgOptions) -> String
 
+pub fn svg_bytes(@layout.Page, CompleteSvgOptions) -> Bytes
+
 pub fn svg_in_bundle(@layout.Page, CompleteSvgOptions, ArrayView[(@library.Point, String)], @library.LateLinkResolver) -> String
 
 pub fn svg_in_html(@library.Frame, @library.Abs, Bool, String?, String, ArrayView[(@library.Point, String)], @library.LateLinkResolver?) -> String
 
 pub fn svg_merged(@layout.PagedDocument, SvgOptions, @library.Abs) -> String
+
+pub fn svg_merged_bytes(@layout.PagedDocument, SvgOptions, @library.Abs) -> Bytes
 
 // Errors
 

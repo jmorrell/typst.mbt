@@ -18,7 +18,7 @@ fn SVGRenderer::render_shape(
       self.shape_paint_transform(state, paint, shape, false),
     )
   } else {
-    svg.attr("fill", "none") |> ignore
+    svg.attr_raw_bytes("fill", b"none") |> ignore
   }
   if shape.stroke is Some(stroke) {
     self.write_stroke(
@@ -29,10 +29,9 @@ fn SVGRenderer::render_shape(
     )
   }
   if !state.transform.is_identity() {
-    svg.attr("transform", SvgTransform(state.transform)) |> ignore
+    svg.attr_transform("transform", state.transform) |> ignore
   }
-  let path = convert_geometry_to_path(shape.geometry)
-  svg.attr("d", path).end()
+  svg.attr_with("d", f => write_geometry_path(f, shape.geometry)).end()
 }
 
 ///|
@@ -128,63 +127,66 @@ fn SVGRenderer::write_stroke(
   fill_transform : @library.Transform,
 ) -> Unit {
   match stroke.paint {
-    Solid(color) => svg.attr("stroke", color) |> ignore
+    Solid(color) => svg.attr_color("stroke", color) |> ignore
     Gradient(gradient) => {
       let id = self.push_gradient(gradient, aspect_ratio, fill_transform)
-      svg.attr("stroke", SvgUrl(id)) |> ignore
+      svg.attr_url("stroke", id) |> ignore
     }
     Tiling(tiling) => {
       let id = self.push_tiling(tiling, fill_transform)
-      svg.attr("stroke", SvgUrl(id)) |> ignore
+      svg.attr_url("stroke", id) |> ignore
     }
   }
-  svg.attr("stroke-width", stroke.thickness.to_pt()) |> ignore
-  svg.attr(
+  svg.attr_num("stroke-width", stroke.thickness.to_pt()) |> ignore
+  svg.attr_raw_bytes(
     "stroke-linecap",
     match stroke.cap {
-      Butt => "butt"
-      Round => "round"
-      Square => "square"
+      Butt => b"butt"
+      Round => b"round"
+      Square => b"square"
     },
   )
   |> ignore
-  svg.attr(
+  svg.attr_raw_bytes(
     "stroke-linejoin",
     match stroke.join {
-      Miter => "miter"
-      Round => "round"
-      Bevel => "bevel"
+      Miter => b"miter"
+      Round => b"round"
+      Bevel => b"bevel"
     },
   )
   |> ignore
-  svg.attr("stroke-miterlimit", stroke.miter_limit.get()) |> ignore
+  svg.attr_num("stroke-miterlimit", stroke.miter_limit.get()) |> ignore
   if stroke.dash is Some(dash) {
-    svg.attr("stroke-dashoffset", dash.phase.to_pt()) |> ignore
+    svg.attr_num("stroke-dashoffset", dash.phase.to_pt()) |> ignore
     svg.attr_with("stroke-dasharray", attr => {
-      attr.push_nums(dash.array.map(d => d.to_pt()))
+      for i, d in dash.array {
+        if i > 0 {
+          attr.push_byte_raw(b' ')
+        }
+        attr.push_num(d.to_pt())
+      }
     })
     |> ignore
   }
 }
 
 ///|
-/// Convert a geometry to an SVG path.
-fn convert_geometry_to_path(geometry : @library.Geometry) -> String {
-  let builder = SvgPathBuilder::with_translate(@library.Point::zero())
+/// Write a geometry's SVG path directly into `f`.
+fn write_geometry_path(f : SvgFormatter, geometry : @library.Geometry) -> Unit {
+  let builder = SvgPathBuilder::with_translate_to(f, @library.Point::zero())
   match geometry {
     Line(t) => builder.line_to(t)
     Rect(size) => builder.rect(size)
-    Curve(p) => return convert_curve(@library.Point::zero(), p)
+    Curve(p) => write_curve_items(builder, p)
   }
-  builder.finsish()
 }
 
 ///|
-fn convert_curve(
-  initial_point : @library.Point,
+fn write_curve_items(
+  builder : SvgPathBuilder,
   curve : @library.Curve,
-) -> String {
-  let builder = SvgPathBuilder::with_translate(initial_point)
+) -> Unit {
   for item in curve.items() {
     match item {
       Move(pos) => builder.move_to(pos)
@@ -193,7 +195,16 @@ fn convert_curve(
       Close => builder.close()
     }
   }
-  builder.finsish()
+}
+
+///|
+fn convert_curve_bytes(
+  initial_point : @library.Point,
+  curve : @library.Curve,
+) -> Bytes {
+  let builder = SvgPathBuilder::with_translate(initial_point)
+  write_curve_items(builder, curve)
+  builder.finsish_bytes()
 }
 
 ///|

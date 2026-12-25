@@ -13,11 +13,14 @@ priv struct SvgPathBuilder {
 }
 
 ///|
-/// Creates a path builder with an initial `M` command.
-fn SvgPathBuilder::with_translate(pos : @library.Point) -> SvgPathBuilder {
-  let path = SvgFormatter::new()
-  path.push_str("M ")
-  path.push_nums([pos.x.to_pt(), pos.y.to_pt()])
+/// Creates a path builder writing directly into `path` with an initial `M`
+/// command.
+fn SvgPathBuilder::with_translate_to(
+  path : SvgFormatter,
+  pos : @library.Point,
+) -> SvgPathBuilder {
+  path.push_bytes_raw(b"M ")
+  path.push_num2(pos.x.to_pt(), pos.y.to_pt())
   {
     path,
     scale: @library.Ratio::one(),
@@ -27,10 +30,16 @@ fn SvgPathBuilder::with_translate(pos : @library.Point) -> SvgPathBuilder {
 }
 
 ///|
+/// Creates a path builder with an initial `M` command.
+fn SvgPathBuilder::with_translate(pos : @library.Point) -> SvgPathBuilder {
+  SvgPathBuilder::with_translate_to(SvgFormatter::new(), pos)
+}
+
+///|
 /// Creates a path builder with a scale and an initial `M 0 0` command.
 fn SvgPathBuilder::with_scale(scale : @library.Ratio) -> SvgPathBuilder {
   let path = SvgFormatter::new()
-  path.push_str("M 0 0")
+  path.push_bytes_raw(b"M 0 0")
   {
     path,
     scale,
@@ -51,9 +60,9 @@ fn SvgPathBuilder::empty() -> SvgPathBuilder {
 }
 
 ///|
-/// Finish building the path.
-fn SvgPathBuilder::finsish(self : SvgPathBuilder) -> String {
-  self.path.to_string()
+/// Finish building the path as UTF-8 bytes.
+fn SvgPathBuilder::finsish_bytes(self : SvgPathBuilder) -> Bytes {
+  self.path.to_bytes()
 }
 
 ///|
@@ -91,8 +100,8 @@ fn SvgPathBuilder::arc(
   let radius = self.map(radius.to_point())
   let mapped = self.map(pos)
   let f = self.path
-  f.push_str("a ")
-  f.push_nums([
+  f.push_bytes_raw(b"a ")
+  f.push_num7(
     radius.x.to_pt(),
     radius.y.to_pt(),
     x_axis_rot.to_deg(),
@@ -100,7 +109,7 @@ fn SvgPathBuilder::arc(
     sweep_flag.to_double(),
     mapped.x.to_pt(),
     mapped.y.to_pt(),
-  ])
+  )
   self.last_point = pos
 }
 
@@ -109,8 +118,8 @@ fn SvgPathBuilder::move_to(self : SvgPathBuilder, pos : @library.Point) -> Unit 
   let mapped = self.map(pos)
   if mapped != @library.Point::zero() {
     let f = self.path
-    f.push_str("m ")
-    f.push_nums([mapped.x.to_pt(), mapped.y.to_pt()])
+    f.push_bytes_raw(b"m ")
+    f.push_num2(mapped.x.to_pt(), mapped.y.to_pt())
   }
   self.last_point = pos
   self.last_close_point = pos
@@ -122,13 +131,13 @@ fn SvgPathBuilder::line_to(self : SvgPathBuilder, pos : @library.Point) -> Unit 
   let f = self.path
   let zero = @library.Abs::zero()
   if mapped.x != zero && mapped.y != zero {
-    f.push_str("l ")
-    f.push_nums([mapped.x.to_pt(), mapped.y.to_pt()])
+    f.push_bytes_raw(b"l ")
+    f.push_num2(mapped.x.to_pt(), mapped.y.to_pt())
   } else if mapped.x != zero {
-    f.push_str("h ")
+    f.push_bytes_raw(b"h ")
     f.push_num(mapped.x.to_pt())
   } else if mapped.y != zero {
-    f.push_str("v ")
+    f.push_bytes_raw(b"v ")
     f.push_num(mapped.y.to_pt())
   }
   self.last_point = pos
@@ -145,15 +154,15 @@ fn SvgPathBuilder::curve_to(
   let m2 = self.map(p2)
   let me = self.map(end)
   let f = self.path
-  f.push_str("c ")
-  f.push_nums([
+  f.push_bytes_raw(b"c ")
+  f.push_num6(
     m1.x.to_pt(),
     m1.y.to_pt(),
     m2.x.to_pt(),
     m2.y.to_pt(),
     me.x.to_pt(),
     me.y.to_pt(),
-  ])
+  )
   self.last_point = end
 }
 
@@ -166,14 +175,14 @@ fn SvgPathBuilder::quad_to(
   let m1 = self.map(p1)
   let me = self.map(end)
   let f = self.path
-  f.push_str("q ")
-  f.push_nums([m1.x.to_pt(), m1.y.to_pt(), me.x.to_pt(), me.y.to_pt()])
+  f.push_bytes_raw(b"q ")
+  f.push_num4(m1.x.to_pt(), m1.y.to_pt(), me.x.to_pt(), me.y.to_pt())
   self.last_point = end
 }
 
 ///|
 fn SvgPathBuilder::close(self : SvgPathBuilder) -> Unit {
-  self.path.push_str("Z ")
+  self.path.push_bytes_raw(b"Z ")
   self.last_point = self.last_close_point
 }
 

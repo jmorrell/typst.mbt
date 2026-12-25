@@ -2,6 +2,7 @@
 package "moonbitlang/typst/xmlwriter"
 
 import {
+  "moonbitlang/core/buffer",
   "moonbitlang/core/debug",
 }
 
@@ -29,11 +30,19 @@ pub impl Default for Options
 pub struct XmlWriter {
   // private fields
 }
+pub fn XmlWriter::begin_attribute(Self, String) -> @buffer.Buffer
+pub fn XmlWriter::begin_attribute_raw(Self, BytesView) -> @buffer.Buffer
+pub fn XmlWriter::end_attribute(Self) -> Unit
 pub fn XmlWriter::end_document(Self) -> String
+pub fn XmlWriter::end_document_bytes(Self) -> Bytes
 pub fn XmlWriter::end_element(Self) -> Unit
+pub fn XmlWriter::is_compact_double_quote(Self) -> Bool
 pub fn XmlWriter::new(Options) -> Self
+pub fn XmlWriter::prepare_raw_child(Self) -> @buffer.Buffer
 pub fn XmlWriter::set_preserve_whitespaces(Self, Bool) -> Unit
 pub fn XmlWriter::start_element(Self, String) -> Unit
+pub fn XmlWriter::use_single_quote(Self) -> Bool
+pub fn XmlWriter::with_capacity(Options, Int32) -> Self
 pub fn XmlWriter::write_attribute(Self, String, String) -> Unit
 pub fn XmlWriter::write_comment(Self, String) -> Unit
 pub fn XmlWriter::write_declaration(Self) -> Unit

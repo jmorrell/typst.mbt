@@ -20,3 +20,14 @@ test "WebImage embeds the ICC profile of a pixel image" {
   let web = @svg.WebImage::new(pixel_image(b""))
   assert_eq(@codecs.read_png_info(web.data[:]).icc_profile, None)
 }
+
+///|
+test "WebImage base64 url matches standard encoding" {
+  for sample in [b"", b"f", b"fo", b"foo", b"foob", b"fooba", b"foobar"] {
+    let web : @svg.WebImage = { format: Png, data: sample, }
+    assert_eq(
+      web.to_base64_url(),
+      "data:image/png;base64," + @base64.encode(sample[:]),
+    )
+  }
+}
