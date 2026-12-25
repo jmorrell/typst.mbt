@@ -128,7 +128,11 @@ pub fn is_control(c : Char) -> Bool {
 /// The full name of the character's Unicode script, as printed by Rust's
 /// `unicode_script::Script` debug format (e.g. `"Latin"`, `"Han"`).
 pub fn script(c : Char) -> String {
-  script_names[in_valued(script_table, c.to_int(), script_unknown)]
+  {
+    let idx = in_valued(script_table, c.to_int(), script_unknown)
+    let off = u16_le(script_names_bytes, 2 + idx * 2)
+    decode_ascii(script_names_bytes, off + 1, script_names_bytes[off].to_int())
+  }
 }
 
 ///|

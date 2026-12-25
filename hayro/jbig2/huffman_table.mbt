@@ -555,89 +555,89 @@ fn StandardHuffmanTables::get(
 ///|
 /// Get Table B.1 (`TABLE_A`).
 fn StandardHuffmanTables::table_a(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(0, table_a_nodes)
+  self.get(0, table_a_nodes())
 }
 
 ///|
 /// Get Table B.2 (`TABLE_B`).
 fn StandardHuffmanTables::table_b(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(1, table_b_nodes)
+  self.get(1, table_b_nodes())
 }
 
 ///|
 /// Get Table B.3 (`TABLE_C`).
 fn StandardHuffmanTables::table_c(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(2, table_c_nodes)
+  self.get(2, table_c_nodes())
 }
 
 ///|
 /// Get Table B.4 (`TABLE_D`).
 fn StandardHuffmanTables::table_d(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(3, table_d_nodes)
+  self.get(3, table_d_nodes())
 }
 
 ///|
 /// Get Table B.5 (`TABLE_E`).
 fn StandardHuffmanTables::table_e(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(4, table_e_nodes)
+  self.get(4, table_e_nodes())
 }
 
 ///|
 /// Get Table B.6 (`TABLE_F`).
 fn StandardHuffmanTables::table_f(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(5, table_f_nodes)
+  self.get(5, table_f_nodes())
 }
 
 ///|
 /// Get Table B.7 (`TABLE_G`).
 fn StandardHuffmanTables::table_g(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(6, table_g_nodes)
+  self.get(6, table_g_nodes())
 }
 
 ///|
 /// Get Table B.8 (`TABLE_H`).
 fn StandardHuffmanTables::table_h(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(7, table_h_nodes)
+  self.get(7, table_h_nodes())
 }
 
 ///|
 /// Get Table B.9 (`TABLE_I`).
 fn StandardHuffmanTables::table_i(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(8, table_i_nodes)
+  self.get(8, table_i_nodes())
 }
 
 ///|
 /// Get Table B.10 (`TABLE_J`).
 fn StandardHuffmanTables::table_j(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(9, table_j_nodes)
+  self.get(9, table_j_nodes())
 }
 
 ///|
 /// Get Table B.11 (`TABLE_K`).
 fn StandardHuffmanTables::table_k(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(10, table_k_nodes)
+  self.get(10, table_k_nodes())
 }
 
 ///|
 /// Get Table B.12 (`TABLE_L`).
 fn StandardHuffmanTables::table_l(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(11, table_l_nodes)
+  self.get(11, table_l_nodes())
 }
 
 ///|
 /// Get Table B.13 (`TABLE_M`).
 fn StandardHuffmanTables::table_m(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(12, table_m_nodes)
+  self.get(12, table_m_nodes())
 }
 
 ///|
 /// Get Table B.14 (`TABLE_N`).
 fn StandardHuffmanTables::table_n(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(13, table_n_nodes)
+  self.get(13, table_n_nodes())
 }
 
 ///|
 /// Get Table B.15 (`TABLE_O`).
 fn StandardHuffmanTables::table_o(self : StandardHuffmanTables) -> HuffmanTable {
-  self.get(14, table_o_nodes)
+  self.get(14, table_o_nodes())
 }

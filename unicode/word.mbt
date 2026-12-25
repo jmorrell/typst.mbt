@@ -28,33 +28,18 @@ priv enum WordCat {
 }
 
 ///|
-let word_cats : ReadOnlyArray[WordCat] = word_cat_names.map(fn(name) {
-  match name {
-    "WC_ALetter" => ALetter
-    "WC_CR" => CR
-    "WC_Double_Quote" => Double_Quote
-    "WC_Extend" => Extend
-    "WC_ExtendNumLet" => ExtendNumLet
-    "WC_Format" => Format
-    "WC_Hebrew_Letter" => Hebrew_Letter
-    "WC_Katakana" => Katakana
-    "WC_LF" => LF
-    "WC_MidLetter" => MidLetter
-    "WC_MidNum" => MidNum
-    "WC_MidNumLet" => MidNumLet
-    "WC_Newline" => Newline
-    "WC_Numeric" => Numeric
-    "WC_Regional_Indicator" => Regional_Indicator
-    "WC_Single_Quote" => Single_Quote
-    "WC_WSegSpace" => WSegSpace
-    "WC_ZWJ" => ZWJ
-    _ => Any
-  }
-})
+let word_cats : ReadOnlyArray[WordCat] = [Any, LF, Newline, CR, WSegSpace, Double_Quote, Single_Quote, MidNum, MidNumLet, Numeric, MidLetter, ALetter, ExtendNumLet, Format, Extend, Hebrew_Letter, ZWJ, Katakana, Regional_Indicator]
+
+///|
+let ascii_word_cat_bytes : Bytes = b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x02\x02\x03\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x04\x00\x05\x00\x00\x00\x00\x06\x00\x00\x00\x00\x07\x00\x08\x00\x09\x09\x09\x09\x09\x09\x09\x09\x09\x09\x0a\x07\x00\x00\x00\x00\x00\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x00\x00\x00\x00\x0c\x00\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x00\x00\x00\x00\x00"
 
 ///|
 fn word_category(c : Int32) -> WordCat {
-  word_cats[in_valued(word_cat_table, c, 0)]
+  if c >= 0 && c < 128 {
+    word_cats[ascii_word_cat_bytes[c].to_int()]
+  } else {
+    word_cats[in_valued(word_cat_table, c, 0)]
+  }
 }
 
 ///|

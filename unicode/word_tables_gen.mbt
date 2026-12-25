@@ -276,11 +276,7 @@ let word_cat_table : ReadOnlyArray[Int32] = [
 ]
 
 ///|
-let word_cat_names : ReadOnlyArray[String] = [
-  "WC_Any", "WC_LF", "WC_Newline", "WC_CR", "WC_WSegSpace", "WC_Double_Quote", "WC_Single_Quote",
-  "WC_MidNum", "WC_MidNumLet", "WC_Numeric", "WC_MidLetter", "WC_ALetter", "WC_ExtendNumLet",
-  "WC_Format", "WC_Extend", "WC_Hebrew_Letter", "WC_ZWJ", "WC_Katakana", "WC_Regional_Indicator",
-]
+// word_cat_names replaced by direct enum table in word.mbt
 
 ///|
 /// Extended_Pictographic (unicode-segmentation 1.12 `emoji_cat_table`).

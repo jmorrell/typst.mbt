@@ -44,18 +44,75 @@ pub fn is_word_character(c : Int32) -> Bool {
 }
 
 ///|
-/// Binary search a sorted `[key, value, key, value, ...]` table.
-fn lookup_pairs(table : ReadOnlyArray[String], key : String) -> String? {
-  let n = table.length() / 2
+fn u16_le(b : Bytes, off : Int32) -> Int32 {
+  b[off].to_int() | (b[off + 1].to_int() << 8)
+}
+
+///|
+fn decode_ascii(b : Bytes, off : Int32, len : Int32) -> String {
+  let sb = StringBuilder(capacity=len)
+  for i in 0..<len {
+    sb.write_char(b[off + i].to_int().unsafe_to_char())
+  }
+  sb.to_string()
+}
+
+///|
+fn eq_ascii(b : Bytes, off : Int32, len : Int32, key : String) -> Bool {
+  if len != key.length() {
+    return false
+  }
+  for i in 0..<len {
+    if b[off + i].to_int() != key[i].to_int() {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn cmp_key_ascii(key : String, b : Bytes, off : Int32, len : Int32) -> Int32 {
+  let qlen = key.length()
+  let n = if qlen < len { qlen } else { len }
+  for i in 0..<n {
+    let d = key[i].to_int() - b[off + i].to_int()
+    if d != 0 {
+      return d
+    }
+  }
+  qlen - len
+}
+
+///|
+fn find_str_in_bytes(b : Bytes, target : String) -> Int32? {
+  let n = u16_le(b, 0)
+  for i in 0..<n {
+    let off = u16_le(b, 2 + i * 2)
+    let len = b[off].to_int()
+    if eq_ascii(b, off + 1, len, target) {
+      return Some(i)
+    }
+  }
+  None
+}
+
+///|
+/// Binary search a packed sorted `[key, value, ...]` `Bytes` table.
+fn lookup_pairs(table : Bytes, key : String) -> String? {
+  let n = u16_le(table, 0)
   for lo = 0, hi = n; lo < hi; {
     let mid = lo + (hi - lo) / 2
-    let o = key.lexical_compare(table[2 * mid])
+    let off = u16_le(table, 2 + mid * 2)
+    let klen = table[off].to_int()
+    let o = cmp_key_ascii(key, table, off + 1, klen)
     if o < 0 {
       continue lo, mid
     } else if o > 0 {
       continue mid + 1, hi
     } else {
-      break Some(table[2 * mid + 1])
+      let voff = off + 1 + klen
+      let vlen = table[voff].to_int()
+      break Some(decode_ascii(table, voff + 1, vlen))
     }
   } nobreak {
     None
@@ -66,21 +123,21 @@ fn lookup_pairs(table : ReadOnlyArray[String], key : String) -> String? {
 /// The canonical property name for a normalized property name (regex-syntax
 /// `canonical_prop`).
 pub fn canonical_property_name(normalized : String) -> String? {
-  lookup_pairs(property_name_pairs, normalized)
+  lookup_pairs(property_name_pairs_bytes, normalized)
 }
 
 ///|
 /// The canonical general category for a normalized value (regex-syntax
 /// `property_values("General_Category")`).
 pub fn canonical_general_category(normalized : String) -> String? {
-  lookup_pairs(gc_alias_pairs, normalized)
+  lookup_pairs(gc_alias_pairs_bytes, normalized)
 }
 
 ///|
 /// The canonical script for a normalized value (regex-syntax
 /// `property_values("Script")`).
 pub fn canonical_script(normalized : String) -> String? {
-  lookup_pairs(script_alias_pairs, normalized)
+  lookup_pairs(script_alias_pairs_bytes, normalized)
 }
 
 ///|
@@ -128,22 +185,27 @@ fn valued_ranges(
 /// special `Any`, `Assigned` and `ASCII`. `None` if there is no data for it.
 pub fn general_category_ranges(canonical : String) -> Array[(Int32, Int32)]? {
   let leaves : Array[Int32] = []
-  for i, name in gc_names[:] {
-    if name == canonical {
-      leaves.push(i)
-    }
+  if find_str_in_bytes(gc_names_bytes, canonical) is Some(i) {
+    leaves.push(i)
   }
   if leaves.is_empty() {
+    let gn = u16_le(gc_groups_bytes, 0)
     let mut i = 0
-    while i < gc_groups.length() {
-      let group = gc_groups[i]
+    while i < gn {
+      let goff = u16_le(gc_groups_bytes, 2 + i * 2)
+      let glen = gc_groups_bytes[goff].to_int()
+      let matches = eq_ascii(gc_groups_bytes, goff + 1, glen, canonical)
       i += 1
-      while gc_groups[i] != "" {
-        if group == canonical {
-          for j, name in gc_names[:] {
-            if name == gc_groups[i] {
-              leaves.push(j)
-            }
+      while i < gn {
+        let eoff = u16_le(gc_groups_bytes, 2 + i * 2)
+        let elen = gc_groups_bytes[eoff].to_int()
+        if elen == 0 {
+          break
+        }
+        if matches {
+          let leaf_name = decode_ascii(gc_groups_bytes, eoff + 1, elen)
+          if find_str_in_bytes(gc_names_bytes, leaf_name) is Some(j) {
+            leaves.push(j)
           }
         }
         i += 1
@@ -160,46 +222,44 @@ pub fn general_category_ranges(canonical : String) -> Array[(Int32, Int32)]? {
 ///|
 /// The ranges of a canonical script. `None` if there is no data for it.
 pub fn script_ranges(canonical : String) -> Array[(Int32, Int32)]? {
-  for i, name in regex_script_names[:] {
-    if name == canonical {
-      return Some(valued_ranges(regex_script_table, -1, v => v == i))
-    }
+  match find_str_in_bytes(regex_script_names_bytes, canonical) {
+    Some(i) => Some(valued_ranges(regex_script_table, -1, v => v == i))
+    None => None
   }
-  None
 }
 
 ///|
 /// The `Script_Extensions` ranges of a canonical script. `None` if there is
 /// no data for it.
 pub fn script_extension_ranges(canonical : String) -> Array[(Int32, Int32)]? {
-  for i, name in regex_script_names[:] {
-    if name == canonical {
+  match find_str_in_bytes(regex_script_names_bytes, canonical) {
+    Some(i) => {
       let out = []
       for j = script_extension_offsets[i]
           j < script_extension_offsets[i + 1]
           j = j + 2 {
         out.push((script_extension_table[j], script_extension_table[j + 1]))
       }
-      return Some(out)
+      Some(out)
     }
+    None => None
   }
-  None
 }
 
 ///|
 /// The ranges of a canonical binary property. `None` if there is no data
 /// for it.
 pub fn bool_property_ranges(canonical : String) -> Array[(Int32, Int32)]? {
-  for i, name in bool_prop_names[:] {
-    if name == canonical {
+  match find_str_in_bytes(bool_prop_names_bytes, canonical) {
+    Some(i) => {
       let out = []
       for j = bool_prop_offsets[i]; j < bool_prop_offsets[i + 1]; j = j + 2 {
         out.push((bool_prop_ranges[j], bool_prop_ranges[j + 1]))
       }
-      return Some(out)
+      Some(out)
     }
+    None => None
   }
-  None
 }
 
 ///|

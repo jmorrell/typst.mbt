@@ -218,72 +218,14 @@ fn new_contexts(n : Int32) -> FixedArray[Byte] {
 }
 
 ///|
-priv struct QeData {
-  qe : UInt32
-  nmps : UInt32
-  nlps : UInt32
-  switch_ : Bool
-}
-
-///|
-/// `qe_table` packed as `qe | nmps << 16 | nlps << 24 | switch << 31`, so
-/// that `decode` needs a single load per bit.
-let qe_packed : FixedArray[UInt32] = FixedArray::makei(qe_table.length(), i => {
-  let e = qe_table[i]
-  e.qe |
-  (e.nmps << 16) |
-  (e.nlps << 24) |
-  (if e.switch_ { 1U << 31 } else { 0 })
-})
-
-///|
-/// QE values and associated data from Table C.2.
-let qe_table : ReadOnlyArray[QeData] = [
-  { qe: 0x5601, nmps: 1, nlps: 1, switch_: true, },
-  { qe: 0x3401, nmps: 2, nlps: 6, switch_: false, },
-  { qe: 0x1801, nmps: 3, nlps: 9, switch_: false, },
-  { qe: 0x0AC1, nmps: 4, nlps: 12, switch_: false, },
-  { qe: 0x0521, nmps: 5, nlps: 29, switch_: false, },
-  { qe: 0x0221, nmps: 38, nlps: 33, switch_: false, },
-  { qe: 0x5601, nmps: 7, nlps: 6, switch_: true, },
-  { qe: 0x5401, nmps: 8, nlps: 14, switch_: false, },
-  { qe: 0x4801, nmps: 9, nlps: 14, switch_: false, },
-  { qe: 0x3801, nmps: 10, nlps: 14, switch_: false, },
-  { qe: 0x3001, nmps: 11, nlps: 17, switch_: false, },
-  { qe: 0x2401, nmps: 12, nlps: 18, switch_: false, },
-  { qe: 0x1C01, nmps: 13, nlps: 20, switch_: false, },
-  { qe: 0x1601, nmps: 29, nlps: 21, switch_: false, },
-  { qe: 0x5601, nmps: 15, nlps: 14, switch_: true, },
-  { qe: 0x5401, nmps: 16, nlps: 14, switch_: false, },
-  { qe: 0x5101, nmps: 17, nlps: 15, switch_: false, },
-  { qe: 0x4801, nmps: 18, nlps: 16, switch_: false, },
-  { qe: 0x3801, nmps: 19, nlps: 17, switch_: false, },
-  { qe: 0x3401, nmps: 20, nlps: 18, switch_: false, },
-  { qe: 0x3001, nmps: 21, nlps: 19, switch_: false, },
-  { qe: 0x2801, nmps: 22, nlps: 19, switch_: false, },
-  { qe: 0x2401, nmps: 23, nlps: 20, switch_: false, },
-  { qe: 0x2201, nmps: 24, nlps: 21, switch_: false, },
-  { qe: 0x1C01, nmps: 25, nlps: 22, switch_: false, },
-  { qe: 0x1801, nmps: 26, nlps: 23, switch_: false, },
-  { qe: 0x1601, nmps: 27, nlps: 24, switch_: false, },
-  { qe: 0x1401, nmps: 28, nlps: 25, switch_: false, },
-  { qe: 0x1201, nmps: 29, nlps: 26, switch_: false, },
-  { qe: 0x1101, nmps: 30, nlps: 27, switch_: false, },
-  { qe: 0x0AC1, nmps: 31, nlps: 28, switch_: false, },
-  { qe: 0x09C1, nmps: 32, nlps: 29, switch_: false, },
-  { qe: 0x08A1, nmps: 33, nlps: 30, switch_: false, },
-  { qe: 0x0521, nmps: 34, nlps: 31, switch_: false, },
-  { qe: 0x0441, nmps: 35, nlps: 32, switch_: false, },
-  { qe: 0x02A1, nmps: 36, nlps: 33, switch_: false, },
-  { qe: 0x0221, nmps: 37, nlps: 34, switch_: false, },
-  { qe: 0x0141, nmps: 38, nlps: 35, switch_: false, },
-  { qe: 0x0111, nmps: 39, nlps: 36, switch_: false, },
-  { qe: 0x0085, nmps: 40, nlps: 37, switch_: false, },
-  { qe: 0x0049, nmps: 41, nlps: 38, switch_: false, },
-  { qe: 0x0025, nmps: 42, nlps: 39, switch_: false, },
-  { qe: 0x0015, nmps: 43, nlps: 40, switch_: false, },
-  { qe: 0x0009, nmps: 44, nlps: 41, switch_: false, },
-  { qe: 0x0005, nmps: 45, nlps: 42, switch_: false, },
-  { qe: 0x0001, nmps: 45, nlps: 43, switch_: false, },
-  { qe: 0x5601, nmps: 46, nlps: 46, switch_: false, },
+/// `qe_table` packed as `qe | nmps << 16 | nlps << 24 | switch << 31`.
+let qe_packed : ReadOnlyArray[UInt32] = [
+  0x81015601U, 0x06023401U, 0x09031801U, 0x0C040AC1U, 0x1D050521U, 0x21260221U,
+  0x86075601U, 0x0E085401U, 0x0E094801U, 0x0E0A3801U, 0x110B3001U, 0x120C2401U,
+  0x140D1C01U, 0x151D1601U, 0x8E0F5601U, 0x0E105401U, 0x0F115101U, 0x10124801U,
+  0x11133801U, 0x12143401U, 0x13153001U, 0x13162801U, 0x14172401U, 0x15182201U,
+  0x16191C01U, 0x171A1801U, 0x181B1601U, 0x191C1401U, 0x1A1D1201U, 0x1B1E1101U,
+  0x1C1F0AC1U, 0x1D2009C1U, 0x1E2108A1U, 0x1F220521U, 0x20230441U, 0x212402A1U,
+  0x22250221U, 0x23260141U, 0x24270111U, 0x25280085U, 0x26290049U, 0x272A0025U,
+  0x282B0015U, 0x292C0009U, 0x2A2D0005U, 0x2B2D0001U, 0x2E2E5601U,
 ]

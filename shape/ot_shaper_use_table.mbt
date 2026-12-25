@@ -2,8 +2,8 @@
 // functions; the tables are generated into `ot_shaper_use_table_gen.mbt`).
 
 ///|
-fn use_b4(a : ReadOnlyArray[Int32], i : Int32) -> Int32 {
-  (a[i >> 1] >> ((i & 1) << 2)) & 15
+fn use_b4(a : Bytes, i : Int32) -> Int32 {
+  (a[i >> 1].to_int() >> ((i & 1) << 2)) & 15
 }
 
 ///|
@@ -21,18 +21,18 @@ fn use_get_category(u : UInt32) -> Int32 {
               (
                 (use_b4(use_u8, u >> 1 >> 3 >> 3 >> 5) << 5) +
                 ((u >> 1 >> 3 >> 3) & 31)
-              )] <<
+              )].to_int() <<
               3
             ) +
             ((u >> 1 >> 3) & 7)] <<
             3
           ) +
           ((u >> 1) & 7)
-        )] <<
+        )].to_int() <<
         1
       ) +
       (u & 1)
-    )]
+    )].to_int()
   } else {
     USE_O
   }

@@ -13,7 +13,10 @@ pub fn rb_general_category(cp : Int32) -> Int32 {
 /// The ISO 15924 tag of a codepoint's script (unicode-script), as rustybuzz's
 /// `CharExt::script` maps it (scripts it doesn't know become `"Zzzz"`).
 pub fn rb_script_tag(cp : Int32) -> String {
-  rb_script_tags[in_valued(rb_script_table, cp, 0)]
+  {
+    let idx = in_valued(rb_script_table, cp, 0)
+    decode_ascii(rb_script_tags_bytes, idx * 4, 4)
+  }
 }
 
 ///|

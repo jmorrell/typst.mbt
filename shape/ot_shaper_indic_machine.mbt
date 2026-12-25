@@ -53,11 +53,11 @@ fn find_syllables_indic(buffer : Buffer) -> Unit {
   // '_resume
   while p != pe || p == eof {
     // '_again (runs once)
-    _acts = indic_syllable_machine_from_state_actions[cs]
-    _nacts = indic_syllable_machine_actions[_acts]
+    _acts = indic_syllable_machine_from_state_actions[cs].to_int()
+    _nacts = indic_syllable_machine_actions[_acts].to_int()
     _acts += 1
     while _nacts > 0 {
-      match indic_syllable_machine_actions[_acts] {
+      match indic_syllable_machine_actions[_acts].to_int() {
         1 => ts = p
         _ => ()
       }
@@ -71,7 +71,7 @@ fn find_syllables_indic(buffer : Buffer) -> Unit {
     } else {
       _keys = indic_syllable_machine_key_offsets[cs]
       _trans = indic_syllable_machine_index_offsets[cs]
-      _klen = indic_syllable_machine_single_lengths[cs]
+      _klen = indic_syllable_machine_single_lengths[cs].to_int()
       __have = 0
       let c = buffer.info[p].indic_category()
       if _klen > 0 {
@@ -85,9 +85,9 @@ fn find_syllables_indic(buffer : Buffer) -> Unit {
             break
           }
           _mid = _lower + ((_upper - _lower) >> 1)
-          if c < indic_syllable_machine_trans_keys[_mid] {
+          if c < indic_syllable_machine_trans_keys[_mid].to_int() {
             _upper = _mid - 1
-          } else if c > indic_syllable_machine_trans_keys[_mid] {
+          } else if c > indic_syllable_machine_trans_keys[_mid].to_int() {
             _lower = _mid + 1
           } else {
             __have = 1
@@ -96,7 +96,7 @@ fn find_syllables_indic(buffer : Buffer) -> Unit {
           }
         }
       }
-      _klen = indic_syllable_machine_range_lengths[cs]
+      _klen = indic_syllable_machine_range_lengths[cs].to_int()
       if __have == 0 && _klen > 0 {
         let mut _lower = _keys
         let mut _upper = _keys + (_klen << 1) - 2
@@ -107,9 +107,9 @@ fn find_syllables_indic(buffer : Buffer) -> Unit {
             break
           }
           _mid = _lower + (((_upper - _lower) >> 1) & -2)
-          if c < indic_syllable_machine_trans_keys[_mid] {
+          if c < indic_syllable_machine_trans_keys[_mid].to_int() {
             _upper = _mid - 2
-          } else if c > indic_syllable_machine_trans_keys[_mid + 1] {
+          } else if c > indic_syllable_machine_trans_keys[_mid + 1].to_int() {
             _lower = _mid + 2
           } else {
             _trans += (_mid - _keys) >> 1
@@ -118,13 +118,13 @@ fn find_syllables_indic(buffer : Buffer) -> Unit {
         }
       }
     }
-    cs = indic_syllable_machine_cond_targs[_trans]
-    if indic_syllable_machine_cond_actions[_trans] != 0 {
-      _acts = indic_syllable_machine_cond_actions[_trans]
-      _nacts = indic_syllable_machine_actions[_acts]
+    cs = indic_syllable_machine_cond_targs[_trans].to_int()
+    if indic_syllable_machine_cond_actions[_trans].to_int() != 0 {
+      _acts = indic_syllable_machine_cond_actions[_trans].to_int()
+      _nacts = indic_syllable_machine_actions[_acts].to_int()
       _acts += 1
       while _nacts > 0 {
-        match indic_syllable_machine_actions[_acts] {
+        match indic_syllable_machine_actions[_acts].to_int() {
           2 => te = p + 1
           3 => act = 1
           4 => act = 5
@@ -217,11 +217,11 @@ fn find_syllables_indic(buffer : Buffer) -> Unit {
         break
       }
     } else {
-      _acts = indic_syllable_machine_to_state_actions[cs]
-      _nacts = indic_syllable_machine_actions[_acts]
+      _acts = indic_syllable_machine_to_state_actions[cs].to_int()
+      _nacts = indic_syllable_machine_actions[_acts].to_int()
       _acts += 1
       while _nacts > 0 {
-        match indic_syllable_machine_actions[_acts] {
+        match indic_syllable_machine_actions[_acts].to_int() {
           0 => ts = 0
           _ => ()
         }

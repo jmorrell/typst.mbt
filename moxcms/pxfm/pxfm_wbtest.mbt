@@ -88,16 +88,16 @@ test "f_pow matches pxfm" {
 
 ///|
 test "table sizes" {
-  assert_eq(pow_inverse.length(), 182)
-  assert_eq(pow_log_inv.length(), 364)
-  assert_eq(exp2_mid1.length(), 128)
-  assert_eq(powf_r2.length(), 193)
-  assert_eq(log2_r_td.length(), 384)
-  assert_eq(log2_r2_dd.length(), 386)
-  assert_eq(exp_reduce_t0.length(), 128)
-  assert_eq(exp_reduce_t1.length(), 128)
-  assert_eq(log_reduction_f32.length(), 128)
-  assert_eq(log2_r.length(), 128)
+  assert_eq(pow_inverse().length(), 182)
+  assert_eq(pow_log_inv().length(), 364)
+  assert_eq(exp2_mid1().length(), 128)
+  assert_eq(powf_r2().length(), 193)
+  assert_eq(log2_r_td().length(), 384)
+  assert_eq(log2_r2_dd().length(), 386)
+  assert_eq(exp_reduce_t0().length(), 128)
+  assert_eq(exp_reduce_t1().length(), 128)
+  assert_eq(log_reduction_f32().length(), 128)
+  assert_eq(log2_r().length(), 128)
 }
 
 ///|

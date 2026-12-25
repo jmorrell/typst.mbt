@@ -124,9 +124,9 @@ fn pow_log_1(x : Double) -> (DoubleDouble, Bool) {
   let be = e
   let i = (m >> (if c == 1 { 45 } else { 44 })).to_int() // i/2^8 <= t < (i+1)/2^8
   t = t * (if c == 1 { 0.5 } else { 1.0 })
-  let r = pow_inverse[i - 181].reinterpret_as_double()
-  let l1 = pow_log_inv[(i - 181) * 2 + 1].reinterpret_as_double()
-  let l2 = pow_log_inv[(i - 181) * 2].reinterpret_as_double()
+  let r = pow_inverse()[i - 181].reinterpret_as_double()
+  let l1 = pow_log_inv()[(i - 181) * 2 + 1].reinterpret_as_double()
+  let l2 = pow_log_inv()[(i - 181) * 2].reinterpret_as_double()
   let z = fma(r, t, -1.0)
   let log2_dd_hi = 0x3fe62e42fefa3800UL.reinterpret_as_double()
   let log2_dd_lo = 0x3d2ef35793c76730UL.reinterpret_as_double()
@@ -195,12 +195,12 @@ fn pow_exp_1(r : DoubleDouble, s : Double) -> DoubleDouble {
   let i2 = ((bk >> 6) & 0x3fL).to_int()
   let i1 = (bk & 0x3fL).to_int()
   let t0 = DoubleDouble::from_bit_pair(
-    exp_reduce_t0[i2 * 2],
-    exp_reduce_t0[i2 * 2 + 1],
+    exp_reduce_t0()[i2 * 2],
+    exp_reduce_t0()[i2 * 2 + 1],
   )
   let t1 = DoubleDouble::from_bit_pair(
-    exp_reduce_t1[i1 * 2],
-    exp_reduce_t1[i1 * 2 + 1],
+    exp_reduce_t1()[i1 * 2],
+    exp_reduce_t1()[i1 * 2 + 1],
   )
   let mut de = DoubleDouble::quick_mult(t1, t0)
   let q = exp_poly_1(zh + zl)

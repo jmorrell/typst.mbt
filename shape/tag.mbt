@@ -176,16 +176,6 @@ fn parse_private_use_subtag(
 }
 
 ///|
-fn lang_cmp(s1 : StringView, s2 : StringView) -> Int32 {
-  let da = s1.find("-").unwrap_or(s1.length())
-  let db = s2.find("-").unwrap_or(s2.length())
-  let n = da.max(db)
-  let ea = n.min(s1.length())
-  let eb = n.min(s2.length())
-  s1[:ea].lexical_compare(s2[:eb])
-}
-
-///|
 fn tags_from_language(language : Language, tags : Array[@otf.Tag]) -> Unit {
   let language = language.as_str()
 
@@ -209,18 +199,66 @@ fn tags_from_language(language : Language, tags : Array[@otf.Tag]) -> Unit {
       }
     }
   }
-  let languages = open_type_languages
-  if languages.binary_search_by(v => lang_cmp(v.language, sublang)) is Ok(idx) {
-    let mut idx = idx
-    while idx != 0 && languages[idx].language == languages[idx - 1].language {
-      idx -= 1
+  let data = open_type_languages_bytes
+  let sub_end = sublang.find("-").unwrap_or(sublang.length())
+  let sub_cmp = fn(idx : Int32) -> Int32 {
+    let o = idx * 7
+    let b0 = data[o].to_int()
+    let b1 = data[o + 1].to_int()
+    let b2 = data[o + 2].to_int()
+    let elen = if b2 == 0 { 2 } else { 3 }
+    let min_len = if elen < sub_end { elen } else { sub_end }
+    for i in 0..<min_len {
+      let eb = if i == 0 { b0 } else if i == 1 { b1 } else { b2 }
+      let sb = sublang[i].to_int()
+      if eb != sb {
+        return eb - sb
+      }
     }
-    let len = three_tags_left(tags).min(languages.length() - idx - 1)
-    for i in 0..<len {
-      if languages[idx + i].language != languages[idx].language {
+    elen - sub_end
+  }
+  let mut lo = 0
+  let mut hi = OPEN_TYPE_LANGUAGES_COUNT
+  let mut found = -1
+  while lo < hi {
+    let mid = lo + (hi - lo) / 2
+    let c = sub_cmp(mid)
+    if c < 0 {
+      lo = mid + 1
+    } else if c > 0 {
+      hi = mid
+    } else {
+      found = mid
+      break
+    }
+  }
+  if found >= 0 {
+    let mut idx = found
+    while idx != 0 {
+      let o0 = idx * 7
+      let o1 = o0 - 7
+      if data[o0] == data[o1] &&
+        data[o0 + 1] == data[o1 + 1] &&
+        data[o0 + 2] == data[o1 + 2] {
+        idx -= 1
+      } else {
         break
       }
-      let tag = @otf.Tag(languages[idx + i].tag)
+    }
+    let o_base = idx * 7
+    let len = three_tags_left(tags).min(OPEN_TYPE_LANGUAGES_COUNT - idx - 1)
+    for i in 0..<len {
+      let o = (idx + i) * 7
+      if data[o] != data[o_base] ||
+        data[o + 1] != data[o_base + 1] ||
+        data[o + 2] != data[o_base + 2] {
+        break
+      }
+      let tag_u32 = (data[o + 3].to_uint() << 24) |
+        (data[o + 4].to_uint() << 16) |
+        (data[o + 5].to_uint() << 8) |
+        data[o + 6].to_uint()
+      let tag = @otf.Tag(tag_u32)
       if tag.is_null() {
         break
       }
