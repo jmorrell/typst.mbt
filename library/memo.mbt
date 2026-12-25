@@ -492,6 +492,45 @@ fn compilation_finds(bound : Int32) -> Bool {
 /// (no depth check, no `Route::contains`, in `f` or in a memoized call
 /// inside it): that is noticed, as for a closure call, and a result that
 /// asked is not kept. Then a result is found on every route, as upstream.
+///|
+/// Pool of empty `IntrospectionRecorder` and `Sink` instances to avoid
+/// allocating throwaway `Map`, `HashSet`, and 4 `Array`s on every memo miss.
+let spare_recorders : Array[IntrospectionRecorder] = []
+
+///|
+let spare_sinks : Array[Sink] = []
+
+///|
+fn take_recorder() -> IntrospectionRecorder {
+  match spare_recorders.pop() {
+    Some(r) => r
+    None => IntrospectionRecorder::new()
+  }
+}
+
+///|
+fn return_recorder(r : IntrospectionRecorder) -> Unit {
+  if spare_recorders.length() < 16 {
+    spare_recorders.push(r)
+  }
+}
+
+///|
+fn take_sink() -> Sink {
+  match spare_sinks.pop() {
+    Some(s) => s
+    None => Sink::new()
+  }
+}
+
+///|
+fn return_sink(s : Sink) -> Unit {
+  if spare_sinks.length() < 16 && s.warnings_set.is_empty() {
+    spare_sinks.push(s)
+  }
+}
+
+///|
 fn[T, I : Eq] memoize(
   store : MemoStore[T, I],
   engine : Engine,
@@ -533,8 +572,8 @@ fn[T, I : Eq] memoize(
     match bucket {
       One(entry) =>
         if compilation_finds(entry.compilation) &&
-          entry.input == input &&
           physical_equal(entry.library, engine.library) &&
+          entry.input == input &&
           (
             entry.introspector == introspector ||
             (match entry.reads {
@@ -566,8 +605,8 @@ fn[T, I : Eq] memoize(
         for i in 0..<entries.length() {
           let entry = entries.unsafe_get(i)
           if compilation_finds(entry.compilation) &&
-            entry.input == input &&
             physical_equal(entry.library, engine.library) &&
+            entry.input == input &&
             (
               entry.introspector == introspector ||
               (match entry.reads {
@@ -598,8 +637,8 @@ fn[T, I : Eq] memoize(
         }
     }
   }
-  let reads = IntrospectionRecorder::new()
-  let sink = Sink::new()
+  let reads = take_recorder()
+  let sink = take_sink()
   let inner = {
     ..engine,
     introspector: engine.introspector.track_with(reads),
@@ -616,20 +655,31 @@ fn[T, I : Eq] memoize(
       if parent is Some(parent) && (!reads.calls.is_empty() || reads.lossy) {
         reads.merge_into(parent)
       }
-      engine.sink.extend_from_sink(sink)
+      if !sink.is_empty() {
+        engine.sink.extend_from_sink(sink)
+      }
     }
     f(inner)
   }
   let world_reads = world.reads_end(mark)
   let asked_route = route_mark is Some(route_mark) && route_mark.end()
   let has_reads = !reads.calls.is_empty() || reads.lossy
+  let sink_empty = sink.is_empty()
   if parent is Some(parent) && has_reads {
     reads.merge_into(parent)
   }
-  engine.sink.extend_from_sink(sink)
+  if !sink_empty {
+    engine.sink.extend_from_sink(sink)
+  }
   // A call that read a file that changes during the scope is not kept, nor
   // one that asked a route its key does not hold.
   if world_reads.is_volatile() || asked_route || !cacheable(output) {
+    if !has_reads {
+      return_recorder(reads)
+    }
+    if sink_empty {
+      return_sink(sink)
+    }
     return output
   }
   if memo_check_enabled() {
@@ -656,9 +706,11 @@ fn[T, I : Eq] memoize(
     reads: if has_reads {
       Some(reads)
     } else {
+      return_recorder(reads)
       None
     },
-    sink: if sink.is_empty() {
+    sink: if sink_empty {
+      return_sink(sink)
       None
     } else {
       Some(sink.kept())
@@ -1118,6 +1170,11 @@ fn content_memo_equal(a : Content, b : Content) -> Bool {
   if !physical_equal(a.elem.0, b.elem.0) {
     return false
   }
+  if a.data_hash.val is Some((ha, _)) &&
+    b.data_hash.val is Some((hb, _)) &&
+    ha != hb {
+    return false
+  }
   if physical_equal(a.fields, b.fields) {
     return true
   }
@@ -1239,6 +1296,10 @@ fn frames_cacheable(frames : Array[Frame]) -> Bool {
   frames.all(frame_cacheable)
 }
 
+fn layout_input_label(input : LayoutInput) -> String {
+  "layout of \{input.content.elem.name()}"
+}
+
 ///|
 /// Memoize a layout function of `content` and `styles` (and `extra`
 /// content) producing frames, keyed by `key` (which must fingerprint every
@@ -1260,7 +1321,7 @@ pub fn memoized_layout(
     clone_frames,
     engine => f(engine).0,
     cacheable=frames_cacheable,
-    label=input => "layout of \{input.content.elem.name()}",
+    label=layout_input_label,
   )
   Fragment(frames)
 }
@@ -1290,14 +1351,16 @@ pub fn frame_cacheable(frame : Frame) -> Bool {
   if cached != 0 {
     return cached > 0
   }
-  let h = take_hasher()
-  let ok = frame_cacheable_with(frame, h)
-  return_hasher(h)
+  let hasher : Ref[SipHasher128?] = { val: None, }
+  let ok = frame_cacheable_with(frame, hasher)
+  if hasher.val is Some(h) {
+    return_hasher(h)
+  }
   ok
 }
 
 ///|
-fn frame_cacheable_with(frame : Frame, h : SipHasher128) -> Bool {
+fn frame_cacheable_with(frame : Frame, hasher : Ref[SipHasher128?]) -> Bool {
   let cached = frame.cacheable_state()
   if cached != 0 {
     return cached > 0
@@ -1305,14 +1368,24 @@ fn frame_cacheable_with(frame : Frame, h : SipHasher128) -> Bool {
   for entry in frame.items() {
     match entry.1 {
       Group(group) =>
-        if !frame_cacheable_with(group.frame, h) {
+        if !frame_cacheable_with(group.frame, hasher) {
           frame.set_cacheable_state(-1)
           return false
         }
       Tag(Start(content, _)) => {
+        let h = match hasher.val {
+          Some(h) => {
+            h.reset()
+            h
+          }
+          None => {
+            let h = take_hasher()
+            hasher.val = Some(h)
+            h
+          }
+        }
         let outer = fingerprint_flags.val
         fingerprint_flags.val = 0
-        h.reset()
         h.write(content)
         let flags = fingerprint_flags.val
         fingerprint_flags.val = outer | flags
@@ -2107,8 +2180,8 @@ pub fn memoized_closure(
   closure_memo_counts[1] += 1
   // The call consumes the arguments.
   let snapshot = args.copy()
-  let reads = IntrospectionRecorder::new()
-  let sink = Sink::new()
+  let reads = take_recorder()
+  let sink = take_sink()
   let inner = {
     ..engine,
     introspector: engine.introspector.track_with(reads),
@@ -2143,7 +2216,9 @@ pub fn memoized_closure(
       if parent is Some(parent) && (!reads.calls.is_empty() || reads.lossy) {
         reads.merge_into(parent)
       }
-      engine.sink.extend_from_sink(sink)
+      if !sink.is_empty() {
+        engine.sink.extend_from_sink(sink)
+      }
     }
     f(func, closure, inner, context, args)
   }
@@ -2163,10 +2238,14 @@ pub fn memoized_closure(
   } else {
     None
   }
-  if parent is Some(parent) && (!reads.calls.is_empty() || reads.lossy) {
+  let has_reads = !reads.calls.is_empty() || reads.lossy
+  let sink_empty = sink.is_empty()
+  if parent is Some(parent) && has_reads {
     reads.merge_into(parent)
   }
-  engine.sink.extend_from_sink(sink)
+  if !sink_empty {
+    engine.sink.extend_from_sink(sink)
+  }
   // In a second run of the recording check the call answers what the
   // first run was answered ([ClosureStore::original]).
   let output = if memo_check_running.val {
@@ -2179,7 +2258,15 @@ pub fn memoized_closure(
     output
   }
   // A call that read a file that changes during the scope is not kept.
-  guard !world_reads.is_volatile() else { return output }
+  guard !world_reads.is_volatile() else {
+    if !has_reads {
+      return_recorder(reads)
+    }
+    if sink_empty {
+      return_sink(sink)
+    }
+    return output
+  }
   // (Read again: the call may have stored entries for the same function
   // and arguments, and [evict] may have run.)
   let all = match store.asked.get(base) {
@@ -2202,7 +2289,15 @@ pub fn memoized_closure(
   }
   return_hasher(state)
   fingerprint_flags.val = outer_flags
-  guard key.memoizable() else { return output }
+  guard key.memoizable() else {
+    if !has_reads {
+      return_recorder(reads)
+    }
+    if sink_empty {
+      return_sink(sink)
+    }
+    return output
+  }
   if memo_check_enabled() {
     let label = () => "call of \{func.name().unwrap_or("a closure")}"
     memo_check_reads(label, world, world_reads, () => {
@@ -2235,12 +2330,14 @@ pub fn memoized_closure(
     library: engine.library,
     world: world_reads,
     introspector: engine.introspector.serial,
-    reads: if reads.calls.is_empty() && !reads.lossy {
-      None
-    } else {
+    reads: if has_reads {
       Some(reads)
+    } else {
+      return_recorder(reads)
+      None
     },
-    sink: if sink.is_empty() {
+    sink: if sink_empty {
+      return_sink(sink)
       None
     } else {
       Some(sink.kept())

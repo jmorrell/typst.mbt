@@ -98,19 +98,14 @@ pub fn layout_inline(
 
 ///|
 /// Build a `Utf8Str` in a single pass using the already-known UTF-8 byte
-/// length from `collect_inline`, with an ASCII fast path.
+/// length from `collect_inline`, with a zero-allocation ASCII fast path.
 fn fast_utf8_str(s : String, byte_len : Int32) -> Utf8Str {
   let n = s.length()
-  let u16 = FixedArray::make(byte_len + 1, -1)
-  let cps = FixedArray::make(byte_len, -1)
   if byte_len == n {
-    for i in 0..<n {
-      u16.unsafe_set(i, i)
-      cps.unsafe_set(i, s.code_unit_at(i).to_int())
-    }
-    u16.unsafe_set(n, n)
-    return { s, u16, cps, }
+    return { s, ascii: true, u16: empty_i32_arr, cps: empty_i32_arr, }
   }
+  let u16 = FixedArray::make(byte_len + 1, 0)
+  let cps = FixedArray::make(byte_len, 0)
   let mut pos = 0
   let mut i = 0
   while i < n {
@@ -124,12 +119,17 @@ fn fast_utf8_str(s : String, byte_len : Int32) -> Utf8Str {
       let { cp: c, idx: next, } = @unicode.decode_at(s, i)
       u16.unsafe_set(pos, i)
       cps.unsafe_set(pos, c)
-      pos += utf8_char_len(c)
+      let clen = utf8_char_len(c)
+      for k in 1..<clen {
+        u16.unsafe_set(pos + k, -1)
+        cps.unsafe_set(pos + k, -1)
+      }
+      pos += clen
       i = next
     }
   }
   u16.unsafe_set(byte_len, n)
-  { s, u16, cps, }
+  { s, ascii: false, u16, cps, }
 }
 
 ///|

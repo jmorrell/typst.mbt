@@ -206,7 +206,7 @@ fn linebreak_optimized_bounded(
       )
 
       // Determine the cost of the line and its stretch ratio.
-      let { ratio: line_ratio, cost: line_cost, } = ratio_and_cost(
+      let line_cost = ratio_and_cost(
         half_font_size,
         metrics,
         width,
@@ -216,6 +216,7 @@ fn linebreak_optimized_bounded(
         unbreakable,
         cache,
       )
+      let line_ratio = cache.last_ratio
 
       // If the line is overfull, we adjust the set of active candidate line
       // starts. This is the case if
@@ -312,6 +313,18 @@ priv struct ApproxEntry {
 /// offset within `text` (without allocating a closure or slice).
 fn trim_end_whitespace_pos(text : Utf8Slice, end : Int32) -> Int32 {
   let base = text.start
+  if text.src.ascii {
+    let s = text.src.s
+    let mut pos = end
+    while pos > 0 {
+      let cp = s.code_unit_at(base + pos - 1).to_int()
+      if !(cp == 0x20 || (cp >= 0x09 && cp <= 0x0D)) {
+        break
+      }
+      pos -= 1
+    }
+    return pos
+  }
   let cps = text.src.cps
   let mut pos = end
   while pos > 0 {
@@ -511,10 +524,11 @@ fn linebreak_optimized_approximate(
       scratch,
       cache~,
     )
-    let { ratio, cost: line_cost, } = ratio_and_cost(
+    let line_cost = ratio_and_cost(
       half_font_size, metrics, width, pred, attempt, breakpoint, unbreakable,
       cache,
     )
+    let ratio = cache.last_ratio
 
     // If approximation produces a valid layout without too much shrinking,
     // exact layout is guaranteed to find the same layout. If, however, the
@@ -534,7 +548,8 @@ fn linebreak_optimized_approximate(
 }
 
 ///|
-/// Compute the stretch ratio and cost of a line.
+/// Compute the stretch ratio (stored in `cache.last_ratio`) and return the
+/// cost of a line without heap-allocating a result struct.
 fn ratio_and_cost(
   half_font_size : Double,
   metrics : CostMetrics,
@@ -544,7 +559,7 @@ fn ratio_and_cost(
   breakpoint : @linebreak.Breakpoint,
   unbreakable : Bool,
   cache : ItemMetricsCache,
-) -> RatioAndCost {
+) -> Double {
   let mut delta = available_width - attempt.width
   if delta.approx_eq(@library.Abs::zero()) {
     delta = @library.Abs::zero()
@@ -567,7 +582,8 @@ fn ratio_and_cost(
     ratio = 1.0 + extra_stretch.to_raw() / half_font_size
   }
   let ratio = f64_clamp(ratio, MIN_RATIO - 1.0, 10.0)
-  let cost = raw_cost(
+  cache.last_ratio = ratio
+  raw_cost(
     metrics,
     breakpoint,
     ratio,
@@ -576,16 +592,6 @@ fn ratio_and_cost(
     pred.dash is Some(_) && attempt.dash is Some(_),
     false,
   )
-  { ratio, cost, }
-}
-
-///|
-/// The stretch ratio and the cost of a line (upstream: a tuple, which is an
-/// allocation per line that the optimizer tries here).
-#valtype
-priv struct RatioAndCost {
-  ratio : Double
-  cost : Double
 }
 
 ///|

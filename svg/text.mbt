@@ -4,6 +4,8 @@
 /// Cached lookup entry for a `(font, size, glyph_id)` inside a single
 /// `SVGRenderer`, avoiding repeated `SipHasher128` calls and hex formatting.
 priv enum CachedGlyph {
+  /// `(use_prefix, aspect_ratio)` where `use_prefix` is
+  /// `<use xlink:href="#gHEX" x="`.
   Outlined(Bytes, @library.Ratio?)
   Image(Bytes)
   Missing
@@ -136,6 +138,21 @@ fn SVGRenderer::render_text(
     }
     _ => None
   }
+  let is_compact = text.stroke is None && svg.xml.is_compact_double_quote()
+  let mut compact_suffix_y0 : Bytes? = None
+  let mut compact_suffix_y : Bytes? = None
+  if is_compact && solid_fill_bytes is Some(color_bytes) {
+    let f0 = @buffer.Buffer(capacity=color_bytes.length() + 40)
+    f0.write_bytesview(b"\" y=\"0\" fill=\"")
+    f0.write_bytesview(color_bytes[:])
+    f0.write_bytesview(b"\" fill-rule=\"nonzero\"/>")
+    compact_suffix_y0 = Some(f0.to_bytes())
+    let fy = @buffer.Buffer(capacity=color_bytes.length() + 34)
+    fy.write_bytesview(b"\" fill=\"")
+    fy.write_bytesview(color_bytes[:])
+    fy.write_bytesview(b"\" fill-rule=\"nonzero\"/>")
+    compact_suffix_y = Some(fy.to_bytes())
+  }
   let glyph_cache = self.get_font_glyph_cache(text.font, text.size)
   let mut x = @library.Abs::pt(0.0)
   let mut y = @library.Abs::pt(0.0)
@@ -150,12 +167,24 @@ fn SVGRenderer::render_text(
       x_offset,
       y_offset,
       solid_fill_bytes,
+      is_compact,
+      compact_suffix_y0,
+      compact_suffix_y,
       glyph_cache,
     )
     x = x + glyph.x_advance.at(text.size)
     y = y + glyph.y_advance.at(text.size)
   }
   svg.end()
+}
+
+///|
+fn make_use_prefix(id_ref : Bytes) -> Bytes {
+  let b = @buffer.Buffer(capacity=id_ref.length() + 22)
+  b.write_bytesview(b"<use xlink:href=\"")
+  b.write_bytesview(id_ref[:])
+  b.write_bytesview(b"\" x=\"")
+  b.to_bytes()
 }
 
 ///|
@@ -168,10 +197,13 @@ fn SVGRenderer::render_glyph(
   x_offset : @library.Abs,
   y_offset : @library.Abs,
   solid_fill_bytes : Bytes?,
+  is_compact : Bool,
+  compact_suffix_y0 : Bytes?,
+  compact_suffix_y : Bytes?,
   glyph_cache : Map[UInt16, CachedGlyph],
 ) -> Unit {
   match glyph_cache.get(glyph_id) {
-    Some(Outlined(id_ref, aspect_ratio)) => {
+    Some(Outlined(use_prefix, aspect_ratio)) => {
       self.render_path_glyph(
         svg,
         state,
@@ -179,8 +211,11 @@ fn SVGRenderer::render_glyph(
         aspect_ratio,
         x_offset,
         y_offset,
-        id_ref,
+        use_prefix,
         solid_fill_bytes,
+        is_compact,
+        compact_suffix_y0,
+        compact_suffix_y,
       )
       return
     }
@@ -268,7 +303,8 @@ fn SVGRenderer::render_glyph(
         } else {
           write_dedup_id_ref_bytes(self.glyphs.kind, key)
         }
-        glyph_cache[glyph_id] = Outlined(id_ref, aspect_ratio)
+        let use_prefix = make_use_prefix(id_ref)
+        glyph_cache[glyph_id] = Outlined(use_prefix, aspect_ratio)
         self.render_path_glyph(
           svg,
           state,
@@ -276,8 +312,11 @@ fn SVGRenderer::render_glyph(
           aspect_ratio,
           x_offset,
           y_offset,
-          id_ref,
+          use_prefix,
           solid_fill_bytes,
+          is_compact,
+          compact_suffix_y0,
+          compact_suffix_y,
         )
       }
       _ => glyph_cache[glyph_id] = Missing
@@ -345,52 +384,58 @@ fn SVGRenderer::render_path_glyph(
   aspect_ratio : @library.Ratio?,
   x_offset : @library.Abs,
   y_offset : @library.Abs,
-  id_ref : Bytes,
+  use_prefix : Bytes,
   solid_fill_bytes : Bytes?,
+  is_compact : Bool,
+  compact_suffix_y0 : Bytes?,
+  compact_suffix_y : Bytes?,
 ) -> Unit {
   guard aspect_ratio is Some(aspect_ratio) else {
     // This shouldn't happen, because the glyph has been successfully
     // outlined to create the path.
     return
   }
-  if text.stroke is None && svg.xml.is_compact_double_quote() {
-    match solid_fill_bytes {
-      Some(bytes) => {
-        let buf = svg.xml.prepare_raw_child()
-        buf.write_bytesview(b"<use xlink:href=\"")
-        buf.write_bytesview(id_ref[:])
-        buf.write_bytesview(b"\" x=\"")
-        write_num_to_buf(buf, x_offset.to_pt())
+  if is_compact {
+    let x_pt = x_offset.to_pt()
+    let y_pt = y_offset.to_pt()
+    if compact_suffix_y0 is Some(suf0) && compact_suffix_y is Some(suf) {
+      let buf = svg.xml.prepare_raw_child()
+      buf.write_bytesview(use_prefix[:])
+      write_num_to_buf(buf, x_pt)
+      if y_pt == 0.0 {
+        buf.write_bytesview(suf0[:])
+      } else {
         buf.write_bytesview(b"\" y=\"")
-        write_num_to_buf(buf, y_offset.to_pt())
-        buf.write_bytesview(b"\" fill=\"")
-        buf.write_bytesview(bytes[:])
-        buf.write_bytesview(b"\" fill-rule=\"nonzero\"/>")
-        return
+        write_num_to_buf(buf, y_pt)
+        buf.write_bytesview(suf[:])
       }
-      None =>
-        if text.fill is Solid(color) {
-          let buf = svg.xml.prepare_raw_child()
-          buf.write_bytesview(b"<use xlink:href=\"")
-          buf.write_bytesview(id_ref[:])
-          buf.write_bytesview(b"\" x=\"")
-          write_num_to_buf(buf, x_offset.to_pt())
-          buf.write_bytesview(b"\" y=\"")
-          write_num_to_buf(buf, y_offset.to_pt())
-          buf.write_bytesview(b"\" fill=\"")
-          let f = svg.fmt
-          f.buf = buf
-          f.escape_quote = true
-          f.use_single_quote = false
-          write_color(f, color)
-          buf.write_bytesview(b"\" fill-rule=\"nonzero\"/>")
-          return
-        }
+      return
+    }
+    if text.fill is Solid(color) {
+      let buf = svg.xml.prepare_raw_child()
+      buf.write_bytesview(use_prefix[:])
+      write_num_to_buf(buf, x_pt)
+      if y_pt == 0.0 {
+        buf.write_bytesview(b"\" y=\"0\" fill=\"")
+      } else {
+        buf.write_bytesview(b"\" y=\"")
+        write_num_to_buf(buf, y_pt)
+        buf.write_bytesview(b"\" fill=\"")
+      }
+      let f = svg.fmt
+      f.buf = buf
+      f.escape_quote = true
+      f.use_single_quote = false
+      write_color(f, color)
+      buf.write_bytesview(b"\" fill-rule=\"nonzero\"/>")
+      return
     }
   }
   let use_ = svg.elem("use")
+  // `use_prefix` is `<use xlink:href="#gHEX" x="`, so `use_prefix[17:len-5]`
+  // is `#gHEX` without carrying a separate `id_ref` parameter.
   use_
-  .attr_raw_kv(b"xlink:href", id_ref[:])
+  .attr_raw_kv(b"xlink:href", use_prefix[17:use_prefix.length() - 5])
   .attr_num_raw(b"x", x_offset.to_pt())
   .attr_num_raw(b"y", y_offset.to_pt())
   |> ignore
