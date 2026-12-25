@@ -54,10 +54,6 @@ jobs:
           test -n "$SECRET" || { echo "Missing Mooncakes token" >&2; exit 1; }
           version=$(awk -F '"' '/^version = / { print $2 }' moon.mod)
           test -n "$version" || { echo "Missing version in moon.mod" >&2; exit 1; }
-          # The skills CLI uploads the entire directory, without .gitignore
-          # filtering. Stage only the skill, not the CLI sources beside it.
-          skill_dir=$(mktemp -d "$RUNNER_TEMP/typst-skill.XXXXXX")
-          cp cmd/SKILL.md "$skill_dir/SKILL.md"
           umask 077
           mkdir -p "$HOME/.moon"
           trap 'rm -f "$HOME/.moon/credentials.json"' EXIT
@@ -66,7 +62,7 @@ jobs:
             moon publish
           fi
           moonx moonbit-community/skills --moon-home "$HOME/.moon" \
-            publish "$skill_dir" --version "$version"
+            publish ./skill --version "$version"
         env:
           SECRET: ${{ secrets.MOONCAKES_MOONBITLANG_TOKEN }}
           SKILL_ONLY: ${{ inputs.skill_only }}

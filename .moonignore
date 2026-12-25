@@ -23,6 +23,7 @@ moon.work
 /bench/
 /tests/
 /docs/
+/skill/
 testdata/
 *_test.mbt
 *_wbtest.mbt
