@@ -264,6 +264,7 @@ fn FrameContext::pop(self : FrameContext) -> Unit {
 }
 
 ///|
+#inline
 fn FrameContext::state(self : FrameContext) -> State {
   self.states[self.states.length() - 1]
 }
@@ -414,42 +415,69 @@ fn handle_frame(
       Custom(@export.ArtifactType::Background),
     )
   }
-  fc.push()
-  fc
-  .state()
-  .pre_concat(@library.Transform::translate(padding.left, padding.top))
+  let has_pad = !padding.left.is_zero() || !padding.top.is_zero()
+  if has_pad {
+    fc.push()
+    translate_state(fc.state(), padding.left, padding.top)
+  }
+  let tagged = !tags_disabled(gc)
   for entry in frame.items() {
     let (point, item) = entry
-    fc.push()
-    fc.state().pre_concat(@library.Transform::translate(point.x, point.y))
     match item {
-      Group(g) => handle_group(fc, g, surface, gc)
-      Text(t) => handle_text(fc, t, surface, gc)
-      Shape(s, span) => handle_shape(fc, s, surface, gc, span, Auto)
-      Image(image, size, span) => {
-        handle_image(gc, fc, image, size, surface, span)
-        if fc.mapping is Some(map) &&
-          to_export_size(size) is Some(_) &&
-          visible_image(image) {
-          let rect = @library.Rect::from_pos_size(@library.Point::zero(), size)
-          map.page.add_rect(span, rect, fc.state().transform, map.clips)
-        }
-      }
-      Link(dest, size) => handle_link(fc, gc, dest, size)
       Tag(Start(_, flags)) =>
-        if flags.tagged {
+        if tagged && flags.tagged {
           tags_handle_start(gc, fc, surface)
         }
       Tag(End(_, _, flags)) =>
-        if flags.tagged {
+        if tagged && flags.tagged {
           tags_handle_end(gc, fc, surface)
         }
       Mark(_) => ()
+      _ => {
+        fc.push()
+        if !point.x.is_zero() || !point.y.is_zero() {
+          translate_state(fc.state(), point.x, point.y)
+        }
+        match item {
+          Group(g) => handle_group(fc, g, surface, gc)
+          Text(t) => handle_text(fc, t, surface, gc)
+          Shape(s, span) => handle_shape(fc, s, surface, gc, span, Auto)
+          Image(image, size, span) => {
+            handle_image(gc, fc, image, size, surface, span)
+            if fc.mapping is Some(map) &&
+              to_export_size(size) is Some(_) &&
+              visible_image(image) {
+              let rect = @library.Rect::from_pos_size(
+                @library.Point::zero(),
+                size,
+              )
+              map.page.add_rect(span, rect, fc.state().transform, map.clips)
+            }
+          }
+          Link(dest, size) => handle_link(fc, gc, dest, size)
+          Tag(_) | Mark(_) => ()
+        }
+        fc.pop()
+      }
     }
+  }
+  if has_pad {
     fc.pop()
   }
   fc.pop()
-  fc.pop()
+}
+
+///|
+/// Equivalent to `state.pre_concat(Transform::translate(dx, dy))` without
+/// constructing the intermediate transform or multiplying by 0 and 1.
+#inline
+fn translate_state(state : State, dx : @library.Abs, dy : @library.Abs) -> Unit {
+  let t = state.transform
+  state.transform = {
+    ..t,
+    tx: t.sx.of(dx) + t.kx.of(dy) + t.tx,
+    ty: t.ky.of(dx) + t.sy.of(dy) + t.ty,
+  }
 }
 
 ///|
@@ -460,34 +488,46 @@ fn handle_group(
   gc : GlobalContext,
 ) -> Unit raise @library.SourceError {
   fc.push()
-  fc.state().pre_concat(group.transform)
-  tags_group(gc, fc, surface, group.parent, () => {
-    let clip_path = group.clip
-      .bind(p => convert_geometry(Curve(p)))
-      .map(path => path.transform(to_export_transform(fc.state().transform)))
-    let mapping = fc.mapping
-    if clip_path is Some(clip_path) {
-      surface.push_clip_path(clip_path, NonZero)
-      if mapping is Some(map) {
-        fc.mapping = map_path(clip_path).map(path => {
-          ..map,
-          clips: map.clips.intersect(path),
-        })
+  if !group.transform.is_identity() {
+    fc.state().pre_concat(group.transform)
+  }
+  let enter_logical = !tags_disabled(gc) && group.parent is Some(_)
+  if enter_logical {
+    enter_logical_child(gc, fc, surface)
+  }
+  let clip_path = match group.clip {
+    Some(p) =>
+      match convert_geometry(Curve(p)) {
+        Some(path) => Some(path.transform(to_export_transform(fc.state().transform)))
+        None => None
       }
+    None => None
+  }
+  let mapping = fc.mapping
+  if clip_path is Some(clip_path) {
+    surface.push_clip_path(clip_path, NonZero)
+    if mapping is Some(map) {
+      fc.mapping = map_path(clip_path).map(path => {
+        ..map,
+        clips: map.clips.intersect(path),
+      })
     }
-    handle_frame(
-      fc,
-      group.frame,
-      @library.Sides::splat(@library.Abs::zero()),
-      None,
-      surface,
-      gc,
-    )
-    if clip_path is Some(_) {
-      fc.mapping = mapping
-      surface.pop()
-    }
-  })
+  }
+  handle_frame(
+    fc,
+    group.frame,
+    @library.Sides::splat(@library.Abs::zero()),
+    None,
+    surface,
+    gc,
+  )
+  if clip_path is Some(_) {
+    fc.mapping = mapping
+    surface.pop()
+  }
+  if enter_logical {
+    leave_logical_child(gc.tags.tree, surface)
+  }
   fc.pop()
 }
 

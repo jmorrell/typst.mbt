@@ -555,6 +555,12 @@ fn set_unicode_props(buffer : Buffer) -> Unit {
   let mut i = 0
   while i < len {
     let info = buffer.info[i]
+    let u = info.as_char()
+    if u.reinterpret_as_uint() < 0x80U {
+      info.set_unicode_props(ascii_gc_table[u])
+      i += 1
+      continue
+    }
     info.init_unicode_props(buffer)
     let gen_cat = info.get_general_category()
     if (

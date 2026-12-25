@@ -38,7 +38,12 @@ pub fn realize(
     outside: kind is Document(..),
     may_attach: false,
     saw_parbreak: false,
+    cached_styles: None,
+    cached_target: Paged,
+    cached_has_regex: false,
+    cached_has_recipe: false,
   }
+  update_style_cache(s, styles)
   visit(s, content, styles)
   finish(s)
   s.sink
@@ -66,6 +71,72 @@ priv struct State {
   mut may_attach : Bool
   /// Whether we visited any paragraph breaks.
   mut saw_parbreak : Bool
+  /// Last `StyleChain` inspected by `update_style_cache` (`physical_equal`).
+  mut cached_styles : StyleChain?
+  /// `TargetElem::target_in(cached_styles)`.
+  mut cached_target : @library.Target
+  /// Whether `cached_styles` contains any `Regex` show-rule recipe.
+  mut cached_has_regex : Bool
+  /// Whether `cached_styles` contains any `Recipe` entry.
+  mut cached_has_recipe : Bool
+}
+
+///|
+/// Updates `s`'s cached target / regex / recipe flags for `styles`, walking
+/// only new links above `s.cached_styles`.
+fn update_style_cache(s : State, styles : StyleChain) -> Unit {
+  if s.cached_styles is Some(prev) && physical_equal(prev, styles) {
+    return
+  }
+  let prev = s.cached_styles
+  let mut saw_target = false
+  let mut saw_regex = false
+  let mut saw_recipe = false
+  let mut hit_prev = false
+  let mut link : StyleChain? = Some(styles)
+  while link is Some(l) {
+    if prev is Some(p) && physical_equal(l, p) {
+      hit_prev = true
+      break
+    }
+    let head = l.head
+    for k = head.length() - 1; k >= 0; k = k - 1 {
+      let entry = head[k]
+      match entry {
+        Property(_) =>
+          if !saw_target && entry.element() == Some(@library.target_elem()) {
+            saw_target = true
+          }
+        Recipe(r) => {
+          saw_recipe = true
+          if !saw_regex && r.selector is Some(Regex(_)) {
+            saw_regex = true
+          }
+        }
+        Revocation(_) => ()
+      }
+    }
+    link = l.tail
+  }
+  let target = if saw_target || !hit_prev {
+    @library.TargetElem::target_in(styles)
+  } else {
+    s.cached_target
+  }
+  let has_regex = if hit_prev {
+    saw_regex || s.cached_has_regex
+  } else {
+    saw_regex
+  }
+  let has_recipe = if hit_prev {
+    saw_recipe || s.cached_has_recipe
+  } else {
+    saw_recipe
+  }
+  s.cached_styles = Some(styles)
+  s.cached_target = target
+  s.cached_has_regex = has_regex
+  s.cached_has_recipe = has_recipe
 }
 
 ///|
@@ -167,8 +238,8 @@ priv struct Verdict {
   /// Whether the element is already prepared (i.e. things that should only
   /// happen once have happened).
   prepared : Bool
-  /// A map of styles to apply to the element.
-  map : Styles
+  /// A map of styles to apply to the element (allocated only when non-empty).
+  map : Styles?
   /// An optional show rule transformation to apply to the element.
   step : ShowStep?
 }
@@ -294,14 +365,19 @@ fn visit_kind_rules(
     // textual elements via `TEXTUAL` grouping. However, in math, this is
     // not desirable, so we just do it on a per-element basis.
     if @library.SymbolElem::of(content) is Some(elem) {
-      if find_regex_match_in_str(elem.text(), styles) is Some(m) {
+      update_style_cache(s, styles)
+      if s.cached_has_regex &&
+        find_regex_match_in_str(elem.text(), styles) is Some(m) {
         visit_regex_match(s, [(content, styles)], m)
         return true
       }
-    } else if @library.TextElem::of(content) is Some(elem) &&
-      find_regex_match_in_str(elem.text(), styles) is Some(m) {
-      visit_regex_match(s, [(content, styles)], m)
-      return true
+    } else if @library.TextElem::of(content) is Some(elem) {
+      update_style_cache(s, styles)
+      if s.cached_has_regex &&
+        find_regex_match_in_str(elem.text(), styles) is Some(m) {
+        visit_regex_match(s, [(content, styles)], m)
+        return true
+      }
     }
   } else {
     // Transparently wrap mathy content into equations.
@@ -338,7 +414,15 @@ fn visit_show_rules(
   styles : StyleChain,
 ) -> Bool raise SourceError {
   // Determines whether and how to proceed with show rule application.
-  guard verdict(s.engine, content, styles) is Some({ prepared, map, step, }) else {
+  update_style_cache(s, styles)
+  guard verdict(
+      s.engine,
+      content,
+      styles,
+      s.cached_target,
+      s.cached_has_recipe,
+    )
+    is Some({ prepared, map, step, }) else {
     return false
   }
 
@@ -347,13 +431,21 @@ fn visit_show_rules(
 
   // If the element isn't yet prepared (we're seeing it for the first time),
   // prepare it.
+  let map = if !prepared {
+    match map {
+      Some(m) => Some(m)
+      None => Some(Styles::new())
+    }
+  } else {
+    map
+  }
   let mut tags = None
   if !prepared {
     let (prepared_elem, prepared_tags) = prepare(
       s.engine,
       s.locator,
       output,
-      map,
+      map.unwrap(),
       styles,
     )
     output = prepared_elem
@@ -362,7 +454,10 @@ fn visit_show_rules(
 
   // Apply a show rule step, if there is one.
   if step is Some(step) {
-    let chained = styles.chain(map)
+    let chained = match map {
+      Some(m) => styles.chain(m)
+      None => styles
+    }
     let elem = output
     let result = () => {
       match step {
@@ -398,7 +493,10 @@ fn visit_show_rules(
   s.outside = s.outside && content.is_(@library.context_elem())
   s.engine.route.increase()
   @library.at(content.span(), () => s.engine.route.check_show_depth())
-  visit_styled(s, realized, map, styles)
+  match map {
+    Some(m) => visit_styled(s, realized, m, styles)
+    None => visit(s, realized, styles)
+  }
   s.outside = prev_outside
   s.engine.route.decrease()
 
@@ -412,9 +510,15 @@ fn visit_show_rules(
 ///|
 /// Inspects an element and the current styles and determines how to proceed
 /// with the styling.
-fn verdict(engine : Engine, elem : Content, styles : StyleChain) -> Verdict? {
+fn verdict(
+  engine : Engine,
+  elem : Content,
+  styles : StyleChain,
+  target : @library.Target,
+  has_recipe : Bool,
+) -> Verdict? {
   let prepared = elem.is_prepared()
-  let map = Styles::new()
+  let mut map : Styles? = None
   let mut step : ShowStep? = None
 
   // Do pre-synthesis on a cloned element to be able to match on synthesized
@@ -432,11 +536,11 @@ fn verdict(engine : Engine, elem : Content, styles : StyleChain) -> Verdict? {
   // it to determine whether a particular show rule was already applied to the
   // `elem` previously. For this purpose, show rules are indexed from the
   // top of the chain as the chain might grow to the bottom.
-  let mut depth : Int32? = None
+  let mut depth = -1
   let mut r = 0
   // `for recipe in styles.recipes()`, walking the chain's links directly
   // (innermost first) instead of allocating the closure-based iterators.
-  let mut link : StyleChain? = Some(styles)
+  let mut link : StyleChain? = if has_recipe { Some(styles) } else { None }
   let mut done = false
   while !done && link is Some(l) {
     link = l.tail
@@ -454,7 +558,15 @@ fn verdict(engine : Engine, elem : Content, styles : StyleChain) -> Verdict? {
       // Special handling for show-set rules.
       if recipe.transform is Style(transform) {
         if !prepared {
-          map.apply(transform.copy())
+          let m = match map {
+            Some(m) => m
+            None => {
+              let m = Styles::new()
+              map = Some(m)
+              m
+            }
+          }
+          m.apply(transform.copy())
         }
         continue
       }
@@ -465,15 +577,10 @@ fn verdict(engine : Engine, elem : Content, styles : StyleChain) -> Verdict? {
       }
 
       // Check whether this show rule was already applied to the element.
-      let total = match depth {
-        Some(d) => d
-        None => {
-          let d = styles.recipe_count()
-          depth = Some(d)
-          d
-        }
+      if depth < 0 {
+        depth = styles.recipe_count()
       }
-      let index = total - i
+      let index = depth - i
       if elem.is_guarded(index) {
         continue
       }
@@ -493,7 +600,6 @@ fn verdict(engine : Engine, elem : Content, styles : StyleChain) -> Verdict? {
 
   // If we found no user-defined rule, also consider the built-in show rule.
   if step is None {
-    let target = @library.TargetElem::target_in(styles)
     if engine.library.rules.get(target, elem) is Some(rule) {
       step = Some(Builtin(rule))
     }
@@ -501,7 +607,7 @@ fn verdict(engine : Engine, elem : Content, styles : StyleChain) -> Verdict? {
 
   // If there's no nothing to do, there is also no verdict.
   if step is None &&
-    map.is_empty() &&
+    map is None &&
     (
       prepared ||
       (
@@ -629,8 +735,9 @@ fn visit_styled(
     } else if elem == @library.page_elem() {
       match s.kind {
         Bundle => ()
-        Document(..) =>
-          match @library.TargetElem::target_in(outer) {
+        Document(..) => {
+          update_style_cache(s, outer)
+          match s.cached_target {
             Paged => {
               // When there are page styles, we "break free" from our show
               // rule cage.
@@ -646,6 +753,7 @@ fn visit_styled(
               )
             Bundle => ()
           }
+        }
         _ =>
           @library.bail_at(
             style.span(),
@@ -1472,9 +1580,9 @@ fn find_regex_match_in_elems(elems : ArrayView[Pair]) -> RegexMatch? {
 /// Finds the leftmost regex match for this style chain in the given text.
 fn find_regex_match_in_str(text : String, styles : StyleChain) -> RegexMatch? {
   let mut r = 0
-  let revoked = @hashset.HashSet([])
+  let mut revoked : @hashset.HashSet[Int32]? = None
   let mut leftmost : (@regex.Match, Int32, Recipe)? = None
-  let mut depth : Int32? = None
+  let mut depth = -1
   // `for entry in styles.entries()` without allocating the closure-based
   // iterator.
   let mut link : StyleChain? = Some(styles)
@@ -1486,7 +1594,10 @@ fn find_regex_match_in_str(text : String, styles : StyleChain) -> RegexMatch? {
         Recipe(recipe) => recipe
         Property(_) => continue
         Revocation(index) => {
-          revoked.insert(index)
+          match revoked {
+            Some(set) => set.insert(index)
+            None => revoked = Some(@hashset.HashSet([index]))
+          }
           continue
         }
       }
@@ -1508,16 +1619,11 @@ fn find_regex_match_in_str(text : String, styles : StyleChain) -> RegexMatch? {
       // Check whether the rule is already revoked. Do it only now to not
       // compute the depth unnecessarily. We subtract 1 from r because we
       // already incremented it.
-      let total = match depth {
-        Some(d) => d
-        None => {
-          let d = styles.recipe_count()
-          depth = Some(d)
-          d
-        }
+      if depth < 0 {
+        depth = styles.recipe_count()
       }
-      let index = total - (r - 1)
-      if revoked.contains(index) {
+      let index = depth - (r - 1)
+      if revoked is Some(set) && set.contains(index) {
         continue
       }
       leftmost = Some((m, index, recipe))

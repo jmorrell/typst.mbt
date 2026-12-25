@@ -321,6 +321,7 @@ fn GlyphInfo::as_char(self : GlyphInfo) -> Int32 {
 }
 
 ///|
+#inline
 fn GlyphInfo::as_glyph(self : GlyphInfo) -> @otf.GlyphId {
   @otf.GlyphId((self.glyph_id & 0xFFFF).to_uint16())
 }
@@ -329,58 +330,73 @@ fn GlyphInfo::as_glyph(self : GlyphInfo) -> @otf.GlyphId {
 // Used during the entire shaping process to store unicode properties
 
 ///|
+#inline
 fn GlyphInfo::unicode_props(self : GlyphInfo) -> Int32 {
   (self.var2 & 0xFFFF).reinterpret_as_int()
 }
 
 ///|
+#inline
 fn GlyphInfo::set_unicode_props(self : GlyphInfo, n : Int32) -> Unit {
   self.var2 = (self.var2 & 0xFFFF0000) | (n.reinterpret_as_uint() & 0xFFFF)
 }
 
 ///|
+/// `@unicode.rb_general_category(u)` for ASCII codepoints `0..=127`.
+let ascii_gc_table : ReadOnlyArray[Int32] = [
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 29, 21, 21, 21, 23, 21, 21, 21, 22, 18, 21, 25, 21, 17, 21, 21,
+  13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 21, 21, 25, 25, 25, 21, 21, 9, 9, 9, 9,
+  9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 22, 21, 18, 24,
+  16, 24, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+  5, 5, 22, 25, 18, 25, 0,
+]
+
+///|
 fn GlyphInfo::init_unicode_props(self : GlyphInfo, buffer : Buffer) -> Unit {
   let u = self.as_char()
+  if u.reinterpret_as_uint() < 0x80U {
+    self.set_unicode_props(ascii_gc_table[u])
+    return
+  }
   let gc = char_general_category(u)
   let mut props = gc
-  if u >= 0x80 {
+  buffer.scratch_flags = buffer.scratch_flags |
+    HB_BUFFER_SCRATCH_FLAG_HAS_NON_ASCII
+  if char_is_default_ignorable(u) {
+    props = props | UPROPS_MASK_IGNORABLE
     buffer.scratch_flags = buffer.scratch_flags |
-      HB_BUFFER_SCRATCH_FLAG_HAS_NON_ASCII
-    if char_is_default_ignorable(u) {
-      props = props | UPROPS_MASK_IGNORABLE
-      buffer.scratch_flags = buffer.scratch_flags |
-        HB_BUFFER_SCRATCH_FLAG_HAS_DEFAULT_IGNORABLES
-      match u {
-        0x200C => props = props | UPROPS_MASK_CF_ZWNJ
-        0x200D => props = props | UPROPS_MASK_CF_ZWJ
+      HB_BUFFER_SCRATCH_FLAG_HAS_DEFAULT_IGNORABLES
+    match u {
+      0x200C => props = props | UPROPS_MASK_CF_ZWNJ
+      0x200D => props = props | UPROPS_MASK_CF_ZWJ
 
-        // Mongolian Free Variation Selectors need to be remembered
-        // because although we need to hide them like default-ignorables,
-        // they need to non-ignorable during shaping.  This is similar to
-        // what we do for joiners in Indic-like shapers, but since the
-        // FVSes are GC=Mn, we have use a separate bit to remember them.
-        // Fixes:
-        // https://github.com/harfbuzz/harfbuzz/issues/234
-        0x180B..<=0x180D | 0x180F => props = props | UPROPS_MASK_HIDDEN
+      // Mongolian Free Variation Selectors need to be remembered
+      // because although we need to hide them like default-ignorables,
+      // they need to non-ignorable during shaping.  This is similar to
+      // what we do for joiners in Indic-like shapers, but since the
+      // FVSes are GC=Mn, we have use a separate bit to remember them.
+      // Fixes:
+      // https://github.com/harfbuzz/harfbuzz/issues/234
+      0x180B..<=0x180D | 0x180F => props = props | UPROPS_MASK_HIDDEN
 
-        // TAG characters need similar treatment. Fixes:
-        // https://github.com/harfbuzz/harfbuzz/issues/463
-        0xE0020..<=0xE007F => props = props | UPROPS_MASK_HIDDEN
+      // TAG characters need similar treatment. Fixes:
+      // https://github.com/harfbuzz/harfbuzz/issues/463
+      0xE0020..<=0xE007F => props = props | UPROPS_MASK_HIDDEN
 
-        // COMBINING GRAPHEME JOINER should not be skipped during GSUB either.
-        // https://github.com/harfbuzz/harfbuzz/issues/554
-        0x034F => {
-          props = props | UPROPS_MASK_HIDDEN
-          buffer.scratch_flags = buffer.scratch_flags |
-            HB_BUFFER_SCRATCH_FLAG_HAS_CGJ
-        }
-        _ => ()
+      // COMBINING GRAPHEME JOINER should not be skipped during GSUB either.
+      // https://github.com/harfbuzz/harfbuzz/issues/554
+      0x034F => {
+        props = props | UPROPS_MASK_HIDDEN
+        buffer.scratch_flags = buffer.scratch_flags |
+          HB_BUFFER_SCRATCH_FLAG_HAS_CGJ
       }
+      _ => ()
     }
-    if gc_is_mark(gc) {
-      props = props | UPROPS_MASK_CONTINUATION
-      props = props | (char_modified_combining_class(u) << 8)
-    }
+  }
+  if gc_is_mark(gc) {
+    props = props | UPROPS_MASK_CONTINUATION
+    props = props | (char_modified_combining_class(u) << 8)
   }
   self.set_unicode_props(props)
 }
@@ -404,6 +420,7 @@ fn GlyphInfo::set_lig_props(self : GlyphInfo, n : Int32) -> Unit {
 }
 
 ///|
+#inline
 fn GlyphInfo::glyph_props(self : GlyphInfo) -> Int32 {
   // var1 as [u16; 2], element 0.
   (self.var1 & 0xFFFF).reinterpret_as_int()
@@ -656,6 +673,7 @@ fn Buffer::set_out_info(self : Buffer, i : Int32, info : GlyphInfo) -> Unit {
 }
 
 ///|
+#inline
 fn Buffer::cur(self : Buffer, i : Int32) -> GlyphInfo {
   self.info[self.idx + i]
 }
@@ -1624,31 +1642,87 @@ fn Buffer::is_empty(self : Buffer) -> Bool {
 
 ///|
 fn Buffer::push_str(self : Buffer, text : StringView) -> Unit {
-  let mut count = 0
-  for _ in text {
-    count += 1
+  let tlen = text.length()
+  if tlen == 0 {
+    return
+  }
+  // `tlen` is an upper bound on Unicode scalar count; only fall back to the
+  // exact count when `self.len + tlen` would exceed `self.max_len`.
+  let mut count = tlen
+  if self.len + count > self.max_len {
+    count = 0
+    for _ in text {
+      count += 1
+    }
   }
   if !self.ensure(self.len + count) {
     return
   }
+  let infos = self.info
+  let mut len = self.len
   let mut offset = 0
-  for c in text {
-    self.add(c.to_int().reinterpret_as_uint(), offset.reinterpret_as_uint())
-    offset += utf8_len(c)
+  let mut i = 0
+  let mut had_surrogate = false
+  while i < tlen {
+    let cu = text.unsafe_get(i).to_int()
+    i += 1
+    let info = infos[len]
+    if cu < 0x80 {
+      info.glyph_id = cu.reinterpret_as_uint()
+      info.mask = 0
+      info.cluster = offset.reinterpret_as_uint()
+      info.var1 = 0
+      info.var2 = 0
+      offset += 1
+    } else if cu < 0x800 {
+      info.glyph_id = cu.reinterpret_as_uint()
+      info.mask = 0
+      info.cluster = offset.reinterpret_as_uint()
+      info.var1 = 0
+      info.var2 = 0
+      offset += 2
+    } else if cu < 0xD800 || cu >= 0xE000 {
+      info.glyph_id = cu.reinterpret_as_uint()
+      info.mask = 0
+      info.cluster = offset.reinterpret_as_uint()
+      info.var1 = 0
+      info.var2 = 0
+      offset += 3
+    } else if cu <= 0xDBFF && i < tlen {
+      let lo = text.unsafe_get(i).to_int()
+      if lo >= 0xDC00 && lo <= 0xDFFF {
+        i += 1
+        had_surrogate = true
+        let cp = 0x10000 + ((cu - 0xD800) << 10) + (lo - 0xDC00)
+        info.glyph_id = cp.reinterpret_as_uint()
+        info.mask = 0
+        info.cluster = offset.reinterpret_as_uint()
+        info.var1 = 0
+        info.var2 = 0
+        offset += 4
+      } else {
+        info.glyph_id = 0xFFFDU
+        info.mask = 0
+        info.cluster = offset.reinterpret_as_uint()
+        info.var1 = 0
+        info.var2 = 0
+        offset += 3
+      }
+    } else {
+      info.glyph_id = 0xFFFDU
+      info.mask = 0
+      info.cluster = offset.reinterpret_as_uint()
+      info.var1 = 0
+      info.var2 = 0
+      offset += 3
+    }
+    len += 1
   }
-}
-
-///|
-fn utf8_len(c : Char) -> Int32 {
-  let c = c.to_int()
-  if c < 0x80 {
-    1
-  } else if c < 0x800 {
-    2
-  } else if c < 0x10000 {
-    3
-  } else {
-    4
+  self.len = len
+  if had_surrogate && len < infos.length() {
+    resize_infos(self.info, len, self.spare_infos)
+    resize_positions(self.pos, len, self.spare_positions)
+    resize_infos(self.out_sep, len, self.spare_infos)
   }
 }
 

@@ -378,7 +378,7 @@ fn pair_pos_apply(this : @otf.PairAdjustment, ctx : ApplyContext) -> Unit? {
   guard this.coverage().get(first_glyph) is Some(first_glyph_coverage_index) else {
     return None
   }
-  let iter = SkippingIterator::new(ctx, ctx.buffer.idx, false)
+  let iter = ctx.take_pos_iter(ctx.buffer.idx, false)
   let unsafe_to = out_cell(unsafe_cell)
   if !iter.next(Some(unsafe_to)) {
     ctx.buffer.unsafe_to_concat(Some(ctx.buffer.idx), Some(unsafe_to.val))
@@ -510,7 +510,7 @@ fn cursive_pos_apply(
   let this_glyph = ctx.buffer.cur(0).as_glyph()
   guard this.coverage.get(this_glyph) is Some(index_this) else { return None }
   guard this.sets.entry(index_this) is Some(entry_this) else { return None }
-  let iter = SkippingIterator::new(ctx, ctx.buffer.idx, false)
+  let iter = ctx.take_pos_iter(ctx.buffer.idx, false)
   let unsafe_from = out_cell(unsafe_cell)
   if !iter.prev(Some(unsafe_from)) {
     ctx.buffer.unsafe_to_concat_from_outbuffer(
@@ -713,7 +713,7 @@ fn mark_base_pos_apply(
 
   // Now we search backwards for a non-mark glyph
   // We don't use skippy_iter.prev() to avoid O(n^2) behavior.
-  let iter = SkippingIterator::new(ctx, 0, false)
+  let iter = ctx.take_pos_iter(0, false)
   iter.set_lookup_props(LOOKUP_FLAG_IGNORE_MARKS.reinterpret_as_uint())
   let mut j = buffer.idx
   while j > ctx.last_base_until {
@@ -785,7 +785,7 @@ fn mark_lig_pos_apply(
   }
 
   // Now we search backwards for a non-mark glyph
-  let iter = SkippingIterator::new(ctx, 0, false)
+  let iter = ctx.take_pos_iter(0, false)
   iter.set_lookup_props(LOOKUP_FLAG_IGNORE_MARKS.reinterpret_as_uint())
   let mut j = buffer.idx
   while j > ctx.last_base_until {
@@ -859,7 +859,7 @@ fn mark_mark_pos_apply(
   }
 
   // Now we search backwards for a suitable mark glyph until a non-mark glyph
-  let iter = SkippingIterator::new(ctx, buffer.idx, false)
+  let iter = ctx.take_pos_iter(buffer.idx, false)
   iter.set_lookup_props(
     ctx.lookup_props &
     (LOOKUP_FLAG_IGNORE_FLAGS.reinterpret_as_uint() ^ 0xFFFFFFFF),

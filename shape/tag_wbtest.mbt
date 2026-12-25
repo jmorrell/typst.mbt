@@ -1012,3 +1012,28 @@ test "tag_full_xyz" {
 test "tag_full_xy" {
   test_tags(None, "xy", [], [])
 }
+
+///|
+test "ascii_gc_table matches unicode rb_general_category" {
+  for u in 0..<128 {
+    assert_eq(ascii_gc_table[u], @unicode.rb_general_category(u))
+  }
+}
+
+///|
+test "Buffer::push_str UTF-8 cluster offsets and surrogate pairs" {
+  let buf = Buffer::new()
+  buf.push_str("aé中😀z")
+  assert_eq(buf.len, 5)
+  assert_eq(buf.info[0].glyph_id, 'a'.to_int().reinterpret_as_uint())
+  assert_eq(buf.info[0].cluster, 0U)
+  assert_eq(buf.info[1].glyph_id, 0xE9U)
+  assert_eq(buf.info[1].cluster, 1U)
+  assert_eq(buf.info[2].glyph_id, 0x4E2DU)
+  assert_eq(buf.info[2].cluster, 3U)
+  assert_eq(buf.info[3].glyph_id, 0x1F600U)
+  assert_eq(buf.info[3].cluster, 6U)
+  assert_eq(buf.info[4].glyph_id, 'z'.to_int().reinterpret_as_uint())
+  assert_eq(buf.info[4].cluster, 10U)
+  assert_eq(buf.info.length(), 5)
+}
