@@ -201,8 +201,9 @@ fn BitWriter::send_code(
 /// Send one empty static block to give enough lookahead for inflate.
 /// This takes 10 bits, of which 7 may remain in the bit buffer.
 fn BitWriter::align(self : BitWriter) -> Unit {
+  let st = zlib_tables().static_ltree
   self.emit_tree(BLOCK_STATIC_TREES, false)
-  self.emit_end_block(static_ltree.0, static_ltree.1)
+  self.emit_end_block(st.0, st.1)
   self.flush_bits()
 }
 
@@ -254,6 +255,8 @@ priv struct EncodedBits {
 fn encode_len(
   lcodes : FixedArray[Int32],
   llens : FixedArray[Int32],
+  length_code : FixedArray[Int32],
+  base_length : FixedArray[Int32],
   lc : Int32,
 ) -> EncodedBits {
   let mut lc = lc
@@ -278,6 +281,8 @@ fn encode_len(
 fn encode_dist(
   dcodes : FixedArray[Int32],
   dlens : FixedArray[Int32],
+  dist_code : FixedArray[Int32],
+  base_dist : FixedArray[Int32],
   dist : Int32,
 ) -> EncodedBits {
   let mut dist = dist - 1 // dist is now the match distance - 1
@@ -310,7 +315,7 @@ fn u64_of_int(x : Int32) -> UInt64 {
 ///|
 fn d_code(dist : Int32) -> Int32 {
   let index = if dist < 256 { dist } else { 256 + (dist >> 7) }
-  dist_code[index]
+  zlib_tables().dist_code[index]
 }
 
 ///|
@@ -397,24 +402,6 @@ priv struct StaticTreeDesc {
   elems : Int32
   /// max bit length for the codes
   max_length : Int32
-}
-
-///|
-let static_l_desc : StaticTreeDesc = {
-  static_lens: Some(static_ltree.1),
-  extra_bits: extra_lbits,
-  extra_base: LITERALS + 1,
-  elems: L_CODES,
-  max_length: MAX_BITS,
-}
-
-///|
-let static_d_desc : StaticTreeDesc = {
-  static_lens: Some(static_dtree.1),
-  extra_bits: extra_dbits,
-  extra_base: 0,
-  elems: D_CODES,
-  max_length: MAX_BITS,
 }
 
 ///|
@@ -846,13 +833,14 @@ fn DeflateStream::build_bl_tree(self : DeflateStream) -> Int32 {
 
 ///|
 fn DeflateStream::compress_block_static_trees(self : DeflateStream) -> Unit {
+  let tbl = zlib_tables()
   // Upstream's `emit_dist_static` reads the length codes from
   // `STATIC_LTREE_ENCODINGS`, which are `encode_len` on the static tree.
   self.compress_block_help(
-    static_ltree.0,
-    static_ltree.1,
-    static_dtree.0,
-    static_dtree.1,
+    tbl.static_ltree.0,
+    tbl.static_ltree.1,
+    tbl.static_dtree.0,
+    tbl.static_dtree.1,
   )
 }
 
@@ -877,6 +865,11 @@ fn DeflateStream::compress_block_help(
   dcodes : FixedArray[Int32],
   dlens : FixedArray[Int32],
 ) -> Unit {
+  let tbl = zlib_tables()
+  let length_code = tbl.length_code
+  let base_length = tbl.base_length
+  let dist_code = tbl.dist_code
+  let base_dist = tbl.base_dist
   let sym = self.sym_buf.buf
   let filled = self.sym_buf.filled
   // One check for all lookups below: literals are bytes, `lc` (the match
@@ -910,8 +903,8 @@ fn DeflateStream::compress_block_help(
       len = llens.unsafe_get(lc)
     } else {
       // emit_dist
-      let m = encode_len(lcodes, llens, lc)
-      let d = encode_dist(dcodes, dlens, dist)
+      let m = encode_len(lcodes, llens, length_code, base_length, lc)
+      let d = encode_dist(dcodes, dlens, dist_code, base_dist, dist)
       val = m.bits | (d.bits << m.len)
       len = m.len + d.len
     }
@@ -1097,7 +1090,7 @@ fn DeflateStream::tally_dist(
   self.matches = @cmp.minimum(self.matches + 1, 255)
   let dist = dist - 1
   guard dist < self.max_dist() else { abort("tally_dist: bad match") }
-  let index = length_code[len] + LITERALS + 1
+  let index = zlib_tables().length_code[len] + LITERALS + 1
   self.l_desc.a[index] += 1
   self.d_desc.a[d_code(dist)] += 1
   // signal that the current block should be flushed

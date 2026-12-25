@@ -58,20 +58,25 @@ fn write_mapped(
 ///|
 /// Unicode `Cased`.
 fn is_cased(c : Int32) -> Bool {
-  in_ranges(cased_table, c)
+  in_ranges(cased_table(), c)
 }
 
 ///|
 /// Unicode `Case_Ignorable`.
 fn is_case_ignorable(c : Int32) -> Bool {
-  in_ranges(case_ignorable_table, c)
+  in_ranges(case_ignorable_table(), c)
 }
 
 ///|
 /// Rust's `char::to_lowercase`, as chars.
 pub fn char_to_lowercase(c : Char) -> String {
   let buf = StringBuilder()
-  write_mapped(buf, c.to_int(), to_lowercase_table, to_lowercase_multi_table)
+  write_mapped(
+    buf,
+    c.to_int(),
+    to_lowercase_table(),
+    to_lowercase_multi_table(),
+  )
   buf.to_string()
 }
 
@@ -79,7 +84,12 @@ pub fn char_to_lowercase(c : Char) -> String {
 /// Rust's `char::to_uppercase`, as chars.
 pub fn char_to_uppercase(c : Char) -> String {
   let buf = StringBuilder()
-  write_mapped(buf, c.to_int(), to_uppercase_table, to_uppercase_multi_table)
+  write_mapped(
+    buf,
+    c.to_int(),
+    to_uppercase_table(),
+    to_uppercase_multi_table(),
+  )
   buf.to_string()
 }
 
@@ -95,6 +105,8 @@ pub fn to_lowercase(s : StringView) -> String {
     i = next
   }
   let buf = StringBuilder()
+  let lower_tbl = to_lowercase_table()
+  let lower_multi = to_lowercase_multi_table()
   for i, c in chars {
     if c == 0x3A3 {
       // See https://www.unicode.org/versions/Unicode7.0.0/ch03.pdf#G33992
@@ -103,7 +115,7 @@ pub fn to_lowercase(s : StringView) -> String {
       let after = case_ignorable_then_cased(chars, i + 1, 1)
       buf.write_char(if before && !after { 'ς' } else { 'σ' })
     } else {
-      write_mapped(buf, c, to_lowercase_table, to_lowercase_multi_table)
+      write_mapped(buf, c, lower_tbl, lower_multi)
     }
   }
   buf.to_string()
@@ -129,10 +141,12 @@ fn case_ignorable_then_cased(
 /// Rust's `str::to_uppercase`.
 pub fn to_uppercase(s : StringView) -> String {
   let buf = StringBuilder()
+  let upper_tbl = to_uppercase_table()
+  let upper_multi = to_uppercase_multi_table()
   let mut i = 0
   while i < s.length() {
     let { cp: c, idx: next, } = decode_at(s, i)
-    write_mapped(buf, c, to_uppercase_table, to_uppercase_multi_table)
+    write_mapped(buf, c, upper_tbl, upper_multi)
     i = next
   }
   buf.to_string()

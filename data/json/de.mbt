@@ -392,13 +392,22 @@ fn saturating_add_i32(a : Int32, b : Int32) -> Int32 {
 }
 
 ///|
-/// The powers of ten `1e0..=1e308` (upstream `POW10`).
-let pow10 : FixedArray[Double] = {
-  let arr = FixedArray::make(309, 0.0)
-  for i in 0..<309 {
-    arr[i] = @string.parse_double("1e\{i}") catch { _ => 0.0 }
+/// The powers of ten `1e0..=1e308` (upstream `POW10`), initialized lazily.
+let pow10_cell : Ref[FixedArray[Double]?] = { val: None, }
+
+///|
+fn pow10() -> FixedArray[Double] {
+  match pow10_cell.val {
+    Some(arr) => arr
+    None => {
+      let arr = FixedArray::make(309, 0.0)
+      for i in 0..<309 {
+        arr[i] = @string.parse_double("1e\{i}") catch { _ => 0.0 }
+      }
+      pow10_cell.val = Some(arr)
+      arr
+    }
   }
-  arr
 }
 
 ///|
@@ -410,10 +419,11 @@ fn Deserializer::f64_from_parts(
 ) -> Double raise JsonError {
   let mut f = significand.to_double()
   let mut exponent = exponent
+  let pow10_tbl = pow10()
   while true {
     let abs = if exponent < 0 { -exponent } else { exponent }
     if abs >= 0 && abs < 309 {
-      let pow = pow10[abs]
+      let pow = pow10_tbl[abs]
       if exponent >= 0 {
         f = f * pow
         if f.is_inf() {

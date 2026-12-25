@@ -521,7 +521,7 @@ fn CaseFolder::process_word(self : CaseFolder) -> Unit {
         }
         let term = self.find_word().unwrap_or("")
         if lookup {
-          verdict = if rust_binary_search(never_capitalize, term) {
+          verdict = if rust_binary_search(never_capitalize(), term) {
             Lowercase
           } else {
             Keep
@@ -536,7 +536,7 @@ fn CaseFolder::process_word(self : CaseFolder) -> Unit {
         verdict = AllUpper
       } else if config.use_exception_dictionary {
         let term = self.find_word().unwrap_or("")
-        verdict = if rust_binary_search(always_capitalize, term) {
+        verdict = if rust_binary_search(always_capitalize(), term) {
           Capitalize
         } else {
           Keep

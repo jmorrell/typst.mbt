@@ -292,11 +292,14 @@ async fn main {
     let (file, name, mbt, ty, shape) = t
     let src = @utf8.decode_lossy(@fs.read_binary(join_path(src_dir, file)))
     let values = extract_hex_values(src, name)
-    let suffix = if ty == "UInt64" { "UL" } else { "U" }
-    let width = if ty == "UInt64" { 3 } else { 6 }
+    let (mbt_ty, suffix, width) = if ty == "UInt64" {
+      ("Int64", "L", 3)
+    } else {
+      ("Int32", "", 6)
+    }
     out.push("///|")
     out.push("/// `\{name}: \{shape}` (\{file}), flattened.")
-    out.push("let \{mbt} : ReadOnlyArray[\{ty}] = [")
+    out.push("let \{mbt}_data : ReadOnlyArray[\{mbt_ty}] = [")
     let mut i = 0
     while i < values.length() {
       let end = if i + width < values.length() {
@@ -312,6 +315,11 @@ async fn main {
       i = end
     }
     out.push("]")
+    out.push("")
+    out.push("///|")
+    out.push("fn \{mbt}() -> ReadOnlyArray[\{mbt_ty}] {")
+    out.push("  \{mbt}_data")
+    out.push("}")
     out.push("")
   }
   for t in signed_tables {

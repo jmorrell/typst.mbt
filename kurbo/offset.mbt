@@ -481,15 +481,17 @@ fn CubicOffset::refine_least_squares(
   let mut ac = 0.0
   let mut bb = 0.0
   let mut bc = 0.0
+  let aw = a_weights()
+  let bw = b_weights()
   for i in 0..<N_LSE {
     let n = err.unorms[i]
     let err_vec = err.err_vecs[i]
     let c_n = err_vec.dot(n)
     let c_t = err_vec.cross(n)
-    let a_n = a_weights[i] * rec.utan0.dot(n)
-    let a_t = a_weights[i] * rec.utan0.cross(n)
-    let b_n = b_weights[i] * rec.utan1.dot(n)
-    let b_t = b_weights[i] * rec.utan1.cross(n)
+    let a_n = aw[i] * rec.utan0.dot(n)
+    let a_t = aw[i] * rec.utan0.cross(n)
+    let b_n = bw[i] * rec.utan1.dot(n)
+    let b_t = bw[i] * rec.utan1.cross(n)
     aa += a_n * a_n + BLEND * (a_t * a_t)
     ab += a_n * b_n + BLEND * a_t * b_t
     ac += a_n * c_n + BLEND * a_t * c_t
@@ -665,7 +667,31 @@ fn mk_a_weights(rev : Bool) -> FixedArray[Double] {
 }
 
 ///|
-let a_weights : FixedArray[Double] = mk_a_weights(false)
+let a_weights_cell : Ref[FixedArray[Double]?] = { val: None, }
 
 ///|
-let b_weights : FixedArray[Double] = mk_a_weights(true)
+fn a_weights() -> FixedArray[Double] {
+  match a_weights_cell.val {
+    Some(t) => t
+    None => {
+      let t = mk_a_weights(false)
+      a_weights_cell.val = Some(t)
+      t
+    }
+  }
+}
+
+///|
+let b_weights_cell : Ref[FixedArray[Double]?] = { val: None, }
+
+///|
+fn b_weights() -> FixedArray[Double] {
+  match b_weights_cell.val {
+    Some(t) => t
+    None => {
+      let t = mk_a_weights(true)
+      b_weights_cell.val = Some(t)
+      t
+    }
+  }
+}

@@ -195,12 +195,12 @@ fn pow_exp_1(r : DoubleDouble, s : Double) -> DoubleDouble {
   let i2 = ((bk >> 6) & 0x3fL).to_int()
   let i1 = (bk & 0x3fL).to_int()
   let t0 = DoubleDouble::from_bit_pair(
-    exp_reduce_t0()[i2 * 2],
-    exp_reduce_t0()[i2 * 2 + 1],
+    exp_reduce_t0()[i2 * 2].reinterpret_as_uint64(),
+    exp_reduce_t0()[i2 * 2 + 1].reinterpret_as_uint64(),
   )
   let t1 = DoubleDouble::from_bit_pair(
-    exp_reduce_t1()[i1 * 2],
-    exp_reduce_t1()[i1 * 2 + 1],
+    exp_reduce_t1()[i1 * 2].reinterpret_as_uint64(),
+    exp_reduce_t1()[i1 * 2 + 1].reinterpret_as_uint64(),
   )
   let mut de = DoubleDouble::quick_mult(t1, t0)
   let q = exp_poly_1(zh + zl)

@@ -48,25 +48,72 @@ fn unpack_lang_list(b : Bytes, count : Int32) -> ReadOnlyArray[String] {
 }
 
 ///|
-let articles : ReadOnlyArray[String] = unpack_lang_list(
-  b"\x01A\x02AN\x02An\x03THE\x03The\x01a\x02an\x03the",
-  8,
-)
+let articles_cell : Ref[ReadOnlyArray[String]?] = { val: None, }
 
 ///|
-let never_capitalize : ReadOnlyArray[String] = unpack_lang_list(
-  b"\x01A\x05Above\x06Across\x07Against\x05Among\x02An\x03And\x06Around\x02As\x02At\x06Behind\x05Below\x07Beneath\x06Beside\x07Between\x03But\x02By\x04Down\x06During\x03For\x04From\x05Front\x02In\x06Inside\x04Into\x01M\x01N\x04Near\x03Nor\x02Of\x02On\x04Onto\x02Or\x04Over\x01S\x05Since\x02So\x01T\x03The\x04Till\x02To\x06Toward\x05Under\x0aUnderneath\x05Until\x02Up\x03Via\x04With\x06Within\x03Yet",
-  50,
-)
+fn articles() -> ReadOnlyArray[String] {
+  match articles_cell.val {
+    Some(t) => t
+    None => {
+      let t = unpack_lang_list(
+        b"\x01A\x02AN\x02An\x03THE\x03The\x01a\x02an\x03the", 8,
+      )
+      articles_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
-let always_capitalize : ReadOnlyArray[String] = unpack_lang_list(
-  b"\x05ababa\x07abidjan\x05addis\x0bafghanistan\x06africa\x07african\x09ahmedabad\x05aires\x07albania\x0aalexandria\x07algeria\x07algiers\x07america\x08american\x09amsterdam\x07andorra\x07angeles\x06angola\x07antigua\x05april\x04arab\x06arabia\x09argentina\x07armenia\x04asia\x05asian\x06athens\x07atlanta\x06august\x09australia\x0aaustralian\x07austria\x0aazerbaijan\x07baghdad\x07bahamas\x07bahrain\x09bangalore\x07bangkok\x0abangladesh\x0bbangladeshi\x08barbados\x07barbuda\x09barcelona\x07beijing\x07belarus\x07belgium\x06belize\x04belo\x05benin\x06berlin\x0abernardino\x06bhutan\x0abirmingham\x06bissau\x07bogot\xc3\xa1\x07bolivia\x04bonn\x06bosnia\x06boston\x08botswana\x09bras\xc3\xadlia\x06brazil\x09brazilian\x07british\x06brunei\x08brussels\x09bucharest\x08budapest\x06buenos\x08bulgaria\x0cburkina faso\x05burma\x07burundi\x0acabo verde\x05cairo\x08cambodia\x08cameroon\x06canada\x0acasablanca\x04chad\x07chengdu\x07chennai\x03chi\x07chicago\x05chile\x05china\x07chinese\x09chongqing\x07cologne\x08colombia\x07comoros\x05congo\x11congo-brazzaville\x09congolese\x0acopenhagen\x0acosta rica\x07croatia\x04cuba\x06cyprus\x05czech\x07czechia\x05c\xc3\xb4te\x08d'ivoire\x05dakar\x06dalian\x06dallas\x03dar\x08december\x05delhi\x07denmark\x07detroit\x05dhaka\x08djibouti\x08dominica\x09dominican\x08dongguan\x06douala\x02dr\x06dublin\x06durban\x07ecuador\x05egypt\x08egyptian\x02el\x08emirates\x07england\x07english\x0aequatorial\x07eritrea\x07estonia\x08eswatini\x08ethiopia\x09ethiopian\x06europe\x08european\x08february\x04fiji\x08filipino\x07finland\x09fortaleza\x06foshan\x06france\x09francisco\x09frankfurt\x06french\x06friday\x07fukuoka\x05gabon\x06gambia\x07georgia\x06german\x07germany\x05ghana\x06greece\x07grenada\x0agrenadines\x0bguadalajara\x09guangzhou\x09guatemala\x06guinea\x06guinea\x0dguinea-bissau\x06guyana\x05hague\x05haiti\x07hamburg\x08hangzhou\x05hanoi\x06harbin\x0bherzegovina\x02ho\x04holy\x08honduras\x04hong\x09horizonte\x07houston\x07hungary\x09hyderabad\x01i\x06ibadan\x07iceland\x05india\x06indian\x09indonesia\x0aindonesian\x04iran\x07iranian\x04iraq\x07ireland\x05irish\x07islands\x06israel\x08istanbul\x07italian\x05italy\x07jakarta\x07jamaica\x07janeiro\x07january\x05japan\x08japanese\x05jinan\x08jinjiang\x0cjohannesburg\x06jordan\x04july\x04june\x04kano\x07karachi\x0akazakhstan\x05kenya\x08khartoum\x04kiev\x07kingdom\x08kinshasa\x08kiribati\x05kitts\x04kobe\x07kolkata\x04kong\x05korea\x05kuala\x06kuwait\x05kyoto\x0akyrgyzstan\x05lagos\x06lahore\x05lanka\x04laos\x06latvia\x07lebanon\x05leone\x07lesotho\x07liberia\x05libya\x0dliechtenstein\x04lima\x06lisbon\x09lithuania\x06london\x03los\x06luanda\x05lucia\x06lumpur\x0aluxembourg\x04lyon\x09macedonia\x0amadagascar\x06madrid\x06malawi\x08malaysia\x08maldives\x04mali\x05malta\x0amanchester\x06manila\x05march\x06marino\x09marseille\x0amauritania\x09mauritius\x03may\x09medell\xc3\xadn\x06mexico\x07mexican\x05miami\x0amicronesia\x05milan\x04minh\x09mogadishu\x07moldova\x06monaco\x06monday\x08mongolia\x0amontenegro\x09monterrey\x08montreal\x07morocco\x06moscow\x0amozambique\x02mr\x03mrs\x06mumbai\x06munich\x07myanmar\x06nagoya\x07nairobi\x07namibia\x07nanjing\x06naples\x05nauru\x05nepal\x0bnetherlands\x05nevis\x09nicaragua\x05niger\x07nigeria\x08nigerian\x06norway\x08november\x07oakland\x07october\x04oman\x05osaka\x0bouagadougou\x08pakistan\x09pakistani\x05palau\x09palestine\x06panama\x05papua\x08paraguay\x05paris\x05paulo\x04peru\x0apetersburg\x0cphiladelphia\x0bphilippines\x07phoenix\x06poland\x0cporto alegre\x08portugal\x06prague\x04pune\x05qatar\x07qingdao\x08quanzhou\x06recife\x08republic\x03rio\x09riverside\x06riyadh\x07romania\x04rome\x09rotterdam\x04ruhr\x06russia\x07russian\x06rwanda\x05saint\x06salaam\x08salvador\x05samoa\x03san\x08santiago\x03sao\x08saturday\x05saudi\x07seattle\x07senegal\x05seoul\x09september\x06serbia\x0aseychelles\x08shanghai\x08shenyang\x08shenzhen\x06shishi\x06sierra\x09singapore\x08slovakia\x08slovenia\x05sofia\x07solomon\x07somalia\x05spain\x03sri\x06states\x09stockholm\x05sudan\x06sunday\x05surat\x08suriname\x06suzhou\x09swaziland\x06sweden\x0bswitzerland\x05syria\x04s\xc3\xa3o\x0atajikistan\x08tanzania\x09tanzanian\x06tehran\x04thai\x08thailand\x08thursday\x07tianjin\x0btimor-leste\x06tobago\x04togo\x05tokyo\x04tome\x05tonga\x07toronto\x08trinidad\x07tuesday\x07tunisia\x05turin\x06turkey\x07turkish\x0cturkmenistan\x06tuvalu\x06uganda\x02uk\x07ukraine\x06united\x07uruguay\x02us\x03usa\x0auzbekistan\x07vanuatu\x09venezuela\x06vienna\x07vietnam\x0avietnamese\x07vincent\x06warsaw\x0awashington\x09wednesday\x05wuhan\x05xi'an\x06yangon\x05yemen\x04york\x06zambia\x08zimbabwe",
-  426,
-)
+let never_capitalize_cell : Ref[ReadOnlyArray[String]?] = { val: None, }
 
 ///|
-let name_particles : ReadOnlyArray[String] = unpack_lang_list(
-  b"\x02't\x01a\x02ab\x02af\x02al\x02am\x03and\x02ap\x03auf\x07auf der\x03bar\x03ben\x03bin\x02d'\x02da\x03dai\x03dal\x05dall'\x05dalla\x05dalle\x02de\x02de\x02de\x05de la\x06de las\x06de los\x03de'\x05degli\x03dei\x03del\x04dela\x05dell'\x05della\x05delle\x05dello\x03den\x03den\x03der\x03der\x03des\x02di\x02do\x03dos\x02du\x01e\x02el\x02en\x02et\x03fan\x05filho\x04fitz\x06grosse\x06gro\xc3\x9fe\x01i\x03ibn\x02in\x02l'\x02la\x03las\x02le\x02li\x02lo\x03los\x02m'\x03mac\x02mc\x02n'\x02no\x03n\xc3\xad\x01o\x03och\x02of\x05op de\x05saint\x06sainte\x03san\x04sant\x05santa\x05santo\x02st\x03ste\x02t'\x02te\x03ten\x03ten\x03ter\x03ter\x04thoe\x03tot\x03und\x07und der\x03van\x03van\x06van de\x07van den\x07van der\x07van het\x05vande\x06vanden\x06vander\x03ver\x03vom\x03von\x07von den\x07von der\x0avon und zu\x01y\x01z\x02ze\x02zu\x03zum\x03zur\x02\xc3\xa0\x02\xc3\xa9\x02\xc3\xb3",
-  115,
-)
+fn never_capitalize() -> ReadOnlyArray[String] {
+  match never_capitalize_cell.val {
+    Some(t) => t
+    None => {
+      let t = unpack_lang_list(
+        b"\x01A\x05Above\x06Across\x07Against\x05Among\x02An\x03And\x06Around\x02As\x02At\x06Behind\x05Below\x07Beneath\x06Beside\x07Between\x03But\x02By\x04Down\x06During\x03For\x04From\x05Front\x02In\x06Inside\x04Into\x01M\x01N\x04Near\x03Nor\x02Of\x02On\x04Onto\x02Or\x04Over\x01S\x05Since\x02So\x01T\x03The\x04Till\x02To\x06Toward\x05Under\x0aUnderneath\x05Until\x02Up\x03Via\x04With\x06Within\x03Yet",
+        50,
+      )
+      never_capitalize_cell.val = Some(t)
+      t
+    }
+  }
+}
+
+///|
+let always_capitalize_cell : Ref[ReadOnlyArray[String]?] = { val: None, }
+
+///|
+fn always_capitalize() -> ReadOnlyArray[String] {
+  match always_capitalize_cell.val {
+    Some(t) => t
+    None => {
+      let t = unpack_lang_list(
+        b"\x05ababa\x07abidjan\x05addis\x0bafghanistan\x06africa\x07african\x09ahmedabad\x05aires\x07albania\x0aalexandria\x07algeria\x07algiers\x07america\x08american\x09amsterdam\x07andorra\x07angeles\x06angola\x07antigua\x05april\x04arab\x06arabia\x09argentina\x07armenia\x04asia\x05asian\x06athens\x07atlanta\x06august\x09australia\x0aaustralian\x07austria\x0aazerbaijan\x07baghdad\x07bahamas\x07bahrain\x09bangalore\x07bangkok\x0abangladesh\x0bbangladeshi\x08barbados\x07barbuda\x09barcelona\x07beijing\x07belarus\x07belgium\x06belize\x04belo\x05benin\x06berlin\x0abernardino\x06bhutan\x0abirmingham\x06bissau\x07bogot\xc3\xa1\x07bolivia\x04bonn\x06bosnia\x06boston\x08botswana\x09bras\xc3\xadlia\x06brazil\x09brazilian\x07british\x06brunei\x08brussels\x09bucharest\x08budapest\x06buenos\x08bulgaria\x0cburkina faso\x05burma\x07burundi\x0acabo verde\x05cairo\x08cambodia\x08cameroon\x06canada\x0acasablanca\x04chad\x07chengdu\x07chennai\x03chi\x07chicago\x05chile\x05china\x07chinese\x09chongqing\x07cologne\x08colombia\x07comoros\x05congo\x11congo-brazzaville\x09congolese\x0acopenhagen\x0acosta rica\x07croatia\x04cuba\x06cyprus\x05czech\x07czechia\x05c\xc3\xb4te\x08d'ivoire\x05dakar\x06dalian\x06dallas\x03dar\x08december\x05delhi\x07denmark\x07detroit\x05dhaka\x08djibouti\x08dominica\x09dominican\x08dongguan\x06douala\x02dr\x06dublin\x06durban\x07ecuador\x05egypt\x08egyptian\x02el\x08emirates\x07england\x07english\x0aequatorial\x07eritrea\x07estonia\x08eswatini\x08ethiopia\x09ethiopian\x06europe\x08european\x08february\x04fiji\x08filipino\x07finland\x09fortaleza\x06foshan\x06france\x09francisco\x09frankfurt\x06french\x06friday\x07fukuoka\x05gabon\x06gambia\x07georgia\x06german\x07germany\x05ghana\x06greece\x07grenada\x0agrenadines\x0bguadalajara\x09guangzhou\x09guatemala\x06guinea\x06guinea\x0dguinea-bissau\x06guyana\x05hague\x05haiti\x07hamburg\x08hangzhou\x05hanoi\x06harbin\x0bherzegovina\x02ho\x04holy\x08honduras\x04hong\x09horizonte\x07houston\x07hungary\x09hyderabad\x01i\x06ibadan\x07iceland\x05india\x06indian\x09indonesia\x0aindonesian\x04iran\x07iranian\x04iraq\x07ireland\x05irish\x07islands\x06israel\x08istanbul\x07italian\x05italy\x07jakarta\x07jamaica\x07janeiro\x07january\x05japan\x08japanese\x05jinan\x08jinjiang\x0cjohannesburg\x06jordan\x04july\x04june\x04kano\x07karachi\x0akazakhstan\x05kenya\x08khartoum\x04kiev\x07kingdom\x08kinshasa\x08kiribati\x05kitts\x04kobe\x07kolkata\x04kong\x05korea\x05kuala\x06kuwait\x05kyoto\x0akyrgyzstan\x05lagos\x06lahore\x05lanka\x04laos\x06latvia\x07lebanon\x05leone\x07lesotho\x07liberia\x05libya\x0dliechtenstein\x04lima\x06lisbon\x09lithuania\x06london\x03los\x06luanda\x05lucia\x06lumpur\x0aluxembourg\x04lyon\x09macedonia\x0amadagascar\x06madrid\x06malawi\x08malaysia\x08maldives\x04mali\x05malta\x0amanchester\x06manila\x05march\x06marino\x09marseille\x0amauritania\x09mauritius\x03may\x09medell\xc3\xadn\x06mexico\x07mexican\x05miami\x0amicronesia\x05milan\x04minh\x09mogadishu\x07moldova\x06monaco\x06monday\x08mongolia\x0amontenegro\x09monterrey\x08montreal\x07morocco\x06moscow\x0amozambique\x02mr\x03mrs\x06mumbai\x06munich\x07myanmar\x06nagoya\x07nairobi\x07namibia\x07nanjing\x06naples\x05nauru\x05nepal\x0bnetherlands\x05nevis\x09nicaragua\x05niger\x07nigeria\x08nigerian\x06norway\x08november\x07oakland\x07october\x04oman\x05osaka\x0bouagadougou\x08pakistan\x09pakistani\x05palau\x09palestine\x06panama\x05papua\x08paraguay\x05paris\x05paulo\x04peru\x0apetersburg\x0cphiladelphia\x0bphilippines\x07phoenix\x06poland\x0cporto alegre\x08portugal\x06prague\x04pune\x05qatar\x07qingdao\x08quanzhou\x06recife\x08republic\x03rio\x09riverside\x06riyadh\x07romania\x04rome\x09rotterdam\x04ruhr\x06russia\x07russian\x06rwanda\x05saint\x06salaam\x08salvador\x05samoa\x03san\x08santiago\x03sao\x08saturday\x05saudi\x07seattle\x07senegal\x05seoul\x09september\x06serbia\x0aseychelles\x08shanghai\x08shenyang\x08shenzhen\x06shishi\x06sierra\x09singapore\x08slovakia\x08slovenia\x05sofia\x07solomon\x07somalia\x05spain\x03sri\x06states\x09stockholm\x05sudan\x06sunday\x05surat\x08suriname\x06suzhou\x09swaziland\x06sweden\x0bswitzerland\x05syria\x04s\xc3\xa3o\x0atajikistan\x08tanzania\x09tanzanian\x06tehran\x04thai\x08thailand\x08thursday\x07tianjin\x0btimor-leste\x06tobago\x04togo\x05tokyo\x04tome\x05tonga\x07toronto\x08trinidad\x07tuesday\x07tunisia\x05turin\x06turkey\x07turkish\x0cturkmenistan\x06tuvalu\x06uganda\x02uk\x07ukraine\x06united\x07uruguay\x02us\x03usa\x0auzbekistan\x07vanuatu\x09venezuela\x06vienna\x07vietnam\x0avietnamese\x07vincent\x06warsaw\x0awashington\x09wednesday\x05wuhan\x05xi'an\x06yangon\x05yemen\x04york\x06zambia\x08zimbabwe",
+        426,
+      )
+      always_capitalize_cell.val = Some(t)
+      t
+    }
+  }
+}
+
+///|
+let name_particles_cell : Ref[ReadOnlyArray[String]?] = { val: None, }
+
+///|
+fn name_particles() -> ReadOnlyArray[String] {
+  match name_particles_cell.val {
+    Some(t) => t
+    None => {
+      let t = unpack_lang_list(
+        b"\x02't\x01a\x02ab\x02af\x02al\x02am\x03and\x02ap\x03auf\x07auf der\x03bar\x03ben\x03bin\x02d'\x02da\x03dai\x03dal\x05dall'\x05dalla\x05dalle\x02de\x02de\x02de\x05de la\x06de las\x06de los\x03de'\x05degli\x03dei\x03del\x04dela\x05dell'\x05della\x05delle\x05dello\x03den\x03den\x03der\x03der\x03des\x02di\x02do\x03dos\x02du\x01e\x02el\x02en\x02et\x03fan\x05filho\x04fitz\x06grosse\x06gro\xc3\x9fe\x01i\x03ibn\x02in\x02l'\x02la\x03las\x02le\x02li\x02lo\x03los\x02m'\x03mac\x02mc\x02n'\x02no\x03n\xc3\xad\x01o\x03och\x02of\x05op de\x05saint\x06sainte\x03san\x04sant\x05santa\x05santo\x02st\x03ste\x02t'\x02te\x03ten\x03ten\x03ter\x03ter\x04thoe\x03tot\x03und\x07und der\x03van\x03van\x06van de\x07van den\x07van der\x07van het\x05vande\x06vanden\x06vander\x03ver\x03vom\x03von\x07von den\x07von der\x0avon und zu\x01y\x01z\x02ze\x02zu\x03zum\x03zur\x02\xc3\xa0\x02\xc3\xa9\x02\xc3\xb3",
+        115,
+      )
+      name_particles_cell.val = Some(t)
+      t
+    }
+  }
+}

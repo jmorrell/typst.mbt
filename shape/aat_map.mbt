@@ -180,14 +180,20 @@ fn AatMapBuilder::add_feature(
 ///|
 /// `feature_mappings.binary_search_by(|map| map.ot_feature_tag.cmp(&tag))`
 fn aat_feature_mapping_find(feature_tag : @otf.Tag) -> AatFeatureMapping? {
+  let target = feature_tag.as_u32()
   let mut lo = 0
-  let mut hi = feature_mappings.length()
+  let mut hi = feature_mappings_raw.length() / 4
   while lo < hi {
     let mid = lo + (hi - lo) / 2
-    let c = feature_mappings[mid].ot_feature_tag.compare(feature_tag)
-    if c == 0 {
-      return Some(feature_mappings[mid])
-    } else if c < 0 {
+    let base = mid * 4
+    let raw = feature_mappings_raw[base].reinterpret_as_uint()
+    if raw == target {
+      return Some({
+        aat_feature_type: feature_mappings_raw[base + 1],
+        selector_to_enable: feature_mappings_raw[base + 2],
+        selector_to_disable: feature_mappings_raw[base + 3],
+      })
+    } else if raw < target {
       lo = mid + 1
     } else {
       hi = mid

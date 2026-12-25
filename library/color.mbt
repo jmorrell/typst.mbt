@@ -2328,9 +2328,11 @@ fn color_map() -> Module {
 
 ///|
 /// Defines a gradient preset as a series of colors expressed as u32s.
-fn color_preset(colors : ReadOnlyArray[UInt32]) -> Arr {
+fn color_preset(colors : ReadOnlyArray[Int32]) -> Arr {
   Arr::from_array(
-    Array::makei(colors.length(), i => Value::Color(Color::from_u32(colors[i]))),
+    Array::makei(colors.length(), i => {
+      Value::Color(Color::from_u32(colors[i].reinterpret_as_uint()))
+    }),
   )
 }
 

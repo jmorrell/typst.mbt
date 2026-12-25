@@ -235,8 +235,8 @@ fn DeflateStream::new(level : Int32) -> DeflateStream {
     opt_len: 0,
     static_len: 0,
     insert: 0,
-    l_desc: TreeDesc::new(HEAP_SIZE, static_l_desc),
-    d_desc: TreeDesc::new(2 * D_CODES + 1, static_d_desc),
+    l_desc: TreeDesc::new(HEAP_SIZE, zlib_tables().static_l_desc),
+    d_desc: TreeDesc::new(2 * D_CODES + 1, zlib_tables().static_d_desc),
     bl_desc: TreeDesc::new(2 * BL_CODES + 1, static_bl_desc),
   }
   stream.reset()

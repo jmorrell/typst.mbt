@@ -41,22 +41,32 @@ let big_ten : @bigint.BigInt = @bigint.BigInt::from_int(10)
 let overflow_u96 : @bigint.BigInt = big_one << 96
 
 ///|
-let rd_pow10_table : Array[@bigint.BigInt] = {
-  let out = [big_one]
-  for i in 1..<80 {
-    out.push(out[i - 1] * big_ten)
+let rd_pow10_table_cell : Ref[Array[@bigint.BigInt]?] = { val: None, }
+
+///|
+fn rd_pow10_table() -> Array[@bigint.BigInt] {
+  match rd_pow10_table_cell.val {
+    Some(t) => t
+    None => {
+      let out = [big_one]
+      for i in 1..<80 {
+        out.push(out[i - 1] * big_ten)
+      }
+      rd_pow10_table_cell.val = Some(out)
+      out
+    }
   }
-  out
 }
 
 ///|
 /// `10^n` as a big integer.
 fn rd_pow10(n : Int32) -> @bigint.BigInt {
-  if n < rd_pow10_table.length() {
-    rd_pow10_table[n]
+  let table = rd_pow10_table()
+  if n < table.length() {
+    table[n]
   } else {
-    let mut r = rd_pow10_table[rd_pow10_table.length() - 1]
-    for _ in (rd_pow10_table.length() - 1)..<n {
+    let mut r = table[table.length() - 1]
+    for _ in (table.length() - 1)..<n {
       r = r * big_ten
     }
     r

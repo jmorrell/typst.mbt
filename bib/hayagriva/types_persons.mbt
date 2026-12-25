@@ -392,7 +392,7 @@ pub fn Person::name_particle(self : Person) -> String? {
     }
     let particle = self.name[0:i].to_owned()
     let lowercase = @unscanny.to_lowercase(particle)
-    if rust_binary_search(name_particles, lowercase) {
+    if rust_binary_search(name_particles(), lowercase) {
       return Some(particle)
     }
   }
@@ -441,7 +441,7 @@ pub fn Person::is_cjk(self : Person) -> Bool {
 pub fn Person::name_without_article(self : Person) -> String {
   match self.name.split_once(" ") {
     Some((article, rest)) =>
-      if !rest.is_empty() && rust_binary_search(articles, article.to_owned()) {
+      if !rest.is_empty() && rust_binary_search(articles(), article.to_owned()) {
         rest.to_owned()
       } else {
         self.name

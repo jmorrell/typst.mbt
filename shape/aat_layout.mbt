@@ -6,25 +6,9 @@
 ///|
 /// `hb_aat_feature_mapping_t`
 priv struct AatFeatureMapping {
-  ot_feature_tag : @otf.Tag
   aat_feature_type : Int32
   selector_to_enable : Int32
   selector_to_disable : Int32
-}
-
-///|
-fn AatFeatureMapping::new(
-  ot_feature_tag : String,
-  aat_feature_type : Int32,
-  selector_to_enable : Int32,
-  selector_to_disable : Int32,
-) -> AatFeatureMapping {
-  {
-    ot_feature_tag: tag(ot_feature_tag),
-    aat_feature_type,
-    selector_to_enable,
-    selector_to_disable,
-  }
 }
 
 ///|

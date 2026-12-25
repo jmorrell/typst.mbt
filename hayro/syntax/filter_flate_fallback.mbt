@@ -173,7 +173,7 @@ fn FlateStream::read_uncompressed_block(self : FlateStream) -> Unit {
 ///|
 fn FlateStream::read_compressed_block(self : FlateStream, fixed : Bool) -> Unit {
   let (lit_code_table, dist_code_table) = if fixed {
-    (fixed_lit_table, fixed_dist_table)
+    (fixed_lit_table(), fixed_dist_table())
   } else {
     match self.read_dynamic_tables() {
       Some(tables) => tables
@@ -373,26 +373,46 @@ fn generate_huffman_table(lengths : ArrayView[Int32]) -> HuffmanTable {
 ///|
 /// The fixed literal/length table (pdf.js' `fixedLitCodeTab`, which is the
 /// table generated from the fixed code lengths).
-let fixed_lit_table : HuffmanTable = {
-  let lengths = Array::makei(288, i => {
-    if i < 144 {
-      8
-    } else if i < 256 {
-      9
-    } else if i < 280 {
-      7
-    } else {
-      8
+let fixed_lit_table_cell : Ref[HuffmanTable?] = { val: None, }
+
+///|
+fn fixed_lit_table() -> HuffmanTable {
+  match fixed_lit_table_cell.val {
+    Some(t) => t
+    None => {
+      let lengths = Array::makei(288, i => {
+        if i < 144 {
+          8
+        } else if i < 256 {
+          9
+        } else if i < 280 {
+          7
+        } else {
+          8
+        }
+      })
+      let t = generate_huffman_table(lengths[:])
+      fixed_lit_table_cell.val = Some(t)
+      t
     }
-  })
-  generate_huffman_table(lengths[:])
+  }
 }
 
 ///|
 /// The fixed distance table (pdf.js' `fixedDistCodeTab`).
-let fixed_dist_table : HuffmanTable = generate_huffman_table(
-  Array::make(30, 5)[:],
-)
+let fixed_dist_table_cell : Ref[HuffmanTable?] = { val: None, }
+
+///|
+fn fixed_dist_table() -> HuffmanTable {
+  match fixed_dist_table_cell.val {
+    Some(t) => t
+    None => {
+      let t = generate_huffman_table(Array::make(30, 5)[:])
+      fixed_dist_table_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 let code_len_code_map : ReadOnlyArray[Int32] = [

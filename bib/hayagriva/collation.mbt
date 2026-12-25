@@ -59,7 +59,7 @@ fn collation_table_get() -> Map[Int32, CollEntry] {
     Some(t) => t
     None => {
       let t = Map([])
-      for line in collation_table_data.split("\n") {
+      for line in collation_table_data().split("\n") {
         let parts = line.split(" ").map(p => p.to_owned()).collect()
         if parts.length() != 6 {
           continue

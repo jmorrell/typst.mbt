@@ -160,14 +160,25 @@ let keyframe_uv_mode_nodes : FixedArray[TreeNode] = tree_nodes_from(
 )
 
 ///|
-/// `KEYFRAME_BPRED_MODE_NODES[top][left]`, flattened.
-let keyframe_bpred_mode_nodes : Array[FixedArray[TreeNode]] = Array::makei(
-  100,
-  i => {
-    let probs = Array::makei(9, k => keyframe_bpred_mode_probs[i * 9 + k])
-    tree_nodes_from(keyframe_bpred_mode_tree, probs[:])
-  },
-)
+/// `KEYFRAME_BPRED_MODE_NODES[top][left]`, flattened (initialized lazily).
+let keyframe_bpred_mode_nodes_cell : Ref[Array[FixedArray[TreeNode]]?] = {
+  val: None,
+}
+
+///|
+fn keyframe_bpred_mode_nodes() -> Array[FixedArray[TreeNode]] {
+  match keyframe_bpred_mode_nodes_cell.val {
+    Some(t) => t
+    None => {
+      let t = Array::makei(100, i => {
+        let probs = Array::makei(9, k => keyframe_bpred_mode_probs[i * 9 + k])
+        tree_nodes_from(keyframe_bpred_mode_tree, probs[:])
+      })
+      keyframe_bpred_mode_nodes_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 priv struct MacroBlock {
@@ -638,14 +649,13 @@ fn Vp8Decoder::read_macroblock_header(
     mb.luma_mode = luma
     match luma_into_intra(luma) {
       // `LumaMode::B` - This is predicted individually
-      None =>
+      None => {
+        let bpred_nodes = keyframe_bpred_mode_nodes()
         for y in 0..<4 {
           for x in 0..<4 {
             let top = self.top[mbx].bpred[12 + x]
             let left = self.left.bpred[y]
-            let intra = self.b.read_with_tree(
-              keyframe_bpred_mode_nodes[top * 10 + left],
-            )
+            let intra = self.b.read_with_tree(bpred_nodes[top * 10 + left])
             if intra < 0 || intra > b_hu_pred {
               raise ImageError("Invalid VP8 intra prediction mode: \{intra}")
             }
@@ -654,6 +664,7 @@ fn Vp8Decoder::read_macroblock_header(
             self.left.bpred[y] = intra
           }
         }
+      }
       Some(mode) =>
         for i in 0..<4 {
           mb.bpred[12 + i] = mode

@@ -6,9 +6,12 @@
 ///|
 /// The fallback families that are appended when font fallback is enabled.
 let fallback_families : Array[FontFamily] = [
-  "libertinus serif", "twitter color emoji", "noto color emoji", "apple color emoji",
-  "segoe ui emoji",
-].map(FontFamily::new)
+  FontFamily::new("libertinus serif"),
+  FontFamily::new("twitter color emoji"),
+  FontFamily::new("noto color emoji"),
+  FontFamily::new("apple color emoji"),
+  FontFamily::new("segoe ui emoji"),
+]
 
 ///|
 /// Small pointer-keyed cache mapping a font list to its fallback-extended copy.
@@ -92,18 +95,30 @@ pub fn variant(styles : StyleChain) -> FontVariant {
 }
 
 ///|
-/// The regex for `Covers::LatinInCjk`.
-let latin_in_cjk_regex : Regex = Regex::new(
-  "[^\u{00B7}\u{2013}\u{2014}\u{2018}\u{2019}\u{201C}\u{201D}\u{2025}-\u{2027}\u{2E3A}]",
-) catch {
-  _ => abort("latin-in-cjk regex is valid")
+/// The regex for `Covers::LatinInCjk` (compiled lazily on first use).
+let latin_in_cjk_regex_cell : Ref[Regex?] = { val: None, }
+
+///|
+fn latin_in_cjk_regex() -> Regex {
+  match latin_in_cjk_regex_cell.val {
+    Some(r) => r
+    None => {
+      let r = Regex::new(
+        "[^\u{00B7}\u{2013}\u{2014}\u{2018}\u{2019}\u{201C}\u{201D}\u{2025}-\u{2027}\u{2E3A}]",
+      ) catch {
+        _ => abort("latin-in-cjk regex is valid")
+      }
+      latin_in_cjk_regex_cell.val = Some(r)
+      r
+    }
+  }
 }
 
 ///|
 /// Retrieve the regex for the coverage.
 pub fn Covers::as_regex(self : Covers) -> Regex {
   match self {
-    LatinInCjk => latin_in_cjk_regex
+    LatinInCjk => latin_in_cjk_regex()
     Regex(regex) => regex
   }
 }
@@ -148,6 +163,7 @@ pub fn ScriptKind::feature(self : ScriptKind) -> String {
   }
 }
 
+///|
 let default_spacing_limits : Limits[Rel[Length]] = limits_spacing_default()
 
 ///|

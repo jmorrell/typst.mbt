@@ -2,9 +2,19 @@
 // and `compute_codes` from `src/lib.rs`), used by the `png` crate's encoder.
 
 ///|
-let fdeflate_huffman_codes : FixedArray[Int32] = compute_codes(
-  fdeflate_huffman_lengths,
-)
+let fdeflate_huffman_codes_cell : Ref[FixedArray[Int32]?] = { val: None, }
+
+///|
+fn fdeflate_huffman_codes() -> FixedArray[Int32] {
+  match fdeflate_huffman_codes_cell.val {
+    Some(t) => t
+    None => {
+      let t = compute_codes(fdeflate_huffman_lengths)
+      fdeflate_huffman_codes_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 let fdeflate_bitmasks : ReadOnlyArray[UInt32] = [
@@ -116,21 +126,19 @@ fn Compressor::flush(self : Compressor) -> Unit {
 ///|
 fn Compressor::write_code(self : Compressor, sym : Int32) -> Unit {
   self.write_bits(
-    fdeflate_huffman_codes[sym].to_uint64(),
+    fdeflate_huffman_codes()[sym].to_uint64(),
     fdeflate_huffman_lengths[sym],
   )
 }
 
 ///|
 fn Compressor::write_run(self : Compressor, run : Int32) -> Unit {
+  let codes = fdeflate_huffman_codes()
   let mut run = run
   self.write_code(0)
   run -= 1
   while run >= 258 {
-    self.write_bits(
-      fdeflate_huffman_codes[285].to_uint64(),
-      fdeflate_huffman_lengths[285] + 1,
-    )
+    self.write_bits(codes[285].to_uint64(), fdeflate_huffman_lengths[285] + 1)
     run -= 258
   }
   if run > 4 {
@@ -186,6 +194,7 @@ fn load_u64_le(data : BytesView, i : Int32) -> UInt64 {
 ///|
 /// Write data to the compressor.
 pub fn Compressor::write_data(self : Compressor, data : BytesView) -> Unit {
+  let codes = fdeflate_huffman_codes()
   self.checksum.write(data)
   let mut run = 0
   let full = data.length() / 8 * 8
@@ -222,10 +231,10 @@ pub fn Compressor::write_data(self : Compressor, data : BytesView) -> Unit {
     let n1 = fdeflate_huffman_lengths[c1]
     let n2 = fdeflate_huffman_lengths[c2]
     let n3 = fdeflate_huffman_lengths[c3]
-    let bits = fdeflate_huffman_codes[c0].to_uint64() |
-      (fdeflate_huffman_codes[c1].to_uint64() << n0) |
-      (fdeflate_huffman_codes[c2].to_uint64() << (n0 + n1)) |
-      (fdeflate_huffman_codes[c3].to_uint64() << (n0 + n1 + n2))
+    let bits = codes[c0].to_uint64() |
+      (codes[c1].to_uint64() << n0) |
+      (codes[c2].to_uint64() << (n0 + n1)) |
+      (codes[c3].to_uint64() << (n0 + n1 + n2))
     self.write_bits(bits, n0 + n1 + n2 + n3)
     let c4 = data[i + 4].to_int()
     let c5 = data[i + 5].to_int()
@@ -235,10 +244,10 @@ pub fn Compressor::write_data(self : Compressor, data : BytesView) -> Unit {
     let n5 = fdeflate_huffman_lengths[c5]
     let n6 = fdeflate_huffman_lengths[c6]
     let n7 = fdeflate_huffman_lengths[c7]
-    let bits2 = fdeflate_huffman_codes[c4].to_uint64() |
-      (fdeflate_huffman_codes[c5].to_uint64() << n4) |
-      (fdeflate_huffman_codes[c6].to_uint64() << (n4 + n5)) |
-      (fdeflate_huffman_codes[c7].to_uint64() << (n4 + n5 + n6))
+    let bits2 = codes[c4].to_uint64() |
+      (codes[c5].to_uint64() << n4) |
+      (codes[c6].to_uint64() << (n4 + n5)) |
+      (codes[c7].to_uint64() << (n4 + n5 + n6))
     self.write_bits(bits2, n4 + n5 + n6 + n7)
   }
   if run > 0 {

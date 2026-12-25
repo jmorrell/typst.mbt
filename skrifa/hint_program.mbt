@@ -72,7 +72,7 @@ fn HintErrorKind::message(self : HintErrorKind) -> String {
   match self {
     UnexpectedEndOfBytecode => "unexpected end of bytecode"
     UnhandledOpcode(opcode) =>
-      "unhandled instruction opcode \{opcode_names[opcode & 0xFF]}"
+      "unhandled instruction opcode \{opcode_name(opcode)}"
     DefinitionInGlyphProgram =>
       "function or instruction definition present in glyph program"
     NestedDefinition => "nested function or instruction definition"
@@ -153,7 +153,7 @@ fn HintError::message(self : HintError) -> String {
     sb.write_string("[\{gid.to_u32()}]")
   }
   let (opcode, colon) = match opcode {
-    Some(op) => (opcode_names[op & 0xFF], ":")
+    Some(op) => (opcode_name(op), ":")
     None => ("", "")
   }
   sb.write_string("@\{usize_str(pc)}:\{opcode}\{colon} \{kind.message()}")

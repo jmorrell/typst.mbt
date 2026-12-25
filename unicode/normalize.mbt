@@ -31,7 +31,7 @@ const S_COUNT = 11172 // L_COUNT * N_COUNT
 ///|
 /// The canonical combining class of a character.
 pub fn canonical_combining_class(c : Int32) -> Int32 {
-  in_valued(ccc_table, c, 0)
+  in_valued(ccc_table(), c, 0)
 }
 
 ///|
@@ -97,19 +97,19 @@ fn decompose_char(c : Int32, compat : Bool, out : Array[Int32]) -> Unit {
     return
   }
   let found = if compat {
-    match
-      find_decomposition(compatible_decomposition_table, compatible_index, c) {
-      Some(i) => Some((compatible_decomposition_table, i))
-      None =>
-        find_decomposition(canonical_decomposition_table, canonical_index, c).map(i => {
-            (canonical_decomposition_table, i)
-          },
-        )
+    let compat_tbl = compatible_decomposition_table()
+    match find_decomposition(compat_tbl, compatible_index, c) {
+      Some(i) => Some((compat_tbl, i))
+      None => {
+        let canon_tbl = canonical_decomposition_table()
+        find_decomposition(canon_tbl, canonical_index, c).map(i => {
+          (canon_tbl, i)
+        })
+      }
     }
   } else {
-    find_decomposition(canonical_decomposition_table, canonical_index, c).map(i => {
-      (canonical_decomposition_table, i)
-    })
+    let canon_tbl = canonical_decomposition_table()
+    find_decomposition(canon_tbl, canonical_index, c).map(i => (canon_tbl, i))
   }
   match found {
     Some((table, i)) =>
@@ -171,17 +171,18 @@ fn compose_pair(a : Int32, b : Int32) -> Int32? {
     b < T_BASE + T_COUNT {
     return Some(a + (b - T_BASE))
   }
-  let n = composition_table.length() / 3
+  let comp_tbl = composition_table()
+  let n = comp_tbl.length() / 3
   for lo = 0, hi = n; lo < hi; {
     let mid = lo + (hi - lo) / 2
-    let x = composition_table[3 * mid]
-    let y = composition_table[3 * mid + 1]
+    let x = comp_tbl[3 * mid]
+    let y = comp_tbl[3 * mid + 1]
     if a < x || (a == x && b < y) {
       continue lo, mid
     } else if a > x || (a == x && b > y) {
       continue mid + 1, hi
     } else {
-      break Some(composition_table[3 * mid + 2])
+      break Some(comp_tbl[3 * mid + 2])
     }
   } nobreak {
     None

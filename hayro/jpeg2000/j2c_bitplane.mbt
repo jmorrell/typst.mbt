@@ -1329,16 +1329,16 @@ fn fp_decode_sign_bit(
     (if (shifted_flags & FLAG_SIGNIFICANT_RIGHT) != 0 { 1U << 5 } else { 0 }) |
     (bottom_sign << 6) |
     (if (shifted_flags & FLAG_SIGNIFICANT_BOTTOM) != 0 { 1U << 7 } else { 0 })
-  let packed = sign_context_stripe_lookup[lookup.reinterpret_as_int()]
+  let packed = sign_context_stripe_lookup()[lookup.reinterpret_as_int()]
   decoder.read_bit(ctx.contexts, packed & 0xFF) ^ (packed >> 8)
 }
 
 ///|
 fn fp_zero_context_lookup(sub_band_type : SubBandType) -> FixedArray[Int32] {
   match sub_band_type {
-    LowLow | LowHigh => zero_ctx_ll_lh_stripe_lookup
-    HighLow => zero_ctx_hl_stripe_lookup
-    HighHigh => zero_ctx_hh_stripe_lookup
+    LowLow | LowHigh => zero_ctx_ll_lh_stripe_lookup()
+    HighLow => zero_ctx_hl_stripe_lookup()
+    HighHigh => zero_ctx_hh_stripe_lookup()
   }
 }
 
@@ -1524,7 +1524,19 @@ const FLAG_ZERO_CODED_ALL : UInt32 = 0x49200000
 // but changed such that it works with the layout of a flag.
 
 ///|
-let sign_context_stripe_lookup : FixedArray[Int32] = build_sign_context_lookup()
+let sign_context_stripe_lookup_cell : Ref[FixedArray[Int32]?] = { val: None, }
+
+///|
+fn sign_context_stripe_lookup() -> FixedArray[Int32] {
+  match sign_context_stripe_lookup_cell.val {
+    Some(t) => t
+    None => {
+      let t = build_sign_context_lookup()
+      sign_context_stripe_lookup_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 fn build_sign_context_lookup() -> FixedArray[Int32] {
@@ -1554,19 +1566,49 @@ fn build_sign_context_lookup() -> FixedArray[Int32] {
 }
 
 ///|
-let zero_ctx_ll_lh_stripe_lookup : FixedArray[Int32] = build_zero_context_lookup(
-  zero_ctx_ll_lh_lookup,
-)
+let zero_ctx_ll_lh_stripe_lookup_cell : Ref[FixedArray[Int32]?] = { val: None, }
 
 ///|
-let zero_ctx_hl_stripe_lookup : FixedArray[Int32] = build_zero_context_lookup(
-  zero_ctx_hl_lookup,
-)
+fn zero_ctx_ll_lh_stripe_lookup() -> FixedArray[Int32] {
+  match zero_ctx_ll_lh_stripe_lookup_cell.val {
+    Some(t) => t
+    None => {
+      let t = build_zero_context_lookup(zero_ctx_ll_lh_lookup)
+      zero_ctx_ll_lh_stripe_lookup_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
-let zero_ctx_hh_stripe_lookup : FixedArray[Int32] = build_zero_context_lookup(
-  zero_ctx_hh_lookup,
-)
+let zero_ctx_hl_stripe_lookup_cell : Ref[FixedArray[Int32]?] = { val: None, }
+
+///|
+fn zero_ctx_hl_stripe_lookup() -> FixedArray[Int32] {
+  match zero_ctx_hl_stripe_lookup_cell.val {
+    Some(t) => t
+    None => {
+      let t = build_zero_context_lookup(zero_ctx_hl_lookup)
+      zero_ctx_hl_stripe_lookup_cell.val = Some(t)
+      t
+    }
+  }
+}
+
+///|
+let zero_ctx_hh_stripe_lookup_cell : Ref[FixedArray[Int32]?] = { val: None, }
+
+///|
+fn zero_ctx_hh_stripe_lookup() -> FixedArray[Int32] {
+  match zero_ctx_hh_stripe_lookup_cell.val {
+    Some(t) => t
+    None => {
+      let t = build_zero_context_lookup(zero_ctx_hh_lookup)
+      zero_ctx_hh_stripe_lookup_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 fn build_zero_context_lookup(

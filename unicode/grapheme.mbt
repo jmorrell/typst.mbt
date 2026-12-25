@@ -21,16 +21,26 @@ priv enum GraphemeCat {
 }
 
 ///|
-let grapheme_cats : ReadOnlyArray[GraphemeCat] = grapheme_cat_names.map(
-  cat_of_name,
-)
+let grapheme_cats_cell : Ref[ReadOnlyArray[GraphemeCat]?] = { val: None, }
+
+///|
+fn grapheme_cats() -> ReadOnlyArray[GraphemeCat] {
+  match grapheme_cats_cell.val {
+    Some(t) => t
+    None => {
+      let t = grapheme_cat_names.map(cat_of_name)
+      grapheme_cats_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 fn grapheme_cat(c : Int32) -> GraphemeCat {
   if c < 0x7F && c >= 0x20 {
     return Any
   }
-  grapheme_cats[in_valued(grapheme_cat_table, c, 0)]
+  grapheme_cats()[in_valued(grapheme_cat_table, c, 0)]
 }
 
 ///|

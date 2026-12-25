@@ -418,15 +418,19 @@ async fn gen_aat_layout(hb : String, out_dir : String) -> Unit {
     "/// Table data courtesy of Apple.\n/// Converted from mnemonics to integers when moving to this file.\n",
   )
   out.write_string(
-    "let feature_mappings : ReadOnlyArray[AatFeatureMapping] = [\n",
+    "let feature_mappings_raw : ReadOnlyArray[Int32] = [\n",
   )
   for m in rows {
     let tag = m.get(1).unwrap().to_owned()
     let a = m.get(2).unwrap().to_owned()
     let b = m.get(3).unwrap().to_owned()
     let c = m.get(4).unwrap().to_owned()
+    let raw = ((tag[0].to_int() & 0xFF) << 24) |
+      ((tag[1].to_int() & 0xFF) << 16) |
+      ((tag[2].to_int() & 0xFF) << 8) |
+      (tag[3].to_int() & 0xFF)
     out.write_string(
-      "  AatFeatureMapping::new(\"\{tag}\", \{a}, \{b}, \{c}),\n",
+      "  // \"\{tag}\"\n  \{raw}, \{a}, \{b}, \{c},\n",
     )
   }
   out.write_string("]\n")

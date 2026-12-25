@@ -58,7 +58,10 @@ fn powf_dd(
   )
   // -log2(r2) + lower part of (e_x - log2(r1))
   let log2_x_m = DoubleDouble::add(
-    DoubleDouble::from_bit_pair(log2_r2_dd()[idx2 * 2], log2_r2_dd()[idx2 * 2 + 1]),
+    DoubleDouble::from_bit_pair(
+      log2_r2_dd()[idx2 * 2].reinterpret_as_uint64(),
+      log2_r2_dd()[idx2 * 2 + 1].reinterpret_as_uint64(),
+    ),
     log2_x_mid,
   )
   // log2(1 + dx2) - log2(r2) + lower part of (e_x - log2(r1))
@@ -265,7 +268,9 @@ pub fn f_powf(x : Float, y : Float) -> Float {
   // The computation is exact, and -2^-8 <= dx < 2^-7.
   let dx = fmaf(
     m_x,
-    Float::reinterpret_from_uint(log_reduction_f32()[idx_x]),
+    Float::reinterpret_from_uint(
+      log_reduction_f32()[idx_x].reinterpret_as_uint(),
+    ),
     -1.0,
   ).to_double() // Exact.
   // Degree-5 polynomial approximation:
@@ -315,8 +320,7 @@ pub fn f_powf(x : Float, y : Float) -> Float {
   // 2^mid
   let exp_mid_i = exp2_mid1()[idx_y * 2 + 1]
   // (-1)^sign * 2^hi * 2^mid
-  let exp2_hi_mid_i = (exp_hi_i + exp_mid_i.reinterpret_as_int64()).reinterpret_as_uint64() +
-    sign
+  let exp2_hi_mid_i = (exp_hi_i + exp_mid_i).reinterpret_as_uint64() + sign
   let exp2_hi_mid = exp2_hi_mid_i.reinterpret_as_double()
   // Degree-5 polynomial approximation P(lo6) ~ 2^(lo6 / 2^6) = 2^(lo).
   let exp2_coeffs : FixedArray[UInt64] = [
@@ -339,7 +343,7 @@ pub fn f_powf(x : Float, y : Float) -> Float {
   // Scale lower part of 2^(hi + mid)
   let exp2_hi_mid_dd = DoubleDouble::new(
     if idx_y != 0 {
-      (exp_hi_i.reinterpret_as_uint64() + exp2_mid1()[idx_y * 2]).reinterpret_as_double()
+      (exp_hi_i + exp2_mid1()[idx_y * 2]).reinterpret_as_double()
     } else {
       0.0
     },

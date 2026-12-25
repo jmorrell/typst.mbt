@@ -136,6 +136,7 @@ fn match_input(
 }
 
 ///|
+
 ///|
 /// Specialization of [match_input] for ligature components (no closure).
 fn match_input_components(
@@ -309,14 +310,21 @@ let end_index_cell : Ref[Int32] = Ref(0)
 ///|
 /// Per-recursion-depth `match_positions` scratch arrays (eliminates
 /// `[0, 0, 0, 0]` heap allocation on every ligature / context lookup).
-let match_positions_pool : FixedArray[Array[Int32]] = FixedArray::makei(
+let match_positions_pool : FixedArray[Array[Int32]?] = FixedArray::make(
   MAX_NESTING_LEVEL + 1,
-  _ => [0, 0, 0, 0],
+  None,
 )
 
 ///|
 fn match_positions_for_depth(depth : Int32) -> Array[Int32] {
-  match_positions_pool[depth]
+  match match_positions_pool[depth] {
+    Some(arr) => arr
+    None => {
+      let arr = [0, 0, 0, 0]
+      match_positions_pool[depth] = Some(arr)
+      arr
+    }
+  }
 }
 
 ///|

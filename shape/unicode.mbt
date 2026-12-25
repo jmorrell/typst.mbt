@@ -157,88 +157,34 @@ const SPACE_NARROW : Int32 = 21
 
 ///|
 /// Modified combining classes (`MODIFIED_COMBINING_CLASS`): the identity,
-/// except for the Hebrew, Arabic, Telugu, Thai, Lao and Tibetan permutations
-/// documented in rustybuzz's `modified_combining_class` module.
-let modified_combining_class_table : FixedArray[Int32] = {
-  let t = FixedArray::makei(256, i => i)
-  // Hebrew
-  //
-  // We permute the "fixed-position" classes 10-26 into the order
-  // described in the SBL Hebrew manual:
-  //
-  // https://www.sbl-site.org/Fonts/SBLHebrewUserManual1.5x.pdf
-  //
-  // (as recommended by:
-  //  https://forum.fontlab.com/archive-old-microsoft-volt-group/vista-and-diacritic-ordering/msg22823/)
-  //
-  // More details here:
-  // https://bugzilla.mozilla.org/show_bug.cgi?id=662055
-  t[10] = 22 // sheva
-  t[11] = 15 // hataf segol
-  t[12] = 16 // hataf patah
-  t[13] = 17 // hataf qamats
-  t[14] = 23 // hiriq
-  t[15] = 18 // tsere
-  t[16] = 19 // segol
-  t[17] = 20 // patah
-  t[18] = 21 // qamats & qamats qatan
-  t[19] = 14 // holam & holam haser for vav
-  t[20] = 24 // qubuts
-  t[21] = 12 // dagesh
-  t[22] = 25 // meteg
-  t[23] = 13 // rafe
-  t[24] = 10 // shin dot
-  t[25] = 11 // sin dot
-  t[26] = 26 // point varika
-
-  // Arabic
-  //
-  // Modify to move Shadda (ccc=33) before other marks.  See:
-  // https://unicode.org/faq/normalization.html#8
-  // https://unicode.org/faq/normalization.html#9
-  t[27] = 28 // fathatan
-  t[28] = 29 // dammatan
-  t[29] = 30 // kasratan
-  t[30] = 31 // fatha
-  t[31] = 32 // damma
-  t[32] = 33 // kasra
-  t[33] = 27 // shadda
-  t[34] = 34 // sukun
-  t[35] = 35 // superscript alef
-
-  // Syriac
-  t[36] = 36 // superscript alaph
-
-  // Telugu
-  //
-  // Modify Telugu length marks (ccc=84, ccc=91).
-  // These are the only matras in the main Indic scripts range that have
-  // a non-zero ccc.  That makes them reorder with the Halant that is
-  // ccc=9.  Just zero them, we don't need them in our Indic shaper.
-  t[84] = 0 // length mark
-  t[91] = 0 // ai length mark
-
-  // Thai
-  //
-  // Modify U+0E38 and U+0E39 (ccc=103) to be reordered before U+0E3A (ccc=9).
-  // Assign 3, which is unassigned otherwise.
-  // Uniscribe does this reordering too.
-  t[103] = 3 // sara u / sara uu
-  t[107] = 107 // mai *
-
-  // Lao
-  t[118] = 118 // sign u / sign uu
-  t[122] = 122 // mai *
-
-  // Tibetan
-  //
-  // In case of multiple vowel-signs, use u first (but after achung)
-  // this allows Dzongkha multi-vowel shortcuts to render correctly
-  t[129] = 129 // sign aa
-  t[130] = 132 // sign i
-  t[132] = 131 // sign u
-  t
-}
+/// except for the Hebrew (10-25), Arabic (27-33), Telugu (84, 91), Thai (103),
+/// and Tibetan (130, 132) permutations documented in rustybuzz's
+/// `modified_combining_class` module.
+let modified_combining_class_table : ReadOnlyArray[Int32] = [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+  // Hebrew (10-26)
+   22, 15, 16, 17, 23, 18, 19, 20, 21, 14, 24, 12, 25, 13, 10, 11, 26,
+  // Arabic (27-35)
+   28, 29, 30, 31, 32, 33, 27, 34, 35,
+  // Syriac (36) .. 83
+   36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55,
+  56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75,
+  76, 77, 78, 79, 80, 81, 82, 83,
+  // Telugu (84, 91 zeroed)
+   0, 85, 86, 87, 88, 89, 90, 0, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102,
+  // Thai (103 -> 3)
+   3, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118,
+  119, 120, 121, 122, 123, 124, 125, 126, 127, 128,
+  // Tibetan (130 -> 132, 132 -> 131)
+   129, 132, 131, 131, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144,
+  145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160,
+  161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176,
+  177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192,
+  193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208,
+  209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224,
+  225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240,
+  241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255,
+]
 
 ///|
 /// The rustybuzz script of a codepoint (`CharExt::script`).
