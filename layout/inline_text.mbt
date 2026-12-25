@@ -168,50 +168,6 @@ fn Utf8Slice::last_char(self : Utf8Slice) -> Int32? {
 }
 
 ///|
-/// Whether the slice ends with the given char.
-fn Utf8Slice::ends_with_char(self : Utf8Slice, c : Char) -> Bool {
-  self.last_char() == Some(c.to_int())
-}
-
-///|
-/// The relative length after trimming trailing chars matching `pred`.
-fn Utf8Slice::trim_end_len(self : Utf8Slice, pred : (Int32) -> Bool) -> Int32 {
-  let mut end = self.len()
-  while end > 0 {
-    let start = self.char_start_before(end)
-    if !pred(self.src.cps[self.start + start]) {
-      break
-    }
-    end = start
-  }
-  end
-}
-
-///|
-/// `self.slice(start, end).trim_end_len(c => is_whitespace(c))` without
-/// allocating the slice and the closure (performance).
-fn Utf8Slice::trim_end_whitespace_len(
-  self : Utf8Slice,
-  start : Int32,
-  end : Int32,
-) -> Int32 {
-  let base = self.start + start
-  let mut len = end - start
-  while len > 0 {
-    // `char_start_before` on the sub-slice.
-    let mut j = len - 1
-    while j > 0 && self.src.cps[base + j] < 0 {
-      j -= 1
-    }
-    if !@unicode.is_whitespace(char_of(self.src.cps[base + j])) {
-      break
-    }
-    len = j
-  }
-  len
-}
-
-///|
 fn char_of(c : Int32) -> Char {
   Int32::unsafe_to_char(c)
 }

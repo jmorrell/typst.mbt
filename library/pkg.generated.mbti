@@ -2639,6 +2639,8 @@ pub fn sequence_elem() -> Element
 
 pub fn set_layout_memo_enabled(Bool) -> Unit
 
+pub fn set_layout_memo_max_keys(Int32) -> Unit
+
 pub fn set_memo_check(Bool) -> Unit
 
 pub fn should_outline(FontInstance, UInt16) -> Bool
