@@ -73,11 +73,11 @@ fn find_syllables_use(buffer : Buffer) -> Unit {
   let mut __have = 0
   while !p.equal(pe) || p.equal(eof) {
     // '_again
-    _acts = use_syllable_machine_from_state_actions[cs]
-    _nacts = use_syllable_machine_actions[_acts]
+    _acts = use_syllable_machine_from_state_actions[cs].to_int()
+    _nacts = use_syllable_machine_actions[_acts].to_int()
     _acts += 1
     while _nacts > 0 {
-      match use_syllable_machine_actions[_acts] {
+      match use_syllable_machine_actions[_acts].to_int() {
         1 => ts = p
         _ => ()
       }
@@ -91,7 +91,7 @@ fn find_syllables_use(buffer : Buffer) -> Unit {
     } else {
       _keys = use_syllable_machine_key_offsets[cs]
       _trans = use_syllable_machine_index_offsets[cs]
-      _klen = use_syllable_machine_single_lengths[cs]
+      _klen = use_syllable_machine_single_lengths[cs].to_int()
       __have = 0
       if _klen > 0 {
         let mut _lower : Int32 = _keys
@@ -105,10 +105,10 @@ fn find_syllables_use(buffer : Buffer) -> Unit {
           }
           _mid = _lower + ((_upper - _lower) >> 1)
           if infos[p.index()].use_category() <
-            use_syllable_machine_trans_keys[_mid] {
+            use_syllable_machine_trans_keys[_mid].to_int() {
             _upper = _mid - 1
           } else if infos[p.index()].use_category() >
-            use_syllable_machine_trans_keys[_mid] {
+            use_syllable_machine_trans_keys[_mid].to_int() {
             _lower = _mid + 1
           } else {
             __have = 1
@@ -117,7 +117,7 @@ fn find_syllables_use(buffer : Buffer) -> Unit {
           }
         }
       }
-      _klen = use_syllable_machine_range_lengths[cs]
+      _klen = use_syllable_machine_range_lengths[cs].to_int()
       if __have == 0 && _klen > 0 {
         let mut _lower : Int32 = _keys
         let mut _upper : Int32 = _keys + (_klen << 1) - 2
@@ -129,10 +129,10 @@ fn find_syllables_use(buffer : Buffer) -> Unit {
           }
           _mid = _lower + (((_upper - _lower) >> 1) & (1).lnot())
           if infos[p.index()].use_category() <
-            use_syllable_machine_trans_keys[_mid] {
+            use_syllable_machine_trans_keys[_mid].to_int() {
             _upper = _mid - 2
           } else if infos[p.index()].use_category() >
-            use_syllable_machine_trans_keys[_mid + 1] {
+            use_syllable_machine_trans_keys[_mid + 1].to_int() {
             _lower = _mid + 2
           } else {
             _trans += (_mid - _keys) >> 1
@@ -141,13 +141,13 @@ fn find_syllables_use(buffer : Buffer) -> Unit {
         }
       }
     }
-    cs = use_syllable_machine_cond_targs[_trans]
-    if use_syllable_machine_cond_actions[_trans] != 0 {
-      _acts = use_syllable_machine_cond_actions[_trans]
-      _nacts = use_syllable_machine_actions[_acts]
+    cs = use_syllable_machine_cond_targs[_trans].to_int()
+    if use_syllable_machine_cond_actions[_trans].to_int() != 0 {
+      _acts = use_syllable_machine_cond_actions[_trans].to_int()
+      _nacts = use_syllable_machine_actions[_acts].to_int()
       _acts += 1
       while _nacts > 0 {
-        match use_syllable_machine_actions[_acts] {
+        match use_syllable_machine_actions[_acts].to_int() {
           2 => te = p.add(1)
           3 => {
             te = p.add(1)
@@ -250,11 +250,11 @@ fn find_syllables_use(buffer : Buffer) -> Unit {
         break
       }
     } else {
-      _acts = use_syllable_machine_to_state_actions[cs]
-      _nacts = use_syllable_machine_actions[_acts]
+      _acts = use_syllable_machine_to_state_actions[cs].to_int()
+      _nacts = use_syllable_machine_actions[_acts].to_int()
       _acts += 1
       while _nacts > 0 {
-        match use_syllable_machine_actions[_acts] {
+        match use_syllable_machine_actions[_acts].to_int() {
           0 => ts = p0
           _ => ()
         }

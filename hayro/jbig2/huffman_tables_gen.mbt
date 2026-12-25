@@ -3,7 +3,8 @@
 
 ///|
 /// Standard Huffman table A (Table B.1).
-let table_a_nodes : FixedArray[HuffmanNode] = [
+fn table_a_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=1, one=2),
   HuffmanNode::new_leaf(0, 4, false, false),
   Intermediate(zero=3, one=4),
@@ -47,11 +48,13 @@ let table_a_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table B (Table B.2).
-let table_b_nodes : FixedArray[HuffmanNode] = [
+fn table_b_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=1, one=2),
   HuffmanNode::new_leaf(0, 0, false, false),
   Intermediate(zero=3, one=4),
@@ -95,11 +98,13 @@ let table_b_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table C (Table B.3).
-let table_c_nodes : FixedArray[HuffmanNode] = [
+fn table_c_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=9, one=1),
   Intermediate(zero=10, one=2),
   Intermediate(zero=11, one=3),
@@ -143,11 +148,13 @@ let table_c_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table D (Table B.4).
-let table_d_nodes : FixedArray[HuffmanNode] = [
+fn table_d_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=1, one=2),
   HuffmanNode::new_leaf(1, 0, false, false),
   Intermediate(zero=3, one=4),
@@ -191,11 +198,13 @@ let table_d_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table E (Table B.5).
-let table_e_nodes : FixedArray[HuffmanNode] = [
+fn table_e_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=8, one=1),
   Intermediate(zero=9, one=2),
   Intermediate(zero=10, one=3),
@@ -239,11 +248,13 @@ let table_e_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table F (Table B.6).
-let table_f_nodes : FixedArray[HuffmanNode] = [
+fn table_f_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=16, one=1),
   Intermediate(zero=6, one=2),
   Intermediate(zero=21, one=3),
@@ -287,11 +298,13 @@ let table_f_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table G (Table B.7).
-let table_g_nodes : FixedArray[HuffmanNode] = [
+fn table_g_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=5, one=1),
   Intermediate(zero=2, one=9),
   Intermediate(zero=3, one=14),
@@ -335,11 +348,13 @@ let table_g_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table H (Table B.8).
-let table_h_nodes : FixedArray[HuffmanNode] = [
+fn table_h_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=19, one=1),
   Intermediate(zero=16, one=2),
   Intermediate(zero=21, one=3),
@@ -383,11 +398,13 @@ let table_h_nodes : FixedArray[HuffmanNode] = [
   HuffmanNode::new_leaf(0, 0, false, true),
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table I (Table B.9).
-let table_i_nodes : FixedArray[HuffmanNode] = [
+fn table_i_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=19, one=1),
   Intermediate(zero=16, one=2),
   Intermediate(zero=23, one=3),
@@ -431,11 +448,13 @@ let table_i_nodes : FixedArray[HuffmanNode] = [
   HuffmanNode::new_leaf(-32, 32, true, false),
   HuffmanNode::new_leaf(3339, 32, false, false),
   HuffmanNode::new_leaf(0, 0, false, true),
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table J (Table B.10).
-let table_j_nodes : FixedArray[HuffmanNode] = [
+fn table_j_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=16, one=1),
   Intermediate(zero=40, one=2),
   Intermediate(zero=13, one=3),
@@ -479,11 +498,13 @@ let table_j_nodes : FixedArray[HuffmanNode] = [
   HuffmanNode::new_leaf(0, 0, false, true),
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table K (Table B.11).
-let table_k_nodes : FixedArray[HuffmanNode] = [
+fn table_k_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=1, one=2),
   HuffmanNode::new_leaf(1, 0, false, false),
   Intermediate(zero=3, one=4),
@@ -527,11 +548,13 @@ let table_k_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table L (Table B.12).
-let table_l_nodes : FixedArray[HuffmanNode] = [
+fn table_l_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=1, one=2),
   HuffmanNode::new_leaf(1, 0, false, false),
   Intermediate(zero=3, one=4),
@@ -575,11 +598,13 @@ let table_l_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table M (Table B.13).
-let table_m_nodes : FixedArray[HuffmanNode] = [
+fn table_m_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=1, one=2),
   HuffmanNode::new_leaf(1, 0, false, false),
   Intermediate(zero=3, one=5),
@@ -623,11 +648,13 @@ let table_m_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table N (Table B.14).
-let table_n_nodes : FixedArray[HuffmanNode] = [
+fn table_n_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=5, one=1),
   Intermediate(zero=2, one=6),
   Intermediate(zero=3, one=4),
@@ -671,11 +698,13 @@ let table_n_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}
 
 ///|
 /// Standard Huffman table O (Table B.15).
-let table_o_nodes : FixedArray[HuffmanNode] = [
+fn table_o_nodes() -> FixedArray[HuffmanNode] {
+  [
   Intermediate(zero=16, one=1),
   Intermediate(zero=14, one=2),
   Intermediate(zero=12, one=3),
@@ -719,4 +748,5 @@ let table_o_nodes : FixedArray[HuffmanNode] = [
   Empty,
   Empty,
   Empty,
-]
+  ]
+}

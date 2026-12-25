@@ -2,7 +2,14 @@
 
 ///|
 /// `POW_INVERSE: [u64; 182]` (pow_tables.rs), flattened.
-let pow_inverse : ReadOnlyArray[UInt64] = [
+let pow_inverse_cell : Ref[ReadOnlyArray[UInt64]?] = { val: None, }
+
+///|
+fn pow_inverse() -> ReadOnlyArray[UInt64] {
+  match pow_inverse_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt64] = [
   0x3ff6900000000000UL, 0x3ff6700000000000UL, 0x3ff6500000000000UL, 0x3ff6300000000000UL,
   0x3ff6100000000000UL, 0x3ff5f00000000000UL, 0x3ff5e00000000000UL, 0x3ff5c00000000000UL,
   0x3ff5a00000000000UL, 0x3ff5800000000000UL, 0x3ff5600000000000UL, 0x3ff5400000000000UL,
@@ -49,11 +56,23 @@ let pow_inverse : ReadOnlyArray[UInt64] = [
   0x3fe7300000000000UL, 0x3fe7200000000000UL, 0x3fe7100000000000UL, 0x3fe7000000000000UL,
   0x3fe6f00000000000UL, 0x3fe6e00000000000UL, 0x3fe6d00000000000UL, 0x3fe6c00000000000UL,
   0x3fe6b00000000000UL, 0x3fe6a00000000000UL,
-]
+      ]
+      pow_inverse_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `POW_LOG_INV: [(u64, u64); 182]` (pow_tables.rs), flattened.
-let pow_log_inv : ReadOnlyArray[UInt64] = [
+let pow_log_inv_cell : Ref[ReadOnlyArray[UInt64]?] = { val: None, }
+
+///|
+fn pow_log_inv() -> ReadOnlyArray[UInt64] {
+  match pow_log_inv_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt64] = [
   0xbd2e9e439f105039UL, 0xbfd5ff3070a79000UL, 0x3cde63af2df7ba69UL, 0xbfd5a42ab0f4d000UL,
   0xbd23167e63081cf7UL, 0xbfd548a2c3add000UL, 0xbd234d7aaf04d104UL, 0xbfd4ec9732600000UL,
   0x3d38bccffe1a0f8cUL, 0xbfd4900680401000UL, 0x3d3fb129931715adUL, 0xbfd432ef2a04f000UL,
@@ -145,11 +164,23 @@ let pow_log_inv : ReadOnlyArray[UInt64] = [
   0x3fd57bf753c8d000UL, 0xbcf7c79b0af7ecf8UL, 0x3fd5a8cadbbee000UL, 0xbd0a0b2a08a465dcUL,
   0x3fd5d5bddf596000UL, 0x3d1ebe9176df3f65UL, 0x3fd602d08af09000UL, 0xbd2db623e731ae00UL,
   0x3fd630030b3ab000UL,
-]
+      ]
+      pow_log_inv_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `EXP2_MID1: [(u64, u64); 64]` (pow_tables.rs), flattened.
-let exp2_mid1 : ReadOnlyArray[UInt64] = [
+let exp2_mid1_cell : Ref[ReadOnlyArray[UInt64]?] = { val: None, }
+
+///|
+fn exp2_mid1() -> ReadOnlyArray[UInt64] {
+  match exp2_mid1_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt64] = [
   0x0UL, 0x3ff0000000000000UL, 0xbc719083535b085dUL, 0x3ff02c9a3e778061UL, 0x3c8d73e2a475b465UL,
   0x3ff059b0d3158574UL, 0x3c6186be4bb284ffUL, 0x3ff0874518759bc8UL, 0x3c98a62e4adc610bUL,
   0x3ff0b5586cf9890fUL, 0x3c403a1727c57b53UL, 0x3ff0e3ec32d3d1a2UL, 0xbc96c51039449b3aUL,
@@ -182,11 +213,23 @@ let exp2_mid1 : ReadOnlyArray[UInt64] = [
   0x3ffdfc97337b9b5fUL, 0x3c839e8980a9cc8fUL, 0x3ffe502ee78b3ff6UL, 0xbc9e9c23179c2893UL,
   0x3ffea4afa2a490daUL, 0x3c9dc7f486a4b6b0UL, 0x3ffefa1bee615a27UL, 0x3c99d3e12dd8a18bUL,
   0x3fff50765b6e4540UL, 0x3c874853f3a5931eUL, 0x3fffa7c1819e90d8UL,
-]
+      ]
+      exp2_mid1_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `POWF_R2: [u64; 193]` (powf_tables.rs), flattened.
-let powf_r2 : ReadOnlyArray[UInt64] = [
+let powf_r2_cell : Ref[ReadOnlyArray[UInt64]?] = { val: None, }
+
+///|
+fn powf_r2() -> ReadOnlyArray[UInt64] {
+  match powf_r2_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt64] = [
   0x3ff0101000000000UL, 0x3ff00fd000000000UL, 0x3ff00f9000000000UL, 0x3ff00f5000000000UL,
   0x3ff00f1000000000UL, 0x3ff00ed000000000UL, 0x3ff00e9000000000UL, 0x3ff00e5000000000UL,
   0x3ff00e1000000000UL, 0x3ff00dd000000000UL, 0x3ff00d9000000000UL, 0x3ff00d5000000000UL,
@@ -236,11 +279,23 @@ let powf_r2 : ReadOnlyArray[UInt64] = [
   0x3fefc46000000000UL, 0x3fefc40000000000UL, 0x3fefc38000000000UL, 0x3fefc30000000000UL,
   0x3fefc28000000000UL, 0x3fefc20000000000UL, 0x3fefc18000000000UL, 0x3fefc10000000000UL,
   0x3fefc08000000000UL,
-]
+      ]
+      powf_r2_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `LOG2_R_TD: [(u64, u64, u64); 128]` (powf_tables.rs), flattened.
-let log2_r_td : ReadOnlyArray[UInt64] = [
+let log2_r_td_cell : Ref[ReadOnlyArray[UInt64]?] = { val: None, }
+
+///|
+fn log2_r_td() -> ReadOnlyArray[UInt64] {
+  match log2_r_td_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt64] = [
   0x0UL, 0x0UL, 0x0UL, 0x3b084a2c615b70adUL, 0xbe6177c23362928cUL, 0x3f872c8000000000UL,
   0xbb3f27b820fd03eaUL, 0xbe9179e0caa9c9abUL, 0x3f97440000000000UL, 0xbb2f27ef487c8f34UL,
   0xbe8c6cea541f5b70UL, 0x3fa184c000000000UL, 0xbb3e3f80fbc71454UL, 0xbe966c4d4e554434UL,
@@ -337,11 +392,23 @@ let log2_r_td : ReadOnlyArray[UInt64] = [
   0x3fef48c400000000UL, 0xbb23f108c0857ca3UL, 0xbe9685c2d2298a6eUL, 0x3fef48c400000000UL,
   0xbb1bd800bca7a221UL, 0x3e97a4887bd74039UL, 0x3fefa40600000000UL, 0x0UL, 0x0UL,
   0x3ff0000000000000UL,
-]
+      ]
+      log2_r_td_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `LOG2_R2_DD: [(u64, u64); 193]` (powf_tables.rs), flattened.
-let log2_r2_dd : ReadOnlyArray[UInt64] = [
+let log2_r2_dd_cell : Ref[ReadOnlyArray[UInt64]?] = { val: None, }
+
+///|
+fn log2_r2_dd() -> ReadOnlyArray[UInt64] {
+  match log2_r2_dd_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt64] = [
   0x3c1ff25180953e64UL, 0xbf7720c2ab2312a9UL, 0xbc115ffd79560d8fUL, 0xbf76c4c92b1478ffUL,
   0x3c1b8d6d6f2e3579UL, 0xbf7668ce3c873549UL, 0xbc15bfc3f0d5ef71UL, 0xbf760cd1df6fde91UL,
   0xbbfd1f7a8777984aUL, 0xbf75b0d413c30b5eUL, 0x3bd8e858515b8343UL, 0xbf7554d4d97551abUL,
@@ -439,11 +506,23 @@ let log2_r2_dd : ReadOnlyArray[UInt64] = [
   0x3f8643deb442eb59UL, 0xbc2b6f1cd2e1c03fUL, 0x3f8672630663fcadUL, 0xbc22aaa11ccddcaeUL,
   0x3f86a0e8140311aaUL, 0x3c23d979ddf4746cUL, 0x3f86cf6ddd2611d4UL, 0xbc0dc930484501f8UL,
   0x3f86fdf461d2e4f8UL,
-]
+      ]
+      log2_r2_dd_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `EXP_REDUCE_T0: [(u64, u64); 64]` (exponents/exp.rs), flattened.
-let exp_reduce_t0 : ReadOnlyArray[UInt64] = [
+let exp_reduce_t0_cell : Ref[ReadOnlyArray[UInt64]?] = { val: None, }
+
+///|
+fn exp_reduce_t0() -> ReadOnlyArray[UInt64] {
+  match exp_reduce_t0_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt64] = [
   0x0UL, 0x3ff0000000000000UL, 0xbc719083535b085eUL, 0x3ff02c9a3e778061UL, 0x3c8d73e2a475b466UL,
   0x3ff059b0d3158574UL, 0x3c6186be4bb28500UL, 0x3ff0874518759bc8UL, 0x3c98a62e4adc610aUL,
   0x3ff0b5586cf9890fUL, 0x3c403a1727c57b52UL, 0x3ff0e3ec32d3d1a2UL, 0xbc96c51039449b3aUL,
@@ -476,11 +555,23 @@ let exp_reduce_t0 : ReadOnlyArray[UInt64] = [
   0x3ffdfc97337b9b5fUL, 0x3c839e8980a9cc90UL, 0x3ffe502ee78b3ff6UL, 0xbc9e9c23179c2894UL,
   0x3ffea4afa2a490daUL, 0x3c9dc7f486a4b6b0UL, 0x3ffefa1bee615a27UL, 0x3c99d3e12dd8a18aUL,
   0x3fff50765b6e4540UL, 0x3c874853f3a5931eUL, 0x3fffa7c1819e90d8UL,
-]
+      ]
+      exp_reduce_t0_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `EXP_REDUCE_T1: [(u64, u64); 64]` (exponents/exp.rs), flattened.
-let exp_reduce_t1 : ReadOnlyArray[UInt64] = [
+let exp_reduce_t1_cell : Ref[ReadOnlyArray[UInt64]?] = { val: None, }
+
+///|
+fn exp_reduce_t1() -> ReadOnlyArray[UInt64] {
+  match exp_reduce_t1_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt64] = [
   0x0UL, 0x3ff0000000000000UL, 0x3c9ae8e38c59c72aUL, 0x3ff000b175effdc7UL, 0xbc57b5d0d58ea8f4UL,
   0x3ff00162f3904052UL, 0x3c94115cb6b16a8eUL, 0x3ff0021478e11ce6UL, 0xbc8d7c96f201bb2eUL,
   0x3ff002c605e2e8cfUL, 0x3c984711d4c35ea0UL, 0x3ff003779a95f959UL, 0xbc80484245243778UL,
@@ -513,11 +604,23 @@ let exp_reduce_t1 : ReadOnlyArray[UInt64] = [
   0x3ff0286685c9e059UL, 0xbc909f8775e78084UL, 0x3ff02919bbd1d1d8UL, 0x3c564cbba902ca28UL,
   0x3ff029ccf99d720aUL, 0x3c94383ef231d206UL, 0x3ff02a803f2d170dUL, 0x3c94a47a505b3a46UL,
   0x3ff02b338c811703UL, 0x3c9e471202234680UL, 0x3ff02be6e199c811UL,
-]
+      ]
+      exp_reduce_t1_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `LOG_REDUCTION_F32: [u32; 128]` (logs/logf.rs), flattened.
-let log_reduction_f32 : ReadOnlyArray[UInt32] = [
+let log_reduction_f32_cell : Ref[ReadOnlyArray[UInt32]?] = { val: None, }
+
+///|
+fn log_reduction_f32() -> ReadOnlyArray[UInt32] {
+  match log_reduction_f32_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt32] = [
   0x3f800000U, 0x3f7e0000U, 0x3f7c0000U, 0x3f7a0000U, 0x3f780000U, 0x3f760000U, 0x3f740000U,
   0x3f720000U, 0x3f700000U, 0x3f6f0000U, 0x3f6d0000U, 0x3f6b0000U, 0x3f6a0000U, 0x3f680000U,
   0x3f660000U, 0x3f650000U, 0x3f630000U, 0x3f620000U, 0x3f600000U, 0x3f5f0000U, 0x3f5d0000U,
@@ -537,11 +640,23 @@ let log_reduction_f32 : ReadOnlyArray[UInt32] = [
   0x3f080000U, 0x3f080000U, 0x3f070000U, 0x3f070000U, 0x3f060000U, 0x3f060000U, 0x3f050000U,
   0x3f050000U, 0x3f040000U, 0x3f040000U, 0x3f030000U, 0x3f030000U, 0x3f020000U, 0x3f020000U,
   0x3f010000U, 0x3f000000U,
-]
+      ]
+      log_reduction_f32_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `LOG2_R: [u64; 128]` (logs/log2f.rs), flattened.
-let log2_r : ReadOnlyArray[UInt64] = [
+let log2_r_cell : Ref[ReadOnlyArray[UInt64]?] = { val: None, }
+
+///|
+fn log2_r() -> ReadOnlyArray[UInt64] {
+  match log2_r_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt64] = [
   0x0UL, 0x3f872c7ba20f7327UL, 0x3f9743ee861f3556UL, 0x3fa184b8e4c56af8UL, 0x3fa77394c9d958d5UL,
   0x3fad6ebd1f1febfeUL, 0x3fb1bb32a600549dUL, 0x3fb4c560fe68af88UL, 0x3fb7d60496cfbb4cUL,
   0x3fb960caf9abb7caUL, 0x3fbc7b528b70f1c5UL, 0x3fbf9c95dc1d1165UL, 0x3fc097e38ce60649UL,
@@ -574,11 +689,23 @@ let log2_r : ReadOnlyArray[UInt64] = [
   0x3fede298ec0bac0dUL, 0x3fee3b20546f554aUL, 0x3fee3b20546f554aUL, 0x3fee9452c8a71028UL,
   0x3fee9452c8a71028UL, 0x3feeee32e2aeccbfUL, 0x3feeee32e2aeccbfUL, 0x3fef48c34bd1e96fUL,
   0x3fef48c34bd1e96fUL, 0x3fefa406bd2443dfUL, 0x3ff0000000000000UL,
-]
+      ]
+      log2_r_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `LOG_RANGE_REDUCTION: [u64; 128]` (logs/log2.rs), flattened.
-let log_range_reduction_table : ReadOnlyArray[UInt64] = [
+let log_range_reduction_table_cell : Ref[ReadOnlyArray[UInt64]?] = { val: None, }
+
+///|
+fn log_range_reduction_table() -> ReadOnlyArray[UInt64] {
+  match log_range_reduction_table_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[UInt64] = [
   0x3ff0000000000000UL, 0x3fefc00000000000UL, 0x3fef800000000000UL, 0x3fef400000000000UL,
   0x3fef000000000000UL, 0x3feec00000000000UL, 0x3fee800000000000UL, 0x3fee400000000000UL,
   0x3fee000000000000UL, 0x3fede00000000000UL, 0x3feda00000000000UL, 0x3fed600000000000UL,
@@ -611,11 +738,23 @@ let log_range_reduction_table : ReadOnlyArray[UInt64] = [
   0x3fe0c00000000000UL, 0x3fe0c00000000000UL, 0x3fe0a00000000000UL, 0x3fe0a00000000000UL,
   0x3fe0800000000000UL, 0x3fe0800000000000UL, 0x3fe0600000000000UL, 0x3fe0600000000000UL,
   0x3fe0400000000000UL, 0x3fe0400000000000UL, 0x3fe0200000000000UL, 0x3fe0000000000000UL,
-]
+      ]
+      log_range_reduction_table_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `S2: [i32; 193]` (logs/log_range_reduction.rs).
-let log_s2 : ReadOnlyArray[Int32] = [
+let log_s2_cell : Ref[ReadOnlyArray[Int32]?] = { val: None, }
+
+///|
+fn log_s2() -> ReadOnlyArray[Int32] {
+  match log_s2_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[Int32] = [
   257, 253, 249, 245, 241, 237, 233, 229, 225, 221, 217, 213, 209, 205, 201, 197,
   193, 189, 185, 180, 176, 172, 168, 164, 160, 156, 152, 148, 144, 140, 136, 132,
   128, 124, 120, 116, 112, 108, 104, 100, 96, 92, 88, 84, 80, 76, 72, 68, 64, 60,
@@ -629,11 +768,23 @@ let log_s2 : ReadOnlyArray[Int32] = [
   -366, -370, -374, -378, -382, -386, -390, -394, -398, -402, -405, -409, -413, -417,
   -421, -425, -429, -433, -437, -441, -445, -449, -453, -457, -461, -465, -469, -473,
   -477, -480, -484, -488, -492, -496, -500, -504, -508,
-]
+      ]
+      log_s2_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `S3: [i32; 161]` (logs/log_range_reduction.rs).
-let log_s3 : ReadOnlyArray[Int32] = [
+let log_s3_cell : Ref[ReadOnlyArray[Int32]?] = { val: None, }
+
+///|
+fn log_s3() -> ReadOnlyArray[Int32] {
+  match log_s3_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[Int32] = [
   80, 79, 78, 77, 76, 75, 74, 73, 72, 71, 70, 69, 68, 67, 66, 65, 64, 63, 62, 61,
   60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 48, 47, 46, 45, 44, 43, 42, 41,
   40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21,
@@ -643,11 +794,23 @@ let log_s3 : ReadOnlyArray[Int32] = [
   -37, -38, -39, -40, -41, -42, -43, -44, -45, -46, -47, -48, -49, -50, -51, -52,
   -53, -54, -55, -56, -57, -58, -59, -60, -61, -62, -63, -64, -65, -66, -67, -68,
   -69, -70, -71, -72, -73, -74, -75, -76, -77, -78, -79, -80,
-]
+      ]
+      log_s3_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `S4: [i32; 130]` (logs/log_range_reduction.rs).
-let log_s4 : ReadOnlyArray[Int32] = [
+let log_s4_cell : Ref[ReadOnlyArray[Int32]?] = { val: None, }
+
+///|
+fn log_s4() -> ReadOnlyArray[Int32] {
+  match log_s4_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[Int32] = [
   65, 64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 48, 47, 46,
   45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26,
   25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5,
@@ -656,11 +819,23 @@ let log_s4 : ReadOnlyArray[Int32] = [
   -32, -33, -34, -35, -36, -37, -38, -39, -40, -41, -42, -43, -44, -45, -46, -47,
   -48, -49, -50, -51, -52, -53, -54, -55, -56, -57, -58, -59, -60, -61, -62, -63,
   -64,
-]
+      ]
+      log_s4_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `LOG_STEP_1: [DyadicFloat128; 128]` (logs/log_dyadic.rs).
-let log_step_1 : ReadOnlyArray[DyadicFloat128] = [
+let log_step_1_cell : Ref[ReadOnlyArray[DyadicFloat128]?] = { val: None, }
+
+///|
+fn log_step_1() -> ReadOnlyArray[DyadicFloat128] {
+  match log_step_1_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[DyadicFloat128] = [
   dyadic(false, 0, 0x0UL, 0x0UL),
   dyadic(false, -134, 0x8080abac46f38946UL, 0x662d417ced007a46UL),
   dyadic(false, -133, 0x8102b2c49ac23a4fUL, 0x91d082dce3ddcd38UL),
@@ -789,11 +964,23 @@ let log_step_1 : ReadOnlyArray[DyadicFloat128] = [
   dyadic(false, -128, 0xad7a02e1b24efd31UL, 0xd60864fd949b4bd3UL),
   dyadic(false, -128, 0xaf74155120c9011cUL, 0x66d235ee63073ddUL),
   dyadic(false, 0, 0x0UL, 0x0UL),
-]
+      ]
+      log_step_1_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `LOG_STEP_2: [DyadicFloat128; 193]` (logs/log_dyadic.rs).
-let log_step_2 : ReadOnlyArray[DyadicFloat128] = [
+let log_step_2_cell : Ref[ReadOnlyArray[DyadicFloat128]?] = { val: None, }
+
+///|
+fn log_step_2() -> ReadOnlyArray[DyadicFloat128] {
+  match log_step_2_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[DyadicFloat128] = [
   dyadic(true, -135, 0x803faacac419abf2UL, 0xa1c6f3fc242ef8d0UL),
   dyadic(true, -136, 0xfc834da16f0d9f57UL, 0xa225ebc02e6d9dd4UL),
   dyadic(true, -136, 0xf88735ccc7433381UL, 0xc33f6ad340ae18a9UL),
@@ -987,11 +1174,23 @@ let log_step_2 : ReadOnlyArray[DyadicFloat128] = [
   dyadic(false, -135, 0xfaf563b8bae001ebUL, 0xad95e6b0b96903d3UL),
   dyadic(false, -135, 0xfcf95778b80fbc98UL, 0x176cd56887ac7fe9UL),
   dyadic(false, -135, 0xfefd5358933c478cUL, 0x65f4c7397f1f478dUL),
-]
+      ]
+      log_step_2_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `LOG_STEP_3: [DyadicFloat128; 161]` (logs/log_dyadic.rs).
-let log_step_3 : ReadOnlyArray[DyadicFloat128] = [
+let log_step_3_cell : Ref[ReadOnlyArray[DyadicFloat128]?] = { val: None, }
+
+///|
+fn log_step_3() -> ReadOnlyArray[DyadicFloat128] {
+  match log_step_3_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[DyadicFloat128] = [
   dyadic(true, -142, 0x9fff38014d52e45aUL, 0x374b294076d669c3UL),
   dyadic(true, -142, 0x9dff3cf940fad85aUL, 0x7f6f05dcdbeb776eUL),
   dyadic(true, -142, 0x9bff41e134f1cb36UL, 0x3d55e21d41bbadf9UL),
@@ -1153,11 +1352,23 @@ let log_step_3 : ReadOnlyArray[DyadicFloat128] = [
   dyadic(false, -142, 0x9c00be2134f634d2UL, 0x5d675c6da8c98fc3UL),
   dyadic(false, -142, 0x9e00c30940ff7d04UL, 0x181e39398a2099aUL),
   dyadic(false, -142, 0xa000c8014d57c65aUL, 0x375f8195cc8b1d29UL),
-]
+      ]
+      log_step_3_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `LOG_STEP_4: [DyadicFloat128; 130]` (logs/log_dyadic.rs).
-let log_step_4 : ReadOnlyArray[DyadicFloat128] = [
+let log_step_4_cell : Ref[ReadOnlyArray[DyadicFloat128]?] = { val: None, }
+
+///|
+fn log_step_4() -> ReadOnlyArray[DyadicFloat128] {
+  match log_step_4_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[DyadicFloat128] = [
   dyadic(true, -149, 0x81fffef7f002cb2bUL, 0x4cd24d68ff2f11aeUL),
   dyadic(true, -150, 0xfffffe0000055555UL, 0x455555888887dddeUL),
   dyadic(true, -150, 0xfbfffe0fe0051653UL, 0xf0fa101f52b3971fUL),
@@ -1288,11 +1499,23 @@ let log_step_4 : ReadOnlyArray[DyadicFloat128] = [
   dyadic(false, -150, 0xf80001e08004d94aUL, 0xb8c22bd659ee5155UL),
   dyadic(false, -150, 0xfc0001f020051654UL, 0xf05f03f52b4cdaeUL),
   dyadic(false, -149, 0x800001000002aaaaUL, 0xb2aaaac44444999aUL),
-]
+      ]
+      log_step_4_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `EXP_T1_2_DYADIC: [DyadicFloat128; 64]` (pow_tables.rs).
-let exp_t1_2_dyadic : ReadOnlyArray[DyadicFloat128] = [
+let exp_t1_2_dyadic_cell : Ref[ReadOnlyArray[DyadicFloat128]?] = { val: None, }
+
+///|
+fn exp_t1_2_dyadic() -> ReadOnlyArray[DyadicFloat128] {
+  match exp_t1_2_dyadic_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[DyadicFloat128] = [
   dyadic(false, -127, 0x8000000000000000UL, 0x0UL),
   dyadic(false, -127, 0x8164d1f3bc030773UL, 0x7be56527bd14def5UL),
   dyadic(false, -127, 0x82cd8698ac2ba1d7UL, 0x3e2a475b46520bffUL),
@@ -1357,11 +1580,23 @@ let exp_t1_2_dyadic : ReadOnlyArray[DyadicFloat128] = [
   dyadic(false, -127, 0xf7d0df730ad13bb8UL, 0xfe90d496d60fb6ebUL),
   dyadic(false, -127, 0xfa83b2db722a033aUL, 0x7c25bb14315d7fcdUL),
   dyadic(false, -127, 0xfd3e0c0cf486c174UL, 0x853f3a5931e0ee03UL),
-]
+      ]
+      exp_t1_2_dyadic_cell.val = Some(t)
+      t
+    }
+  }
+}
 
 ///|
 /// `EXP_T2_2_DYADIC: [DyadicFloat128; 64]` (pow_tables.rs).
-let exp_t2_2_dyadic : ReadOnlyArray[DyadicFloat128] = [
+let exp_t2_2_dyadic_cell : Ref[ReadOnlyArray[DyadicFloat128]?] = { val: None, }
+
+///|
+fn exp_t2_2_dyadic() -> ReadOnlyArray[DyadicFloat128] {
+  match exp_t2_2_dyadic_cell.val {
+    Some(t) => t
+    None => {
+      let t : ReadOnlyArray[DyadicFloat128] = [
   dyadic(false, -127, 0x8000000000000000UL, 0x0UL),
   dyadic(false, -127, 0x80058baf7fee3b5dUL, 0x1c718b38e549cb93UL),
   dyadic(false, -127, 0x800b179c82028fd0UL, 0x945e54e2ae18f2f0UL),
@@ -1426,4 +1661,9 @@ let exp_t2_2_dyadic : ReadOnlyArray[DyadicFloat128] = [
   dyadic(false, -127, 0x815401f968b86a87UL, 0x7de463a40d18261UL),
   dyadic(false, -127, 0x81599c6408b81a94UL, 0x8f4a0b6748df7960UL),
   dyadic(false, -127, 0x815f370cce408bc8UL, 0xe2404468cfe5ab9fUL),
-]
+      ]
+      exp_t2_2_dyadic_cell.val = Some(t)
+      t
+    }
+  }
+}

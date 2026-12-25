@@ -1038,24 +1038,7 @@ let rb_script_table : ReadOnlyArray[Int32] = [
 ]
 
 ///|
-let rb_script_tags : ReadOnlyArray[String] = [
-  "Zzzz", "Zyyy", "Latn", "Bopo", "Zinh", "Grek", "Copt", "Cyrl", "Armn", "Hebr",
-  "Arab", "Syrc", "Thaa", "Nkoo", "Samr", "Mand", "Deva", "Beng", "Guru", "Gujr",
-  "Orya", "Taml", "Telu", "Knda", "Mlym", "Sinh", "Thai", "Laoo", "Tibt", "Mymr",
-  "Geor", "Hang", "Ethi", "Cher", "Cans", "Ogam", "Runr", "Tglg", "Hano", "Buhd",
-  "Tagb", "Khmr", "Mong", "Limb", "Tale", "Talu", "Bugi", "Lana", "Bali", "Sund",
-  "Batk", "Lepc", "Olck", "Brai", "Glag", "Tfng", "Hani", "Hira", "Kana", "Yiii",
-  "Lisu", "Vaii", "Bamu", "Sylo", "Phag", "Saur", "Kali", "Rjng", "Java", "Cham",
-  "Tavt", "Mtei", "Linb", "Lyci", "Cari", "Ital", "Goth", "Perm", "Ugar", "Xpeo",
-  "Dsrt", "Shaw", "Osma", "Osge", "Elba", "Aghb", "Lina", "Cprt", "Armi", "Palm",
-  "Nbat", "Hatr", "Phnx", "Lydi", "Mero", "Merc", "Khar", "Sarb", "Narb", "Mani",
-  "Avst", "Prti", "Phli", "Phlp", "Orkh", "Hung", "Rohg", "Yezi", "Sogo", "Sogd",
-  "Chrs", "Elym", "Brah", "Kthi", "Sora", "Cakm", "Mahj", "Shrd", "Khoj", "Mult",
-  "Sind", "Gran", "Newa", "Tirh", "Sidd", "Modi", "Takr", "Ahom", "Dogr", "Wara",
-  "Diak", "Nand", "Zanb", "Soyo", "Pauc", "Bhks", "Marc", "Gonm", "Gong", "Maka",
-  "Xsux", "Egyp", "Hluw", "Mroo", "Bass", "Hmng", "Medf", "Plrd", "Tang", "Nshu",
-  "Kits", "Dupl", "Sgnw", "Hmnp", "Wcho", "Mend", "Adlm",
-]
+let rb_script_tags_bytes : Bytes = b"ZzzzZyyyLatnBopoZinhGrekCoptCyrlArmnHebrArabSyrcThaaNkooSamrMandDevaBengGuruGujrOryaTamlTeluKndaMlymSinhThaiLaooTibtMymrGeorHangEthiCherCansOgamRunrTglgHanoBuhdTagbKhmrMongLimbTaleTaluBugiLanaBaliSundBatkLepcOlckBraiGlagTfngHaniHiraKanaYiiiLisuVaiiBamuSyloPhagSaurKaliRjngJavaChamTavtMteiLinbLyciCariItalGothPermUgarXpeoDsrtShawOsmaOsgeElbaAghbLinaCprtArmiPalmNbatHatrPhnxLydiMeroMercKharSarbNarbManiAvstPrtiPhliPhlpOrkhHungRohgYeziSogoSogdChrsElymBrahKthiSoraCakmMahjShrdKhojMultSindGranNewaTirhSiddModiTakrAhomDogrWaraDiakNandZanbSoyoPaucBhksMarcGonmGongMakaXsuxEgypHluwMrooBassHmngMedfPlrdTangNshuKitsDuplSgnwHmnpWchoMendAdlm"
 
 ///|
 /// Canonical_Combining_Class (unicode-ccc). Missing = 0.

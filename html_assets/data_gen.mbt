@@ -2,255 +2,305 @@
 // crate used by upstream Typst (`typst_assets::html`). Do not edit.
 
 ///|
-fn elems_0(out : Array[ElemInfo]) -> Unit {
+let html_str_pool_cell : Ref[ReadOnlyArray[String]?] = { val: None, }
+
+///|
+fn html_str_pool() -> ReadOnlyArray[String] {
+  match html_str_pool_cell.val {
+    Some(p) => p
+    None => {
+      let b = b"\x01\x00a\x0a\x00Hyperlink.\x04\x00abbr\x0d\x00Abbreviation.\x07\x00address2\x00Contact information for a page or article element.\x04\x00area'\x00Hyperlink or dead area on an image map.\x07\x00article4\x00Self-contained syndicatable or reusable composition.\x05\x00aside)\x00Sidebar for tangentially related content.\x05\x00audio\x0d\x00Audio player.\x01\x00b\x09\x00Keywords.\x04\x00base?\x00Base URL and default target navigable for hyperlinks and forms.\x03\x00bdi\x1e\x00Text directionality isolation.\x03\x00bdo\x1f\x00Text directionality formatting.\x0a\x00blockquote%\x00A section quoted from another source.\x04\x00body\x0e\x00Document body.\x02\x00br+\x00Line break, e.g. in poem or postal address.\x06\x00button\x0f\x00Button control.\x06\x00canvas\x19\x00Scriptable bitmap canvas.\x07\x00caption\x0e\x00Table caption.\x04\x00cite\x10\x00Title of a work.\x04\x00code\x0e\x00Computer code.\x03\x00col\x0d\x00Table column.\x08\x00colgroup\x1c\x00Group of columns in a table.\x04\x00data\x1c\x00Machine-readable equivalent.\x08\x00datalist,\x00Container for options for combo box control.\x02\x00dd(\x00Content for corresponding dt element(s).\x03\x00del\x1c\x00A removal from the document.\x07\x00details&\x00Disclosure control for hiding details.\x03\x00dfn\x12\x00Defining instance.\x06\x00dialog\x15\x00Dialog box or window.\x03\x00divJ\x00Generic flow container, or container for name-value groups in dl elements.\x02\x00dl>\x00Association list consisting of zero or more name-value groups.\x02\x00dt'\x00Legend for corresponding dd element(s).\x02\x00em\x10\x00Stress emphasis.\x05\x00embed\x07\x00Plugin.\x08\x00fieldset\x17\x00Group of form controls.\x0a\x00figcaption\x13\x00Caption for figure.\x06\x00figure\x1d\x00Figure with optional caption.\x06\x00footer\x1d\x00Footer for a page or section.\x04\x00form\x16\x00User-submittable form.\x02\x00h1\x08\x00Heading.\x02\x00h2\x02\x00h3\x02\x00h4\x02\x00h5\x02\x00h6\x04\x00head \x00Container for document metadata.\x06\x00header8\x00Introductory or navigational aids for a page or section.\x06\x00hgroup\x12\x00Heading container.\x02\x00hr\x0f\x00Thematic break.\x04\x00html\x0d\x00Root element.\x01\x00i\x10\x00Alternate voice.\x06\x00iframe\x10\x00Child navigable.\x03\x00img\x06\x00Image.\x05\x00input\x0d\x00Form control.\x03\x00ins\x1c\x00An addition to the document.\x03\x00kbd\x0b\x00User input.\x05\x00label\x1b\x00Caption for a form control.\x06\x00legend\x15\x00Caption for fieldset.\x02\x00li\x0a\x00List item.\x04\x00link\x0e\x00Link metadata.\x04\x00main4\x00Container for the dominant contents of the document.\x03\x00map\x0a\x00Image map.\x04\x00mark\x0a\x00Highlight.\x04\x00menu\x11\x00Menu of commands.\x04\x00meta\x0e\x00Text metadata.\x05\x00meter\x06\x00Gauge.\x03\x00nav \x00Section with navigational links.\x08\x00noscript\x1c\x00Fallback content for script.\x06\x00object\x22\x00Image, child navigable, or plugin.\x02\x00ol\x0d\x00Ordered list.\x08\x00optgroup\x1f\x00Group of options in a list box.\x06\x00option*\x00Option in a list box or combo box control.\x06\x00output\x18\x00Calculated output value.\x01\x00p\x0a\x00Paragraph.\x07\x00picture\x03\x00pre\x1b\x00Block of preformatted text.\x08\x00progress\x0d\x00Progress bar.\x01\x00q\x0a\x00Quotation.\x02\x00rp%\x00Parenthesis for ruby annotation text.\x02\x00rt\x15\x00Ruby annotation text.\x04\x00ruby\x13\x00Ruby annotation(s).\x01\x00s\x10\x00Inaccurate text.\x04\x00samp\x10\x00Computer output.\x06\x00script\x10\x00Embedded script.\x06\x00search\x1e\x00Container for search controls.\x07\x00section(\x00Generic document or application section.\x06\x00select\x11\x00List box control.\x04\x00slot\x11\x00Shadow tree slot.\x05\x00small\x0d\x00Side comment.\x06\x00source8\x00Image source for img or media source for video or audio.\x04\x00span\x1b\x00Generic phrasing container.\x06\x00strong\x0b\x00Importance.\x05\x00style\x1d\x00Embedded styling information.\x03\x00sub\x0a\x00Subscript.\x07\x00summary\x14\x00Caption for details.\x03\x00sup\x0c\x00Superscript.\x05\x00table\x06\x00Table.\x05\x00tbody\x19\x00Group of rows in a table.\x02\x00td\x0b\x00Table cell.\x08\x00template\x09\x00Template.\x08\x00textarea\x18\x00Multiline text controls.\x05\x00tfoot \x00Group of footer rows in a table.\x02\x00th\x12\x00Table header cell.\x05\x00thead!\x00Group of heading rows in a table.\x04\x00time:\x00Machine-readable equivalent of date- or time-related data.\x05\x00title\x0f\x00Document title.\x02\x00tr\x0a\x00Table row.\x05\x00track\x11\x00Timed text track.\x01\x00u\x19\x00Unarticulated annotation.\x02\x00ul\x05\x00List.\x03\x00var\x09\x00Variable.\x05\x00video\x0d\x00Video player.\x03\x00wbr\x1a\x00Line breaking opportunity.\x09\x00accesskeyf\x00Keyboard shortcut to activate or focus element. Expects a single-codepoint string or an array thereof.\x15\x00aria-activedescendantp\x00Identifies the currently active element when DOM focus is on a composite widget, textbox, group, or application.\x0b\x00aria-atomic\xa9\x00Indicates whether assistive technologies will present all, or only parts of, the changed region based on the change notifications defined by the aria-relevant attribute.\x11\x00aria-autocomplete\xbe\x00Indicates whether inputting text could trigger display of one or more predictions of the user's intended value for an input and specifies how predictions would be presented if they are made.\x09\x00aria-busy\x9e\x00Indicates an element is being modified and that assistive technologies MAY want to wait until the modifications are complete before exposing them to the user.\x0c\x00aria-checked\x82\x00Indicates the current \x22checked\x22 state of checkboxes, radio buttons, and other widgets. See related aria-pressed and aria-selected.\x0d\x00aria-colcount]\x00Defines the total number of columns in a table, grid, or treegrid. See related aria-colindex.\x0d\x00aria-colindex\xa8\x00Defines an element's column index or position with respect to the total number of columns within a table, grid, or treegrid. See related aria-colcount and aria-colspan.\x0c\x00aria-colspan\x8a\x00Defines the number of columns spanned by a cell or gridcell within a table, grid, or treegrid. See related aria-colindex and aria-rowspan.\x0d\x00aria-controls}\x00Identifies the element (or elements) whose contents or presence are controlled by the current element. See related aria-owns.\x0c\x00aria-currente\x00Indicates the element that represents the current item within a container or set of related elements.\x10\x00aria-describedby\x5c\x00Identifies the element (or elements) that describes the object. See related aria-labelledby.\x0c\x00aria-detailss\x00Identifies the element that provides a detailed, extended description for the object. See related aria-describedby.\x0d\x00aria-disabled\x8f\x00Indicates that the element is perceivable but disabled, so it is not editable or otherwise operable. See related aria-hidden and aria-readonly.\x11\x00aria-errormessaget\x00Identifies the element that provides an error message for the object. See related aria-invalid and aria-describedby.\x0d\x00aria-expandedk\x00Indicates whether the element, or another grouping element it controls, is currently expanded or collapsed.\x0b\x00aria-flowto\xd4\x00Identifies the next element (or elements) in an alternate reading order of content which, at the user's discretion, allows assistive technology to override the general default of reading in document source order.\x0d\x00aria-haspopup~\x00Indicates the availability and type of interactive popup element, such as menu or dialog, that can be triggered by an element.\x0b\x00aria-hidden\x5c\x00Indicates whether the element is exposed to an accessibility API. See related aria-disabled.\x0c\x00aria-invalidv\x00Indicates the entered value does not conform to the format expected by the application. See related aria-errormessage.\x11\x00aria-keyshortcutsd\x00Indicates keyboard shortcuts that an author has implemented to activate or give focus to an element.\x0a\x00aria-labelT\x00Defines a string value that labels the current element. See related aria-labelledby.\x0f\x00aria-labelledbyc\x00Identifies the element (or elements) that labels the current element. See related aria-describedby.\x0a\x00aria-level@\x00Defines the hierarchical level of an element within a structure.\x09\x00aria-live\xa0\x00Indicates that an element will be updated, and describes the types of updates the user agents, assistive technologies, and user can expect from the live region.\x0a\x00aria-modal5\x00Indicates whether an element is modal when displayed.\x0e\x00aria-multilineS\x00Indicates whether a text box accepts multiple lines of input or only a single line.\x14\x00aria-multiselectable^\x00Indicates that the user may select more than one item from the current selectable descendants.\x10\x00aria-orientationZ\x00Indicates whether the element's orientation is horizontal, vertical, or unknown/ambiguous.\x09\x00aria-owns\xea\x00Identifies an element (or elements) in order to define a visual, functional, or contextual parent/child relationship between DOM elements where the DOM hierarchy cannot be used to represent the relationship. See related aria-controls.\x10\x00aria-placeholder\xc3\x00Defines a short hint (a word or short phrase) intended to aid the user with data entry when the control has no value. A hint could be a sample value or a brief description of the expected format.\x0d\x00aria-posinset\xaf\x00Defines an element's number or position in the current set of listitems or treeitems. Not required if all elements in the set are present in the DOM. See related aria-setsize.\x0c\x00aria-pressedd\x00Indicates the current \x22pressed\x22 state of toggle buttons. See related aria-checked and aria-selected.\x0d\x00aria-readonlya\x00Indicates that the element is not editable, but is otherwise operable. See related aria-disabled.\x0d\x00aria-relevant\x8f\x00Indicates what notifications the user agent will trigger when the accessibility tree within a live region is modified. See related aria-atomic.\x0d\x00aria-requiredT\x00Indicates that user input is required on the element before a form may be submitted.\x14\x00aria-roledescriptionR\x00Defines a human-readable, author-localized description for the role of an element.\x0d\x00aria-rowcountZ\x00Defines the total number of rows in a table, grid, or treegrid. See related aria-rowindex.\x0d\x00aria-rowindex\xa2\x00Defines an element's row index or position with respect to the total number of rows within a table, grid, or treegrid. See related aria-rowcount and aria-rowspan.\x0c\x00aria-rowspan\x87\x00Defines the number of rows spanned by a cell or gridcell within a table, grid, or treegrid. See related aria-rowindex and aria-colspan.\x0d\x00aria-selectede\x00Indicates the current \x22selected\x22 state of various widgets. See related aria-checked and aria-pressed.\x0c\x00aria-setsize\xa4\x00Defines the number of items in the current set of listitems or treeitems. Not required if all elements in the set are present in the DOM. See related aria-posinset.\x09\x00aria-sortR\x00Indicates if items in a table or grid are sorted in ascending or descending order.\x0d\x00aria-valuemax5\x00Defines the maximum allowed value for a range widget.\x0d\x00aria-valuemin5\x00Defines the minimum allowed value for a range widget.\x0d\x00aria-valuenowI\x00Defines the current value for a range widget. See related aria-valuetext.\x0e\x00aria-valuetextP\x00Defines the human readable text alternative of aria-valuenow for a range widget.\x0e\x00autocapitalizeF\x00Recommended autocapitalization behavior (for supported input methods).\x0b\x00autocorrectB\x00Recommended autocorrection behavior (for supported input methods).\x09\x00autofocus8\x00Automatically focus the element when the page is loaded.\x05\x00class%\x00Classes to which the element belongs.\x0f\x00contenteditable \x00Whether the element is editable.\x03\x00dir'\x00The text directionality of the element.\x09\x00draggable!\x00Whether the element is draggable.\x0c\x00enterkeyhint'\x00Hint for selecting an enter key action.\x06\x00hidden \x00Whether the element is relevant.\x02\x00id\x11\x00The element's ID.\x05\x00inert\x1d\x00Whether the element is inert.\x09\x00inputmode%\x00Hint for selecting an input modality.\x02\x00is&\x00Creates a customized built-in element.\x06\x00itemid'\x00Global identifier for a microdata item.\x08\x00itemprop#\x00Property names of a microdata item.\x07\x00itemref\x14\x00Referenced elements.\x09\x00itemscope\x1c\x00Introduces a microdata item.\x08\x00itemtype\x1f\x00Item types of a microdata item.\x04\x00lang\x18\x00Language of the element.\x05\x00nonce;\x00Cryptographic nonce used in Content Security Policy checks.\x07\x00popover$\x00Makes the element a popover element.\x04\x00role\x0d\x00An ARIA role.\x1b\x00The element's desired slot.\x0a\x00spellcheck@\x00Whether the element is to have its spelling and grammar checked.+\x00Presentational and formatting instructions.\x08\x00tabindex\x93\x00Whether the element is focusable and sequentially focusable, and the relative order of the element for the purposes of sequential focus navigation.%\x00Advisory information for the element.\x09\x00translateC\x00Whether the element is to be translated when the page is localized.\x12\x00writingsuggestions9\x00Whether the element can offer writing suggestions or not.Y\x00Alternative label to use for the header cell when referencing the cell in other contexts.\x06\x00accept4\x00Hint for expected file type in file upload controls.\x0e\x00accept-charset/\x00Character encodings to use for form submission.\x06\x00action\x1f\x00URL to use for form submission.\x05\x00allow:\x00Permissions policy to be applied to the iframe's contents.\x0f\x00allowfullscreenB\x00Whether to allow the iframe's contents to use requestFullscreen().\x05\x00alpha,\x00Allow the color's alpha component to be set.\x03\x00alt7\x00Replacement text for use when images are not available.\x02\x00asX\x00Potential destination for a preload request (for rel=\x22preload\x22 and rel=\x22modulepreload\x22).\x05\x00async?\x00Execute script when available, without blocking while fetching.\x0c\x00autocomplete>\x00Default setting for autofill feature for controls in the form.\x1f\x00Hint for form autofill feature.\x08\x00autoplayR\x00Hint that the media resource can be started automatically when the page is loaded.\x08\x00blocking3\x00Whether the element is potentially render-blocking.\x07\x00charset\x1f\x00Character encoding declaration.\x07\x00checked\x1f\x00Whether the control is checked.G\x00Link to the source of the quotation or more information about the edit.\x08\x00closedby)\x00Which user actions will close the dialog.\x05\x00colorB\x00Color to use when customizing a site's icon (for rel=\x22mask-icon\x22).\x0a\x00colorspace(\x00The color space of the serialized color.\x04\x00cols&\x00Maximum number of characters per line.\x07\x00colspan+\x00Number of columns that the cell is to span.\x07\x00command7\x00Indicates to the targeted element which action to take.\x0a\x00commandfor&\x00Targets another element to be invoked.\x07\x00content\x15\x00Value of the element.\x08\x00controls\x19\x00Show user agent controls.\x06\x00coordsd\x00Coordinates for the shape to be created in an image map. Expects an array of floating point numbers.\x0b\x00crossorigin-\x00How the element handles crossorigin requests.\x18\x00Address of the resource.\x08\x00datetime)\x00Date and (optionally) time of the change.\x17\x00Machine-readable value.\x08\x00decodingA\x00Decoding hint to use when processing this image for presentation.\x07\x00default9\x00Enable the track if no other text track is more suitable.\x05\x00defer\x17\x00Defer script execution.\x07\x00dirnameX\x00Name of form control to use for sending the element's directionality in form submission.\x08\x00disabled%\x00Whether the form control is disabled.M\x00Whether the descendant form controls, except any inside legend, are disabled.\x1d\x00Whether the link is disabled.\x08\x00downloadU\x00Whether to download the resource instead of navigating to it, and its filename if so.\x07\x00enctype4\x00Entry list encoding type to use for form submission.\x0d\x00fetchpriority7\x00Sets the priority for fetches initiated by the element.\x03\x00for&\x00Associate the label with form control.8\x00Specifies controls from which the output was calculated.+\x00Associates the element with a form element.\x0a\x00formaction\x0b\x00formenctype\x0a\x00formmethod#\x00Variant to use for form submission.\x0e\x00formnovalidate3\x00Bypass form control validation for form submission.\x0a\x00formtarget\x1e\x00Navigable for form submission.\x07\x00headers\x1f\x00The header cells for this cell.\x06\x00height\x13\x00Vertical dimension.\x04\x00high\x18\x00Low limit of high range.\x04\x00href\x19\x00Address of the hyperlink.\x12\x00Document base URL.\x08\x00hreflang \x00Language of the linked resource.\x0a\x00http-equiv\x11\x00Pragma directive.\x0a\x00imagesizes\x94\x00Image sizes for different page layouts (for rel=\x22preload\x22). Expects an array of dictionaries with the keys `condition` (string) and `size` (length).\x0b\x00imagesrcset\xda\x00Images to use in different situations, e.g., high-resolution displays, small monitors, etc. (for rel=\x22preload\x22). Expects an array of dictionaries with the keys `src` (string) and `width` (integer) or `density` (float).\x09\x00integrity8\x00Integrity metadata used in Subresource Integrity checks.\x05\x00ismap-\x00Whether the image is a server-side image map.\x04\x00kind\x17\x00The type of text track.\x13\x00User-visible label.\x04\x00list\x1d\x00List of autocomplete options.\x07\x00loading'\x00Used when determining loading deferral.\x04\x00loop#\x00Whether to loop the media resource.\x03\x00low\x18\x00High limit of low range.\x03\x00max\x0e\x00Maximum value.\x15\x00Upper bound of range.\x09\x00maxlength\x18\x00Maximum length of value.\x05\x00media\x11\x00Applicable media.\x06\x00method\x03\x00min\x0e\x00Minimum value.\x15\x00Lower bound of range.\x09\x00minlength\x18\x00Minimum length of value.\x08\x00multiple!\x00Whether to allow multiple values.\x05\x00muted.\x00Whether to mute the media resource by default.\x04\x00nameL\x00Name of the element to use for form submission and in the form.elements API.5\x00Name of group of mutually-exclusive details elements..\x00Name of form to use in the document.forms API.\x1a\x00Name of content navigable.9\x00Name of image map to reference from the usemap attribute.\x0e\x00Metadata name.\x19\x00Name of shadow tree slot.\x08\x00nomodule>\x00Prevents execution in user agents that support module scripts.\x0a\x00novalidate\x04\x00open \x00Whether the details are visible.\x22\x00Whether the dialog box is showing.\x07\x00optimum\x17\x00Optimum value in gauge.\x07\x00pattern2\x00Pattern to be matched by the form control's value.\x04\x00ping\x0d\x00URLs to ping.\x0b\x00placeholder8\x00User-visible label to be placed within the form control.\x0b\x00playsinlineU\x00Encourage the user agent to display video content within the element's playback area.\x0d\x00popovertarget3\x00Targets a popover element to toggle, show, or hide.\x13\x00popovertargetactionP\x00Indicates whether a targeted popover element is to be toggled, shown, or hidden.\x06\x00poster-\x00Poster frame to show prior to video playback.\x07\x00preload=\x00Hints how much buffering the media resource will likely need.\x08\x00readonly4\x00Whether to allow the value to be edited by the user.K\x00Affects willValidate, plus any behavior added by the custom element author.\x0e\x00referrerpolicy5\x00Referrer policy for fetches initiated by the element.\x03\x00relh\x00Relationship between the location in the document containing the hyperlink and the destination resource.X\x00Relationship between the document containing the hyperlink and the destination resource.P\x00Relationship between the document containing the form and its action destination\x08\x00required4\x00Whether the control is required for form submission.\x08\x00reversed\x1a\x00Number the list backwards.\x04\x00rows\x18\x00Number of lines to show.\x07\x00rowspan(\x00Number of rows that the cell is to span.\x07\x00sandbox\x22\x00Security rules for nested content.\x05\x00scope1\x00Specifies which cells the header cell applies to.\x08\x00selected*\x00Whether the option is selected by default.\x12\x00shadowrootclonable+\x00Sets clonable on a declarative shadow root.\x1f\x00shadowrootcustomelementregistryU\x00Enables declarative shadow roots to indicate they will use a custom element registry.\x18\x00shadowrootdelegatesfocus2\x00Sets delegates focus on a declarative shadow root.\x0e\x00shadowrootmode+\x00Enables streaming declarative shadow roots.\x16\x00shadowrootserializable/\x00Sets serializable on a declarative shadow root.\x05\x00shape0\x00The kind of shape to be created in an image map.\x04\x00size\x14\x00Size of the control.\x05\x00sizes\x86\x00Sizes of the icons (for rel=\x22icon\x22). Expects an array of sizes. Each size is specified as an array of two integers (width and height).\x80\x00Image sizes for different page layouts. Expects an array of dictionaries with the keys `condition` (string) and `size` (length).)\x00Number of columns spanned by the element.\x03\x00src\x06\x00srcdoc#\x00A document to render in the iframe.\x07\x00srclang\x1b\x00Language of the text track.\x06\x00srcset\xc5\x00Images to use in different situations, e.g., high-resolution displays, small monitors, etc. Expects an array of dictionaries with the keys `src` (string) and `width` (integer) or `density` (float).\x05\x00start\x1b\x00Starting value of the list.\x04\x00step6\x00Granularity to be matched by the form control's value.\x06\x00target#\x00Navigable for hyperlink navigation.?\x00Default navigable for hyperlink navigation and form submission.'\x00Full term or expansion of abbreviation.:\x00Description of pattern (when used with pattern attribute).\x12\x00Title of the link.\x19\x00CSS style sheet set name.\x04\x00type-\x00Hint for the type of the referenced resource.\x0f\x00Type of button.\x1a\x00Type of embedded resource.\x15\x00Type of form control.\x14\x00Kind of list marker.\x0f\x00Type of script.\x06\x00usemap\x19\x00Name of image map to use.\x05\x00value%\x00Value to be used for form submission.\x1a\x00Value of the form control.\x1f\x00Ordinal value of the list item.\x1d\x00Current value of the element.\x05\x00width\x15\x00Horizontal dimension.\x04\x00wrapG\x00How the value of the form control is to be wrapped for form submission.\x05\x00utf-8\x00\x00\x0c\x00audioworklet\x08\x00document\x04\x00font\x05\x00frame\x05\x00image\x04\x00json\x08\x00manifest\x0c\x00paintworklet\x06\x00report\x0d\x00serviceworker\x0c\x00sharedworker\x0b\x00webidentity\x06\x00worker\x04\x00xslt\x09\x00sentences\x05\x00words\x0a\x00characters\x08\x00shipping\x07\x00billing\x10\x00honorific-prefix\x0a\x00given-name\x0f\x00additional-name\x0b\x00family-name\x10\x00honorific-suffix\x08\x00nickname\x08\x00username\x0c\x00new-password\x10\x00current-password\x0d\x00one-time-code\x12\x00organization-title\x0c\x00organization\x0e\x00street-address\x0d\x00address-line1\x0d\x00address-line2\x0d\x00address-line3\x0e\x00address-level4\x0e\x00address-level3\x0e\x00address-level2\x0e\x00address-level1\x07\x00country\x0c\x00country-name\x0b\x00postal-code\x07\x00cc-name\x0d\x00cc-given-name\x12\x00cc-additional-name\x0e\x00cc-family-name\x09\x00cc-number\x06\x00cc-exp\x0c\x00cc-exp-month\x0b\x00cc-exp-year\x06\x00cc-csc\x07\x00cc-type\x14\x00transaction-currency\x12\x00transaction-amount\x08\x00language\x04\x00bday\x08\x00bday-day\x0a\x00bday-month\x09\x00bday-year\x03\x00sex\x03\x00url\x05\x00photo\x04\x00home\x04\x00work\x06\x00mobile\x03\x00fax\x05\x00pager\x03\x00tel\x10\x00tel-country-code\x0c\x00tel-national\x0d\x00tel-area-code\x09\x00tel-local\x10\x00tel-local-prefix\x10\x00tel-local-suffix\x0d\x00tel-extension\x05\x00email\x04\x00impp\x03\x00any\x0c\x00closerequest\x0c\x00limited-srgb\x0a\x00display-p3\x0e\x00toggle-popover\x0c\x00show-popover\x0c\x00hide-popover\x05\x00close\x0d\x00request-close\x0a\x00show-modal\x0e\x00plaintext-only\x09\x00anonymous\x0f\x00use-credentials\x04\x00sync!\x00application/x-www-form-urlencoded\x13\x00multipart/form-data\x0a\x00text/plain\x05\x00enter\x04\x00done\x02\x00go\x04\x00next\x08\x00previous\x04\x00send\x03\x00GET\x04\x00POST\x06\x00_blank\x05\x00_self\x07\x00_parent\x04\x00_top\x0b\x00until-found\x0c\x00content-type\x0d\x00default-style\x07\x00refresh\x0f\x00x-ua-compatible\x17\x00content-security-policy\x04\x00text\x07\x00numeric\x07\x00decimal\x09\x00subtitles\x08\x00captions\x0c\x00descriptions\x08\x00chapters\x08\x00metadata\x04\x00lazy\x05\x00eager\x06\x00manual\x06\x00toggle\x04\x00show\x04\x00hide\x0b\x00no-referrer\x1a\x00no-referrer-when-downgrade\x0b\x00same-origin\x06\x00origin\x0d\x00strict-origin\x18\x00origin-when-cross-origin\x1f\x00strict-origin-when-cross-origin\x0a\x00unsafe-url\x09\x00alternate\x09\x00canonical\x06\x00author\x08\x00bookmark\x0c\x00dns-prefetch\x06\x00expect\x08\x00external\x04\x00help\x04\x00icon\x0d\x00modulepreload\x07\x00license\x08\x00nofollow\x08\x00noopener\x0a\x00noreferrer\x06\x00opener\x08\x00pingback\x0a\x00preconnect\x08\x00prefetch\x04\x00prev\x0e\x00privacy-policy\x0a\x00stylesheet\x03\x00tag\x10\x00terms-of-service\x0f\x00allow-downloads\x0b\x00allow-forms\x0c\x00allow-modals\x16\x00allow-orientation-lock\x12\x00allow-pointer-lock\x0c\x00allow-popups\x1e\x00allow-popups-to-escape-sandbox\x12\x00allow-presentation\x11\x00allow-same-origin\x0d\x00allow-scripts\x14\x00allow-top-navigation'\x00allow-top-navigation-by-user-activation(\x00allow-top-navigation-to-custom-protocols\x03\x00row\x08\x00rowgroup\x06\x00closed\x06\x00circle\x04\x00poly\x04\x00rect\x06\x00submit\x05\x00reset\x08\x00password\x04\x00date\x05\x00month\x04\x00week\x0e\x00datetime-local\x06\x00number\x05\x00range\x08\x00checkbox\x05\x00radio\x04\x00file\x01\x001\x01\x00A\x01\x00I\x06\x00module\x04\x00soft\x04\x00hard\x05\x00alertr\x00A type of live region with important, and usually time-sensitive, information. See related alertdialog and status.\x0b\x00alertdialog\x88\x00A type of dialog that contains an alert message, where initial focus goes to an element within the dialog. See related alert and dialog.\x0b\x00application\xbd\x00A structure containing one or more focusable elements requiring user input, such as keyboard or gesture events, that do not follow a standard interaction pattern supported by a widget role.o\x00A section of a page that consists of a composition that forms an independent part of a document, page, or site.\x06\x00bannerW\x00A region that contains mostly site-oriented content, rather than page-specific content.Z\x00An input that allows for user-triggered actions when clicked or pressed. See related link.\x04\x00cell4\x00A cell in a tabular container. See related gridcell.H\x00A checkable input that has three possible values: true, false, or mixed.\x0c\x00columnheader2\x00A cell containing header information for a column.\x08\x00combobox\xae\x00A composite widget containing a single-line textbox and another element, such as a listbox or grid, that can dynamically pop up to help the user set the value of the textbox.I\x00A form of widget that performs an action but does not receive input data.\x0d\x00complementary\xbc\x00A supporting section of the document, designed to be complementary to the main content at a similar level in the DOM hierarchy, but remains meaningful when separated from the main content.\x09\x00compositeB\x00A widget that may contain navigable descendants or owned children.\x0b\x00contentinfoO\x00A large perceivable region that contains information about the parent document.\x0a\x00definition4\x00A definition of a term or concept. See related term.\xae\x00A dialog is a descendant window of the primary window of a web application. For HTML pages, the primary application window is the entire web document, i.e., the body element.\x09\x00directoryO\x00A list of references to members of a group, such as a static table of contents.c\x00An element containing content that assistive technology users may want to browse in a reading mode.\x04\x00feedw\x00A scrollable list of articles where scrolling may cause articles to be added to or removed from either end of the list.\xa3\x00A perceivable section of content that typically contains a graphical document, images, code snippets, or example text. The parts of a figure MAY be user-navigable.\x81\x00A landmark region that contains a collection of items and objects that, as a whole, combine to create a form. See related search.\x04\x00grid\xd7\x00A composite widget containing a collection of one or more rows with one or more cells where some or all cells in the grid are focusable by using methods of two-dimensional navigation, such as directional arrow keys.\x08\x00gridcell\x1d\x00A cell in a grid or treegrid.\x05\x00group\x87\x00A set of user interface objects which are not intended to be included in a page summary or table of contents by assistive technologies.\x07\x00heading$\x00A heading for a section of the page.<\x00A container for a collection of elements that form an image.0\x00A generic type of widget that allows user input.\x08\x00landmarkR\x01A perceivable section containing content that is relevant to a specific, author-specified  purpose and sufficiently important that users will likely want to be able to navigate to the section easily and to have it listed in a summary of the page. Such a page summary could be generated dynamically by a user agent or assistive technology.\x9a\x00An interactive reference to an internal or external resource that, when activated, causes the user agent to navigate to that resource. See related button.<\x00A section containing listitem elements. See related listbox.\x07\x00listboxp\x00A widget that allows the user to select one or more items from a list of choices. See related combobox and list.\x08\x00listitem%\x00A single item in a list or directory.\x03\x00log\x80\x00A type of live region where new information is added in meaningful order and old information may disappear. See related marquee.\x1f\x00The main content of a document.\x07\x00marqueeZ\x00A type of live region where non-essential information changes frequently. See related log.\x04\x00math2\x00Content that represents a mathematical expression.;\x00A type of widget that offers a list of choices to the user.\x07\x00menubarZ\x00A presentation of menu that usually remains visible and is usually presented horizontally.\x08\x00menuitem=\x00An option in a set of choices contained by a menu or menubar.\x10\x00menuitemcheckboxR\x00A menuitem with a checkable state whose possible values are true, false, or mixed.\x0d\x00menuitemradioi\x00A checkable menuitem in a set of elements with the same role, only one of which can be checked at a time.\x0a\x00navigationg\x00A collection of navigational elements (usually links) for navigating the document or related documents.\x04\x00noteX\x00A section whose content is parenthetic or ancillary to the main content of the resource.#\x00A selectable item in a select list.\x0c\x00presentationn\x00An element whose implicit native role semantics will not be mapped to the accessibility API. See synonym none.\x0b\x00progressbarM\x00An element that displays the progress status for tasks that take a long time.h\x00A checkable input in a group of elements with the same role, only one of which can be checked at a time.\x0a\x00radiogroup\x19\x00A group of radio buttons.D\x00An input representing a range of values that can be set by the user.\x06\x00region\x08\x00roletypeB\x00The base role from which all other roles in this taxonomy inherit.&\x00A row of cells in a tabular container.G\x00A structure containing one or more row elements in a tabular container.\x09\x00rowheader9\x00A cell containing header information for a row in a grid.\x09\x00scrollbar\x9e\x00A graphical object that controls the scrolling of content within a viewing area, regardless of whether the content is fully displayed within the viewing area.\x98\x00A landmark region that contains a collection of items and objects that, as a whole, combine to create a search facility. See related form and searchbox.\x09\x00searchboxZ\x00A type of textbox intended for specifying search criteria. See related textbox and search.F\x00A renderable structural containment unit in a document or application.\x0b\x00sectionheadG\x00A structure that labels or summarizes the topic of its related section.L\x00A form widget that allows the user to make selections from a set of choices.\x09\x00separatorV\x00A divider that separates and distinguishes sections of content or groups of menuitems.\x06\x00sliderF\x00A user input where the user selects a value from within a given range.\x0a\x00spinbuttonL\x00A form of range that expects the user to select from among discrete choices.\x06\x00status\xae\x00A type of live region whose content is advisory information for the user but is not important enough to justify an alert, often but not necessarily presented as a status bar.\x09\x00structure\x1e\x00A document structural element.\x06\x00switcho\x00A type of checkbox that represents on/off values, as opposed to checked/unchecked values. See related checkbox.\x03\x00tabh\x00A grouping label providing a mechanism for selecting the tab content that is to be rendered to the user.I\x00A section containing data arranged in rows and columns. See related grid.\x07\x00tablistB\x00A list of tab elements, which are references to tabpanel elements.\x08\x00tabpanel^\x00A container for the resources associated with a tab, where each tab is contained in a tablist.\x04\x00termI\x00A word or phrase with a corresponding definition. See related definition.\x07\x00textbox8\x00A type of input that allows free-form text as its value.\x05\x00timer\x9c\x00A type of live region containing a numerical counter which indicates an amount of elapsed time from a start point, or the time remaining until an end point.\x07\x00toolbar^\x00A collection of commonly used function buttons or controls represented in compact visual form.\x07\x00tooltip>\x00A contextual popup that displays a description for an element.\x04\x00tree[\x00A type of list that may contain sub-level nested groups that can be collapsed and expanded.\x08\x00treegridQ\x00A grid whose rows can be expanded and collapsed in the same manner as for a tree.\x08\x00treeitem\x94\x00An option item of a tree. This is an element within a tree that may be expanded or collapsed if it contains a sub-level group of tree item elements.\x06\x00widget=\x00An interactive component of a graphical user interface (GUI).\x06\x00window \x00A browser or application window.\x06\x00inline\x83\x00When a user is providing input, text suggesting one way to complete the provided input may be dynamically inserted after the caret.\x85\x00When a user is providing input, an element containing a collection of values that could complete the provided input may be displayed.\x04\x00both1\x01When a user is providing input, an element containing a collection of values that could complete the provided input may be displayed. If displayed, one value in the collection is automatically selected, and the text needed to complete the automatically selected value appears after the caret in the input.\x05\x00mixed-\x00An intermediate value between true and false.\x04\x00page2\x00Represents the current page within a set of pages.-\x00Represents the current step within a process.\x08\x00locationA\x00Represents the current location within an environment or context.9\x00Represents the current date within a collection of dates.2\x00Represents the current time within a set of times.\x1e\x00Indicates the popup is a menu.!\x00Indicates the popup is a listbox.\x1e\x00Indicates the popup is a tree.\x1e\x00Indicates the popup is a grid. \x00Indicates the popup is a dialog.\x07\x00grammar!\x00A grammatical error was detected.\x08\x00spelling\x1e\x00A spelling error was detected.\x09\x00assertivel\x00Indicates that updates to the region have the highest priority and should be presented the user immediately.\x03\x00off}\x00Indicates that updates to the region should not be presented to the user unless the used is currently focused on that region.\x06\x00polite\xae\x00Indicates that updates to the region should be presented at the next graceful opportunity, such as at the end of speaking the current sentence or when the user pauses typing.\x0a\x00horizontal%\x00The element is oriented horizontally.\x09\x00undefined/\x00The element's orientation is unknown/ambiguous.\x08\x00vertical#\x00The element is oriented vertically.\x09\x00additionsI\x00Element nodes are added to the accessibility tree within the live region.\x0e\x00additions text:\x00Equivalent to the combination of values, \x22additions text\x22.\x03\x00allG\x00Equivalent to the combination of all values, \x22additions removals text\x22.\x08\x00removalss\x00Text content, a text alternative, or an element node within the live region is removed from the accessibility tree.k\x00Text content or a text alternative is added to any descendant in the accessibility tree of the live region.\x09\x00ascending3\x00Items are sorted in ascending order by this column.\x0a\x00descending4\x00Items are sorted in descending order by this column.\x05\x00otherE\x00A sort algorithm other than ascending or descending has been applied."
+      let out : Array[String] = Array(capacity=994)
+      let mut i = 0
+      let total = b.length()
+      while i < total {
+        let len = b[i].to_int() | (b[i + 1].to_int() << 8)
+        i += 2
+        let end = i + len
+        let sb = StringBuilder(capacity=len)
+        while i < end {
+          let b0 = b[i].to_int()
+          if b0 < 0x80 {
+            sb.write_char(b0.unsafe_to_char())
+            i += 1
+          } else if b0 < 0xE0 {
+            let cp = ((b0 & 0x1F) << 6) | (b[i + 1].to_int() & 0x3F)
+            sb.write_char(cp.unsafe_to_char())
+            i += 2
+          } else if b0 < 0xF0 {
+            let cp = ((b0 & 0x0F) << 12) |
+              ((b[i + 1].to_int() & 0x3F) << 6) |
+              (b[i + 2].to_int() & 0x3F)
+            sb.write_char(cp.unsafe_to_char())
+            i += 3
+          } else {
+            let cp = ((b0 & 0x07) << 18) |
+              ((b[i + 1].to_int() & 0x3F) << 12) |
+              ((b[i + 2].to_int() & 0x3F) << 6) |
+              (b[i + 3].to_int() & 0x3F)
+            sb.write_char(cp.unsafe_to_char())
+            i += 4
+          }
+        }
+        out.push(sb.to_string())
+      }
+      let p = ReadOnlyArray::from_array(out)
+      html_str_pool_cell.val = Some(p)
+      p
+    }
+  }
+}
+
+///|
+fn elems_0(out : Array[ElemInfo], p : ReadOnlyArray[String]) -> Unit {
   out.push(
-    ElemInfo::new("a", "Hyperlink.", [115, 129, 132, 167, 176, 177, 203, 210]),
+    ElemInfo::new(p[0], p[1], [115, 129, 132, 167, 176, 177, 203, 210]),
   )
-  out.push(ElemInfo::new("abbr", "Abbreviation.", []))
+  out.push(ElemInfo::new(p[2], p[3], []))
   out.push(
     ElemInfo::new(
-      "address",
-      "Contact information for a page or article element.",
+      p[4],
+      p[5],
       [],
     ),
   )
   out.push(
-    ElemInfo::new("area", "Hyperlink or dead area on an image map.", [
+    ElemInfo::new(p[6], p[7], [
       83, 102, 115, 129, 167, 176, 177, 192, 203,
     ]),
   )
   out.push(
     ElemInfo::new(
-      "article",
-      "Self-contained syndicatable or reusable composition.",
+      p[8],
+      p[9],
       [],
     ),
   )
   out.push(
-    ElemInfo::new("aside", "Sidebar for tangentially related content.", []),
+    ElemInfo::new(p[10], p[11], []),
   )
   out.push(
-    ElemInfo::new("audio", "Audio player.", [88, 101, 103, 142, 153, 173, 197]),
+    ElemInfo::new(p[12], p[13], [88, 101, 103, 142, 153, 173, 197]),
   )
-  out.push(ElemInfo::new("b", "Keywords.", []))
+  out.push(ElemInfo::new(p[14], p[15], []))
   out.push(
     ElemInfo::new(
-      "base",
-      "Base URL and default target navigable for hyperlinks and forms.",
+      p[16],
+      p[17],
       [131, 204],
     ),
   )
-  out.push(ElemInfo::new("bdi", "Text directionality isolation.", []))
-  out.push(ElemInfo::new("bdo", "Text directionality formatting.", []))
+  out.push(ElemInfo::new(p[18], p[19], []))
+  out.push(ElemInfo::new(p[20], p[21], []))
   out.push(
-    ElemInfo::new("blockquote", "A section quoted from another source.", [92]),
+    ElemInfo::new(p[22], p[23], [92]),
   )
-  out.push(ElemInfo::new("body", "Document body.", []))
+  out.push(ElemInfo::new(p[24], p[25], []))
   out.push(
-    ElemInfo::new("br", "Line break, e.g. in poem or postal address.", []),
+    ElemInfo::new(p[26], p[27], []),
   )
   out.push(
-    ElemInfo::new("button", "Button control.", [
+    ElemInfo::new(p[28], p[29], [
       98, 99, 112, 120, 121, 122, 123, 124, 125, 154, 170, 171, 211, 217,
     ]),
   )
-  out.push(ElemInfo::new("canvas", "Scriptable bitmap canvas.", [127, 222]))
-  out.push(ElemInfo::new("caption", "Table caption.", []))
-  out.push(ElemInfo::new("cite", "Title of a work.", []))
-  out.push(ElemInfo::new("code", "Computer code.", []))
-  out.push(ElemInfo::new("col", "Table column.", [196]))
-  out.push(ElemInfo::new("colgroup", "Group of columns in a table.", [196]))
-  out.push(ElemInfo::new("data", "Machine-readable equivalent.", [218]))
+  out.push(ElemInfo::new(p[30], p[31], [127, 222]))
+  out.push(ElemInfo::new(p[32], p[33], []))
+  out.push(ElemInfo::new(p[34], p[35], []))
+  out.push(ElemInfo::new(p[36], p[37], []))
+  out.push(ElemInfo::new(p[38], p[39], [196]))
+  out.push(ElemInfo::new(p[40], p[41], [196]))
+  out.push(ElemInfo::new(p[42], p[43], [218]))
   out.push(
-    ElemInfo::new("datalist", "Container for options for combo box control.", []),
+    ElemInfo::new(p[44], p[45], []),
   )
-  out.push(ElemInfo::new("dd", "Content for corresponding dt element(s).", []))
-  out.push(ElemInfo::new("del", "A removal from the document.", [92, 105]))
+  out.push(ElemInfo::new(p[46], p[47], []))
+  out.push(ElemInfo::new(p[48], p[49], [92, 105]))
   out.push(
-    ElemInfo::new("details", "Disclosure control for hiding details.", [
+    ElemInfo::new(p[50], p[51], [
       155, 163,
     ]),
   )
-  out.push(ElemInfo::new("dfn", "Defining instance.", []))
-  out.push(ElemInfo::new("dialog", "Dialog box or window.", [164]))
+  out.push(ElemInfo::new(p[52], p[53], []))
+  out.push(ElemInfo::new(p[54], p[55], [164]))
   out.push(
     ElemInfo::new(
-      "div",
-      "Generic flow container, or container for name-value groups in dl elements.",
+      p[56],
+      p[57],
       [],
     ),
   )
   out.push(
     ElemInfo::new(
-      "dl",
-      "Association list consisting of zero or more name-value groups.",
+      p[58],
+      p[59],
       [],
     ),
   )
-  out.push(ElemInfo::new("dt", "Legend for corresponding dd element(s).", []))
-  out.push(ElemInfo::new("em", "Stress emphasis.", []))
-  out.push(ElemInfo::new("embed", "Plugin.", [127, 197, 212, 222]))
+  out.push(ElemInfo::new(p[60], p[61], []))
+  out.push(ElemInfo::new(p[62], p[63], []))
+  out.push(ElemInfo::new(p[64], p[65], [127, 197, 212, 222]))
   out.push(
-    ElemInfo::new("fieldset", "Group of form controls.", [113, 120, 154]),
+    ElemInfo::new(p[66], p[67], [113, 120, 154]),
   )
-  out.push(ElemInfo::new("figcaption", "Caption for figure.", []))
-  out.push(ElemInfo::new("figure", "Figure with optional caption.", []))
-  out.push(ElemInfo::new("footer", "Footer for a page or section.", []))
+  out.push(ElemInfo::new(p[68], p[69], []))
+  out.push(ElemInfo::new(p[70], p[71], []))
+  out.push(ElemInfo::new(p[72], p[73], []))
   out.push(
-    ElemInfo::new("form", "User-submittable form.", [
+    ElemInfo::new(p[74], p[75], [
       78, 79, 86, 116, 148, 156, 162, 179, 205,
     ]),
   )
-  out.push(ElemInfo::new("h1", "Heading.", []))
-  out.push(ElemInfo::new("h2", "Heading.", []))
-  out.push(ElemInfo::new("h3", "Heading.", []))
-  out.push(ElemInfo::new("h4", "Heading.", []))
-  out.push(ElemInfo::new("h5", "Heading.", []))
-  out.push(ElemInfo::new("h6", "Heading.", []))
-  out.push(ElemInfo::new("head", "Container for document metadata.", []))
+  out.push(ElemInfo::new(p[76], p[77], []))
+  out.push(ElemInfo::new(p[78], p[77], []))
+  out.push(ElemInfo::new(p[79], p[77], []))
+  out.push(ElemInfo::new(p[80], p[77], []))
+  out.push(ElemInfo::new(p[81], p[77], []))
+  out.push(ElemInfo::new(p[82], p[77], []))
+  out.push(ElemInfo::new(p[83], p[84], []))
   out.push(
     ElemInfo::new(
-      "header",
-      "Introductory or navigational aids for a page or section.",
+      p[85],
+      p[86],
       [],
     ),
   )
-  out.push(ElemInfo::new("hgroup", "Heading container.", []))
-  out.push(ElemInfo::new("hr", "Thematic break.", []))
-  out.push(ElemInfo::new("html", "Root element.", []))
-  out.push(ElemInfo::new("i", "Alternate voice.", []))
+  out.push(ElemInfo::new(p[87], p[88], []))
+  out.push(ElemInfo::new(p[89], p[90], []))
+  out.push(ElemInfo::new(p[91], p[92], []))
+  out.push(ElemInfo::new(p[93], p[94], []))
   out.push(
-    ElemInfo::new("iframe", "Child navigable.", [
+    ElemInfo::new(p[95], p[96], [
       80, 81, 127, 141, 157, 176, 184, 197, 198, 222,
     ]),
   )
   out.push(
-    ElemInfo::new("img", "Image.", [
+    ElemInfo::new(p[97], p[98], [
       83, 103, 107, 117, 127, 137, 141, 176, 195, 197, 200, 216, 222,
     ]),
   )
   out.push(
-    ElemInfo::new("input", "Form control.", [
+    ElemInfo::new(p[99], p[100], [
       77, 82, 83, 87, 91, 95, 111, 112, 120, 121, 122, 123, 124, 125, 127, 140, 144,
       146, 149, 151, 152, 154, 166, 168, 170, 171, 174, 180, 193, 197, 202, 213,
       219, 222,
     ]),
   )
-  out.push(ElemInfo::new("ins", "An addition to the document.", [92, 105]))
-  out.push(ElemInfo::new("kbd", "User input.", []))
-  out.push(ElemInfo::new("label", "Caption for a form control.", [118]))
-  out.push(ElemInfo::new("legend", "Caption for fieldset.", []))
-  out.push(ElemInfo::new("li", "List item.", [220]))
+  out.push(ElemInfo::new(p[101], p[102], [92, 105]))
+  out.push(ElemInfo::new(p[103], p[104], []))
+  out.push(ElemInfo::new(p[105], p[106], [118]))
+  out.push(ElemInfo::new(p[107], p[108], []))
+  out.push(ElemInfo::new(p[109], p[110], [220]))
   out.push(
-    ElemInfo::new("link", "Link metadata.", [
+    ElemInfo::new(p[111], p[112], [
       84, 89, 94, 103, 114, 117, 130, 132, 134, 135, 136, 147, 176, 178, 194, 210,
     ]),
   )
   out.push(
     ElemInfo::new(
-      "main",
-      "Container for the dominant contents of the document.",
+      p[113],
+      p[114],
       [],
     ),
   )
-  out.push(ElemInfo::new("map", "Image map.", [158]))
-  out.push(ElemInfo::new("mark", "Highlight.", []))
-  out.push(ElemInfo::new("menu", "Menu of commands.", []))
-  out.push(ElemInfo::new("meta", "Text metadata.", [90, 100, 133, 147, 159]))
+  out.push(ElemInfo::new(p[115], p[116], [158]))
+  out.push(ElemInfo::new(p[117], p[118], []))
+  out.push(ElemInfo::new(p[119], p[120], []))
+  out.push(ElemInfo::new(p[121], p[122], [90, 100, 133, 147, 159]))
 }
 
 ///|
-fn elems_1(out : Array[ElemInfo]) -> Unit {
-  out.push(ElemInfo::new("meter", "Gauge.", [128, 143, 145, 150, 165, 221]))
-  out.push(ElemInfo::new("nav", "Section with navigational links.", []))
-  out.push(ElemInfo::new("noscript", "Fallback content for script.", []))
+fn elems_1(out : Array[ElemInfo], p : ReadOnlyArray[String]) -> Unit {
+  out.push(ElemInfo::new(p[123], p[124], [128, 143, 145, 150, 165, 221]))
+  out.push(ElemInfo::new(p[125], p[126], []))
+  out.push(ElemInfo::new(p[127], p[128], []))
   out.push(
-    ElemInfo::new("object", "Image, child navigable, or plugin.", [
+    ElemInfo::new(p[129], p[130], [
       104, 120, 127, 157, 212, 222,
     ]),
   )
-  out.push(ElemInfo::new("ol", "Ordered list.", [181, 201, 214]))
+  out.push(ElemInfo::new(p[131], p[132], [181, 201, 214]))
   out.push(
-    ElemInfo::new("optgroup", "Group of options in a list box.", [112, 139]),
+    ElemInfo::new(p[133], p[134], [112, 139]),
   )
   out.push(
-    ElemInfo::new("option", "Option in a list box or combo box control.", [
+    ElemInfo::new(p[135], p[136], [
       112, 139, 186, 217,
     ]),
   )
-  out.push(ElemInfo::new("output", "Calculated output value.", [119, 120, 154]))
-  out.push(ElemInfo::new("p", "Paragraph.", []))
-  out.push(ElemInfo::new("picture", "Image.", []))
-  out.push(ElemInfo::new("pre", "Block of preformatted text.", []))
-  out.push(ElemInfo::new("progress", "Progress bar.", [145, 221]))
-  out.push(ElemInfo::new("q", "Quotation.", [92]))
-  out.push(ElemInfo::new("rp", "Parenthesis for ruby annotation text.", []))
-  out.push(ElemInfo::new("rt", "Ruby annotation text.", []))
-  out.push(ElemInfo::new("ruby", "Ruby annotation(s).", []))
-  out.push(ElemInfo::new("s", "Inaccurate text.", []))
-  out.push(ElemInfo::new("samp", "Computer output.", []))
+  out.push(ElemInfo::new(p[137], p[138], [119, 120, 154]))
+  out.push(ElemInfo::new(p[139], p[140], []))
+  out.push(ElemInfo::new(p[141], p[98], []))
+  out.push(ElemInfo::new(p[142], p[143], []))
+  out.push(ElemInfo::new(p[144], p[145], [145, 221]))
+  out.push(ElemInfo::new(p[146], p[147], [92]))
+  out.push(ElemInfo::new(p[148], p[149], []))
+  out.push(ElemInfo::new(p[150], p[151], []))
+  out.push(ElemInfo::new(p[152], p[153], []))
+  out.push(ElemInfo::new(p[154], p[155], []))
+  out.push(ElemInfo::new(p[156], p[157], []))
   out.push(
-    ElemInfo::new("script", "Embedded script.", [
+    ElemInfo::new(p[158], p[159], [
       85, 89, 103, 109, 117, 136, 161, 176, 197, 215,
     ]),
   )
-  out.push(ElemInfo::new("search", "Container for search controls.", []))
+  out.push(ElemInfo::new(p[160], p[161], []))
   out.push(
-    ElemInfo::new("section", "Generic document or application section.", []),
+    ElemInfo::new(p[162], p[163], []),
   )
   out.push(
-    ElemInfo::new("select", "List box control.", [
+    ElemInfo::new(p[164], p[165], [
       87, 112, 120, 152, 154, 180, 193,
     ]),
   )
-  out.push(ElemInfo::new("slot", "Shadow tree slot.", [160]))
-  out.push(ElemInfo::new("small", "Side comment.", []))
+  out.push(ElemInfo::new(p[166], p[167], [160]))
+  out.push(ElemInfo::new(p[168], p[169], []))
   out.push(
     ElemInfo::new(
-      "source",
-      "Image source for img or media source for video or audio.",
+      p[170],
+      p[171],
       [127, 147, 195, 197, 200, 212, 222],
     ),
   )
-  out.push(ElemInfo::new("span", "Generic phrasing container.", []))
-  out.push(ElemInfo::new("strong", "Importance.", []))
-  out.push(ElemInfo::new("style", "Embedded styling information.", [89, 147]))
-  out.push(ElemInfo::new("sub", "Subscript.", []))
-  out.push(ElemInfo::new("summary", "Caption for details.", []))
-  out.push(ElemInfo::new("sup", "Superscript.", []))
-  out.push(ElemInfo::new("table", "Table.", []))
-  out.push(ElemInfo::new("tbody", "Group of rows in a table.", []))
-  out.push(ElemInfo::new("td", "Table cell.", [97, 126, 183]))
-  out.push(ElemInfo::new("template", "Template.", [187, 188, 189, 190, 191]))
+  out.push(ElemInfo::new(p[172], p[173], []))
+  out.push(ElemInfo::new(p[174], p[175], []))
+  out.push(ElemInfo::new(p[176], p[177], [89, 147]))
+  out.push(ElemInfo::new(p[178], p[179], []))
+  out.push(ElemInfo::new(p[180], p[181], []))
+  out.push(ElemInfo::new(p[182], p[183], []))
+  out.push(ElemInfo::new(p[184], p[185], []))
+  out.push(ElemInfo::new(p[186], p[187], []))
+  out.push(ElemInfo::new(p[188], p[189], [97, 126, 183]))
+  out.push(ElemInfo::new(p[190], p[191], [187, 188, 189, 190, 191]))
   out.push(
-    ElemInfo::new("textarea", "Multiline text controls.", [
+    ElemInfo::new(p[192], p[193], [
       87, 96, 111, 112, 120, 146, 151, 154, 168, 174, 180, 182, 223,
     ]),
   )
-  out.push(ElemInfo::new("tfoot", "Group of footer rows in a table.", []))
-  out.push(ElemInfo::new("th", "Table header cell.", [76, 97, 126, 183, 185]))
-  out.push(ElemInfo::new("thead", "Group of heading rows in a table.", []))
+  out.push(ElemInfo::new(p[194], p[195], []))
+  out.push(ElemInfo::new(p[196], p[197], [76, 97, 126, 183, 185]))
+  out.push(ElemInfo::new(p[198], p[199], []))
   out.push(
     ElemInfo::new(
-      "time",
-      "Machine-readable equivalent of date- or time-related data.",
+      p[200],
+      p[201],
       [106],
     ),
   )
-  out.push(ElemInfo::new("title", "Document title.", []))
-  out.push(ElemInfo::new("tr", "Table row.", []))
+  out.push(ElemInfo::new(p[202], p[203], []))
+  out.push(ElemInfo::new(p[204], p[205], []))
   out.push(
-    ElemInfo::new("track", "Timed text track.", [108, 138, 139, 197, 199]),
+    ElemInfo::new(p[206], p[207], [108, 138, 139, 197, 199]),
   )
-  out.push(ElemInfo::new("u", "Unarticulated annotation.", []))
-  out.push(ElemInfo::new("ul", "List.", []))
-  out.push(ElemInfo::new("var", "Variable.", []))
+  out.push(ElemInfo::new(p[208], p[209], []))
+  out.push(ElemInfo::new(p[210], p[211], []))
+  out.push(ElemInfo::new(p[212], p[213], []))
   out.push(
-    ElemInfo::new("video", "Video player.", [
+    ElemInfo::new(p[214], p[215], [
       88, 101, 103, 127, 142, 153, 169, 172, 173, 197, 222,
     ]),
   )
-  out.push(ElemInfo::new("wbr", "Line breaking opportunity.", []))
+  out.push(ElemInfo::new(p[216], p[217], []))
 }
 
 ///|
@@ -262,9 +312,10 @@ pub fn elems() -> Array[ElemInfo] {
   match elems_cell.val {
     Some(t) => t
     None => {
+      let p = html_str_pool()
       let out = []
-      elems_0(out)
-      elems_1(out)
+      elems_0(out, p)
+      elems_1(out, p)
       elems_cell.val = Some(out)
       out
     }
@@ -272,1180 +323,1180 @@ pub fn elems() -> Array[ElemInfo] {
 }
 
 ///|
-fn attrs_0(out : Array[AttrInfo]) -> Unit {
+fn attrs_0(out : Array[AttrInfo], p : ReadOnlyArray[String]) -> Unit {
   out.push(
     AttrInfo::new(
-      "accesskey",
-      "Keyboard shortcut to activate or focus element. Expects a single-codepoint string or an array thereof.",
+      p[218],
+      p[219],
       List(Char, ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-activedescendant",
-      "Identifies the currently active element when DOM focus is on a composite widget, textbox, group, or application.",
+      p[220],
+      p[221],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-atomic",
-      "Indicates whether assistive technologies will present all, or only parts of, the changed region based on the change notifications defined by the aria-relevant attribute.",
+      p[222],
+      p[223],
       TrueFalse,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-autocomplete",
-      "Indicates whether inputting text could trigger display of one or more predictions of the user's intended value for an input and specifies how predictions would be presented if they are made.",
+      p[224],
+      p[225],
       Union([None_, Strings(317, 320)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-busy",
-      "Indicates an element is being modified and that assistive technologies MAY want to wait until the modifications are complete before exposing them to the user.",
+      p[226],
+      p[227],
       TrueFalse,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-checked",
-      "Indicates the current \"checked\" state of checkboxes, radio buttons, and other widgets. See related aria-pressed and aria-selected.",
+      p[228],
+      p[229],
       Union([TrueFalse, Strings(320, 321)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-colcount",
-      "Defines the total number of columns in a table, grid, or treegrid. See related aria-colindex.",
+      p[230],
+      p[231],
       Int,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-colindex",
-      "Defines an element's column index or position with respect to the total number of columns within a table, grid, or treegrid. See related aria-colcount and aria-colspan.",
+      p[232],
+      p[233],
       Int,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-colspan",
-      "Defines the number of columns spanned by a cell or gridcell within a table, grid, or treegrid. See related aria-colindex and aria-rowspan.",
+      p[234],
+      p[235],
       Int,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-controls",
-      "Identifies the element (or elements) whose contents or presence are controlled by the current element. See related aria-owns.",
+      p[236],
+      p[237],
       List(Str, ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-current",
-      "Indicates the element that represents the current item within a container or set of related elements.",
+      p[238],
+      p[239],
       Union([TrueFalse, Strings(321, 326)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-describedby",
-      "Identifies the element (or elements) that describes the object. See related aria-labelledby.",
+      p[240],
+      p[241],
       List(Str, ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-details",
-      "Identifies the element that provides a detailed, extended description for the object. See related aria-describedby.",
+      p[242],
+      p[243],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-disabled",
-      "Indicates that the element is perceivable but disabled, so it is not editable or otherwise operable. See related aria-hidden and aria-readonly.",
+      p[244],
+      p[245],
       TrueFalse,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-errormessage",
-      "Identifies the element that provides an error message for the object. See related aria-invalid and aria-describedby.",
+      p[246],
+      p[247],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-expanded",
-      "Indicates whether the element, or another grouping element it controls, is currently expanded or collapsed.",
+      p[248],
+      p[249],
       Union([TrueFalse, NoneUndefined]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-flowto",
-      "Identifies the next element (or elements) in an alternate reading order of content which, at the user's discretion, allows assistive technology to override the general default of reading in document source order.",
+      p[250],
+      p[251],
       List(Str, ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-haspopup",
-      "Indicates the availability and type of interactive popup element, such as menu or dialog, that can be triggered by an element.",
+      p[252],
+      p[253],
       Union([TrueFalse, Strings(326, 331)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-hidden",
-      "Indicates whether the element is exposed to an accessibility API. See related aria-disabled.",
+      p[254],
+      p[255],
       Union([TrueFalse, NoneUndefined]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-invalid",
-      "Indicates the entered value does not conform to the format expected by the application. See related aria-errormessage.",
+      p[256],
+      p[257],
       Union([TrueFalse, Strings(331, 333)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-keyshortcuts",
-      "Indicates keyboard shortcuts that an author has implemented to activate or give focus to an element.",
+      p[258],
+      p[259],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-label",
-      "Defines a string value that labels the current element. See related aria-labelledby.",
+      p[260],
+      p[261],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-labelledby",
-      "Identifies the element (or elements) that labels the current element. See related aria-describedby.",
+      p[262],
+      p[263],
       List(Str, ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-level",
-      "Defines the hierarchical level of an element within a structure.",
+      p[264],
+      p[265],
       Int,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-live",
-      "Indicates that an element will be updated, and describes the types of updates the user agents, assistive technologies, and user can expect from the live region.",
+      p[266],
+      p[267],
       Strings(333, 336),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-modal",
-      "Indicates whether an element is modal when displayed.",
+      p[268],
+      p[269],
       TrueFalse,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-multiline",
-      "Indicates whether a text box accepts multiple lines of input or only a single line.",
+      p[270],
+      p[271],
       TrueFalse,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-multiselectable",
-      "Indicates that the user may select more than one item from the current selectable descendants.",
+      p[272],
+      p[273],
       TrueFalse,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-orientation",
-      "Indicates whether the element's orientation is horizontal, vertical, or unknown/ambiguous.",
+      p[274],
+      p[275],
       Strings(336, 339),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-owns",
-      "Identifies an element (or elements) in order to define a visual, functional, or contextual parent/child relationship between DOM elements where the DOM hierarchy cannot be used to represent the relationship. See related aria-controls.",
+      p[276],
+      p[277],
       List(Str, ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-placeholder",
-      "Defines a short hint (a word or short phrase) intended to aid the user with data entry when the control has no value. A hint could be a sample value or a brief description of the expected format.",
+      p[278],
+      p[279],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-posinset",
-      "Defines an element's number or position in the current set of listitems or treeitems. Not required if all elements in the set are present in the DOM. See related aria-setsize.",
+      p[280],
+      p[281],
       Int,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-pressed",
-      "Indicates the current \"pressed\" state of toggle buttons. See related aria-checked and aria-selected.",
+      p[282],
+      p[283],
       Union([TrueFalse, Strings(320, 321)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-readonly",
-      "Indicates that the element is not editable, but is otherwise operable. See related aria-disabled.",
+      p[284],
+      p[285],
       TrueFalse,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-relevant",
-      "Indicates what notifications the user agent will trigger when the accessibility tree within a live region is modified. See related aria-atomic.",
+      p[286],
+      p[287],
       List(Strings(339, 344), ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-required",
-      "Indicates that user input is required on the element before a form may be submitted.",
+      p[288],
+      p[289],
       TrueFalse,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-roledescription",
-      "Defines a human-readable, author-localized description for the role of an element.",
+      p[290],
+      p[291],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-rowcount",
-      "Defines the total number of rows in a table, grid, or treegrid. See related aria-rowindex.",
+      p[292],
+      p[293],
       Int,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-rowindex",
-      "Defines an element's row index or position with respect to the total number of rows within a table, grid, or treegrid. See related aria-rowcount and aria-rowspan.",
+      p[294],
+      p[295],
       Int,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-rowspan",
-      "Defines the number of rows spanned by a cell or gridcell within a table, grid, or treegrid. See related aria-rowindex and aria-colspan.",
+      p[296],
+      p[297],
       Int,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-selected",
-      "Indicates the current \"selected\" state of various widgets. See related aria-checked and aria-pressed.",
+      p[298],
+      p[299],
       Union([TrueFalse, NoneUndefined]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-setsize",
-      "Defines the number of items in the current set of listitems or treeitems. Not required if all elements in the set are present in the DOM. See related aria-posinset.",
+      p[300],
+      p[301],
       Int,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-sort",
-      "Indicates if items in a table or grid are sorted in ascending or descending order.",
+      p[302],
+      p[303],
       Union([None_, Strings(344, 347)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-valuemax",
-      "Defines the maximum allowed value for a range widget.",
+      p[304],
+      p[305],
       Float,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-valuemin",
-      "Defines the minimum allowed value for a range widget.",
+      p[306],
+      p[307],
       Float,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-valuenow",
-      "Defines the current value for a range widget. See related aria-valuetext.",
+      p[308],
+      p[309],
       Float,
     ),
   )
   out.push(
     AttrInfo::new(
-      "aria-valuetext",
-      "Defines the human readable text alternative of aria-valuenow for a range widget.",
+      p[310],
+      p[311],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "autocapitalize",
-      "Recommended autocapitalization behavior (for supported input methods).",
+      p[312],
+      p[313],
       Union([OnOff, None_, Strings(23, 26)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "autocorrect",
-      "Recommended autocorrection behavior (for supported input methods).",
+      p[314],
+      p[315],
       OnOff,
     ),
   )
   out.push(
     AttrInfo::new(
-      "autofocus",
-      "Automatically focus the element when the page is loaded.",
+      p[316],
+      p[317],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "class",
-      "Classes to which the element belongs.",
+      p[318],
+      p[319],
       List(Str, ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "contenteditable",
-      "Whether the element is editable.",
+      p[320],
+      p[321],
       Union([TrueFalse, Strings(98, 99)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "dir",
-      "The text directionality of the element.",
+      p[322],
+      p[323],
       Union([HorizontalDir, Auto]),
     ),
   )
   out.push(
-    AttrInfo::new("draggable", "Whether the element is draggable.", TrueFalse),
+    AttrInfo::new(p[324], p[325], TrueFalse),
   )
   out.push(
     AttrInfo::new(
-      "enterkeyhint",
-      "Hint for selecting an enter key action.",
+      p[326],
+      p[327],
       Strings(106, 113),
     ),
   )
   out.push(
     AttrInfo::new(
-      "hidden",
-      "Whether the element is relevant.",
+      p[328],
+      p[329],
       Union([Presence, Strings(122, 123)]),
     ),
   )
-  out.push(AttrInfo::new("id", "The element's ID.", Str))
-  out.push(AttrInfo::new("inert", "Whether the element is inert.", Presence))
+  out.push(AttrInfo::new(p[330], p[331], Str))
+  out.push(AttrInfo::new(p[332], p[333], Presence))
   out.push(
     AttrInfo::new(
-      "inputmode",
-      "Hint for selecting an input modality.",
+      p[334],
+      p[335],
       Union([None_, Strings(128, 135)]),
     ),
   )
-  out.push(AttrInfo::new("is", "Creates a customized built-in element.", Str))
+  out.push(AttrInfo::new(p[336], p[337], Str))
   out.push(
-    AttrInfo::new("itemid", "Global identifier for a microdata item.", Str),
+    AttrInfo::new(p[338], p[339], Str),
   )
   out.push(
     AttrInfo::new(
-      "itemprop",
-      "Property names of a microdata item.",
+      p[340],
+      p[341],
       List(Str, ' ', true),
     ),
   )
   out.push(
-    AttrInfo::new("itemref", "Referenced elements.", List(Str, ' ', true)),
+    AttrInfo::new(p[342], p[343], List(Str, ' ', true)),
   )
-  out.push(AttrInfo::new("itemscope", "Introduces a microdata item.", Presence))
+  out.push(AttrInfo::new(p[344], p[345], Presence))
 }
 
 ///|
-fn attrs_1(out : Array[AttrInfo]) -> Unit {
+fn attrs_1(out : Array[AttrInfo], p : ReadOnlyArray[String]) -> Unit {
   out.push(
     AttrInfo::new(
-      "itemtype",
-      "Item types of a microdata item.",
+      p[346],
+      p[347],
       List(Str, ' ', true),
     ),
   )
   out.push(
-    AttrInfo::new("lang", "Language of the element.", Union([Str, NoneEmpty])),
+    AttrInfo::new(p[348], p[349], Union([Str, NoneEmpty])),
   )
   out.push(
     AttrInfo::new(
-      "nonce",
-      "Cryptographic nonce used in Content Security Policy checks.",
+      p[350],
+      p[351],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "popover",
-      "Makes the element a popover element.",
+      p[352],
+      p[353],
       Union([Auto, Strings(142, 143)]),
     ),
   )
   out.push(
-    AttrInfo::new("role", "An ARIA role.", Union([None_, Strings(237, 317)])),
+    AttrInfo::new(p[354], p[355], Union([None_, Strings(237, 317)])),
   )
-  out.push(AttrInfo::new("slot", "The element's desired slot.", Str))
+  out.push(AttrInfo::new(p[166], p[356], Str))
   out.push(
     AttrInfo::new(
-      "spellcheck",
-      "Whether the element is to have its spelling and grammar checked.",
+      p[357],
+      p[358],
       TrueFalse,
     ),
   )
   out.push(
-    AttrInfo::new("style", "Presentational and formatting instructions.", Str),
+    AttrInfo::new(p[176], p[359], Str),
   )
   out.push(
     AttrInfo::new(
-      "tabindex",
-      "Whether the element is focusable and sequentially focusable, and the relative order of the element for the purposes of sequential focus navigation.",
+      p[360],
+      p[361],
       Int,
     ),
   )
-  out.push(AttrInfo::new("title", "Advisory information for the element.", Str))
+  out.push(AttrInfo::new(p[202], p[362], Str))
   out.push(
     AttrInfo::new(
-      "translate",
-      "Whether the element is to be translated when the page is localized.",
+      p[363],
+      p[364],
       YesNo,
     ),
   )
   out.push(
     AttrInfo::new(
-      "writingsuggestions",
-      "Whether the element can offer writing suggestions or not.",
+      p[365],
+      p[366],
       TrueFalse,
     ),
   )
   out.push(
     AttrInfo::new(
-      "abbr",
-      "Alternative label to use for the header cell when referencing the cell in other contexts.",
+      p[2],
+      p[367],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "accept",
-      "Hint for expected file type in file upload controls.",
+      p[368],
+      p[369],
       List(Str, ',', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "accept-charset",
-      "Character encodings to use for form submission.",
+      p[370],
+      p[371],
       Strings(0, 1),
     ),
   )
-  out.push(AttrInfo::new("action", "URL to use for form submission.", Str))
+  out.push(AttrInfo::new(p[372], p[373], Str))
   out.push(
     AttrInfo::new(
-      "allow",
-      "Permissions policy to be applied to the iframe's contents.",
+      p[374],
+      p[375],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "allowfullscreen",
-      "Whether to allow the iframe's contents to use requestFullscreen().",
+      p[376],
+      p[377],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "alpha",
-      "Allow the color's alpha component to be set.",
+      p[378],
+      p[379],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "alt",
-      "Replacement text for use when images are not available.",
+      p[380],
+      p[381],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "as",
-      "Potential destination for a preload request (for rel=\"preload\" and rel=\"modulepreload\").",
+      p[382],
+      p[383],
       Strings(1, 23),
     ),
   )
   out.push(
     AttrInfo::new(
-      "async",
-      "Execute script when available, without blocking while fetching.",
+      p[384],
+      p[385],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "autocomplete",
-      "Default setting for autofill feature for controls in the form.",
+      p[386],
+      p[387],
       OnOff,
     ),
   )
   out.push(
     AttrInfo::new(
-      "autocomplete",
-      "Hint for form autofill feature.",
+      p[386],
+      p[388],
       List(Strings(26, 87), ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "autoplay",
-      "Hint that the media resource can be started automatically when the page is loaded.",
+      p[389],
+      p[390],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "blocking",
-      "Whether the element is potentially render-blocking.",
+      p[391],
+      p[392],
       List(Strings(87, 88), ' ', true),
     ),
   )
   out.push(
-    AttrInfo::new("charset", "Character encoding declaration.", Strings(0, 1)),
+    AttrInfo::new(p[393], p[394], Strings(0, 1)),
   )
   out.push(
-    AttrInfo::new("checked", "Whether the control is checked.", Presence),
+    AttrInfo::new(p[395], p[396], Presence),
   )
   out.push(
     AttrInfo::new(
-      "cite",
-      "Link to the source of the quotation or more information about the edit.",
+      p[34],
+      p[397],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "closedby",
-      "Which user actions will close the dialog.",
+      p[398],
+      p[399],
       Union([None_, Strings(88, 90)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "color",
-      "Color to use when customizing a site's icon (for rel=\"mask-icon\").",
+      p[400],
+      p[401],
       Color,
     ),
   )
   out.push(
     AttrInfo::new(
-      "colorspace",
-      "The color space of the serialized color.",
+      p[402],
+      p[403],
       Strings(90, 92),
     ),
   )
   out.push(
-    AttrInfo::new("cols", "Maximum number of characters per line.", PositiveInt),
+    AttrInfo::new(p[404], p[405], PositiveInt),
   )
   out.push(
     AttrInfo::new(
-      "colspan",
-      "Number of columns that the cell is to span.",
+      p[406],
+      p[407],
       PositiveInt,
     ),
   )
   out.push(
     AttrInfo::new(
-      "command",
-      "Indicates to the targeted element which action to take.",
+      p[408],
+      p[409],
       Union([Strings(92, 98), Str]),
     ),
   )
   out.push(
-    AttrInfo::new("commandfor", "Targets another element to be invoked.", Str),
+    AttrInfo::new(p[410], p[411], Str),
   )
-  out.push(AttrInfo::new("content", "Value of the element.", Str))
-  out.push(AttrInfo::new("controls", "Show user agent controls.", Presence))
+  out.push(AttrInfo::new(p[412], p[413], Str))
+  out.push(AttrInfo::new(p[414], p[415], Presence))
   out.push(
     AttrInfo::new(
-      "coords",
-      "Coordinates for the shape to be created in an image map. Expects an array of floating point numbers.",
+      p[416],
+      p[417],
       List(Float, ',', false),
     ),
   )
   out.push(
     AttrInfo::new(
-      "crossorigin",
-      "How the element handles crossorigin requests.",
+      p[418],
+      p[419],
       Strings(99, 101),
     ),
   )
-  out.push(AttrInfo::new("data", "Address of the resource.", Str))
+  out.push(AttrInfo::new(p[42], p[420], Str))
   out.push(
     AttrInfo::new(
-      "datetime",
-      "Date and (optionally) time of the change.",
+      p[421],
+      p[422],
       Datetime,
     ),
   )
   out.push(
     AttrInfo::new(
-      "datetime",
-      "Machine-readable value.",
+      p[421],
+      p[423],
       Union([Duration, Datetime]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "decoding",
-      "Decoding hint to use when processing this image for presentation.",
+      p[424],
+      p[425],
       Union([Auto, Strings(101, 103)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "default",
-      "Enable the track if no other text track is more suitable.",
+      p[426],
+      p[427],
       Presence,
     ),
   )
-  out.push(AttrInfo::new("defer", "Defer script execution.", Presence))
+  out.push(AttrInfo::new(p[428], p[429], Presence))
   out.push(
     AttrInfo::new(
-      "dir",
-      "The text directionality of the element.",
+      p[322],
+      p[323],
       HorizontalDir,
     ),
   )
   out.push(
     AttrInfo::new(
-      "dirname",
-      "Name of form control to use for sending the element's directionality in form submission.",
+      p[430],
+      p[431],
       Str,
     ),
   )
   out.push(
-    AttrInfo::new("disabled", "Whether the form control is disabled.", Presence),
+    AttrInfo::new(p[432], p[433], Presence),
   )
   out.push(
     AttrInfo::new(
-      "disabled",
-      "Whether the descendant form controls, except any inside legend, are disabled.",
+      p[432],
+      p[434],
       Presence,
     ),
   )
-  out.push(AttrInfo::new("disabled", "Whether the link is disabled.", Presence))
+  out.push(AttrInfo::new(p[432], p[435], Presence))
   out.push(
     AttrInfo::new(
-      "download",
-      "Whether to download the resource instead of navigating to it, and its filename if so.",
+      p[436],
+      p[437],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "enctype",
-      "Entry list encoding type to use for form submission.",
+      p[438],
+      p[439],
       Strings(103, 106),
     ),
   )
   out.push(
     AttrInfo::new(
-      "fetchpriority",
-      "Sets the priority for fetches initiated by the element.",
+      p[440],
+      p[441],
       Union([Auto, Strings(113, 115)]),
     ),
   )
-  out.push(AttrInfo::new("for", "Associate the label with form control.", Str))
+  out.push(AttrInfo::new(p[442], p[443], Str))
   out.push(
     AttrInfo::new(
-      "for",
-      "Specifies controls from which the output was calculated.",
+      p[442],
+      p[444],
       List(Str, ' ', true),
     ),
   )
   out.push(
-    AttrInfo::new("form", "Associates the element with a form element.", Str),
+    AttrInfo::new(p[74], p[445], Str),
   )
-  out.push(AttrInfo::new("formaction", "URL to use for form submission.", Str))
+  out.push(AttrInfo::new(p[446], p[373], Str))
   out.push(
     AttrInfo::new(
-      "formenctype",
-      "Entry list encoding type to use for form submission.",
+      p[447],
+      p[439],
       Strings(103, 106),
     ),
   )
   out.push(
     AttrInfo::new(
-      "formmethod",
-      "Variant to use for form submission.",
+      p[448],
+      p[449],
       Strings(115, 118),
     ),
   )
   out.push(
     AttrInfo::new(
-      "formnovalidate",
-      "Bypass form control validation for form submission.",
+      p[450],
+      p[451],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "formtarget",
-      "Navigable for form submission.",
+      p[452],
+      p[453],
       Union([Strings(118, 122), Str]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "headers",
-      "The header cells for this cell.",
+      p[454],
+      p[455],
       List(Str, ' ', true),
     ),
   )
-  out.push(AttrInfo::new("height", "Vertical dimension.", NonNegativeInt))
+  out.push(AttrInfo::new(p[456], p[457], NonNegativeInt))
 }
 
 ///|
-fn attrs_2(out : Array[AttrInfo]) -> Unit {
-  out.push(AttrInfo::new("high", "Low limit of high range.", Float))
-  out.push(AttrInfo::new("href", "Address of the hyperlink.", Str))
-  out.push(AttrInfo::new("href", "Address of the hyperlink.", Str))
-  out.push(AttrInfo::new("href", "Document base URL.", Str))
-  out.push(AttrInfo::new("hreflang", "Language of the linked resource.", Str))
-  out.push(AttrInfo::new("http-equiv", "Pragma directive.", Strings(123, 128)))
+fn attrs_2(out : Array[AttrInfo], p : ReadOnlyArray[String]) -> Unit {
+  out.push(AttrInfo::new(p[458], p[459], Float))
+  out.push(AttrInfo::new(p[460], p[461], Str))
+  out.push(AttrInfo::new(p[460], p[461], Str))
+  out.push(AttrInfo::new(p[460], p[462], Str))
+  out.push(AttrInfo::new(p[463], p[464], Str))
+  out.push(AttrInfo::new(p[465], p[466], Strings(123, 128)))
   out.push(
     AttrInfo::new(
-      "imagesizes",
-      "Image sizes for different page layouts (for rel=\"preload\"). Expects an array of dictionaries with the keys `condition` (string) and `size` (length).",
+      p[467],
+      p[468],
       List(SourceSize, ',', false),
     ),
   )
   out.push(
     AttrInfo::new(
-      "imagesrcset",
-      "Images to use in different situations, e.g., high-resolution displays, small monitors, etc. (for rel=\"preload\"). Expects an array of dictionaries with the keys `src` (string) and `width` (integer) or `density` (float).",
+      p[469],
+      p[470],
       List(ImageCandidate, ',', false),
     ),
   )
   out.push(
     AttrInfo::new(
-      "integrity",
-      "Integrity metadata used in Subresource Integrity checks.",
+      p[471],
+      p[472],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "ismap",
-      "Whether the image is a server-side image map.",
+      p[473],
+      p[474],
       Presence,
     ),
   )
-  out.push(AttrInfo::new("kind", "The type of text track.", Strings(135, 140)))
-  out.push(AttrInfo::new("label", "User-visible label.", Str))
-  out.push(AttrInfo::new("list", "List of autocomplete options.", Str))
+  out.push(AttrInfo::new(p[475], p[476], Strings(135, 140)))
+  out.push(AttrInfo::new(p[105], p[477], Str))
+  out.push(AttrInfo::new(p[478], p[479], Str))
   out.push(
     AttrInfo::new(
-      "loading",
-      "Used when determining loading deferral.",
+      p[480],
+      p[481],
       Strings(140, 142),
     ),
   )
   out.push(
-    AttrInfo::new("loop", "Whether to loop the media resource.", Presence),
+    AttrInfo::new(p[482], p[483], Presence),
   )
-  out.push(AttrInfo::new("low", "High limit of low range.", Float))
+  out.push(AttrInfo::new(p[484], p[485], Float))
   out.push(
-    AttrInfo::new("max", "Maximum value.", Union([Str, Float, Datetime])),
+    AttrInfo::new(p[486], p[487], Union([Str, Float, Datetime])),
   )
-  out.push(AttrInfo::new("max", "Upper bound of range.", Float))
+  out.push(AttrInfo::new(p[486], p[488], Float))
   out.push(
-    AttrInfo::new("maxlength", "Maximum length of value.", NonNegativeInt),
+    AttrInfo::new(p[489], p[490], NonNegativeInt),
   )
-  out.push(AttrInfo::new("media", "Applicable media.", Str))
+  out.push(AttrInfo::new(p[491], p[492], Str))
   out.push(
     AttrInfo::new(
-      "method",
-      "Variant to use for form submission.",
+      p[493],
+      p[449],
       Strings(115, 118),
     ),
   )
   out.push(
-    AttrInfo::new("min", "Minimum value.", Union([Str, Float, Datetime])),
+    AttrInfo::new(p[494], p[495], Union([Str, Float, Datetime])),
   )
-  out.push(AttrInfo::new("min", "Lower bound of range.", Float))
+  out.push(AttrInfo::new(p[494], p[496], Float))
   out.push(
-    AttrInfo::new("minlength", "Minimum length of value.", NonNegativeInt),
+    AttrInfo::new(p[497], p[498], NonNegativeInt),
   )
   out.push(
-    AttrInfo::new("multiple", "Whether to allow multiple values.", Presence),
+    AttrInfo::new(p[499], p[500], Presence),
   )
   out.push(
     AttrInfo::new(
-      "muted",
-      "Whether to mute the media resource by default.",
+      p[501],
+      p[502],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "name",
-      "Name of the element to use for form submission and in the form.elements API.",
+      p[503],
+      p[504],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "name",
-      "Name of group of mutually-exclusive details elements.",
+      p[503],
+      p[505],
       Str,
     ),
   )
   out.push(
-    AttrInfo::new("name", "Name of form to use in the document.forms API.", Str),
+    AttrInfo::new(p[503], p[506], Str),
   )
   out.push(
     AttrInfo::new(
-      "name",
-      "Name of content navigable.",
+      p[503],
+      p[507],
       Union([Strings(118, 122), Str]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "name",
-      "Name of image map to reference from the usemap attribute.",
+      p[503],
+      p[508],
       Str,
     ),
   )
-  out.push(AttrInfo::new("name", "Metadata name.", Str))
-  out.push(AttrInfo::new("name", "Name of shadow tree slot.", Str))
+  out.push(AttrInfo::new(p[503], p[509], Str))
+  out.push(AttrInfo::new(p[503], p[510], Str))
   out.push(
     AttrInfo::new(
-      "nomodule",
-      "Prevents execution in user agents that support module scripts.",
+      p[511],
+      p[512],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "novalidate",
-      "Bypass form control validation for form submission.",
+      p[513],
+      p[451],
       Presence,
     ),
   )
-  out.push(AttrInfo::new("open", "Whether the details are visible.", Presence))
+  out.push(AttrInfo::new(p[514], p[515], Presence))
   out.push(
-    AttrInfo::new("open", "Whether the dialog box is showing.", Presence),
+    AttrInfo::new(p[514], p[516], Presence),
   )
-  out.push(AttrInfo::new("optimum", "Optimum value in gauge.", Float))
+  out.push(AttrInfo::new(p[517], p[518], Float))
   out.push(
     AttrInfo::new(
-      "pattern",
-      "Pattern to be matched by the form control's value.",
+      p[519],
+      p[520],
       Str,
     ),
   )
-  out.push(AttrInfo::new("ping", "URLs to ping.", List(Str, ' ', true)))
+  out.push(AttrInfo::new(p[521], p[522], List(Str, ' ', true)))
   out.push(
     AttrInfo::new(
-      "placeholder",
-      "User-visible label to be placed within the form control.",
+      p[523],
+      p[524],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "playsinline",
-      "Encourage the user agent to display video content within the element's playback area.",
+      p[525],
+      p[526],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "popovertarget",
-      "Targets a popover element to toggle, show, or hide.",
+      p[527],
+      p[528],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "popovertargetaction",
-      "Indicates whether a targeted popover element is to be toggled, shown, or hidden.",
+      p[529],
+      p[530],
       Strings(143, 146),
     ),
   )
   out.push(
     AttrInfo::new(
-      "poster",
-      "Poster frame to show prior to video playback.",
+      p[531],
+      p[532],
       Str,
     ),
   )
   out.push(
     AttrInfo::new(
-      "preload",
-      "Hints how much buffering the media resource will likely need.",
+      p[533],
+      p[534],
       Union([None_, Auto, Strings(139, 140)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "readonly",
-      "Whether to allow the value to be edited by the user.",
+      p[535],
+      p[536],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "readonly",
-      "Affects willValidate, plus any behavior added by the custom element author.",
+      p[535],
+      p[537],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "referrerpolicy",
-      "Referrer policy for fetches initiated by the element.",
+      p[538],
+      p[539],
       Union([Strings(146, 154), NoneEmpty]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "rel",
-      "Relationship between the location in the document containing the hyperlink and the destination resource.",
+      p[540],
+      p[541],
       List(Strings(154, 181), ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "rel",
-      "Relationship between the document containing the hyperlink and the destination resource.",
+      p[540],
+      p[542],
       List(Strings(154, 181), ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "rel",
-      "Relationship between the document containing the form and its action destination",
+      p[540],
+      p[543],
       List(Strings(154, 181), ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "required",
-      "Whether the control is required for form submission.",
+      p[544],
+      p[545],
       Presence,
     ),
   )
-  out.push(AttrInfo::new("reversed", "Number the list backwards.", Presence))
-  out.push(AttrInfo::new("rows", "Number of lines to show.", PositiveInt))
+  out.push(AttrInfo::new(p[546], p[547], Presence))
+  out.push(AttrInfo::new(p[548], p[549], PositiveInt))
   out.push(
     AttrInfo::new(
-      "rowspan",
-      "Number of rows that the cell is to span.",
+      p[550],
+      p[551],
       NonNegativeInt,
     ),
   )
   out.push(
     AttrInfo::new(
-      "sandbox",
-      "Security rules for nested content.",
+      p[552],
+      p[553],
       List(Strings(181, 194), ' ', true),
     ),
   )
   out.push(
     AttrInfo::new(
-      "scope",
-      "Specifies which cells the header cell applies to.",
+      p[554],
+      p[555],
       Strings(194, 198),
     ),
   )
   out.push(
     AttrInfo::new(
-      "selected",
-      "Whether the option is selected by default.",
+      p[556],
+      p[557],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "shadowrootclonable",
-      "Sets clonable on a declarative shadow root.",
+      p[558],
+      p[559],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "shadowrootcustomelementregistry",
-      "Enables declarative shadow roots to indicate they will use a custom element registry.",
+      p[560],
+      p[561],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "shadowrootdelegatesfocus",
-      "Sets delegates focus on a declarative shadow root.",
+      p[562],
+      p[563],
       Presence,
     ),
   )
   out.push(
     AttrInfo::new(
-      "shadowrootmode",
-      "Enables streaming declarative shadow roots.",
+      p[564],
+      p[565],
       Strings(198, 200),
     ),
   )
   out.push(
     AttrInfo::new(
-      "shadowrootserializable",
-      "Sets serializable on a declarative shadow root.",
+      p[566],
+      p[567],
       Presence,
     ),
   )
 }
 
 ///|
-fn attrs_3(out : Array[AttrInfo]) -> Unit {
+fn attrs_3(out : Array[AttrInfo], p : ReadOnlyArray[String]) -> Unit {
   out.push(
     AttrInfo::new(
-      "shape",
-      "The kind of shape to be created in an image map.",
+      p[568],
+      p[569],
       Strings(200, 204),
     ),
   )
-  out.push(AttrInfo::new("size", "Size of the control.", PositiveInt))
+  out.push(AttrInfo::new(p[570], p[571], PositiveInt))
   out.push(
     AttrInfo::new(
-      "sizes",
-      "Sizes of the icons (for rel=\"icon\"). Expects an array of sizes. Each size is specified as an array of two integers (width and height).",
+      p[572],
+      p[573],
       List(IconSize, ' ', false),
     ),
   )
   out.push(
     AttrInfo::new(
-      "sizes",
-      "Image sizes for different page layouts. Expects an array of dictionaries with the keys `condition` (string) and `size` (length).",
+      p[572],
+      p[574],
       List(SourceSize, ',', false),
     ),
   )
   out.push(
     AttrInfo::new(
-      "span",
-      "Number of columns spanned by the element.",
+      p[172],
+      p[575],
       PositiveInt,
     ),
   )
-  out.push(AttrInfo::new("src", "Address of the resource.", Str))
-  out.push(AttrInfo::new("srcdoc", "A document to render in the iframe.", Str))
-  out.push(AttrInfo::new("srclang", "Language of the text track.", Str))
+  out.push(AttrInfo::new(p[576], p[420], Str))
+  out.push(AttrInfo::new(p[577], p[578], Str))
+  out.push(AttrInfo::new(p[579], p[580], Str))
   out.push(
     AttrInfo::new(
-      "srcset",
-      "Images to use in different situations, e.g., high-resolution displays, small monitors, etc. Expects an array of dictionaries with the keys `src` (string) and `width` (integer) or `density` (float).",
+      p[581],
+      p[582],
       List(ImageCandidate, ',', false),
     ),
   )
-  out.push(AttrInfo::new("start", "Starting value of the list.", Int))
+  out.push(AttrInfo::new(p[583], p[584], Int))
   out.push(
     AttrInfo::new(
-      "step",
-      "Granularity to be matched by the form control's value.",
+      p[585],
+      p[586],
       Union([PositiveFloat, Strings(88, 89)]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "target",
-      "Navigable for hyperlink navigation.",
+      p[587],
+      p[588],
       Union([Strings(118, 122), Str]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "target",
-      "Default navigable for hyperlink navigation and form submission.",
+      p[587],
+      p[589],
       Union([Strings(118, 122), Str]),
     ),
   )
   out.push(
     AttrInfo::new(
-      "target",
-      "Navigable for form submission.",
+      p[587],
+      p[453],
       Union([Strings(118, 122), Str]),
     ),
   )
   out.push(
-    AttrInfo::new("title", "Full term or expansion of abbreviation.", Str),
+    AttrInfo::new(p[202], p[590], Str),
   )
   out.push(
     AttrInfo::new(
-      "title",
-      "Description of pattern (when used with pattern attribute).",
+      p[202],
+      p[591],
       Str,
     ),
   )
-  out.push(AttrInfo::new("title", "Title of the link.", Str))
-  out.push(AttrInfo::new("title", "CSS style sheet set name.", Str))
+  out.push(AttrInfo::new(p[202], p[592], Str))
+  out.push(AttrInfo::new(p[202], p[593], Str))
   out.push(
-    AttrInfo::new("type", "Hint for the type of the referenced resource.", Str),
+    AttrInfo::new(p[594], p[595], Str),
   )
-  out.push(AttrInfo::new("type", "Type of button.", Strings(204, 207)))
-  out.push(AttrInfo::new("type", "Type of embedded resource.", Str))
-  out.push(AttrInfo::new("type", "Type of form control.", Strings(207, 229)))
-  out.push(AttrInfo::new("type", "Kind of list marker.", Strings(229, 234)))
+  out.push(AttrInfo::new(p[594], p[596], Strings(204, 207)))
+  out.push(AttrInfo::new(p[594], p[597], Str))
+  out.push(AttrInfo::new(p[594], p[598], Strings(207, 229)))
+  out.push(AttrInfo::new(p[594], p[599], Strings(229, 234)))
   out.push(
-    AttrInfo::new("type", "Type of script.", Union([Strings(234, 235), Str])),
+    AttrInfo::new(p[594], p[600], Union([Strings(234, 235), Str])),
   )
-  out.push(AttrInfo::new("usemap", "Name of image map to use.", Str))
-  out.push(AttrInfo::new("value", "Value to be used for form submission.", Str))
-  out.push(AttrInfo::new("value", "Machine-readable value.", Str))
+  out.push(AttrInfo::new(p[601], p[602], Str))
+  out.push(AttrInfo::new(p[603], p[604], Str))
+  out.push(AttrInfo::new(p[603], p[423], Str))
   out.push(
     AttrInfo::new(
-      "value",
-      "Value of the form control.",
+      p[603],
+      p[605],
       Union([Str, Float, Datetime, Color, List(Str, ',', false)]),
     ),
   )
-  out.push(AttrInfo::new("value", "Ordinal value of the list item.", Int))
-  out.push(AttrInfo::new("value", "Current value of the element.", Float))
-  out.push(AttrInfo::new("width", "Horizontal dimension.", NonNegativeInt))
+  out.push(AttrInfo::new(p[603], p[606], Int))
+  out.push(AttrInfo::new(p[603], p[607], Float))
+  out.push(AttrInfo::new(p[608], p[609], NonNegativeInt))
   out.push(
     AttrInfo::new(
-      "wrap",
-      "How the value of the form control is to be wrapped for form submission.",
+      p[610],
+      p[611],
       Strings(235, 237),
     ),
   )
@@ -1460,11 +1511,12 @@ pub fn attrs() -> Array[AttrInfo] {
   match attrs_cell.val {
     Some(t) => t
     None => {
+      let p = html_str_pool()
       let out = []
-      attrs_0(out)
-      attrs_1(out)
-      attrs_2(out)
-      attrs_3(out)
+      attrs_0(out, p)
+      attrs_1(out, p)
+      attrs_2(out, p)
+      attrs_3(out, p)
       attrs_cell.val = Some(out)
       out
     }
@@ -1476,684 +1528,684 @@ pub fn attrs() -> Array[AttrInfo] {
 pub let attrs_global : Int32 = 76
 
 ///|
-fn attr_strings_0(out : Array[(String, String)]) -> Unit {
-  out.push(("utf-8", ""))
-  out.push(("audio", ""))
-  out.push(("audioworklet", ""))
-  out.push(("document", ""))
-  out.push(("embed", ""))
-  out.push(("font", ""))
-  out.push(("frame", ""))
-  out.push(("iframe", ""))
-  out.push(("image", ""))
-  out.push(("json", ""))
-  out.push(("manifest", ""))
-  out.push(("object", ""))
-  out.push(("paintworklet", ""))
-  out.push(("report", ""))
-  out.push(("script", ""))
-  out.push(("serviceworker", ""))
-  out.push(("sharedworker", ""))
-  out.push(("style", ""))
-  out.push(("track", ""))
-  out.push(("video", ""))
-  out.push(("webidentity", ""))
-  out.push(("worker", ""))
-  out.push(("xslt", ""))
-  out.push(("sentences", ""))
-  out.push(("words", ""))
-  out.push(("characters", ""))
-  out.push(("shipping", ""))
-  out.push(("billing", ""))
-  out.push(("name", ""))
-  out.push(("honorific-prefix", ""))
-  out.push(("given-name", ""))
-  out.push(("additional-name", ""))
-  out.push(("family-name", ""))
-  out.push(("honorific-suffix", ""))
-  out.push(("nickname", ""))
-  out.push(("username", ""))
-  out.push(("new-password", ""))
-  out.push(("current-password", ""))
-  out.push(("one-time-code", ""))
-  out.push(("organization-title", ""))
-  out.push(("organization", ""))
-  out.push(("street-address", ""))
-  out.push(("address-line1", ""))
-  out.push(("address-line2", ""))
-  out.push(("address-line3", ""))
-  out.push(("address-level4", ""))
-  out.push(("address-level3", ""))
-  out.push(("address-level2", ""))
-  out.push(("address-level1", ""))
-  out.push(("country", ""))
-  out.push(("country-name", ""))
-  out.push(("postal-code", ""))
-  out.push(("cc-name", ""))
-  out.push(("cc-given-name", ""))
-  out.push(("cc-additional-name", ""))
-  out.push(("cc-family-name", ""))
-  out.push(("cc-number", ""))
-  out.push(("cc-exp", ""))
-  out.push(("cc-exp-month", ""))
-  out.push(("cc-exp-year", ""))
-  out.push(("cc-csc", ""))
-  out.push(("cc-type", ""))
-  out.push(("transaction-currency", ""))
-  out.push(("transaction-amount", ""))
+fn attr_strings_0(out : Array[(String, String)], p : ReadOnlyArray[String]) -> Unit {
+  out.push((p[612], p[613]))
+  out.push((p[12], p[613]))
+  out.push((p[614], p[613]))
+  out.push((p[615], p[613]))
+  out.push((p[64], p[613]))
+  out.push((p[616], p[613]))
+  out.push((p[617], p[613]))
+  out.push((p[95], p[613]))
+  out.push((p[618], p[613]))
+  out.push((p[619], p[613]))
+  out.push((p[620], p[613]))
+  out.push((p[129], p[613]))
+  out.push((p[621], p[613]))
+  out.push((p[622], p[613]))
+  out.push((p[158], p[613]))
+  out.push((p[623], p[613]))
+  out.push((p[624], p[613]))
+  out.push((p[176], p[613]))
+  out.push((p[206], p[613]))
+  out.push((p[214], p[613]))
+  out.push((p[625], p[613]))
+  out.push((p[626], p[613]))
+  out.push((p[627], p[613]))
+  out.push((p[628], p[613]))
+  out.push((p[629], p[613]))
+  out.push((p[630], p[613]))
+  out.push((p[631], p[613]))
+  out.push((p[632], p[613]))
+  out.push((p[503], p[613]))
+  out.push((p[633], p[613]))
+  out.push((p[634], p[613]))
+  out.push((p[635], p[613]))
+  out.push((p[636], p[613]))
+  out.push((p[637], p[613]))
+  out.push((p[638], p[613]))
+  out.push((p[639], p[613]))
+  out.push((p[640], p[613]))
+  out.push((p[641], p[613]))
+  out.push((p[642], p[613]))
+  out.push((p[643], p[613]))
+  out.push((p[644], p[613]))
+  out.push((p[645], p[613]))
+  out.push((p[646], p[613]))
+  out.push((p[647], p[613]))
+  out.push((p[648], p[613]))
+  out.push((p[649], p[613]))
+  out.push((p[650], p[613]))
+  out.push((p[651], p[613]))
+  out.push((p[652], p[613]))
+  out.push((p[653], p[613]))
+  out.push((p[654], p[613]))
+  out.push((p[655], p[613]))
+  out.push((p[656], p[613]))
+  out.push((p[657], p[613]))
+  out.push((p[658], p[613]))
+  out.push((p[659], p[613]))
+  out.push((p[660], p[613]))
+  out.push((p[661], p[613]))
+  out.push((p[662], p[613]))
+  out.push((p[663], p[613]))
+  out.push((p[664], p[613]))
+  out.push((p[665], p[613]))
+  out.push((p[666], p[613]))
+  out.push((p[667], p[613]))
 }
 
 ///|
-fn attr_strings_1(out : Array[(String, String)]) -> Unit {
-  out.push(("language", ""))
-  out.push(("bday", ""))
-  out.push(("bday-day", ""))
-  out.push(("bday-month", ""))
-  out.push(("bday-year", ""))
-  out.push(("sex", ""))
-  out.push(("url", ""))
-  out.push(("photo", ""))
-  out.push(("home", ""))
-  out.push(("work", ""))
-  out.push(("mobile", ""))
-  out.push(("fax", ""))
-  out.push(("pager", ""))
-  out.push(("tel", ""))
-  out.push(("tel-country-code", ""))
-  out.push(("tel-national", ""))
-  out.push(("tel-area-code", ""))
-  out.push(("tel-local", ""))
-  out.push(("tel-local-prefix", ""))
-  out.push(("tel-local-suffix", ""))
-  out.push(("tel-extension", ""))
-  out.push(("email", ""))
-  out.push(("impp", ""))
-  out.push(("blocking", ""))
-  out.push(("any", ""))
-  out.push(("closerequest", ""))
-  out.push(("limited-srgb", ""))
-  out.push(("display-p3", ""))
-  out.push(("toggle-popover", ""))
-  out.push(("show-popover", ""))
-  out.push(("hide-popover", ""))
-  out.push(("close", ""))
-  out.push(("request-close", ""))
-  out.push(("show-modal", ""))
-  out.push(("plaintext-only", ""))
-  out.push(("anonymous", ""))
-  out.push(("use-credentials", ""))
-  out.push(("sync", ""))
-  out.push(("async", ""))
-  out.push(("application/x-www-form-urlencoded", ""))
-  out.push(("multipart/form-data", ""))
-  out.push(("text/plain", ""))
-  out.push(("enter", ""))
-  out.push(("done", ""))
-  out.push(("go", ""))
-  out.push(("next", ""))
-  out.push(("previous", ""))
-  out.push(("search", ""))
-  out.push(("send", ""))
-  out.push(("high", ""))
-  out.push(("low", ""))
-  out.push(("GET", ""))
-  out.push(("POST", ""))
-  out.push(("dialog", ""))
-  out.push(("_blank", ""))
-  out.push(("_self", ""))
-  out.push(("_parent", ""))
-  out.push(("_top", ""))
-  out.push(("until-found", ""))
-  out.push(("content-type", ""))
-  out.push(("default-style", ""))
-  out.push(("refresh", ""))
-  out.push(("x-ua-compatible", ""))
-  out.push(("content-security-policy", ""))
+fn attr_strings_1(out : Array[(String, String)], p : ReadOnlyArray[String]) -> Unit {
+  out.push((p[668], p[613]))
+  out.push((p[669], p[613]))
+  out.push((p[670], p[613]))
+  out.push((p[671], p[613]))
+  out.push((p[672], p[613]))
+  out.push((p[673], p[613]))
+  out.push((p[674], p[613]))
+  out.push((p[675], p[613]))
+  out.push((p[676], p[613]))
+  out.push((p[677], p[613]))
+  out.push((p[678], p[613]))
+  out.push((p[679], p[613]))
+  out.push((p[680], p[613]))
+  out.push((p[681], p[613]))
+  out.push((p[682], p[613]))
+  out.push((p[683], p[613]))
+  out.push((p[684], p[613]))
+  out.push((p[685], p[613]))
+  out.push((p[686], p[613]))
+  out.push((p[687], p[613]))
+  out.push((p[688], p[613]))
+  out.push((p[689], p[613]))
+  out.push((p[690], p[613]))
+  out.push((p[391], p[613]))
+  out.push((p[691], p[613]))
+  out.push((p[692], p[613]))
+  out.push((p[693], p[613]))
+  out.push((p[694], p[613]))
+  out.push((p[695], p[613]))
+  out.push((p[696], p[613]))
+  out.push((p[697], p[613]))
+  out.push((p[698], p[613]))
+  out.push((p[699], p[613]))
+  out.push((p[700], p[613]))
+  out.push((p[701], p[613]))
+  out.push((p[702], p[613]))
+  out.push((p[703], p[613]))
+  out.push((p[704], p[613]))
+  out.push((p[384], p[613]))
+  out.push((p[705], p[613]))
+  out.push((p[706], p[613]))
+  out.push((p[707], p[613]))
+  out.push((p[708], p[613]))
+  out.push((p[709], p[613]))
+  out.push((p[710], p[613]))
+  out.push((p[711], p[613]))
+  out.push((p[712], p[613]))
+  out.push((p[160], p[613]))
+  out.push((p[713], p[613]))
+  out.push((p[458], p[613]))
+  out.push((p[484], p[613]))
+  out.push((p[714], p[613]))
+  out.push((p[715], p[613]))
+  out.push((p[54], p[613]))
+  out.push((p[716], p[613]))
+  out.push((p[717], p[613]))
+  out.push((p[718], p[613]))
+  out.push((p[719], p[613]))
+  out.push((p[720], p[613]))
+  out.push((p[721], p[613]))
+  out.push((p[722], p[613]))
+  out.push((p[723], p[613]))
+  out.push((p[724], p[613]))
+  out.push((p[725], p[613]))
 }
 
 ///|
-fn attr_strings_2(out : Array[(String, String)]) -> Unit {
-  out.push(("text", ""))
-  out.push(("tel", ""))
-  out.push(("email", ""))
-  out.push(("url", ""))
-  out.push(("numeric", ""))
-  out.push(("decimal", ""))
-  out.push(("search", ""))
-  out.push(("subtitles", ""))
-  out.push(("captions", ""))
-  out.push(("descriptions", ""))
-  out.push(("chapters", ""))
-  out.push(("metadata", ""))
-  out.push(("lazy", ""))
-  out.push(("eager", ""))
-  out.push(("manual", ""))
-  out.push(("toggle", ""))
-  out.push(("show", ""))
-  out.push(("hide", ""))
-  out.push(("no-referrer", ""))
-  out.push(("no-referrer-when-downgrade", ""))
-  out.push(("same-origin", ""))
-  out.push(("origin", ""))
-  out.push(("strict-origin", ""))
-  out.push(("origin-when-cross-origin", ""))
-  out.push(("strict-origin-when-cross-origin", ""))
-  out.push(("unsafe-url", ""))
-  out.push(("alternate", ""))
-  out.push(("canonical", ""))
-  out.push(("author", ""))
-  out.push(("bookmark", ""))
-  out.push(("dns-prefetch", ""))
-  out.push(("expect", ""))
-  out.push(("external", ""))
-  out.push(("help", ""))
-  out.push(("icon", ""))
-  out.push(("manifest", ""))
-  out.push(("modulepreload", ""))
-  out.push(("license", ""))
-  out.push(("next", ""))
-  out.push(("nofollow", ""))
-  out.push(("noopener", ""))
-  out.push(("noreferrer", ""))
-  out.push(("opener", ""))
-  out.push(("pingback", ""))
-  out.push(("preconnect", ""))
-  out.push(("prefetch", ""))
-  out.push(("preload", ""))
-  out.push(("prev", ""))
-  out.push(("privacy-policy", ""))
-  out.push(("search", ""))
-  out.push(("stylesheet", ""))
-  out.push(("tag", ""))
-  out.push(("terms-of-service", ""))
-  out.push(("allow-downloads", ""))
-  out.push(("allow-forms", ""))
-  out.push(("allow-modals", ""))
-  out.push(("allow-orientation-lock", ""))
-  out.push(("allow-pointer-lock", ""))
-  out.push(("allow-popups", ""))
-  out.push(("allow-popups-to-escape-sandbox", ""))
-  out.push(("allow-presentation", ""))
-  out.push(("allow-same-origin", ""))
-  out.push(("allow-scripts", ""))
-  out.push(("allow-top-navigation", ""))
+fn attr_strings_2(out : Array[(String, String)], p : ReadOnlyArray[String]) -> Unit {
+  out.push((p[726], p[613]))
+  out.push((p[681], p[613]))
+  out.push((p[689], p[613]))
+  out.push((p[674], p[613]))
+  out.push((p[727], p[613]))
+  out.push((p[728], p[613]))
+  out.push((p[160], p[613]))
+  out.push((p[729], p[613]))
+  out.push((p[730], p[613]))
+  out.push((p[731], p[613]))
+  out.push((p[732], p[613]))
+  out.push((p[733], p[613]))
+  out.push((p[734], p[613]))
+  out.push((p[735], p[613]))
+  out.push((p[736], p[613]))
+  out.push((p[737], p[613]))
+  out.push((p[738], p[613]))
+  out.push((p[739], p[613]))
+  out.push((p[740], p[613]))
+  out.push((p[741], p[613]))
+  out.push((p[742], p[613]))
+  out.push((p[743], p[613]))
+  out.push((p[744], p[613]))
+  out.push((p[745], p[613]))
+  out.push((p[746], p[613]))
+  out.push((p[747], p[613]))
+  out.push((p[748], p[613]))
+  out.push((p[749], p[613]))
+  out.push((p[750], p[613]))
+  out.push((p[751], p[613]))
+  out.push((p[752], p[613]))
+  out.push((p[753], p[613]))
+  out.push((p[754], p[613]))
+  out.push((p[755], p[613]))
+  out.push((p[756], p[613]))
+  out.push((p[620], p[613]))
+  out.push((p[757], p[613]))
+  out.push((p[758], p[613]))
+  out.push((p[711], p[613]))
+  out.push((p[759], p[613]))
+  out.push((p[760], p[613]))
+  out.push((p[761], p[613]))
+  out.push((p[762], p[613]))
+  out.push((p[763], p[613]))
+  out.push((p[764], p[613]))
+  out.push((p[765], p[613]))
+  out.push((p[533], p[613]))
+  out.push((p[766], p[613]))
+  out.push((p[767], p[613]))
+  out.push((p[160], p[613]))
+  out.push((p[768], p[613]))
+  out.push((p[769], p[613]))
+  out.push((p[770], p[613]))
+  out.push((p[771], p[613]))
+  out.push((p[772], p[613]))
+  out.push((p[773], p[613]))
+  out.push((p[774], p[613]))
+  out.push((p[775], p[613]))
+  out.push((p[776], p[613]))
+  out.push((p[777], p[613]))
+  out.push((p[778], p[613]))
+  out.push((p[779], p[613]))
+  out.push((p[780], p[613]))
+  out.push((p[781], p[613]))
 }
 
 ///|
-fn attr_strings_3(out : Array[(String, String)]) -> Unit {
-  out.push(("allow-top-navigation-by-user-activation", ""))
-  out.push(("allow-top-navigation-to-custom-protocols", ""))
-  out.push(("row", ""))
-  out.push(("col", ""))
-  out.push(("rowgroup", ""))
-  out.push(("colgroup", ""))
-  out.push(("open", ""))
-  out.push(("closed", ""))
-  out.push(("circle", ""))
-  out.push(("default", ""))
-  out.push(("poly", ""))
-  out.push(("rect", ""))
-  out.push(("submit", ""))
-  out.push(("reset", ""))
-  out.push(("button", ""))
-  out.push(("hidden", ""))
-  out.push(("text", ""))
-  out.push(("search", ""))
-  out.push(("tel", ""))
-  out.push(("url", ""))
-  out.push(("email", ""))
-  out.push(("password", ""))
-  out.push(("date", ""))
-  out.push(("month", ""))
-  out.push(("week", ""))
-  out.push(("time", ""))
-  out.push(("datetime-local", ""))
-  out.push(("number", ""))
-  out.push(("range", ""))
-  out.push(("color", ""))
-  out.push(("checkbox", ""))
-  out.push(("radio", ""))
-  out.push(("file", ""))
-  out.push(("submit", ""))
-  out.push(("image", ""))
-  out.push(("reset", ""))
-  out.push(("button", ""))
-  out.push(("1", ""))
-  out.push(("a", ""))
-  out.push(("A", ""))
-  out.push(("i", ""))
-  out.push(("I", ""))
-  out.push(("module", ""))
-  out.push(("soft", ""))
-  out.push(("hard", ""))
+fn attr_strings_3(out : Array[(String, String)], p : ReadOnlyArray[String]) -> Unit {
+  out.push((p[782], p[613]))
+  out.push((p[783], p[613]))
+  out.push((p[784], p[613]))
+  out.push((p[38], p[613]))
+  out.push((p[785], p[613]))
+  out.push((p[40], p[613]))
+  out.push((p[514], p[613]))
+  out.push((p[786], p[613]))
+  out.push((p[787], p[613]))
+  out.push((p[426], p[613]))
+  out.push((p[788], p[613]))
+  out.push((p[789], p[613]))
+  out.push((p[790], p[613]))
+  out.push((p[791], p[613]))
+  out.push((p[28], p[613]))
+  out.push((p[328], p[613]))
+  out.push((p[726], p[613]))
+  out.push((p[160], p[613]))
+  out.push((p[681], p[613]))
+  out.push((p[674], p[613]))
+  out.push((p[689], p[613]))
+  out.push((p[792], p[613]))
+  out.push((p[793], p[613]))
+  out.push((p[794], p[613]))
+  out.push((p[795], p[613]))
+  out.push((p[200], p[613]))
+  out.push((p[796], p[613]))
+  out.push((p[797], p[613]))
+  out.push((p[798], p[613]))
+  out.push((p[400], p[613]))
+  out.push((p[799], p[613]))
+  out.push((p[800], p[613]))
+  out.push((p[801], p[613]))
+  out.push((p[790], p[613]))
+  out.push((p[618], p[613]))
+  out.push((p[791], p[613]))
+  out.push((p[28], p[613]))
+  out.push((p[802], p[613]))
+  out.push((p[0], p[613]))
+  out.push((p[803], p[613]))
+  out.push((p[93], p[613]))
+  out.push((p[804], p[613]))
+  out.push((p[805], p[613]))
+  out.push((p[806], p[613]))
+  out.push((p[807], p[613]))
   out.push(
     (
-      "alert", "A type of live region with important, and usually time-sensitive, information. See related alertdialog and status.",
+      p[808], p[809],
     ),
   )
   out.push(
     (
-      "alertdialog", "A type of dialog that contains an alert message, where initial focus goes to an element within the dialog. See related alert and dialog.",
+      p[810], p[811],
     ),
   )
   out.push(
     (
-      "application", "A structure containing one or more focusable elements requiring user input, such as keyboard or gesture events, that do not follow a standard interaction pattern supported by a widget role.",
+      p[812], p[813],
     ),
   )
   out.push(
     (
-      "article", "A section of a page that consists of a composition that forms an independent part of a document, page, or site.",
+      p[8], p[814],
     ),
   )
   out.push(
     (
-      "banner", "A region that contains mostly site-oriented content, rather than page-specific content.",
+      p[815], p[816],
     ),
   )
   out.push(
     (
-      "button", "An input that allows for user-triggered actions when clicked or pressed. See related link.",
+      p[28], p[817],
     ),
   )
-  out.push(("cell", "A cell in a tabular container. See related gridcell."))
+  out.push((p[818], p[819]))
   out.push(
     (
-      "checkbox", "A checkable input that has three possible values: true, false, or mixed.",
-    ),
-  )
-  out.push(
-    ("columnheader", "A cell containing header information for a column."),
-  )
-  out.push(
-    (
-      "combobox", "A composite widget containing a single-line textbox and another element, such as a listbox or grid, that can dynamically pop up to help the user set the value of the textbox.",
+      p[799], p[820],
     ),
   )
   out.push(
+    (p[821], p[822]),
+  )
+  out.push(
     (
-      "command", "A form of widget that performs an action but does not receive input data.",
+      p[823], p[824],
     ),
   )
   out.push(
     (
-      "complementary", "A supporting section of the document, designed to be complementary to the main content at a similar level in the DOM hierarchy, but remains meaningful when separated from the main content.",
+      p[408], p[825],
     ),
   )
   out.push(
     (
-      "composite", "A widget that may contain navigable descendants or owned children.",
+      p[826], p[827],
     ),
   )
   out.push(
     (
-      "contentinfo", "A large perceivable region that contains information about the parent document.",
-    ),
-  )
-  out.push(
-    ("definition", "A definition of a term or concept. See related term."),
-  )
-  out.push(
-    (
-      "dialog", "A dialog is a descendant window of the primary window of a web application. For HTML pages, the primary application window is the entire web document, i.e., the body element.",
+      p[828], p[829],
     ),
   )
   out.push(
     (
-      "directory", "A list of references to members of a group, such as a static table of contents.",
+      p[830], p[831],
+    ),
+  )
+  out.push(
+    (p[832], p[833]),
+  )
+  out.push(
+    (
+      p[54], p[834],
     ),
   )
   out.push(
     (
-      "document", "An element containing content that assistive technology users may want to browse in a reading mode.",
+      p[835], p[836],
     ),
   )
   out.push(
     (
-      "feed", "A scrollable list of articles where scrolling may cause articles to be added to or removed from either end of the list.",
-    ),
-  )
-}
-
-///|
-fn attr_strings_4(out : Array[(String, String)]) -> Unit {
-  out.push(
-    (
-      "figure", "A perceivable section of content that typically contains a graphical document, images, code snippets, or example text. The parts of a figure MAY be user-navigable.",
+      p[615], p[837],
     ),
   )
   out.push(
     (
-      "form", "A landmark region that contains a collection of items and objects that, as a whole, combine to create a form. See related search.",
-    ),
-  )
-  out.push(
-    (
-      "grid", "A composite widget containing a collection of one or more rows with one or more cells where some or all cells in the grid are focusable by using methods of two-dimensional navigation, such as directional arrow keys.",
-    ),
-  )
-  out.push(("gridcell", "A cell in a grid or treegrid."))
-  out.push(
-    (
-      "group", "A set of user interface objects which are not intended to be included in a page summary or table of contents by assistive technologies.",
-    ),
-  )
-  out.push(("heading", "A heading for a section of the page."))
-  out.push(
-    ("img", "A container for a collection of elements that form an image."),
-  )
-  out.push(("input", "A generic type of widget that allows user input."))
-  out.push(
-    (
-      "landmark", "A perceivable section containing content that is relevant to a specific, author-specified  purpose and sufficiently important that users will likely want to be able to navigate to the section easily and to have it listed in a summary of the page. Such a page summary could be generated dynamically by a user agent or assistive technology.",
-    ),
-  )
-  out.push(
-    (
-      "link", "An interactive reference to an internal or external resource that, when activated, causes the user agent to navigate to that resource. See related button.",
-    ),
-  )
-  out.push(
-    ("list", "A section containing listitem elements. See related listbox."),
-  )
-  out.push(
-    (
-      "listbox", "A widget that allows the user to select one or more items from a list of choices. See related combobox and list.",
-    ),
-  )
-  out.push(("listitem", "A single item in a list or directory."))
-  out.push(
-    (
-      "log", "A type of live region where new information is added in meaningful order and old information may disappear. See related marquee.",
-    ),
-  )
-  out.push(("main", "The main content of a document."))
-  out.push(
-    (
-      "marquee", "A type of live region where non-essential information changes frequently. See related log.",
-    ),
-  )
-  out.push(("math", "Content that represents a mathematical expression."))
-  out.push(
-    ("menu", "A type of widget that offers a list of choices to the user."),
-  )
-  out.push(
-    (
-      "menubar", "A presentation of menu that usually remains visible and is usually presented horizontally.",
-    ),
-  )
-  out.push(
-    (
-      "menuitem", "An option in a set of choices contained by a menu or menubar.",
-    ),
-  )
-  out.push(
-    (
-      "menuitemcheckbox", "A menuitem with a checkable state whose possible values are true, false, or mixed.",
-    ),
-  )
-  out.push(
-    (
-      "menuitemradio", "A checkable menuitem in a set of elements with the same role, only one of which can be checked at a time.",
-    ),
-  )
-  out.push(
-    (
-      "navigation", "A collection of navigational elements (usually links) for navigating the document or related documents.",
-    ),
-  )
-  out.push(
-    (
-      "note", "A section whose content is parenthetic or ancillary to the main content of the resource.",
-    ),
-  )
-  out.push(("option", "A selectable item in a select list."))
-  out.push(
-    (
-      "presentation", "An element whose implicit native role semantics will not be mapped to the accessibility API. See synonym none.",
-    ),
-  )
-  out.push(
-    (
-      "progressbar", "An element that displays the progress status for tasks that take a long time.",
-    ),
-  )
-  out.push(
-    (
-      "radio", "A checkable input in a group of elements with the same role, only one of which can be checked at a time.",
-    ),
-  )
-  out.push(("radiogroup", "A group of radio buttons."))
-  out.push(
-    (
-      "range", "An input representing a range of values that can be set by the user.",
-    ),
-  )
-  out.push(
-    (
-      "region", "A perceivable section containing content that is relevant to a specific, author-specified  purpose and sufficiently important that users will likely want to be able to navigate to the section easily and to have it listed in a summary of the page. Such a page summary could be generated dynamically by a user agent or assistive technology.",
-    ),
-  )
-  out.push(
-    (
-      "roletype", "The base role from which all other roles in this taxonomy inherit.",
-    ),
-  )
-  out.push(("row", "A row of cells in a tabular container."))
-  out.push(
-    (
-      "rowgroup", "A structure containing one or more row elements in a tabular container.",
-    ),
-  )
-  out.push(
-    ("rowheader", "A cell containing header information for a row in a grid."),
-  )
-  out.push(
-    (
-      "scrollbar", "A graphical object that controls the scrolling of content within a viewing area, regardless of whether the content is fully displayed within the viewing area.",
-    ),
-  )
-  out.push(
-    (
-      "search", "A landmark region that contains a collection of items and objects that, as a whole, combine to create a search facility. See related form and searchbox.",
-    ),
-  )
-  out.push(
-    (
-      "searchbox", "A type of textbox intended for specifying search criteria. See related textbox and search.",
-    ),
-  )
-  out.push(
-    (
-      "section", "A renderable structural containment unit in a document or application.",
-    ),
-  )
-  out.push(
-    (
-      "sectionhead", "A structure that labels or summarizes the topic of its related section.",
-    ),
-  )
-  out.push(
-    (
-      "select", "A form widget that allows the user to make selections from a set of choices.",
-    ),
-  )
-  out.push(
-    (
-      "separator", "A divider that separates and distinguishes sections of content or groups of menuitems.",
-    ),
-  )
-  out.push(
-    (
-      "slider", "A user input where the user selects a value from within a given range.",
-    ),
-  )
-  out.push(
-    (
-      "spinbutton", "A form of range that expects the user to select from among discrete choices.",
-    ),
-  )
-  out.push(
-    (
-      "status", "A type of live region whose content is advisory information for the user but is not important enough to justify an alert, often but not necessarily presented as a status bar.",
-    ),
-  )
-  out.push(("structure", "A document structural element."))
-  out.push(
-    (
-      "switch", "A type of checkbox that represents on/off values, as opposed to checked/unchecked values. See related checkbox.",
-    ),
-  )
-  out.push(
-    (
-      "tab", "A grouping label providing a mechanism for selecting the tab content that is to be rendered to the user.",
-    ),
-  )
-  out.push(
-    (
-      "table", "A section containing data arranged in rows and columns. See related grid.",
-    ),
-  )
-  out.push(
-    (
-      "tablist", "A list of tab elements, which are references to tabpanel elements.",
-    ),
-  )
-  out.push(
-    (
-      "tabpanel", "A container for the resources associated with a tab, where each tab is contained in a tablist.",
-    ),
-  )
-  out.push(
-    (
-      "term", "A word or phrase with a corresponding definition. See related definition.",
-    ),
-  )
-  out.push(
-    ("textbox", "A type of input that allows free-form text as its value."),
-  )
-  out.push(
-    (
-      "timer", "A type of live region containing a numerical counter which indicates an amount of elapsed time from a start point, or the time remaining until an end point.",
-    ),
-  )
-  out.push(
-    (
-      "toolbar", "A collection of commonly used function buttons or controls represented in compact visual form.",
-    ),
-  )
-  out.push(
-    (
-      "tooltip", "A contextual popup that displays a description for an element.",
-    ),
-  )
-  out.push(
-    (
-      "tree", "A type of list that may contain sub-level nested groups that can be collapsed and expanded.",
-    ),
-  )
-  out.push(
-    (
-      "treegrid", "A grid whose rows can be expanded and collapsed in the same manner as for a tree.",
-    ),
-  )
-  out.push(
-    (
-      "treeitem", "An option item of a tree. This is an element within a tree that may be expanded or collapsed if it contains a sub-level group of tree item elements.",
-    ),
-  )
-  out.push(
-    ("widget", "An interactive component of a graphical user interface (GUI)."),
-  )
-  out.push(("window", "A browser or application window."))
-  out.push(
-    (
-      "inline", "When a user is providing input, text suggesting one way to complete the provided input may be dynamically inserted after the caret.",
-    ),
-  )
-  out.push(
-    (
-      "list", "When a user is providing input, an element containing a collection of values that could complete the provided input may be displayed.",
-    ),
-  )
-  out.push(
-    (
-      "both", "When a user is providing input, an element containing a collection of values that could complete the provided input may be displayed. If displayed, one value in the collection is automatically selected, and the text needed to complete the automatically selected value appears after the caret in the input.",
+      p[838], p[839],
     ),
   )
 }
 
 ///|
-fn attr_strings_5(out : Array[(String, String)]) -> Unit {
-  out.push(("mixed", "An intermediate value between true and false."))
-  out.push(("page", "Represents the current page within a set of pages."))
-  out.push(("step", "Represents the current step within a process."))
+fn attr_strings_4(out : Array[(String, String)], p : ReadOnlyArray[String]) -> Unit {
   out.push(
     (
-      "location", "Represents the current location within an environment or context.",
-    ),
-  )
-  out.push(
-    ("date", "Represents the current date within a collection of dates."),
-  )
-  out.push(("time", "Represents the current time within a set of times."))
-  out.push(("menu", "Indicates the popup is a menu."))
-  out.push(("listbox", "Indicates the popup is a listbox."))
-  out.push(("tree", "Indicates the popup is a tree."))
-  out.push(("grid", "Indicates the popup is a grid."))
-  out.push(("dialog", "Indicates the popup is a dialog."))
-  out.push(("grammar", "A grammatical error was detected."))
-  out.push(("spelling", "A spelling error was detected."))
-  out.push(
-    (
-      "assertive", "Indicates that updates to the region have the highest priority and should be presented the user immediately.",
+      p[70], p[840],
     ),
   )
   out.push(
     (
-      "off", "Indicates that updates to the region should not be presented to the user unless the used is currently focused on that region.",
+      p[74], p[841],
     ),
   )
   out.push(
     (
-      "polite", "Indicates that updates to the region should be presented at the next graceful opportunity, such as at the end of speaking the current sentence or when the user pauses typing.",
+      p[842], p[843],
     ),
   )
-  out.push(("horizontal", "The element is oriented horizontally."))
-  out.push(("undefined", "The element's orientation is unknown/ambiguous."))
-  out.push(("vertical", "The element is oriented vertically."))
+  out.push((p[844], p[845]))
   out.push(
     (
-      "additions", "Element nodes are added to the accessibility tree within the live region.",
+      p[846], p[847],
     ),
   )
+  out.push((p[848], p[849]))
   out.push(
-    (
-      "additions text", "Equivalent to the combination of values, \"additions text\".",
-    ),
+    (p[97], p[850]),
   )
+  out.push((p[99], p[851]))
   out.push(
     (
-      "all", "Equivalent to the combination of all values, \"additions removals text\".",
-    ),
-  )
-  out.push(
-    (
-      "removals", "Text content, a text alternative, or an element node within the live region is removed from the accessibility tree.",
+      p[852], p[853],
     ),
   )
   out.push(
     (
-      "text", "Text content or a text alternative is added to any descendant in the accessibility tree of the live region.",
+      p[111], p[854],
     ),
   )
-  out.push(("ascending", "Items are sorted in ascending order by this column."))
   out.push(
-    ("descending", "Items are sorted in descending order by this column."),
+    (p[478], p[855]),
   )
   out.push(
     (
-      "other", "A sort algorithm other than ascending or descending has been applied.",
+      p[856], p[857],
+    ),
+  )
+  out.push((p[858], p[859]))
+  out.push(
+    (
+      p[860], p[861],
+    ),
+  )
+  out.push((p[113], p[862]))
+  out.push(
+    (
+      p[863], p[864],
+    ),
+  )
+  out.push((p[865], p[866]))
+  out.push(
+    (p[119], p[867]),
+  )
+  out.push(
+    (
+      p[868], p[869],
+    ),
+  )
+  out.push(
+    (
+      p[870], p[871],
+    ),
+  )
+  out.push(
+    (
+      p[872], p[873],
+    ),
+  )
+  out.push(
+    (
+      p[874], p[875],
+    ),
+  )
+  out.push(
+    (
+      p[876], p[877],
+    ),
+  )
+  out.push(
+    (
+      p[878], p[879],
+    ),
+  )
+  out.push((p[135], p[880]))
+  out.push(
+    (
+      p[881], p[882],
+    ),
+  )
+  out.push(
+    (
+      p[883], p[884],
+    ),
+  )
+  out.push(
+    (
+      p[800], p[885],
+    ),
+  )
+  out.push((p[886], p[887]))
+  out.push(
+    (
+      p[798], p[888],
+    ),
+  )
+  out.push(
+    (
+      p[889], p[853],
+    ),
+  )
+  out.push(
+    (
+      p[890], p[891],
+    ),
+  )
+  out.push((p[784], p[892]))
+  out.push(
+    (
+      p[785], p[893],
+    ),
+  )
+  out.push(
+    (p[894], p[895]),
+  )
+  out.push(
+    (
+      p[896], p[897],
+    ),
+  )
+  out.push(
+    (
+      p[160], p[898],
+    ),
+  )
+  out.push(
+    (
+      p[899], p[900],
+    ),
+  )
+  out.push(
+    (
+      p[162], p[901],
+    ),
+  )
+  out.push(
+    (
+      p[902], p[903],
+    ),
+  )
+  out.push(
+    (
+      p[164], p[904],
+    ),
+  )
+  out.push(
+    (
+      p[905], p[906],
+    ),
+  )
+  out.push(
+    (
+      p[907], p[908],
+    ),
+  )
+  out.push(
+    (
+      p[909], p[910],
+    ),
+  )
+  out.push(
+    (
+      p[911], p[912],
+    ),
+  )
+  out.push((p[913], p[914]))
+  out.push(
+    (
+      p[915], p[916],
+    ),
+  )
+  out.push(
+    (
+      p[917], p[918],
+    ),
+  )
+  out.push(
+    (
+      p[184], p[919],
+    ),
+  )
+  out.push(
+    (
+      p[920], p[921],
+    ),
+  )
+  out.push(
+    (
+      p[922], p[923],
+    ),
+  )
+  out.push(
+    (
+      p[924], p[925],
+    ),
+  )
+  out.push(
+    (p[926], p[927]),
+  )
+  out.push(
+    (
+      p[928], p[929],
+    ),
+  )
+  out.push(
+    (
+      p[930], p[931],
+    ),
+  )
+  out.push(
+    (
+      p[932], p[933],
+    ),
+  )
+  out.push(
+    (
+      p[934], p[935],
+    ),
+  )
+  out.push(
+    (
+      p[936], p[937],
+    ),
+  )
+  out.push(
+    (
+      p[938], p[939],
+    ),
+  )
+  out.push(
+    (p[940], p[941]),
+  )
+  out.push((p[942], p[943]))
+  out.push(
+    (
+      p[944], p[945],
+    ),
+  )
+  out.push(
+    (
+      p[478], p[946],
+    ),
+  )
+  out.push(
+    (
+      p[947], p[948],
+    ),
+  )
+}
+
+///|
+fn attr_strings_5(out : Array[(String, String)], p : ReadOnlyArray[String]) -> Unit {
+  out.push((p[949], p[950]))
+  out.push((p[951], p[952]))
+  out.push((p[585], p[953]))
+  out.push(
+    (
+      p[954], p[955],
+    ),
+  )
+  out.push(
+    (p[793], p[956]),
+  )
+  out.push((p[200], p[957]))
+  out.push((p[119], p[958]))
+  out.push((p[856], p[959]))
+  out.push((p[934], p[960]))
+  out.push((p[842], p[961]))
+  out.push((p[54], p[962]))
+  out.push((p[963], p[964]))
+  out.push((p[965], p[966]))
+  out.push(
+    (
+      p[967], p[968],
+    ),
+  )
+  out.push(
+    (
+      p[969], p[970],
+    ),
+  )
+  out.push(
+    (
+      p[971], p[972],
+    ),
+  )
+  out.push((p[973], p[974]))
+  out.push((p[975], p[976]))
+  out.push((p[977], p[978]))
+  out.push(
+    (
+      p[979], p[980],
+    ),
+  )
+  out.push(
+    (
+      p[981], p[982],
+    ),
+  )
+  out.push(
+    (
+      p[983], p[984],
+    ),
+  )
+  out.push(
+    (
+      p[985], p[986],
+    ),
+  )
+  out.push(
+    (
+      p[726], p[987],
+    ),
+  )
+  out.push((p[988], p[989]))
+  out.push(
+    (p[990], p[991]),
+  )
+  out.push(
+    (
+      p[992], p[993],
     ),
   )
 }
@@ -2167,13 +2219,14 @@ pub fn attr_strings() -> Array[(String, String)] {
   match attr_strings_cell.val {
     Some(t) => t
     None => {
+      let p = html_str_pool()
       let out = []
-      attr_strings_0(out)
-      attr_strings_1(out)
-      attr_strings_2(out)
-      attr_strings_3(out)
-      attr_strings_4(out)
-      attr_strings_5(out)
+      attr_strings_0(out, p)
+      attr_strings_1(out, p)
+      attr_strings_2(out, p)
+      attr_strings_3(out, p)
+      attr_strings_4(out, p)
+      attr_strings_5(out, p)
       attr_strings_cell.val = Some(out)
       out
     }

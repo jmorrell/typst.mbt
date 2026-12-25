@@ -38,7 +38,7 @@ fn powf_dd(
       ),
     ),
   ).to_int()
-  let dx2 = fma(1.0 + dx, powf_r2[idx2].reinterpret_as_double(), -1.0) // Exact
+  let dx2 = fma(1.0 + dx, powf_r2()[idx2].reinterpret_as_double(), -1.0) // Exact
   let coeffs : FixedArray[UInt64] = [
     0x3c7777d0ffda25e0UL, 0x3ff71547652b82feUL, 0xbc6777d101cf0a84UL, 0xbfe71547652b82feUL,
     0x3c7ce04b5140d867UL, 0x3fdec709dc3a03fdUL, 0x3c7137b47e635be5UL, 0xbfd71547652b82fbUL,
@@ -53,12 +53,12 @@ fn powf_dd(
   let log2_x_lo = DoubleDouble::quick_mult_f64(p, dx2)
   // Lower parts of (e_x - log2(r1)) of the first range reduction constant
   let log2_x_mid = DoubleDouble::new(
-    log2_r_td[idx_x * 3].reinterpret_as_double(),
-    log2_r_td[idx_x * 3 + 1].reinterpret_as_double(),
+    log2_r_td()[idx_x * 3].reinterpret_as_double(),
+    log2_r_td()[idx_x * 3 + 1].reinterpret_as_double(),
   )
   // -log2(r2) + lower part of (e_x - log2(r1))
   let log2_x_m = DoubleDouble::add(
-    DoubleDouble::from_bit_pair(log2_r2_dd[idx2 * 2], log2_r2_dd[idx2 * 2 + 1]),
+    DoubleDouble::from_bit_pair(log2_r2_dd()[idx2 * 2], log2_r2_dd()[idx2 * 2 + 1]),
     log2_x_mid,
   )
   // log2(1 + dx2) - log2(r2) + lower part of (e_x - log2(r1))
@@ -265,7 +265,7 @@ pub fn f_powf(x : Float, y : Float) -> Float {
   // The computation is exact, and -2^-8 <= dx < 2^-7.
   let dx = fmaf(
     m_x,
-    Float::reinterpret_from_uint(log_reduction_f32[idx_x]),
+    Float::reinterpret_from_uint(log_reduction_f32()[idx_x]),
     -1.0,
   ).to_double() // Exact.
   // Degree-5 polynomial approximation:
@@ -281,7 +281,7 @@ pub fn f_powf(x : Float, y : Float) -> Float {
   let c2 = fma(dx, k(5), k(4))
   let p = f_polyeval3(dx2, c0, c1, c2)
   // s = e_x - log2(r) + dx * P(dx)
-  let s = fma(dx, p, log2_r[idx_x].reinterpret_as_double() + e_x)
+  let s = fma(dx, p, log2_r()[idx_x].reinterpret_as_double() + e_x)
   // In the following computations:
   //   y6  = 2^6 * y
   //   hm  = 2^6 * (hi + mid) = round(2^6 * y * log2(x)) ~ round(y6 * s)
@@ -291,12 +291,12 @@ pub fn f_powf(x : Float, y : Float) -> Float {
   // lo6 = 2^6 * lo.
   let lo6_hi = fma(
     y6,
-    e_x + log2_r_td[idx_x * 3 + 2].reinterpret_as_double(),
+    e_x + log2_r_td()[idx_x * 3 + 2].reinterpret_as_double(),
     -hm,
   ) // Exact
   let lo6 = fma(
     y6,
-    fma(dx, p, log2_r_td[idx_x * 3 + 1].reinterpret_as_double()),
+    fma(dx, p, log2_r_td()[idx_x * 3 + 1].reinterpret_as_double()),
     lo6_hi,
   )
   // |2^(hi + mid) - exp2_hi_mid| <= ulp(exp2_hi_mid) / 2
@@ -313,7 +313,7 @@ pub fn f_powf(x : Float, y : Float) -> Float {
   // 2^hi
   let exp_hi_i = hm_i >> 6 << 52
   // 2^mid
-  let exp_mid_i = exp2_mid1[idx_y * 2 + 1]
+  let exp_mid_i = exp2_mid1()[idx_y * 2 + 1]
   // (-1)^sign * 2^hi * 2^mid
   let exp2_hi_mid_i = (exp_hi_i + exp_mid_i.reinterpret_as_int64()).reinterpret_as_uint64() +
     sign
@@ -339,7 +339,7 @@ pub fn f_powf(x : Float, y : Float) -> Float {
   // Scale lower part of 2^(hi + mid)
   let exp2_hi_mid_dd = DoubleDouble::new(
     if idx_y != 0 {
-      (exp_hi_i.reinterpret_as_uint64() + exp2_mid1[idx_y * 2]).reinterpret_as_double()
+      (exp_hi_i.reinterpret_as_uint64() + exp2_mid1()[idx_y * 2]).reinterpret_as_double()
     } else {
       0.0
     },

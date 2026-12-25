@@ -292,14 +292,15 @@ fn LineBreakIteratorV1::next(self : LineBreakIteratorV1) -> Int32? {
       Some(c) => c
       None => return Some(self.len)
     }
+    let raw_left_prop = self.get_linebreak_property(left_codepoint)
     let left_prop = match lb9_left {
       Some(p) => p
-      None => self.get_linebreak_property(left_codepoint)
+      None => raw_left_prop
     }
     let right_prop = self.get_linebreak_property(right_codepoint)
 
     // UAX14 doesn't have Thai etc, so use another way.
-    if self.get_linebreak_property(left_codepoint) == self.data.complex_property &&
+    if raw_left_prop == self.data.complex_property &&
       right_prop == self.data.complex_property {
       let result = self.line_handle_complex_utf8(left_codepoint)
       if result is Some(_) {
@@ -559,11 +560,18 @@ fn LineBreakIteratorV1::get_current_codepoint(
 }
 
 ///|
+let ascii_linebreak_props : Bytes = b"\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x08 \x0a\x0a\x10\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e\x0e/\x13*\x03(&\x03*%\x0f\x03(\x1c\x18\x1c0##########\x1c\x1c\x03\x03\x03\x13\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03%(\x0f\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03\x03%\x08\x0d\x03\x0e"
+
+///|
 fn LineBreakIteratorV1::get_linebreak_property(
   self : LineBreakIteratorV1,
   codepoint : Int32,
 ) -> Int32 {
-  let prop = self.data.get32(codepoint)
+  let prop = if codepoint >= 0 && codepoint < 128 {
+    ascii_linebreak_props[codepoint].to_int()
+  } else {
+    self.data.get32(codepoint)
+  }
   let word_option = self.options.word_option
   let strictness = self.options.strictness
   // CJ is treated as NS by default, yielding strict line breaking.

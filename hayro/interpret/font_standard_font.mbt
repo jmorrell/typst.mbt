@@ -52,23 +52,21 @@ fn StandardFont::get_width(self : StandardFont, name : String) -> Float? {
     return Some(250.0)
   }
   let name = normalized_glyph_name(name)
-  let table = match self {
-    Helvetica => metrics_helvetica
-    HelveticaBold => metrics_helvetica_bold
-    HelveticaOblique => metrics_helvetica_oblique
-    HelveticaBoldOblique => metrics_helvetica_bold_oblique
-    Courier => metrics_courier
-    CourierBold => metrics_courier_bold
-    CourierOblique => metrics_courier_oblique
-    CourierBoldOblique => metrics_courier_bold_oblique
-    TimesRoman => metrics_times_roman
-    TimesBold => metrics_times_bold
-    TimesItalic => metrics_times_italic
-    TimesBoldItalic => metrics_times_bold_italic
-    ZapfDingBats => metrics_zapf_ding_bats
-    Symbol => metrics_symbol
+  match self {
+    Courier | CourierBold | CourierOblique | CourierBoldOblique =>
+      metrics_courier_get(name)
+    Helvetica => metrics_latin_get(metrics_helvetica(), name)
+    HelveticaBold => metrics_latin_get(metrics_helvetica_bold(), name)
+    HelveticaOblique => metrics_latin_get(metrics_helvetica_oblique(), name)
+    HelveticaBoldOblique =>
+      metrics_latin_get(metrics_helvetica_bold_oblique(), name)
+    TimesRoman => metrics_latin_get(metrics_times_roman(), name)
+    TimesBold => metrics_latin_get(metrics_times_bold(), name)
+    TimesItalic => metrics_latin_get(metrics_times_italic(), name)
+    TimesBoldItalic => metrics_latin_get(metrics_times_bold_italic(), name)
+    ZapfDingBats => metrics_table_get(metrics_zapf_ding_bats(), name)
+    Symbol => metrics_table_get(metrics_symbol(), name)
   }
-  sorted_table_get(table, name)
 }
 
 ///|

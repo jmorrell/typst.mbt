@@ -417,24 +417,24 @@ fn log_range_reduction(
   let v = (m_x * 0x43b0000000000000UL.reinterpret_as_double()).to_int64() // ulp = 2^-60
   // Range reduction - Step 2
   let idx2 = ((v + 0x10200000000000L) >> 46).to_int()
-  let z0 = log_step_2[idx2]
+  let z0 = log_step_2()[idx2]
   let mut sum = sum.add(z0)
-  let s2 = log_s2[idx2].to_int64()
+  let s2 = log_s2()[idx2].to_int64()
   let sv2 = s2 * v
   let spv2 = (s2 << 44) + v
   let vv2 = (spv2 << 16) + sv2
   // Range reduction - Step 3
   let idx3 = ((vv2 + 0x2840000000000000L) >> 55).to_int()
-  sum = sum.add(log_step_3[idx3])
-  let s3 = log_s3[idx3].to_int64()
+  sum = sum.add(log_step_3()[idx3])
+  let s3 = log_s3()[idx3].to_int64()
   let spv3 = (s3 << 55) + vv2
   let sv3 = @bigint.BigInt::from_int64(s3) * @bigint.BigInt::from_int64(vv2)
   let vv3 = (@bigint.BigInt::from_int64(spv3) << 21) + sv3
   // Range reduction - Step 4
   let idx4 = (floor_shr(vv3, 68).to_int() + 131) >> 1
-  let z4 = log_step_4[idx4]
+  let z4 = log_step_4()[idx4]
   sum = sum.add(z4)
-  let s4 = @bigint.BigInt::from_int(log_s4[idx4])
+  let s4 = @bigint.BigInt::from_int(log_s4()[idx4])
   let spv4 = (s4 << 69) + vv3
   let sv4 = s4 * vv3
   let vv4 = (spv4 << 28) + sv4
@@ -460,7 +460,7 @@ fn log_accurate(e_x : Int32, index : Int32, m_x : Double) -> DyadicFloat128 {
   let log_2 = dyadic(false, -128, 0xb17217f7d1cf79abUL, 0xc9e3b39803f2f6afUL)
   let e_x_f128 = DyadicFloat128::new_from_f64(e_x.to_double())
   let mut sum = log_2.mul(e_x_f128)
-  sum = sum.add(log_step_1[index])
+  sum = sum.add(log_step_1()[index])
   let (v_f128, sum1) = log_range_reduction(m_x, sum)
   sum = sum1.add(v_f128)
   // Polynomial approximation
@@ -488,7 +488,7 @@ fn log_dyadic(x : Double) -> DyadicFloat128 {
   // Range reduction for log2(x_m):
   let shifted = (x_u >> 45).to_int()
   let index = shifted & 0x7f
-  let r = log_range_reduction_table[index].reinterpret_as_double()
+  let r = log_range_reduction_table()[index].reinterpret_as_double()
   // Add unbiased exponent. Add an extra 1 if the 8 leading fractional bits are
   // all 1's.
   x_e = x_e + ((x_u + (1UL << 45)) >> 52).to_int()
@@ -547,8 +547,8 @@ fn exp_dyadic(x : DyadicFloat128) -> DyadicFloat128 {
   let i2 = ((k >> 6) & 0x3fL).to_int()
   let i1 = (k & 0x3fL).to_int()
   let mut r = exp_dyadic_poly(y)
-  r = exp_t1_2_dyadic[i2].mul(r)
-  r = exp_t2_2_dyadic[i1].mul(r)
+  r = exp_t1_2_dyadic()[i2].mul(r)
+  r = exp_t2_2_dyadic()[i1].mul(r)
   r.exponent += bm.to_int() // exact
   r
 }

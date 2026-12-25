@@ -1432,33 +1432,7 @@ let script_table : ReadOnlyArray[Int32] = [
 ]
 
 ///|
-let script_names : ReadOnlyArray[String] = [
-  "Common", "Latin", "Bopomofo", "Inherited", "Greek", "Unknown", "Coptic", "Cyrillic",
-  "Armenian", "Hebrew", "Arabic", "Syriac", "Thaana", "Nko", "Samaritan", "Mandaic",
-  "Devanagari", "Bengali", "Gurmukhi", "Gujarati", "Oriya", "Tamil", "Telugu", "Kannada",
-  "Malayalam", "Sinhala", "Thai", "Lao", "Tibetan", "Myanmar", "Georgian", "Hangul",
-  "Ethiopic", "Cherokee", "Canadian_Aboriginal", "Ogham", "Runic", "Tagalog", "Hanunoo",
-  "Buhid", "Tagbanwa", "Khmer", "Mongolian", "Limbu", "Tai_Le", "New_Tai_Lue", "Buginese",
-  "Tai_Tham", "Balinese", "Sundanese", "Batak", "Lepcha", "Ol_Chiki", "Braille",
-  "Glagolitic", "Tifinagh", "Han", "Hiragana", "Katakana", "Yi", "Lisu", "Vai", "Bamum",
-  "Syloti_Nagri", "Phags_Pa", "Saurashtra", "Kayah_Li", "Rejang", "Javanese", "Cham",
-  "Tai_Viet", "Meetei_Mayek", "Linear_B", "Lycian", "Carian", "Old_Italic", "Gothic",
-  "Old_Permic", "Ugaritic", "Old_Persian", "Deseret", "Shavian", "Osmanya", "Osage",
-  "Elbasan", "Caucasian_Albanian", "Vithkuqi", "Todhri", "Linear_A", "Cypriot", "Imperial_Aramaic",
-  "Palmyrene", "Nabataean", "Hatran", "Phoenician", "Lydian", "Meroitic_Hieroglyphs",
-  "Meroitic_Cursive", "Kharoshthi", "Old_South_Arabian", "Old_North_Arabian", "Manichaean",
-  "Avestan", "Inscriptional_Parthian", "Inscriptional_Pahlavi", "Psalter_Pahlavi",
-  "Old_Turkic", "Old_Hungarian", "Hanifi_Rohingya", "Garay", "Yezidi", "Old_Sogdian",
-  "Sogdian", "Old_Uyghur", "Chorasmian", "Elymaic", "Brahmi", "Kaithi", "Sora_Sompeng",
-  "Chakma", "Mahajani", "Sharada", "Khojki", "Multani", "Khudawadi", "Grantha", "Tulu_Tigalari",
-  "Newa", "Tirhuta", "Siddham", "Modi", "Takri", "Ahom", "Dogra", "Warang_Citi",
-  "Dives_Akuru", "Nandinagari", "Zanabazar_Square", "Soyombo", "Pau_Cin_Hau", "Sunuwar",
-  "Bhaiksuki", "Marchen", "Masaram_Gondi", "Gunjala_Gondi", "Makasar", "Kawi", "Cuneiform",
-  "Cypro_Minoan", "Egyptian_Hieroglyphs", "Anatolian_Hieroglyphs", "Gurung_Khema",
-  "Mro", "Tangsa", "Bassa_Vah", "Pahawh_Hmong", "Kirat_Rai", "Medefaidrin", "Miao",
-  "Tangut", "Nushu", "Khitan_Small_Script", "Duployan", "SignWriting", "Nyiakeng_Puachue_Hmong",
-  "Toto", "Wancho", "Nag_Mundari", "Ol_Onal", "Mende_Kikakui", "Adlam",
-]
+let script_names_bytes : Bytes = b"\xab\x00X\x01_\x01e\x01n\x01x\x01~\x01\x86\x01\x8d\x01\x96\x01\x9f\x01\xa6\x01\xad\x01\xb4\x01\xbb\x01\xbf\x01\xc9\x01\xd1\x01\xdc\x01\xe4\x01\xed\x01\xf6\x01\xfc\x01\x02\x02\x09\x02\x11\x02\x1b\x02#\x02(\x02,\x024\x02<\x02E\x02L\x02U\x02^\x02r\x02x\x02~\x02\x86\x02\x8e\x02\x94\x02\x9d\x02\xa3\x02\xad\x02\xb3\x02\xba\x02\xc6\x02\xcf\x02\xd8\x02\xe1\x02\xeb\x02\xf1\x02\xf8\x02\x01\x03\x09\x03\x14\x03\x1d\x03!\x03*\x033\x036\x03;\x03?\x03E\x03R\x03[\x03f\x03o\x03v\x03\x7f\x03\x84\x03\x8d\x03\x9a\x03\xa3\x03\xaa\x03\xb1\x03\xbc\x03\xc3\x03\xce\x03\xd7\x03\xe3\x03\xeb\x03\xf3\x03\xfb\x03\x01\x04\x09\x04\x1c\x04%\x04,\x045\x04=\x04N\x04X\x04b\x04i\x04t\x04{\x04\x90\x04\xa1\x04\xac\x04\xbe\x04\xd0\x04\xdb\x04\xe3\x04\xfa\x04\x10\x05 \x05+\x059\x05I\x05O\x05V\x05b\x05j\x05u\x05\x80\x05\x88\x05\x8f\x05\x96\x05\xa3\x05\xaa\x05\xb3\x05\xbb\x05\xc2\x05\xca\x05\xd4\x05\xdc\x05\xea\x05\xef\x05\xf7\x05\xff\x05\x04\x06\x0a\x06\x0f\x06\x15\x06!\x06-\x069\x06J\x06R\x06^\x06f\x06p\x06x\x06\x86\x06\x94\x06\x9c\x06\xa1\x06\xab\x06\xb8\x06\xcd\x06\xe3\x06\xf0\x06\xf4\x06\xfb\x06\x05\x07\x12\x07\x1c\x07(\x07-\x074\x07:\x07N\x07W\x07c\x07z\x07\x7f\x07\x86\x07\x92\x07\x9a\x07\xa8\x07\x06Common\x05Latin\x08Bopomofo\x09Inherited\x05Greek\x07Unknown\x06Coptic\x08Cyrillic\x08Armenian\x06Hebrew\x06Arabic\x06Syriac\x06Thaana\x03Nko\x09Samaritan\x07Mandaic\x0aDevanagari\x07Bengali\x08Gurmukhi\x08Gujarati\x05Oriya\x05Tamil\x06Telugu\x07Kannada\x09Malayalam\x07Sinhala\x04Thai\x03Lao\x07Tibetan\x07Myanmar\x08Georgian\x06Hangul\x08Ethiopic\x08Cherokee\x13Canadian_Aboriginal\x05Ogham\x05Runic\x07Tagalog\x07Hanunoo\x05Buhid\x08Tagbanwa\x05Khmer\x09Mongolian\x05Limbu\x06Tai_Le\x0bNew_Tai_Lue\x08Buginese\x08Tai_Tham\x08Balinese\x09Sundanese\x05Batak\x06Lepcha\x08Ol_Chiki\x07Braille\x0aGlagolitic\x08Tifinagh\x03Han\x08Hiragana\x08Katakana\x02Yi\x04Lisu\x03Vai\x05Bamum\x0cSyloti_Nagri\x08Phags_Pa\x0aSaurashtra\x08Kayah_Li\x06Rejang\x08Javanese\x04Cham\x08Tai_Viet\x0cMeetei_Mayek\x08Linear_B\x06Lycian\x06Carian\x0aOld_Italic\x06Gothic\x0aOld_Permic\x08Ugaritic\x0bOld_Persian\x07Deseret\x07Shavian\x07Osmanya\x05Osage\x07Elbasan\x12Caucasian_Albanian\x08Vithkuqi\x06Todhri\x08Linear_A\x07Cypriot\x10Imperial_Aramaic\x09Palmyrene\x09Nabataean\x06Hatran\x0aPhoenician\x06Lydian\x14Meroitic_Hieroglyphs\x10Meroitic_Cursive\x0aKharoshthi\x11Old_South_Arabian\x11Old_North_Arabian\x0aManichaean\x07Avestan\x16Inscriptional_Parthian\x15Inscriptional_Pahlavi\x0fPsalter_Pahlavi\x0aOld_Turkic\x0dOld_Hungarian\x0fHanifi_Rohingya\x05Garay\x06Yezidi\x0bOld_Sogdian\x07Sogdian\x0aOld_Uyghur\x0aChorasmian\x07Elymaic\x06Brahmi\x06Kaithi\x0cSora_Sompeng\x06Chakma\x08Mahajani\x07Sharada\x06Khojki\x07Multani\x09Khudawadi\x07Grantha\x0dTulu_Tigalari\x04Newa\x07Tirhuta\x07Siddham\x04Modi\x05Takri\x04Ahom\x05Dogra\x0bWarang_Citi\x0bDives_Akuru\x0bNandinagari\x10Zanabazar_Square\x07Soyombo\x0bPau_Cin_Hau\x07Sunuwar\x09Bhaiksuki\x07Marchen\x0dMasaram_Gondi\x0dGunjala_Gondi\x07Makasar\x04Kawi\x09Cuneiform\x0cCypro_Minoan\x14Egyptian_Hieroglyphs\x15Anatolian_Hieroglyphs\x0cGurung_Khema\x03Mro\x06Tangsa\x09Bassa_Vah\x0cPahawh_Hmong\x09Kirat_Rai\x0bMedefaidrin\x04Miao\x06Tangut\x05Nushu\x13Khitan_Small_Script\x08Duployan\x0bSignWriting\x16Nyiakeng_Puachue_Hmong\x04Toto\x06Wancho\x0bNag_Mundari\x07Ol_Onal\x0dMende_Kikakui\x05Adlam"
 
 ///|
 let script_unknown : Int32 = 5
