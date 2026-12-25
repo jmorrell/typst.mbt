@@ -28,8 +28,10 @@ MoonBit. See [PLAN.md](PLAN.md) for scope, architecture and status.
 ## Command-line interface
 
 `internal/cli/` is a port of `typst-cli` (on `kit/`, a port of
-`typst-kit`) that compiles documents from the file system. Run it through
-`cli/`.
+`typst-kit`) that compiles documents from the file system. As of 0.2.0,
+`cli` is the only entry point. If you used `cmd`, replace it with `cli`
+in `moonx`, `moon run` and `moon build` commands. Arguments are unchanged.
+
 Supported backends are `native` and `wasm` (the wasm build runs in
 `moonrun`). `wasm-gc` is no longer supported. Without a checkout, `moonx
 moonbitlang/typst/cli -- compile input.typ output.pdf` runs it on wasm from
@@ -46,7 +48,7 @@ moon run cli --target native --release -- watch input.typ output.pdf
 
 Supported: `compile`/`c` (PDF, PNG, SVG, PPTX, HTML, bundle; `--root`, `--input`,
 `--font-path`, `--ignore-system-fonts`, `--ignore-embedded-fonts`,
-`--pages`, `--ppi`, `--pretty`, `--pdf-standard`, `--pdf-tagged`, `--source-map`,
+`--pages`, `--ppi`, `--pretty`, `--pdf-creator`, `--pdf-standard`, `--pdf-tagged`, `--source-map`,
 `--creation-timestamp`/`SOURCE_DATE_EPOCH`, `--features`, `--deps`,
 `--diagnostic-format`, `-` for stdin/stdout), `watch`/`w` (native and wasm;
 `--no-fullscreen`), `eval`, `query`, `fonts`,
@@ -62,6 +64,8 @@ The embedded fonts are those of upstream (Libertinus Serif, New Computer Modern,
 
 [examples/pptx](examples/pptx) has slide decks that use real packages, to
 show what the PPTX export gives PowerPoint.
+
+To set the PDF `/Creator` metadata field, pass `--pdf-creator "My App"` to `compile` or `watch`. Pass `--pdf-creator ""` to omit the field.
 
 For source navigation after reopening a PDF or PPTX, pass `--source-map embed` to `compile` or `watch`. Use `--source-map sidecar` to write a separate `<output>.sourcemap.json` instead. Both expose project-relative file names and source digests, not source text. See [document source maps](docs/sourcemap.md) for the wire format, library APIs and viewer queries.
 

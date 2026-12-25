@@ -8,8 +8,22 @@ the module (`library` is `moonbitlang/typst/library`).
 
 ## Unreleased
 
-- **Breaking:** Removed the `cmd` entry point. Use `moonx moonbitlang/typst/cli`
-  instead of `moonx moonbitlang/typst/cmd`, or `moon run cli` from a checkout.
+Nothing yet.
+
+## 0.2.0
+
+Since 0.1.19 (commit 2767682).
+
+### Breaking changes
+
+- Removed the `cmd` entry point. Replace `moonx moonbitlang/typst/cmd` with
+  `moonx moonbitlang/typst/cli` and `moon run cmd` with `moon run cli`.
+  Arguments are unchanged.
+
+### Added
+
+- `compile` and `watch` accept `--pdf-creator <NAME>` to set the PDF `/Creator`
+  field. Pass `--pdf-creator ""` to omit it.
 
 ## 0.1.19
 
