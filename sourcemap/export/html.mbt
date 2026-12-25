@@ -1,13 +1,13 @@
 ///|
 /// Collect DOM locations against the same source snapshots as paged export.
 struct HtmlCollector {
-  origins : Collector
+  resolver : Resolver
   nodes : Array[@sourcemap.HtmlNode]
 }
 
 ///|
 pub fn HtmlCollector::new(request : Request) -> HtmlCollector {
-  { origins: Collector::new(request), nodes: [], }
+  { resolver: Resolver::new(request), nodes: [], }
 }
 
 ///|
@@ -19,18 +19,13 @@ pub fn HtmlCollector::add(
   path : ArrayView[Int32],
   target~ : @sourcemap.HtmlTarget = Element,
 ) -> Unit {
-  guard self.origins.resolve(span) is Some(source) else { return }
+  guard self.resolver.resolve(span) is Some(source) else { return }
   self.nodes.push({ source, path, target, })
 }
 
 ///|
-pub fn HtmlCollector::mode(self : HtmlCollector) -> @sourcemap.Mode {
-  self.origins.request.mode
-}
-
-///|
-pub fn HtmlCollector::embedded(self : HtmlCollector) -> Bytes {
-  self.origins.builder.encode_html(self.nodes[:])
+pub fn HtmlCollector::embedded_json(self : HtmlCollector) -> String {
+  self.resolver.table.html_json(self.nodes[:])
 }
 
 ///|
@@ -38,5 +33,5 @@ pub fn HtmlCollector::sidecar(
   self : HtmlCollector,
   document : Bytes,
 ) -> @sourcemap.Output {
-  self.origins.builder.html_sidecar(self.nodes[:], document)
+  self.resolver.table.html_sidecar(self.nodes[:], document)
 }

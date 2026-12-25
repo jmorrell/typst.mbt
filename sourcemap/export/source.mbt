@@ -1,4 +1,24 @@
 ///|
+priv struct Resolver {
+  request : Request
+  table : @sourcemap.SourceTable
+  spans : Map[@syntax.Span, Int32?]
+  files : Map[@syntax.FileId, ProjectFile?]
+  origins : Map[String, (String, Int32?)]
+}
+
+///|
+fn Resolver::new(request : Request) -> Resolver {
+  {
+    request,
+    table: @sourcemap.SourceTable::new(),
+    spans: {},
+    files: {},
+    origins: {},
+  }
+}
+
+///|
 priv struct ProjectFile {
   path : String
   bytes : Bytes
@@ -13,7 +33,7 @@ priv struct NodeRange {
 }
 
 ///|
-fn Collector::load(self : Collector, id : @syntax.FileId) -> ProjectFile? {
+fn Resolver::load(self : Resolver, id : @syntax.FileId) -> ProjectFile? {
   // FileId::unique (e.g. stdin) is not addressable by its display path.
   guard id.root() is Project &&
     !(self.request.is_virtual)(id) &&
@@ -63,22 +83,22 @@ fn ProjectFile::index(
 }
 
 ///|
-fn Collector::resolve(self : Collector, span : @syntax.Span) -> Int32? {
+fn Resolver::resolve(self : Resolver, span : @syntax.Span) -> Int32? {
   self.spans.get_or_init(span, () => self.resolve_uncached(span))
 }
 
 ///|
-fn Collector::resolve_uncached(self : Collector, span : @syntax.Span) -> Int32? {
+fn Resolver::resolve_uncached(self : Resolver, span : @syntax.Span) -> Int32? {
   guard span.id() is Some(id) else { return None }
   if self.request.origin is Some(resolve) && resolve(span) is Some(origin) {
     let (text, index) = self.origins.get_or_init(origin.path, () => {
-      (origin.text, self.builder.file(origin.path, @utf8.encode(origin.text)))
+      (origin.text, self.table.file(origin.path, @utf8.encode(origin.text)))
     })
     guard index is Some(file) &&
       (physical_equal(text, origin.text) || text == origin.text) else {
       return None
     }
-    return self.builder.source(file, origin.start, origin.end)
+    return self.table.source(file, origin.start, origin.end)
   }
   guard self.files.get_or_init(id, () => self.load(id)) is Some(file) else {
     return None
@@ -100,18 +120,18 @@ fn Collector::resolve_uncached(self : Collector, span : @syntax.Span) -> Int32? 
       (range.start, range.end)
     }
   }
-  guard self.builder.file(file.path, file.bytes) is Some(index) else {
+  guard self.table.file(file.path, file.bytes) is Some(index) else {
     return None
   }
-  self.builder.source(index, start, end)
+  self.table.source(index, start, end)
 }
 
 ///|
 /// Only literal text has the byte correspondence used by Typst IDE's
 /// jump_from_click. A show rule can change even that text. Keep the whole
 /// origin for generated content, saturated offsets and rewritten glyphs.
-fn Collector::glyph_source(
-  self : Collector,
+fn Resolver::glyph_source(
+  self : Resolver,
   glyphs : ArrayView[@library.Glyph],
   text : Bytes,
   whole : Int32,
@@ -148,8 +168,8 @@ fn Collector::glyph_source(
   if left == start && right == end {
     return whole
   }
-  guard self.builder.file(file.path, file.bytes) is Some(index) else {
+  guard self.table.file(file.path, file.bytes) is Some(index) else {
     return whole
   }
-  self.builder.source(index, left, right).unwrap_or(whole)
+  self.table.source(index, left, right).unwrap_or(whole)
 }

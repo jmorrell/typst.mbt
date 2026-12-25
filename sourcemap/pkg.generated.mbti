@@ -19,9 +19,7 @@ pub struct Builder {
   // private fields
 }
 pub fn Builder::encode(Self, document? : Bytes) -> Bytes
-pub fn Builder::encode_html(Self, ArrayView[HtmlNode], document? : Bytes) -> Bytes
 pub fn Builder::file(Self, String, Bytes) -> Int32?
-pub fn Builder::html_sidecar(Self, ArrayView[HtmlNode], Bytes) -> Output
 pub fn Builder::new() -> Self
 pub fn Builder::page(Self, Double, Double) -> PageBuilder
 pub fn Builder::sidecar(Self, Bytes) -> Output
@@ -107,6 +105,14 @@ pub struct SourceMap {
 pub fn SourceMap::point(Self, Int32, Double, Double) -> Array[Region]
 pub fn SourceMap::rectangle(Self, Int32, Double, Double, Double, Double) -> Array[Region]
 pub fn SourceMap::reverse(Self, String, Int32, end? : Int32) -> Array[(Int32, Region)]
+
+type SourceTable
+pub fn SourceTable::file(Self, String, Bytes) -> Int32?
+pub fn SourceTable::html_json(Self, ArrayView[HtmlNode], document? : Bytes) -> String
+pub fn SourceTable::html_sidecar(Self, ArrayView[HtmlNode], Bytes) -> Output
+pub fn SourceTable::new() -> Self
+pub fn SourceTable::paged(Self) -> Builder
+pub fn SourceTable::source(Self, Int32, Int32, Int32) -> Int32?
 
 pub(all) struct Trapezoid(Double, Double, Double, Double, Double, Double)
 pub impl @json.FromJson for Trapezoid

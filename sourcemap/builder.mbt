@@ -1,21 +1,24 @@
 ///|
 /// Intern files and ranges in first-use order. The bytes stay here for
 /// checking boundaries and never become part of the wire representation.
-pub struct Builder {
-  priv files : Array[(String, Bytes)]
-  priv paths : Map[String, Int32]
-  priv sources : Array[Source]
-  priv indices : Map[Source, Int32]
-  priv pages : Array[PageBuilder]
+struct SourceTable {
+  files : Array[(String, Bytes)]
+  paths : Map[String, Int32]
+  sources : Array[Source]
+  indices : Map[Source, Int32]
 }
 
 ///|
-pub fn Builder::new() -> Builder {
-  { files: [], paths: {}, sources: [], indices: {}, pages: [], }
+pub fn SourceTable::new() -> SourceTable {
+  { files: [], paths: {}, sources: [], indices: {}, }
 }
 
 ///|
-pub fn Builder::file(self : Builder, path : String, bytes : Bytes) -> Int32? {
+pub fn SourceTable::file(
+  self : SourceTable,
+  path : String,
+  bytes : Bytes,
+) -> Int32? {
   if self.paths.get(path) is Some(index) {
     let previous = self.files[index].1
     return if physical_equal(previous, bytes) || previous == bytes {
@@ -37,8 +40,8 @@ fn boundary(bytes : Bytes, i : Int32) -> Bool {
 }
 
 ///|
-pub fn Builder::source(
-  self : Builder,
+pub fn SourceTable::source(
+  self : SourceTable,
   file : Int32,
   start : Int32,
   end : Int32,
@@ -62,6 +65,37 @@ pub fn Builder::source(
 }
 
 ///|
+pub struct Builder {
+  priv table : SourceTable
+  priv pages : Array[PageBuilder]
+}
+
+///|
+pub fn SourceTable::paged(self : SourceTable) -> Builder {
+  { table: self, pages: [], }
+}
+
+///|
+pub fn Builder::new() -> Builder {
+  SourceTable::new().paged()
+}
+
+///|
+pub fn Builder::file(self : Builder, path : String, bytes : Bytes) -> Int32? {
+  self.table.file(path, bytes)
+}
+
+///|
+pub fn Builder::source(
+  self : Builder,
+  file : Int32,
+  start : Int32,
+  end : Int32,
+) -> Int32? {
+  self.table.source(file, start, end)
+}
+
+///|
 pub struct PageBuilder {
   priv width : Double
   priv height : Double
@@ -80,7 +114,7 @@ pub fn Builder::page(
     width,
     height,
     regions: [],
-    sources: self.sources,
+    sources: self.table.sources,
   }
   self.pages.push(page)
   page
@@ -175,8 +209,8 @@ fn region_from_parts(
 ///|
 /// A span can be resolved before its run is clipped away or omitted. Only
 /// surviving output may disclose a range, file name or digest in the map.
-fn[T] Builder::collect(
-  self : Builder,
+fn[T] SourceTable::collect(
+  self : SourceTable,
   build : ((Int32) -> Int32) -> Array[T],
 ) -> (ArrayView[File], ArrayView[Source], ArrayView[T]) {
   let files : Array[File] = []
@@ -203,7 +237,7 @@ fn[T] Builder::collect(
 
 ///|
 pub fn Builder::encode(self : Builder, document? : Bytes) -> Bytes {
-  let (files, sources, pages) = self.collect(remap => {
+  let (files, sources, pages) = self.table.collect(remap => {
     self.pages.map(p => Page::{
       width: p.width,
       height: p.height,

@@ -88,13 +88,20 @@ fn DomIndex::new() -> DomIndex {
 }
 
 ///|
+fn HtmlNode::valid(self : HtmlNode) -> Bool {
+  guard self.path.all(i => i >= 0) else { return false }
+  match self.target {
+    Element => true
+    Text(start, end) => !self.path.is_empty() && start >= 0 && start < end
+  }
+}
+
+///|
 fn DomIndex::add(self : DomIndex, node : HtmlNode) -> Bool {
-  guard node.path.all(i => i >= 0) else { return false }
+  guard node.valid() else { return false }
   let run = match node.target {
     Element => None
-    Text(start, end) if start >= 0 && start < end =>
-      Some(TextRun::{ start, end, node, })
-    _ => return false
+    Text(start, end) => Some(TextRun::{ start, end, node, })
   }
   let mut id = 0
   for i, child in node.path {
@@ -129,17 +136,16 @@ fn DomIndex::add(self : DomIndex, node : HtmlNode) -> Bool {
 }
 
 ///|
-/// Text runs at one path must be in DOM order and disjoint. As with page
-/// regions, invalid entries are omitted before collecting referenced sources.
-pub fn Builder::encode_html(
-  self : Builder,
+/// Encode locations from a DOM traversal. The producer supplies each element
+/// once and disjoint text runs at each path, in document order.
+pub fn SourceTable::html_json(
+  self : SourceTable,
   nodes : ArrayView[HtmlNode],
   document? : Bytes,
-) -> Bytes {
+) -> String {
   let (files, sources, nodes) = self.collect(remap => {
-    let dom = DomIndex::new()
     nodes.filter_map(node => {
-      guard self.sources.get(node.source) is Some(_) && dom.add(node) else {
+      guard self.sources.get(node.source) is Some(_) && node.valid() else {
         return None
       }
       let source = remap(node.source)
@@ -153,16 +159,16 @@ pub fn Builder::encode_html(
     nodes,
     output_sha256: document.map(digest),
   }
-  @utf8.encode(Json(payload).stringify())
+  Json(payload).stringify()
 }
 
 ///|
-pub fn Builder::html_sidecar(
-  self : Builder,
+pub fn SourceTable::html_sidecar(
+  self : SourceTable,
   nodes : ArrayView[HtmlNode],
   document : Bytes,
 ) -> Output {
-  { document, sidecar: Some(self.encode_html(nodes, document~)), }
+  { document, sidecar: Some(@utf8.encode(self.html_json(nodes, document~))), }
 }
 
 ///|

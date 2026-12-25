@@ -1,6 +1,6 @@
 ///|
 test "merged DOM text uses UTF-16; reverse keeps whole UTF-8 source spans" {
-  let builder = @sourcemap.Builder::new()
+  let builder = @sourcemap.SourceTable::new()
   let hidden = builder.file("hidden.typ", b"x").unwrap()
   let unused = builder.source(hidden, 0, 1).unwrap()
   let bytes = @utf8.encode("🙂a")
@@ -8,14 +8,16 @@ test "merged DOM text uses UTF-16; reverse keeps whole UTF-8 source spans" {
   let first = builder.source(file, 0, 4).unwrap()
   let second = builder.source(file, 4, 5).unwrap()
   let whole = builder.source(file, 0, 5).unwrap()
-  builder.page(20, 20).add(second, 1, 1, 2, 2)
-  let data = builder.encode_html([
+  let paged = builder.paged()
+  paged.page(20, 20).add(second, 1, 1, 2, 2)
+  let nodes : Array[@sourcemap.HtmlNode] = [
     { source: unused, path: [-1], target: Element, },
     { source: whole, path: [1], target: Element, },
     { source: first, path: [1, 0], target: Text(2, 4), },
     { source: second, path: [1, 0], target: Text(4, 5), },
     { source: first, path: [2], target: Text(0, 1), },
-  ])
+  ]
+  let data = @utf8.encode(builder.html_json(nodes[:]))
   let map = @sourcemap.decode_html(data).unwrap()
   assert_eq(map.files.length(), 1)
   assert_true(map.files[0].matches(bytes))
@@ -33,23 +35,24 @@ test "merged DOM text uses UTF-16; reverse keeps whole UTF-8 source spans" {
   assert_eq(map.reverse("main.typ", 4).map(n => n.source), [0, 2])
   assert_true(map.reverse("main.typ", 4, end=4).is_empty())
   assert_true(@sourcemap.decode(data) is None)
-  let page_map = @sourcemap.decode(builder.encode()).unwrap()
+  let page_map = @sourcemap.decode(paged.encode()).unwrap()
   assert_eq(page_map.sources.map(s => (s.file, s.start, s.end)), [(0, 4, 5)])
   assert_eq(page_map.reverse("main.typ", 4)[0].1.source, 0)
 }
 
 ///|
 test "HTML sidecars require the original document and do not share page payloads" {
-  let builder = @sourcemap.Builder::new()
+  let builder = @sourcemap.SourceTable::new()
   let document = b"<body></body>"
-  let sidecar = builder.encode_html([], document~)
+  let sidecar = builder.html_sidecar([], document).sidecar.unwrap()
   assert_true(@sourcemap.decode_html(sidecar, document~) is Some(_))
   assert_true(@sourcemap.decode_html(sidecar, document=b"stale") is None)
   assert_true(@sourcemap.decode_html(sidecar) is None)
   assert_true(
-    @sourcemap.decode_html(builder.encode_html([]), document~) is None,
+    @sourcemap.decode_html(@utf8.encode(builder.html_json([])), document~)
+    is None,
   )
-  assert_true(@sourcemap.decode_html(builder.encode()) is None)
+  assert_true(@sourcemap.decode_html(builder.paged().encode()) is None)
 }
 
 ///|

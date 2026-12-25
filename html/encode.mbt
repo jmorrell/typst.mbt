@@ -34,15 +34,15 @@ pub fn html(
   document : HtmlDocument,
   options : HtmlOptions,
 ) -> String raise @library.SourceError {
-  encode_html_document(document, options, None)
+  html_impl(Writer::for_document(document, options), document.root())
 }
 
 ///|
-fn encode_html_document(
+fn Writer::for_document(
   document : HtmlDocument,
   options : HtmlOptions,
-  map : @mapping.HtmlCollector?,
-) -> String raise @library.SourceError {
+  trace? : HtmlTrace,
+) -> Writer {
   let options = options.resolve(
     @library.HtmlFormatOptions::get(document.options()),
   )
@@ -50,7 +50,7 @@ fn encode_html_document(
     None,
     @library.Output::introspector(document),
   )
-  encode(document.root(), options.format.pretty.v, Some(link_resolver), map)
+  Writer::new(Some(link_resolver), options.format.pretty.v, trace?)
 }
 
 ///|
@@ -76,38 +76,29 @@ pub fn html_encode(
   pretty~ : Bool = false,
   link_resolver? : @library.LateLinkResolver,
 ) -> String raise @library.SourceError {
-  encode(root, pretty, link_resolver, None)
+  html_impl(Writer::new(link_resolver, pretty), root)
 }
 
 ///|
-fn encode(
+fn html_impl(
+  w : Writer,
   root : HtmlElement,
-  pretty : Bool,
-  link_resolver : @library.LateLinkResolver?,
-  map : @mapping.HtmlCollector?,
 ) -> String raise @library.SourceError {
-  let cursor = map.map(m => DomCursor::new(m, root.tag, []))
-  let w = Writer::new(link_resolver, pretty, map)
   w.buf.write_string("<!DOCTYPE html>")
   write_indent(w)
-  write_element(w, root, cursor)
+  write_element(w, root)
   if w.pretty {
     w.buf.write_char('\n')
   }
-  match w.slot {
-    Disabled => w.buf.to_string()
-    Reserved(map, prefix) => embed_html_map(prefix, map, w.buf)
-    Pending(_) => abort("missing head insertion point")
-  }
+  w.buf.to_string()
 }
 
 ///|
 /// Encodes HTML.
 priv struct Writer {
   /// The output buffer.
-  mut buf : StringBuilder
-  /// Split the stream in the head until the body has supplied all locations.
-  mut slot : MapSlot
+  buf : StringBuilder
+  trace : HtmlTrace?
   /// The current indentation level
   mut level : Int32
   /// Used to resolve links between the document and contained frames as
@@ -122,28 +113,27 @@ priv struct Writer {
 fn Writer::new(
   link_resolver : @library.LateLinkResolver?,
   pretty : Bool,
-  map : @mapping.HtmlCollector?,
+  trace? : HtmlTrace,
 ) -> Writer {
-  {
-    buf: StringBuilder(),
-    slot: match map {
-      Some(m) if m.mode() == Embed => Pending(m)
-      _ => Disabled
-    },
-    level: 0,
-    link_resolver,
-    pretty,
-  }
+  { buf: StringBuilder(), trace, level: 0, link_resolver, pretty, }
 }
 
 ///|
 /// Writes a newline and indent, if pretty printing is enabled.
 fn write_indent(w : Writer) -> Unit {
   if w.pretty {
-    w.buf.write_char('\n')
+    w.write_padding("\n")
     for _ in 0..<w.level {
-      w.buf.write_string("  ")
+      w.write_padding("  ")
     }
+  }
+}
+
+///|
+fn Writer::write_padding(self : Writer, text : String) -> Unit {
+  self.buf.write_string(text)
+  if self.trace is Some({ cursor: Some(cursor), .. }) {
+    cursor.text(text)
   }
 }
 
@@ -153,13 +143,19 @@ fn write_node(
   w : Writer,
   node : HtmlNode,
   escape_text : Bool,
-  cursor : DomCursor?,
 ) -> Unit raise @library.SourceError {
+  let parent = match w.trace {
+    Some(trace) => trace.enter(w, node)
+    None => None
+  }
   match node {
     Tag(_) => ()
     Text(text, span) => write_text(w, text, span, escape_text)
-    Element(element) => write_element(w, element, cursor)
+    Element(element) => write_element(w, element)
     Frame(frame) => write_frame(w, frame)
+  }
+  if w.trace is Some(trace) {
+    trace.cursor = parent
   }
 }
 
@@ -171,6 +167,9 @@ fn write_text(
   span : @syntax.Span,
   escape : Bool,
 ) -> Unit raise @library.SourceError {
+  if w.trace is Some({ cursor: Some(cursor), .. }) {
+    cursor.text(text, span~)
+  }
   for c in text {
     if escape || !@library.charsets_is_valid_in_normal_element_text(c) {
       @library.at(span, () => write_escape(w, c))
@@ -185,20 +184,7 @@ fn write_text(
 fn write_element(
   w : Writer,
   element : HtmlElement,
-  cursor : DomCursor?,
 ) -> Unit raise @library.SourceError {
-  if w.slot is Pending(_) &&
-    dom_tag(element.tag) == @library.tag_script &&
-    element.attrs
-    .pairs()
-    .iter()
-    .any(p => p.0.resolve().to_lower() == "data-typst-sourcemap") {
-    @library.bail_at(
-      element.span,
-      "cannot embed source map: a script with `data-typst-sourcemap` already exists",
-      hints=["use `--source-map sidecar` to write the source map separately"],
-    )
-  }
   w.buf.write_char('<')
   w.buf.write_string(element.tag.resolve())
   for pair in element.attrs.pairs() {
@@ -243,16 +229,12 @@ fn write_element(
   if element.tag.is_raw() {
     write_raw(w, element)
   } else if element.tag.is_escapable_raw() {
-    write_escapable_raw(w, element, cursor)
+    write_escapable_raw(w, element)
   } else if !element.children.is_empty() {
-    write_children(w, element, cursor)
+    write_children(w, element)
   }
-  if w.slot is Pending(map) &&
-    (
-      (w.level == 1 && dom_tag(element.tag) == @library.tag_head) ||
-      w.level == 0
-    ) {
-    w.reserve_map(map)
+  if w.trace is Some(trace) {
+    trace.close(w, element)
   }
   w.buf.write_string("</")
   w.buf.write_string(element.tag.resolve())
@@ -264,7 +246,6 @@ fn write_element(
 fn write_children(
   w : Writer,
   element : HtmlElement,
-  cursor : DomCursor?,
 ) -> Unit raise @library.SourceError {
   let pretty = w.pretty
   let pretty_inside = allows_pretty_inside(element.tag) &&
@@ -290,16 +271,8 @@ fn write_children(
     indent = false
     if take_indent || pretty_around {
       write_indent(w)
-      if cursor is Some(parent) {
-        parent.indent(w.level)
-      }
     }
-    if w.slot is Pending(map) && w.level == 1 && starts_body(c) {
-      // A custom root with no explicit head still accepts metadata here.
-      w.reserve_map(map)
-    }
-    let child = cursor.bind(parent => parent.visit(c))
-    write_node(w, c, element.pre_span, child)
+    write_node(w, c, element.pre_span)
     indent = pretty_around
   }
   w.level -= 1
@@ -359,14 +332,8 @@ fn write_raw(
 fn write_escapable_raw(
   w : Writer,
   element : HtmlElement,
-  cursor : DomCursor?,
 ) -> Unit raise @library.SourceError {
-  walk_raw_text(element, (piece, span) => {
-    if cursor is Some(parent) {
-      parent.text(piece, span)
-    }
-    write_text(w, piece, span, false)
-  })
+  walk_raw_text(element, (piece, span) => write_text(w, piece, span, false))
 }
 
 ///|

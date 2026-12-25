@@ -4,7 +4,7 @@
 pub struct Canvas {
   priv width : Double
   priv height : Double
-  priv output : (Collector, @sourcemap.PageBuilder)?
+  priv output : (Resolver, @sourcemap.PageBuilder)?
   priv mut visible : Bool
 }
 
@@ -41,7 +41,7 @@ pub fn Collector::begin_page(
   {
     width,
     height,
-    output: Some((self, self.builder.page(width, height))),
+    output: Some((self.resolver, self.builder.page(width, height))),
     visible: false,
   }
 }
@@ -178,7 +178,7 @@ pub fn Canvas::add_text(
   clips~ : Clips = Clips::new(),
 ) -> Unit {
   guard !text.glyphs.is_empty() && !self.visible else { return }
-  guard self.output is Some((collector, page)) else {
+  guard self.output is Some((resolver, page)) else {
     let ink = text.bbox()
     if ink.min.x < ink.max.x {
       clips.rect(
@@ -197,7 +197,7 @@ pub fn Canvas::add_text(
   let bytes = @utf8.encode(text.text)
   let mut i = 0
   let mut span = text.glyphs[0].span
-  let mut next = collector.resolve(span)
+  let mut next = resolver.resolve(span)
   while i < text.glyphs.length() {
     let source = next
     let first = i
@@ -207,7 +207,7 @@ pub fn Canvas::add_text(
       let glyph = text.glyphs[i]
       if glyph.span != span {
         span = glyph.span
-        next = collector.resolve(span)
+        next = resolver.resolve(span)
         if next != source {
           break
         }
@@ -235,7 +235,7 @@ pub fn Canvas::add_text(
         @library.Point::new(min.x, min.y - ascent),
         @library.Point::new(max.x, max.y - descent),
       )
-      let source = collector.glyph_source(text.glyphs[first:i], bytes, source)
+      let source = resolver.glyph_source(text.glyphs[first:i], bytes, source)
       clips.rect(self, Region(page, source), rect, ts)
     }
   }

@@ -6,41 +6,78 @@ pub fn html_with_source_map(
   request : @mapping.Request,
 ) -> @sourcemap.Output raise @library.SourceError {
   let map = @mapping.HtmlCollector::new(request)
-  let bytes = @utf8.encode(encode_html_document(document, options, Some(map)))
+  let root = document.root()
+  let trace : HtmlTrace = {
+    cursor: Some(DomCursor::new(map, root.tag, [])),
+    mode: request.mode,
+    head_end: None,
+  }
+  let html = html_impl(Writer::for_document(document, options, trace~), root)
   match request.mode {
-    Embed => @sourcemap.Output::plain(bytes)
-    Sidecar => map.sidecar(bytes)
+    Sidecar => map.sidecar(@utf8.encode(html))
+    Embed => {
+      guard! trace.head_end is Some(at)
+      // JSON in a script is raw text, not entity-decoded HTML. Escaping '<'
+      // rules out both script end tags and the tokenizer's escaped states.
+      let json = map.embedded_json().replace_all(old="<", new="\\u003c")
+      let script = "<script type=\"application/json\" data-typst-sourcemap>\{json}</script>"
+      @sourcemap.Output::plain(
+        @utf8.encode("\{html[:at]}\{script}\{html[at:]}"),
+      )
+    }
   }
 }
 
 ///|
-priv enum MapSlot {
-  Disabled
-  Pending(@mapping.HtmlCollector)
-  Reserved(@mapping.HtmlCollector, StringBuilder)
+/// Observe the ordinary encoder without changing either the DOM or its output.
+priv struct HtmlTrace {
+  mut cursor : DomCursor?
+  mode : @sourcemap.Mode
+  mut head_end : Int32?
 }
 
 ///|
-fn Writer::reserve_map(self : Writer, map : @mapping.HtmlCollector) -> Unit {
-  self.slot = Reserved(map, self.buf)
-  self.buf = StringBuilder()
+fn HtmlTrace::enter(
+  self : HtmlTrace,
+  w : Writer,
+  node : HtmlNode,
+) -> DomCursor? raise @library.SourceError {
+  if self.mode == Embed && self.head_end is None {
+    if w.level == 1 && starts_body(node) {
+      // A custom root can omit the head tags entirely.
+      self.head_end = Some(w.buf.to_string().length())
+    } else if node is Element(e) &&
+      dom_tag(e.tag) == @library.tag_script &&
+      e.attrs
+      .pairs()
+      .iter()
+      .any(p => p.0.resolve().to_lower() == "data-typst-sourcemap") {
+      @library.bail_at(
+        e.span,
+        "cannot embed source map: a script with `data-typst-sourcemap` already exists",
+        hints=["use `--source-map sidecar` to write the source map separately"],
+      )
+    }
+  }
+  let parent = self.cursor
+  self.cursor = parent.bind(p => p.visit(node))
+  parent
 }
 
 ///|
-fn embed_html_map(
-  prefix : StringBuilder,
-  map : @mapping.HtmlCollector,
-  suffix : StringBuilder,
-) -> String {
-  // JSON in a script is raw text, not entity-decoded HTML. Escaping every
-  // '<' also rules out script end tags and the tokenizer's escaped states.
-  prefix.write_string("<script type=\"application/json\" data-typst-sourcemap>")
-  prefix.write_string(
-    @utf8.decode_lossy(map.embedded()).replace_all(old="<", new="\\u003c"),
-  )
-  prefix.write_string("</script>")
-  prefix.write_string(suffix.to_string())
-  prefix.to_string()
+fn HtmlTrace::close(
+  self : HtmlTrace,
+  w : Writer,
+  element : HtmlElement,
+) -> Unit {
+  if self.mode == Embed &&
+    self.head_end is None &&
+    (
+      w.level == 0 ||
+      (w.level == 1 && dom_tag(element.tag) == @library.tag_head)
+    ) {
+    self.head_end = Some(w.buf.to_string().length())
+  }
 }
 
 ///|
@@ -103,23 +140,17 @@ fn DomCursor::next_element(self : DomCursor) -> Array[Int32] {
 }
 
 ///|
-fn DomCursor::indent(self : DomCursor, level : Int32) -> Unit {
-  let parent = self.implicit.unwrap_or(self)
-  if parent.tag != @library.tag_html {
-    parent.offset += 2 * level + (if parent.after_cr { 0 } else { 1 })
-    parent.after_cr = false
-  }
-}
-
-///|
+/// Indentation advances the same cursor as source text, but has no span.
+/// HTML input preprocessing collapses CRLF even across source spans.
 fn DomCursor::text(
   self : DomCursor,
   text : String,
-  span : @syntax.Span,
+  span? : @syntax.Span,
 ) -> Unit {
-  guard !text.is_empty() else { return }
-  // HTML input preprocessing collapses CRLF even across source spans.
-  // Entity escaping, on the other hand, does not change DOM lengths.
+  if self.implicit is Some(parent) {
+    return parent.text(text, span?)
+  }
+  guard self.tag != @library.tag_html && !text.is_empty() else { return }
   let start = self.offset
   self.offset += text.length()
   if self.after_cr && text.has_prefix("\n") {
@@ -133,7 +164,7 @@ fn DomCursor::text(
     }
   }
   self.after_cr = text.has_suffix("\r")
-  if start < self.offset {
+  if span is Some(span) && start < self.offset {
     self.map.add(
       span,
       [..self.path, self.index],
@@ -175,10 +206,7 @@ fn DomCursor::visit(self : DomCursor, node : HtmlNode) -> DomCursor? {
   let parent = self.implicit.unwrap_or(self)
   match node {
     Tag(_) => None
-    Text(t, span) => {
-      parent.text(t, span)
-      None
-    }
+    Text(_, _) => Some(parent)
     Frame(frame) => {
       parent.map.add(frame.span, parent.next_element())
       None
