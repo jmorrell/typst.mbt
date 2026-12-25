@@ -115,7 +115,7 @@ priv struct DomCursor {
   mut index : Int32
   mut offset : Int32
   mut after_cr : Bool
-  mut implicit : DomCursor?
+  mut container : DomCursor?
 }
 
 ///|
@@ -124,7 +124,7 @@ fn DomCursor::new(
   tag : @library.HtmlTag,
   path : Array[Int32],
 ) -> DomCursor {
-  { map, tag, path, index: 0, offset: 0, after_cr: false, implicit: None, }
+  { map, tag, path, index: 0, offset: 0, after_cr: false, container: None, }
 }
 
 ///|
@@ -147,7 +147,7 @@ fn DomCursor::text(
   text : String,
   span? : @syntax.Span,
 ) -> Unit {
-  if self.implicit is Some(parent) {
+  if self.container is Some(parent) {
     return parent.text(text, span?)
   }
   guard self.tag != @library.tag_html && !text.is_empty() else { return }
@@ -175,16 +175,14 @@ fn DomCursor::text(
 
 ///|
 fn DomCursor::visit(self : DomCursor, node : HtmlNode) -> DomCursor? {
-  if self.tag == @library.tag_html && self.implicit is None {
-    // The path root is the body, not the document's metadata. A custom
-    // <html> can omit the body start tag.
+  if self.tag == @library.tag_html && self.container is None {
+    // The parser uses one body, even when its start tag is omitted or
+    // more content follows an explicit </body>.
     guard starts_body(node) else { return None }
-    let body = DomCursor::new(self.map, @library.tag_body, [])
+    self.container = Some(DomCursor::new(self.map, @library.tag_body, []))
     if node is Element(e) && dom_tag(e.tag) == @library.tag_body {
       self.map.add(e.span, [])
-      return Some(body)
     }
-    self.implicit = Some(body)
   }
   // In particular, Typst emits rows directly under <table> for tables
   // without headers or footers. Browsers group those rows in a tbody.
@@ -197,13 +195,13 @@ fn DomCursor::visit(self : DomCursor, node : HtmlNode) -> DomCursor? {
     } else {
       None
     }
-    if group != self.implicit.map(c => c.tag) {
-      self.implicit = group.map(tag => {
+    if group != self.container.map(c => c.tag) {
+      self.container = group.map(tag => {
         DomCursor::new(self.map, tag, self.next_element())
       })
     }
   }
-  let parent = self.implicit.unwrap_or(self)
+  let parent = self.container.unwrap_or(self)
   match node {
     Tag(_) => None
     Text(_, _) => Some(parent)

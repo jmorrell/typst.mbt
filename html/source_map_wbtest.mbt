@@ -24,7 +24,13 @@ test "HTML maps follow the parsed DOM, not the serialized bytes" {
   ])
   let doc = HtmlDocument::new(
     {
-      nodes: [el(@library.tag_html, [el(@library.tag_head, []), body])],
+      nodes: [
+        el(@library.tag_html, [
+          el(@library.tag_head, []),
+          body,
+          el(@library.tag_p, [Text("tail", a)]),
+        ]),
+      ],
       root_index: 0,
     },
     @library.DocumentInfo::new(),
@@ -49,6 +55,8 @@ test "HTML maps follow the parsed DOM, not the serialized bytes" {
   assert_eq(map.sources[cell.source].start, 5)
   // The repeated BODY is ignored, but TABLE still gains an implicit tbody.
   assert_eq(map.lookup([5, 0, 0, 0, 0], offset=0).unwrap().source, 0)
+  // Content after </body> continues in the same body, past its trailing whitespace.
+  assert_eq(map.lookup([7, 0], offset=0).unwrap().source, 0)
   assert_eq(map.reverse("a</script>.typ", 5).length(), 2)
   let embedded = html_with_source_map(
     doc,
